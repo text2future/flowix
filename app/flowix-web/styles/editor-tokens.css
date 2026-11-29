@@ -35,7 +35,6 @@
 
   /* Markdown content */
   --editor-link: var(--document-link, var(--brand));
-  --editor-link-hover: color-mix(in oklch, var(--editor-link), white 20%);
   --editor-tag-background: var(--muted);
   --editor-tag-foreground: var(--document-tag-foreground, var(--foreground));
   --editor-tag-palette-background: var(--muted);
