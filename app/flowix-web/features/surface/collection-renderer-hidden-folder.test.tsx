@@ -92,7 +92,7 @@ describe('folder home inside index-excluded folders', () => {
     const node = await render();
 
     expect(calls.isIndexExcluded).toHaveBeenCalledWith('/book/.agents/skills');
-    expect(node.textContent).toContain('这是一个隐藏文件夹');
+    expect(node.textContent).toContain('这是一个隐藏文件夹或系统文件夹');
     expect(node.textContent).not.toContain('文件列表');
     expect(node.querySelectorAll('button')).toHaveLength(0);
   });

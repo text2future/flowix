@@ -3,6 +3,9 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { EditorView } from '@tiptap/pm/view';
 import type { StoredAsset } from '@features/editor/extensions/attachment-link/upload/file-source';
 import { assetUrl } from '@features/editor/extensions/attachment-link/utils';
+import { wikiDocumentHref } from '@/lib/document-relative-path';
+import { markdownAssetHref } from '@/lib/asset-markdown';
+import { sanitizeLinkHref } from '@/lib/safe-link';
 
 export function buildUploadContent(assets: StoredAsset[]): JSONContent[] {
     return assets.flatMap((asset) => {
@@ -37,17 +40,18 @@ export function buildUploadContent(assets: StoredAsset[]): JSONContent[] {
             }] as JSONContent[];
         }
 
-        return [{
-            type: 'fileAttachment',
-            attrs: {
-                url: asset.markdownHref || assetUrl(asset.storageKey) || asset.url,
-                name: fileName,
-                fileName,
-                mimeType: asset.mimeType || '',
-                size: asset.size ?? 0,
-                storageMode: asset.storageMode ?? null,
-                storageKey: asset.storageKey ?? null,
-            },
+        // Extensionless Wiki targets mean "note.md" in the shared path contract.
+        // Keep those files as ordinary attachments so their path cannot change.
+        if (asset.markdownHref && /^\.{1,2}\//.test(asset.markdownHref)
+            && fileName.lastIndexOf('.') > 0 && !fileName.endsWith('.')) {
+            return [{ type: 'noteReference', attrs: {
+                notebookId: null, notebookName: '', title: fileName, originalPath: null,
+                linkStyle: 'wiki', linkTarget: wikiDocumentHref(asset.markdownHref), heading: null, stale: false,
+            } }] as JSONContent[];
+        }
+        const href = sanitizeLinkHref(markdownAssetHref(asset.markdownHref || asset.url, asset.storageMode, asset.storageKey));
+        return [{ type: 'text', text: fileName,
+            ...(href ? { marks: [{ type: 'link', attrs: { href } }] } : {}),
         }] as JSONContent[];
     });
 }
@@ -78,7 +82,7 @@ export function insertUploadContent(
         const safeInsertPos = Math.max(0, Math.min(insertPos, tr.doc.content.size));
         const $insertPos = tr.doc.resolve(safeInsertPos);
         const pmNode = view.state.schema.nodeFromJSON(
-            node.type === 'fileAttachment' && !$insertPos.parent.inlineContent
+            (node.type === 'fileAttachment' || node.type === 'noteReference' || node.type === 'text') && !$insertPos.parent.inlineContent
                 ? { type: 'paragraph', content: [node] }
                 : node
         );

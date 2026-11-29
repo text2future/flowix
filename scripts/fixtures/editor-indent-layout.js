@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
-import { StableCaret } from '../../app/flowix-web/features/editor/extensions/stable-caret';
+import { StableCaret } from '../../app/flowix-web/features/editor/extensions/stable-caret/stable-caret';
 import '../../app/flowix-web/styles/editor.css';
 
 const report = document.querySelector('#indent-layout-result');

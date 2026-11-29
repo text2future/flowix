@@ -42,16 +42,6 @@ describe('heading anchor navigation', () => {
       .toBe(root.querySelectorAll('h2')[3]);
   });
 
-  it('ignores headings rendered inside embedded editor nodes', () => {
-    const root = document.createElement('div');
-    root.innerHTML = `
-      <div class="agent-thread-card"><h2>目标</h2></div>
-      <h2>目标</h2>
-    `;
-
-    expect(findHeadingByAnchor(root, '#目标')).toBe(root.lastElementChild);
-  });
-
   it('scrolls only the current editor container with a top offset', () => {
     const scrollContainer = document.createElement('div');
     scrollContainer.className = 'editor-content';

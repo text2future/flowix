@@ -47,9 +47,8 @@ const MERMAID_CODE_ICON = `<svg class="code-block-mode-icon" width="14" height="
   <path d="m14.5 4-5 16"></path>
 </svg>`
 
-// 全屏 / 退出全屏按钮图标 ── Phosphor 风格 (256×256 viewBox, fill=currentColor),
-// 与 agent-thread-card 的 fullscreen 图标同源 (复用其 ICON_FULLSCREEN_PATH /
-// ICON_FULLSCREEN_EXIT_PATH), 保证编辑器内两处全屏按钮的视觉一致。viewBox
+// 全屏 / 退出全屏按钮图标 ── Phosphor 风格 (256×256 viewBox, fill=currentColor).
+// viewBox
 // 在 14×14 渲染尺寸下, fill 渲染比 stroke 视觉量级更稳 (与 __send / __trash
 // 等实心图标同族)。
 const FULLSCREEN_ENTER_ICON = '<svg class="code-block-fullscreen-icon" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path fill="currentColor" d="M40,96a8,8,0,0,1-8-8V48A16,16,0,0,1,48,32H88a8,8,0,0,1,0,16H48V88A8,8,0,0,1,40,96ZM208,32H168a8,8,0,0,0,0,16h40V88a8,8,0,0,0,16,0V48A16,16,0,0,0,208,32ZM88,208H48V168a8,8,0,0,0-16,0v40a16,16,0,0,0,16,16H88a8,8,0,0,0,0-16Zm128-48a8,8,0,0,0-8,8v40H168a8,8,0,0,0,0,16h40a16,16,0,0,0,16-16V168A8,8,0,0,0,216,160Z"></path></svg>'
@@ -64,7 +63,7 @@ const ZOOM_OUT_ICON = '<svg class="code-block-fullscreen-icon" viewBox="0 0 256 
 const ZOOM_IN_ICON = '<svg class="code-block-fullscreen-icon" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path fill="currentColor" d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"></path></svg>'
 
 // NodeView 不在 React 树内 ── 走 user-settings-store 读最新 AppLanguage,
-// 与 agent-thread-card 的 `t(key)` 模式同源 (跨窗口同步跟 I18nProvider 一致)。
+// 与 Agent conversation UI 的 `t(key)` 模式同源 (跨窗口同步跟 I18nProvider 一致)。
 function t(key: I18nKey): string {
   const language = getCurrentAppLanguage()
   return translate(language, key)
@@ -211,8 +210,8 @@ class CodeBlockShikiView implements NodeView {
 
     // 全屏入口按钮 ── 仅在 mermaid 预览态下显示 (由 syncMermaidView 控制)。
     // 视觉与 copy / mode tab 同源 (28×28 方按钮, 14×14 图标, hover
-    // var(--muted))。aria-label 跟随态切换 (进入 / 退出 全屏) 与
-    // agent-thread-card 同源 ── 让屏幕阅读器与可访问性 tree 一致。
+    // var(--editor-muted-background))。aria-label 跟随态切换 (进入 / 退出 全屏) 与
+    // 与 Agent conversation UI 同源 ── 让屏幕阅读器与可访问性 tree 一致。
     //
     // 位置: 放在 modeTabs **左侧** ── 与"全屏"作为"当前视图(mermaid
     // 预览)的进一步放大"的产品语义一致: 用户先切到预览, 再点全屏把
@@ -292,7 +291,7 @@ class CodeBlockShikiView implements NodeView {
     if (!highlighter) return
 
     const cssTheme = getComputedStyle(document.documentElement)
-      .getPropertyValue('--shiki-theme')
+      .getPropertyValue('--editor-code-theme')
       .trim()
     const themeName = cssTheme || this.node.attrs.theme || 'github-light'
     if (!highlighter.getLoadedThemes().includes(themeName)) return
@@ -300,10 +299,10 @@ class CodeBlockShikiView implements NodeView {
     const theme = highlighter.getTheme(themeName)
     const foreground = themeName === 'github-dark'
       ? getComputedStyle(document.documentElement)
-        .getPropertyValue('--document-foreground')
+        .getPropertyValue('--editor-foreground')
         .trim() || theme.fg
       : theme.fg
-    this.dom.style.setProperty('--code-block-shiki-fg', foreground)
+    this.dom.style.setProperty('--editor-code-shiki-foreground', foreground)
   }
 
   private createLanguageDropdownShell(): HTMLElement {
@@ -746,7 +745,7 @@ class CodeBlockShikiView implements NodeView {
 
   // ── 全屏模式 ──
   //
-  // 设计要点 (对齐 agent-thread-card 的全屏实现 + 独立 overlay 改进):
+  // 设计要点 (对齐 Agent conversation UI 的全屏实现 + 独立 overlay 改进):
   //   1. 触发: 仅在 mermaid 预览态下 (由 syncMermaidView 控制入口按钮可见性)。
   //   2. 布局: 全屏时挂一个独立 DOM overlay 到 document.body, 跟原
   //      code-block-wrapper 完全解耦 ── 不改 wrapper 自身的 class / position,
@@ -758,7 +757,7 @@ class CodeBlockShikiView implements NodeView {
   //      的 SVG 等效, 但因为是 overlay 独立 DOM, 不受 ProseMirror 重渲染
   //      影响 (例如用户切 mode tab 不会把全屏 SVG 弄丢)。
   //   4. 视觉: overlay 唯一可见的 UI 是右上角"退出全屏"按钮, 满足产品
-  //      需求"全屏时仅展示退出按钮"。背景用 var(--background) + 阴影
+  //      需求"全屏时仅展示退出按钮"。背景用 var(--editor-background) + 阴影
   //      形成"在编辑器内弹层"的视觉感。
   //   5. 退出: 点退出按钮 / 按 ESC 都能退出, NodeView 销毁时强制退出。
   //   6. 生命周期: overlay 在 enterFullscreenMode 创建, 在
@@ -808,7 +807,7 @@ class CodeBlockShikiView implements NodeView {
     this.observeFullscreenContainer();
 
     window.addEventListener('resize', this.boundSyncFullscreenBounds);
-    // 捕获阶段监听 ESC ── 与 agent-thread-card 同源: 防止 ESC 优先
+    // 捕获阶段监听 ESC ── 与 Agent conversation UI 同源: 防止 ESC 优先
     // 被编辑器其它快捷键 (e.g. slash menu) 消费掉。
     window.addEventListener('keydown', this.boundHandleFullscreenKeydown, true);
     window.requestAnimationFrame(() => this.syncOverlayPosition());
@@ -829,7 +828,7 @@ class CodeBlockShikiView implements NodeView {
 
   // 创建全屏 overlay ── 独立 DOM, 挂到 document.body。
   // 位置由 .document-container 的 bounding rect 决定 (与
-  // agent-thread-card 全屏范围同源 ── 限定在文档区, 不越界盖
+  // 与 Agent conversation UI 全屏范围同源 ── 限定在文档区, 不越界盖
   // 左侧笔记列表)。
   //
   // 结构 ── 渲染时挂两层 DOM:
@@ -843,7 +842,7 @@ class CodeBlockShikiView implements NodeView {
     if (this.fullscreenOverlay) return;
 
     // 外层背景 ── 包裹 overlay, 整体上移 48px 且高度 +48px, 让
-    // overlay 上下各有 48px 的"点击吸收带"。背景色 = var(--background)
+    // overlay 上下各有 48px 的"点击吸收带"。背景色 = var(--editor-background)
     // (编辑器背景), 视觉上与编辑器背景融合 ── 用户感知不到 backdrop
     // 自身, 只感知到"全屏 overlay 的点击区域比看起来更大"。
     const backdrop = document.createElement('div');
@@ -883,7 +882,7 @@ class CodeBlockShikiView implements NodeView {
     // 顶部 actions 容器 ── 把 zoom 工具条 (3 个按钮) + 退出按钮 (1 个
     // 按钮) 收纳到同一行浮窗, 整体定位在 overlay 右上角 ── 用户单眼
     // 扫到位置一致, 4 个控件视觉同组, 比"工具条在底 / 退出在顶"的
-    // 对角布局更易触达。容器自挂 var(--card) 底 + var(--border) 边 +
+    // 对角布局更易触达。容器自挂 var(--editor-card-background) 底 + var(--editor-border) 边 +
     // 圆角, 4 个按钮在容器内共享一份边框底色 (toolbar 自己不再带
     // border / shadow, 退化为容器内纯按钮组)。
     const actions = document.createElement('div');
@@ -1112,8 +1111,7 @@ private unmountFullscreenOverlay(): void {
   private syncOverlayPositionTo(target: HTMLElement): void {
     if (!this.fullscreenContainer) return;
     const rect = this.fullscreenContainer.getBoundingClientRect();
-    // 用 CSS vars 写 bounds ── 与 agent-thread-card 同源 (--atc-fullscreen-*),
-    // CSS 端走 calc() 加 1rem 左右外边距 (与 ATC 视觉一致)。不直接写
+    // 用 CSS vars 写 bounds, CSS 端走 calc() 加 1rem 左右外边距。不直接写
     // style.top/left/width/height 是为了让 CSS 拥有"决定外边距"的话语权 ──
     // 后续若想改外边距, 只动 CSS 不动 JS。
     //
@@ -1128,7 +1126,7 @@ private unmountFullscreenOverlay(): void {
   }
 
   private getFullscreenContainer(): HTMLElement | null {
-    // 与 agent-thread-card 同源 ── 找最近的 .document-container。
+    // 与 Agent conversation UI 同源 ── 找最近的 .document-container。
     // 这是编辑器中央文档区的根 div, 全屏范围限定在文档区, 不会
     // 越界盖到左侧笔记列表 ── 与"在笔记内查看
     // mermaid 大图"的产品语义一致。

@@ -7,7 +7,7 @@ import { ArrowRight, ChevronRight, CircleMinus, Columns2, Download, FolderOpen, 
 import { useActiveFilePath } from '@features/workspace/public/active-file-path-api';
 import type { WorkspaceAgentRepository } from '@features/agent/public/workspace-api';
 import { renameWorkspaceFile } from '@features/workspace/public/shell-api';
-import { ResourceFileIcon, ResourceFolderIcon } from '@features/surface/resource-file-icon';
+import { ResourceFileIcon, ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 import { resourceKindFromPath } from '@features/editor/code-file';
 import { files, dialogs, product, type DocTreeItem } from '@platform/tauri/client';
 import { canonicalPath, parentDirectoryPath, samePath } from '@/lib/path';

@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
-import { useEditorState } from '@tiptap/react';
+import { useTableEditorState } from './use-table-editor-state';
 import { CaretDownIcon, CheckIcon, TextAUnderlineIcon } from '@phosphor-icons/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n/locales';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
@@ -11,7 +11,7 @@ import { Tooltip } from '@shared/ui/tooltip';
 import { TABLE_STYLE_ROW_ROLES, type TableBorderStyle, type TableColumnRole, type TableRowRole, type TableStyleId } from './table-presentation';
 import { getBorderExtendsHint, getTablePresentationSelection, setTableCellBorder, setTableColumnRole, setTableRowRole, setTableStyle } from './table-style-commands';
 import { TABLE_TEMPLATE_OPTIONS } from './table-templates';
-import { flowixHighlightBackground, isFlowixTextColor } from '../flowix-text-colors';
+import { flowixHighlightBackground, isFlowixTextColor } from '../shared/flowix-text-colors';
 import { FlowixBackgroundPalette } from '../../components/flowix-background-palette';
 import { setTableBackground } from './table-background-commands';
 import { TableBorderIcon, TableBordersIcon, TableDeleteColumnIcon, TableDeleteRowIcon, TableInsertColumnIcon, TableInsertRowIcon, TableOperationsIcon, TableStyleIcon } from './table-style-icon';
@@ -23,8 +23,8 @@ interface TableMenuOption<T extends string> {
   separatorBefore?: boolean;
 }
 
-const TABLE_MENU_OPTION_CLASS = 'h-7 gap-3 rounded-lg px-2 py-0 text-left text-sm leading-5 text-[var(--foreground)] hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)]';
-const TABLE_MENU_ACTIVE_CLASS = ' is-active bg-[var(--hover-bg)] text-[var(--foreground)]';
+const TABLE_MENU_OPTION_CLASS = 'h-7 gap-3 rounded-lg px-2 py-0 text-left text-sm leading-5 text-[var(--editor-ui-foreground)] hover:bg-[var(--editor-hover-background)] focus-visible:bg-[var(--editor-hover-background)]';
+const TABLE_MENU_ACTIVE_CLASS = ' is-active bg-[var(--editor-hover-background)] text-[var(--editor-ui-foreground)]';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -103,7 +103,7 @@ function TableMenuShell({
       <DropdownMenuContent scrollable={false} side="bottom" sideOffset={palette ? 4 : 5} align="start"
         className={palette
           ? 'table-style-menu table-style-menu--palette'
-          : `table-style-menu ${widthClass} rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]`}>
+          : `table-style-menu ${widthClass} rounded-xl border-[var(--editor-popup-border)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]`}>
         {heading}
         {palette
           ? <div className="editor-highlight-palette">{children}</div>
@@ -183,7 +183,7 @@ function TableMenuSection<T extends string>({
   );
 }
 
-const HINT_CLASS = 'max-w-[230px] px-2 py-1.5 text-[11px] leading-relaxed text-[var(--muted-foreground)]';
+const HINT_CLASS = 'max-w-[230px] px-2 py-1.5 text-[11px] leading-relaxed text-[var(--editor-muted-foreground)]';
 
 /**
  * Merged-edge notice. It mounts with the border menu, so the connected-span walk
@@ -191,10 +191,8 @@ const HINT_CLASS = 'max-w-[230px] px-2 py-1.5 text-[11px] leading-relaxed text-[
  */
 function BorderExtendsHint({ editor, edge }: { editor: Editor; edge: 'top' | 'bottom' }) {
   const { t } = useI18n();
-  const extendsSelection = useEditorState({
-    editor,
-    selector: ({ editor: current }) => getBorderExtendsHint(current, edge),
-  });
+  const selectHint = useCallback((current: Editor) => getBorderExtendsHint(current, edge), [edge]);
+  const extendsSelection = useTableEditorState(editor, selectHint);
   return extendsSelection ? <p className={HINT_CLASS}>{t('editor.table.borderMergedHint')}</p> : null;
 }
 
@@ -234,7 +232,7 @@ export function TableBorderMenuSections({ editor, selected }: {
   </>;
 }
 
-function TableHeaderToggle({ label, checked, disabled, disabledReason, onToggle }: {
+export function TableHeaderToggle({ label, checked, disabled, disabledReason, onToggle }: {
   label: string;
   checked: boolean;
   disabled: boolean;
@@ -247,8 +245,8 @@ function TableHeaderToggle({ label, checked, disabled, disabledReason, onToggle 
       className={`${TABLE_MENU_OPTION_CLASS} flex w-full items-center justify-between disabled:cursor-not-allowed disabled:opacity-50`}
       onMouseDown={event => event.preventDefault()} onClick={onToggle}>
       <span>{label}</span>
-      <span aria-hidden="true" className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
-        <span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-[var(--card)] shadow-sm transition-transform ${checked ? 'translate-x-3' : 'translate-x-0'}`} />
+      <span aria-hidden="true" className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-[var(--editor-primary)]' : 'bg-[var(--editor-muted-background)]'}`}>
+        <span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-[var(--editor-card-background)] shadow-sm transition-transform ${checked ? 'translate-x-3' : 'translate-x-0'}`} />
       </span>
     </button>
   );
@@ -257,10 +255,7 @@ function TableHeaderToggle({ label, checked, disabled, disabledReason, onToggle 
 export function TableStyleControls({ editor }: { editor: Editor }) {
   const { t, language } = useI18n();
   const [openMenu, setOpenMenu] = useState<'theme' | 'border' | 'font' | 'color' | 'operations' | null>(null);
-  const selected = useEditorState({
-    editor,
-    selector: ({ editor: current }) => getTablePresentationSelection(current),
-  });
+  const selected = useTableEditorState(editor, getTablePresentationSelection);
   if (!selected) return null;
 
   const backgroundColor = isFlowixTextColor(selected.rowBackground) ? selected.rowBackground
@@ -354,8 +349,8 @@ export function TableStyleControls({ editor }: { editor: Editor }) {
         </TableMenuGroup>
       </TableMenuShell>
       <TableMenuShell label={t('editor.table.color')} triggerText={null} palette
-        icon={<span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[4px] border border-[var(--border)]"
-          style={{ backgroundColor: backgroundColor ? flowixHighlightBackground(backgroundColor) : 'white' }} />}
+        icon={<span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[4px] border border-[var(--editor-border)]"
+          style={{ backgroundColor: backgroundColor ? flowixHighlightBackground(backgroundColor) : 'var(--editor-surface)' }} />}
         tooltip={t('editor.table.rowColumnBackground')}
         open={openMenu === 'color'} onOpenChange={open => setOpenMenu(open ? 'color' : null)}>
         {/* 与选区气泡的高亮面板同款: 两组标题直接分隔, 不再插分隔线。 */}

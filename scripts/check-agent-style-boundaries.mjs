@@ -20,7 +20,7 @@ const isKeyframeStep = rule => rule.parent?.type === 'atrule' && /keyframes/i.te
 const stripComments = css => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 // Require the exclusion on editor-owned rules; CSS files in the Agent tree
-// own their classes directly. editor-host.css is the explicit NodeView bridge.
+// own their classes directly.
 for (const name of await readdir(styles)) {
   if (!name.endsWith('.css')) continue;
   if (!/^editor.*\.css$/.test(name) && !['index.css', 'code-editor.css', 'multidimensional-table.css', 'popup-list.css'].includes(name)) continue;
@@ -34,14 +34,14 @@ for (const name of await readdir(styles)) {
 }
 
 // Tokens the composition root must own. Consuming a token from the composer
-// path while declaring it on .agent-thread-card silently degrades to `auto`
-// for width/height and to `none` for max-height when no card ancestor exists.
+// path while declaring it outside .agent-conversation-surface silently degrades to `auto`
+// for width/height and to `none` for max-height outside the conversation surface.
 const SURFACE_ROOT_TOKENS = [
   '--agent-content-max-width',
   '--agent-content-inline-inset',
-  '--atc-send-size',
-  '--atc-bottom-pad',
-  '--atc-composer-max-h',
+  '--agent-composer-send-size',
+  '--agent-composer-bottom-padding',
+  '--agent-composer-max-height',
 ];
 
 // Custom properties written by TypeScript at runtime. Everything else used in
@@ -52,10 +52,6 @@ const JS_PROVIDED_VARS = new Map([
   ['--agent-message-font-family', 'agent-message-font-store.ts'],
   ['--agent-message-base-font-size', 'agent-message-font-store.ts'],
   ['--agent-message-size-scale', 'agent-message-font-store.ts'],
-  ['--atc-fullscreen-top', 'fullscreen-layout-controller.ts'],
-  ['--atc-fullscreen-left', 'fullscreen-layout-controller.ts'],
-  ['--atc-fullscreen-width', 'fullscreen-layout-controller.ts'],
-  ['--atc-fullscreen-height', 'fullscreen-layout-controller.ts'],
 ]);
 
 const declaredInStyles = new Set();
@@ -63,7 +59,6 @@ const cssSources = [
   ...(await readdir(styles)).filter(name => name.endsWith('.css')).map(name => join(styles, name)),
   ...(await readdir(join(styles, 'theme'))).filter(name => name.endsWith('.css')).map(name => join(styles, 'theme', name)),
   ...(await readdir(join(styles, 'agent-conversation'))).filter(name => name.endsWith('.css')).map(name => join(styles, 'agent-conversation', name)),
-  ...(await readdir(join(styles, 'agent-thread-card'))).filter(name => name.endsWith('.css')).map(name => join(styles, 'agent-thread-card', name)),
 ];
 for (const file of cssSources) {
   for (const [, variable] of stripComments(await readFile(file, 'utf8')).matchAll(/(--[\w-]+)\s*:/g)) {
@@ -80,16 +75,16 @@ postcss.parse(await readFile(join(styles, 'popup-list.css'), 'utf8')).walkRules(
     if (selector.includes('.markdown-editor')) boundaryErrors.push(`popup-list.css: Agent styling depends on its editor host: ${selector}`);
   }
   if (!agentSelectors.length) return;
-  for (const [, variable] of stripComments(rule.toString()).matchAll(/var\(\s*(--(?:agent|atc)-[\w-]+)/g)) {
+  for (const [, variable] of stripComments(rule.toString()).matchAll(/var\(\s*(--agent-[\w-]+)/g)) {
     if (!declaredInStyles.has(variable) && !JS_PROVIDED_VARS.has(variable)) {
       boundaryErrors.push(`popup-list.css: ${variable} is consumed but never declared (Agent CSS, theme or JS)`);
     }
   }
 });
 
-for (const folder of ['agent-conversation', 'agent-thread-card']) {
+for (const folder of ['agent-conversation']) {
   for (const name of await readdir(join(styles, folder))) {
-    if (!name.endsWith('.css') || name === 'editor-host.css') continue;
+    if (!name.endsWith('.css')) continue;
     const label = `${folder}/${name}`;
     const source = await readFile(join(styles, folder, name), 'utf8');
     const css = postcss.parse(source);
@@ -107,7 +102,7 @@ for (const folder of ['agent-conversation', 'agent-thread-card']) {
         }
       }
     });
-    for (const [, variable] of stripComments(source).matchAll(/var\(\s*(--(?:agent|atc)-[\w-]+)/g)) {
+    for (const [, variable] of stripComments(source).matchAll(/var\(\s*(--agent-[\w-]+)/g)) {
       if (!declaredInStyles.has(variable) && !JS_PROVIDED_VARS.has(variable)) {
         boundaryErrors.push(`${label}: ${variable} is consumed but never declared (Agent CSS, theme or JS)`);
       }
@@ -122,7 +117,7 @@ for (const name of await readdir(join(styles, 'agent-conversation'))) {
   if (!name.endsWith('.css')) continue;
   postcss.parse(await readFile(join(styles, 'agent-conversation', name), 'utf8')).walkRules(rule => {
     if (isKeyframeStep(rule) || rule.selector.trim() !== '.agent-conversation-surface') return;
-    for (const [, variable] of stripComments(rule.toString()).matchAll(/(--(?:agent|atc)-[\w-]+)\s*:/g)) surfaceRootDeclarations.push(`${name}:${variable}`);
+    for (const [, variable] of stripComments(rule.toString()).matchAll(/(--agent-[\w-]+)\s*:/g)) surfaceRootDeclarations.push(`${name}:${variable}`);
   });
 }
 for (const entry of surfaceRootDeclarations) {

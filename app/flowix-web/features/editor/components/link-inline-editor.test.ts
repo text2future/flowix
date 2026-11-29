@@ -133,6 +133,20 @@ describe('inline link editor', () => {
     expect(calls).toContainEqual({ name: 'setLink', arg: { href: 'skills/RESOLVER.md' } });
   });
 
+  it.each(['baidu.com', 'www.example.com/path'])('recognizes a web address entered without a scheme: %s', value => {
+    const { calls } = openEditor();
+    input().value = value;
+    pressEnter();
+    expect(calls).toContainEqual({ name: 'setLink', arg: { href: `http://${value}` } });
+  });
+
+  it('preserves an explicitly relative path that resembles a domain', () => {
+    const { calls } = openEditor();
+    input().value = './baidu.com';
+    pressEnter();
+    expect(calls).toContainEqual({ name: 'setLink', arg: { href: './baidu.com' } });
+  });
+
   it('inserts a new link when the target range is collapsed', () => {
     const { calls } = openEditor({ from: 3, to: 3, initialHref: '', mode: 'create' });
 
@@ -144,8 +158,8 @@ describe('inline link editor', () => {
         name: 'insertContent',
         arg: {
           type: 'text',
-          marks: [{ type: 'link', attrs: { href: 'example.com' } }],
-          text: 'example.com',
+          marks: [{ type: 'link', attrs: { href: 'http://example.com' } }],
+          text: 'http://example.com',
         },
       },
       { name: 'run' },

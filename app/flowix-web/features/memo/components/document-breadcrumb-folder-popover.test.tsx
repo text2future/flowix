@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ResourceFolderIcon } from '@features/surface/public/resource-icon-api';
+import { ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 import {
   DocumentBreadcrumbCollapsedPopover,
   DocumentBreadcrumbFolderPopover,

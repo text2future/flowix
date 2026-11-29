@@ -3,12 +3,12 @@
 //! `is_blank_line` / `strip_block_node_lines`。
 //!
 //! 派生语义: `properties` 来自头部 YAML, `tags` 合并 YAML 与正文标签, 预览、缩略图、
-//! todos 和 agent 卡片来自 Markdown 正文。memo index 仅作为可重建的派生缓存。
+//! todos 和历史嵌入对话标记来自 Markdown 正文。memo index 仅作为可重建的派生缓存。
 //!
 //! ## 块节点过滤档案 (`BLOCK_NODE_FILTERS`)
 //!
-//! Tiptap 自定义节点 (例如 `agent-thread-card`) 在 markdown 序列化时会产出一段
-//! 非用户语义的元数据 (节点属性 / 围栏 marker), 不应进入 filename / preview 派生。
+//! 旧 Tiptap 嵌入对话节点 (例如 `agent-thread-card`) 的序列化标记仍需兼容，
+//! 但它们只是迁移期间的历史元数据，不应进入 filename / preview 派生。
 //! 所有需要在 title / preview 流水线里剔除的节点形态都登记在
 //! [`BLOCK_NODE_FILTERS`] 这个**单点配置**里: filename (经
 //! [`extract_title_and_preview`]) 和 preview 共用一次过滤, 加新节点时只动
@@ -173,24 +173,23 @@ pub fn strip_markdown(text: &str) -> String {
 // 块节点过滤档案
 // ---------------------------------------------------------------------------
 
-/// `::agent-thread-card{threadId="..." title="..." agentType="..." collapsed="..."}`
-/// ── 由 Tiptap `extensions/agent-thread-card.tsx` 的 `renderMarkdown` 序列化
-/// 出来的单行节点形态。行 trim 后整行匹配视为"该行属于块节点, 派生时跳过"。
-static AGENT_THREAD_CARD_LINE_RE: Lazy<Regex> =
+/// 旧版本 `extensions/agent-thread-card.tsx` 序列化出的
+/// `::agent-thread-card{threadId="..." title="..." agentType="..." collapsed="..."}`。
+/// 行 trim 后整行匹配视为历史嵌入对话标记, 派生时跳过。
+static LEGACY_EMBEDDED_CONVERSATION_LINE_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^::agent-thread-card(?:\{[^}]*\})?$").unwrap());
 
 static TABLE_DELIMITER_CELL_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^:?-{3,}:?$").unwrap());
 
-/// `:::agent-thread-card ... :::` ── 围栏形态, 用于节点将来扩展出 body 时的
-/// markdown 往返。命中整段 (跨多行) 一并跳过。
-static AGENT_THREAD_CARD_FENCE_RE: Lazy<Regex> = Lazy::new(|| {
+/// 历史 `:::agent-thread-card ... :::` 围栏标记。命中后整段 (跨多行) 一并跳过。
+static LEGACY_EMBEDDED_CONVERSATION_FENCE_RE: Lazy<Regex> = Lazy::new(|| {
     // 围栏开闭允许行首缩进 ── 与单行形态的"trim 后整行匹配"保持对称, 未来
     // 节点出现在 list item / blockquote 等缩进上下文里也能被剥掉。
     Regex::new(r"(?m)^[ \t]*:::agent-thread-card[^\n]*\n[\s\S]*?\n[ \t]*:::[ \t]*$").unwrap()
 });
 
-/// 块节点过滤档案 ── 集中登记需要在 title / preview 派生前剔除的 Tiptap
-/// 自定义节点序列化形态。filename 和 preview 都经由
+/// 块节点过滤档案 ── 集中登记需要在 title / preview 派生前剔除的历史标记。
+/// filename 和 preview 都经由
 /// [`extract_title_and_preview`], 因此**单点配置, 一处生效**。新节点只需要
 /// 在此 push 一项 [`BlockNodeFilter`]。
 struct BlockNodeFilter {
@@ -207,10 +206,10 @@ struct BlockNodeFilter {
 
 static BLOCK_NODE_FILTERS: &[BlockNodeFilter] = &[
     BlockNodeFilter {
-        name: "agent-thread-card",
-        is_block_line: |line| AGENT_THREAD_CARD_LINE_RE.is_match(line),
+        name: "legacy-embedded-conversation",
+        is_block_line: |line| LEGACY_EMBEDDED_CONVERSATION_LINE_RE.is_match(line),
         strip_fences: Some(|input| {
-            AGENT_THREAD_CARD_FENCE_RE
+            LEGACY_EMBEDDED_CONVERSATION_FENCE_RE
                 .replace_all(input, "")
                 .into_owned()
         }),
@@ -323,8 +322,8 @@ fn is_markdown_table_delimiter(line: &str) -> bool {
 
 /// 提取 (title, preview): 两者都基于第一条有效正文行，preview 最多 200 字符。
 ///
-/// 提取前先经过 [`strip_block_node_lines`] ── 任何已登记的 Tiptap 自定
-/// 义节点 (`::agent-thread-card{...}` / `:::agent-thread-card ... :::`) 都不会
+/// 提取前先经过 [`strip_block_node_lines`] ── 旧笔记中的历史嵌入对话标记
+/// (`::agent-thread-card{...}` / `:::agent-thread-card ... :::`) 都不会
 /// 占据首行, 也就不会泄漏到 `filename` (title) 或 `preview` 里。
 ///
 /// 性能要点: 找到第一条有效行后立即结束迭代。
@@ -705,12 +704,14 @@ fn strip_legacy_todo_marker(content: &str) -> &str {
 }
 
 pub fn extract_agent_threads_from_body(content: &str) -> Vec<AgentThreadItem> {
+    // Read serialized source metadata from old notes so indexing and migration
+    // can still find conversations that were embedded before the standalone UI.
     let body = strip_fenced_code_blocks(extract_body_content(content));
     extract_agent_threads_from_fence_stripped_body(&body)
 }
 
 fn extract_agent_threads_from_fence_stripped_body(body: &str) -> Vec<AgentThreadItem> {
-    static AGENT_THREAD_CARD_ATTRS_RE: Lazy<Regex> =
+    static LEGACY_EMBEDDED_CONVERSATION_ATTRS_RE: Lazy<Regex> =
         Lazy::new(|| Regex::new(r#"(?m)^\s*::agent-thread-card\{([^}]*)\}\s*$"#).unwrap());
     static ATTR_RE: Lazy<Regex> =
         Lazy::new(|| Regex::new(r#"([A-Za-z][A-Za-z0-9_-]*)="([^"]*)""#).unwrap());
@@ -718,7 +719,7 @@ fn extract_agent_threads_from_fence_stripped_body(body: &str) -> Vec<AgentThread
     let mut seen = HashSet::new();
     let mut agents = Vec::new();
 
-    for captures in AGENT_THREAD_CARD_ATTRS_RE.captures_iter(&body) {
+    for captures in LEGACY_EMBEDDED_CONVERSATION_ATTRS_RE.captures_iter(&body) {
         let attrs = captures.get(1).map(|m| m.as_str()).unwrap_or_default();
         let mut thread_id = String::new();
         let mut title = String::new();

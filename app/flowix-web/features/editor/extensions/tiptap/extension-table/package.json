@@ -1,0 +1,18 @@
+{
+  "name": "@tiptap/extension-table",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./table": "./src/table/index.ts",
+    "./cell": "./src/cell/index.ts",
+    "./header": "./src/header/index.ts",
+    "./kit": "./src/kit/index.ts",
+    "./row": "./src/row/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0"
+  }
+}

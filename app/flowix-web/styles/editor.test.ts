@@ -21,8 +21,8 @@ it('indents document paragraphs without affecting headings, nested blocks, or co
           <blockquote><p id="quote">引用</p></blockquote>
           <pre id="code"><code>代码</code></pre>
           <table><tbody><tr><td><p id="table">表格</p></td></tr></tbody></table>
-          <section class="agent-thread-card">
-            <div class="agent-thread-card__message"><p id="message">消息</p></div>
+          <section class="agent-conversation-surface">
+            <div class="agent-conversation__message"><p id="message">消息</p></div>
             <div class="tiptap ProseMirror agent-composer__input-content"><p id="composer">输入</p></div>
           </section>
         </div>

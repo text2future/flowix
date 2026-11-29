@@ -3,7 +3,7 @@
 .slash-menu-dropdown,
 .mention-note-dropdown,
 .agent-composer-slash-menu,
-.agent-thread-card__featured-notes-view-picker {
+.agent-conversation__featured-notes-view-picker {
   padding: 0.25rem;
   border: 1px solid var(--border-popup);
   border-radius: 0.75rem;
@@ -14,7 +14,7 @@
 .slash-menu-item,
 .mention-note-item,
 .agent-composer-slash-menu__item,
-.agent-thread-card__featured-notes-view-option {
+.agent-conversation__featured-notes-view-option {
   width: 100%;
   align-items: center;
   border: 0;
@@ -28,7 +28,7 @@
  * scroller. Mention menus add their own maximum-height constraint. */
 .slash-menu-items-frame,
 .mention-note-items-frame,
-.agent-thread-card__featured-notes-view-list {
+.agent-conversation__featured-notes-view-list {
   position: relative;
   display: flex;
   flex: 1 1 auto;
@@ -39,7 +39,7 @@
 
 .slash-menu-items,
 .mention-note-items,
-.agent-thread-card__featured-notes-view-items {
+.agent-conversation__featured-notes-view-items {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;

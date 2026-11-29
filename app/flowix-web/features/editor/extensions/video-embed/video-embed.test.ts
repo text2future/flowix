@@ -153,7 +153,7 @@ describe('paste choice', () => {
   }
   it('offers conversion above a natively pasted link in the full editor', async () => {
     const e = new Editor({ extensions: createMarkdownEditorExtensions({
-      workspaceHost: 'column-1', getPlaceholder: () => '',
+      getPlaceholder: () => '',
     }), content: '<p></p>' });
     vi.spyOn(e.view, 'coordsAtPos').mockReturnValue({ top: 100, bottom: 120, left: 50, right: 150 });
     editors.push(e);

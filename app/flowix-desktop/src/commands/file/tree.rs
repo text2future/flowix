@@ -222,9 +222,22 @@ pub(crate) fn populate_memo_tree_metadata(
     let Some((notebook_id, notebook_root)) = enclosing_notebook(&memo_file, directory_path) else {
         return;
     };
-    // Resolve only listed notes, preserving metadata for in-notebook symlinks.
+    // Resolve the shared directory once. Normal children inherit its resolved
+    // location; links still need their own resolution to preserve pin and note
+    // metadata for in-notebook aliases.
+    let resolved_directory = canonical_path(directory_path);
     let relative_path_for = |item: &DocTreeItem| {
-        canonical_path(Path::new(&item.full_path))
+        let path = Path::new(&item.full_path);
+        let resolved = match fs::symlink_metadata(path) {
+            // Keep Windows reparse-point handling on the existing path until
+            // directory junctions have been verified separately.
+            _ if !cfg!(unix) => canonical_path(path),
+            Ok(metadata) if !metadata.file_type().is_symlink() => {
+                resolved_directory.join(path.file_name()?)
+            }
+            _ => canonical_path(path),
+        };
+        resolved
             .strip_prefix(&notebook_root)
             .ok()
             .map(|path| path.to_string_lossy().replace('\\', "/"))
@@ -319,11 +332,21 @@ pub(crate) fn read_dir_single_level_with_policy(
     if let Ok(entries) = fs::read_dir(dir_path) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
-            if !path_is_inside(&path, dir_path) {
+            // Use the same no-follow metadata for classification and ordinary
+            // rows. A file changed into a symlink between file_type() and a
+            // following metadata() must not expose its new target's metadata.
+            let entry_metadata = fs::symlink_metadata(&path).ok();
+            let needs_scope_check = !cfg!(unix)
+                || entry_metadata.as_ref().is_none_or(|meta| meta.file_type().is_symlink());
+            if needs_scope_check && !path_is_inside(&path, dir_path) {
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            let meta = fs::metadata(&path).ok();
+            let meta = if needs_scope_check {
+                fs::metadata(&path).ok()
+            } else {
+                entry_metadata
+            };
             let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
 
             // 全局「访问空间显示隐藏文件夹 / 显示系统文件夹」开关（两个都默认开）

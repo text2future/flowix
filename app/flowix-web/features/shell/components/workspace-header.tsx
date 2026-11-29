@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link2 } from 'lucide-react';
 import {
-  AgentThreadCardFullscreenExitButton, AgentThreadCardFullscreenIdentity,
-  AgentThreadCardFullscreenMoreMenu, SurfaceHeaderIcon,
+  SurfaceHeaderIcon,
 } from '@features/document/public/header-api';
 import type { WorkspaceColumnId } from '@features/workspace/public/surface-api';
 import type { WorkspaceHeaderInput, WorkspaceHeaderModel } from '@features/workspace/public/header-api';
@@ -50,7 +49,7 @@ export function WorkspaceHeader({ columnId, isWindows, presentation, sidebar, na
   reserveWindowsControls, webAddressBarVisible = false, onToggleWebAddressBar, agent, icon, breadcrumb, onBreadcrumbFileOpen, actions,
   onCloseColumn, onCreateNote, onCreateAgentConversation, className = '',
 }: WorkspaceHeaderProps) {
-  const { fullscreen, model: header } = useWorkspaceHeader(columnId, presentation);
+  const header = useWorkspaceHeader(columnId, presentation);
   const iconButtonClass = `${TITLEBAR_ICON_BUTTON_CLASS} [-webkit-app-region:no-drag]`;
   const expandButton = <BrowserColumnExpandButton columnId={columnId} iconButtonClass={iconButtonClass} />;
   return <WorkspaceColumnContextMenu isWindows={isWindows} onCreateNote={onCreateNote}
@@ -59,12 +58,11 @@ export function WorkspaceHeader({ columnId, isWindows, presentation, sidebar, na
       reserveWindowsControls={reserveWindowsControls}
       showTrafficLightSpacer={sidebar.hidden}
       data-browser-column-header={columnId === 'column-2' ? '' : undefined}
-      data-thread-card-fullscreen={fullscreen ? '' : undefined}
       className={`gap-1 ${isWindows ? '' : 'pr-2'} ${className}`}>
       <WorkspaceHeaderNavigation sidebar={sidebar} navigation={navigation}
         columnId={columnId} onCloseColumn={onCloseColumn} />
       <div className="flex min-w-0 flex-1 self-stretch items-center gap-2" data-tauri-drag-region>
-        {fullscreen ? <AgentThreadCardFullscreenIdentity host={columnId} /> : agent?.(expandButton) ?? (
+        {agent?.(expandButton) ?? (
           breadcrumb && breadcrumb.length > 0
             ? <>
               {icon ?? <SurfaceHeaderIcon icon={header.identity?.icon ?? null} web={Boolean(onToggleWebAddressBar)} />}
@@ -75,16 +73,13 @@ export function WorkspaceHeader({ columnId, isWindows, presentation, sidebar, na
               className="font-medium" />
         )}
       </div>
-      {(fullscreen || !agent) && <div data-tauri-drag-region className="ml-auto flex shrink-0 items-center gap-1 pr-2">
-        <AgentThreadCardFullscreenExitButton host={columnId} className="agent-thread-card-fullscreen-exit-btn" />
+      {!agent && <div data-tauri-drag-region className="ml-auto flex shrink-0 items-center gap-1 pr-2">
         {expandButton}
-        {fullscreen ? <AgentThreadCardFullscreenMoreMenu host={columnId} iconButtonClass={iconButtonClass} /> : <>
-          {onToggleWebAddressBar && <button type="button" className={iconButtonClass}
-            aria-label={webAddressBarVisible ? '隐藏网址条' : '显示网址条'}
-            title={webAddressBarVisible ? '隐藏网址条' : '显示网址条'}
-            aria-expanded={webAddressBarVisible} onClick={onToggleWebAddressBar}><Link2 className="h-4 w-4" /></button>}
-          {actions?.(header, iconButtonClass)}
-        </>}
+        {onToggleWebAddressBar && <button type="button" className={iconButtonClass}
+          aria-label={webAddressBarVisible ? '隐藏网址条' : '显示网址条'}
+          title={webAddressBarVisible ? '隐藏网址条' : '显示网址条'}
+          aria-expanded={webAddressBarVisible} onClick={onToggleWebAddressBar}><Link2 className="h-4 w-4" /></button>}
+        {actions?.(header, iconButtonClass)}
       </div>}
     </WorkspaceHeaderShell>
   </WorkspaceColumnContextMenu>;

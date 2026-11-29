@@ -1,7 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import {
   getBlockInfoForInteraction,
-  getFocusedAgentThreadCardInfo,
   type CurrentBlockInfo,
 } from '@features/editor/components/drag-context-menu/block-info'
 import { getYOffset, HANDLE_SIZE } from '@features/editor/components/drag-context-menu/style'
@@ -61,15 +60,11 @@ export function computeHandlePosition(
   const view = editor.view
   if (!view) return null
 
-  // AgentThreadCard owns a nested ProseMirror composer. The outer editor is
-  // intentionally blurred while the composer is active, but the card still
-  // needs its block handle for moving the card itself.
-  const focusedAgentThreadCard = getFocusedAgentThreadCardInfo(editor)
-  if (requireFocus && !view.hasFocus() && !focusedAgentThreadCard && !preferredInfo) return null
+  if (requireFocus && !view.hasFocus() && !preferredInfo) return null
 
   const editorDom = view.dom as HTMLElement
   const editorContent = editorDom.closest('.editor-content') as HTMLElement | null
-  const info = preferredInfo ?? focusedAgentThreadCard ?? getBlockInfoForInteraction(editor)
+  const info = preferredInfo ?? getBlockInfoForInteraction(editor)
   if (!info || !editorContent) return null
   if (shouldHideBlockHandle(info)) return { visible: false }
 
@@ -155,7 +150,6 @@ export function textBlockContentY(
 
 function getVisibleBlockElement(info: CurrentBlockInfo): HTMLElement | null {
   if (info.typeName === 'image' || info.typeName === 'videoAttachment') return info.dom
-  if (info.typeName === 'agentThreadCard') return info.dom
 
   if (info.typeName === 'table') {
     if (info.dom.matches('table, .tableWrapper')) return info.dom

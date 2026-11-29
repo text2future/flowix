@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { ChevronRight, Plus, X } from 'lucide-react';
 import { files, type NotebookFolderOption } from '@platform/tauri/client';
-import { ResourceFolderIcon } from '@features/surface/resource-file-icon';
+import { ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { CollectionDatasetMenu } from '@shared/ui/collection-dataset-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@shared/ui/select';
@@ -418,7 +418,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                         </SelectTrigger>
                         <SelectContent align="start" keepParentMenuOpen={embedded} fitViewport maxHeight="33vh" style={{ zIndex: 170 }} className="flowix-preferences-select-content w-[180px] !min-w-[180px]">
                           {propertyOptionGroups.map((group) => group.options.length > 0 && <div key={group.label} role="group" aria-label={group.label}>
-                            <p className="agent-thread-card__codex-settings-title px-2">{group.label}</p>
+                            <p className="agent-conversation__codex-settings-title px-2">{group.label}</p>
                             {group.options.map((option) => <SelectItem key={`${group.label}:${option.value}`} value={option.value}>{option.label}</SelectItem>)}
                           </div>)}
                         </SelectContent>
@@ -433,11 +433,11 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                           ? t('multidimensionalTable.autoCollect.operator.gt')
                           : condition.operator === 'lt'
                             ? t('multidimensionalTable.autoCollect.operator.lt')
-                            : t(`editor.threadCard.featuredNotes.operator.${condition.operator}` as I18nKey)}</SelectValue>
+                            : t(`memo.customFilter.${condition.operator === 'contains' ? 'contains' : 'equals'}` as I18nKey)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent align="start" keepParentMenuOpen={embedded} fitViewport style={{ zIndex: 170 }} className="flowix-preferences-select-content">
-                        <SelectItem value="equals">{t('editor.threadCard.featuredNotes.operator.equals')}</SelectItem>
-                        <SelectItem value="contains">{t('editor.threadCard.featuredNotes.operator.contains')}</SelectItem>
+                        <SelectItem value="equals">{t('memo.customFilter.equals')}</SelectItem>
+                        <SelectItem value="contains">{t('memo.customFilter.contains')}</SelectItem>
                         {canOrder && <>
                           <SelectItem value="gt">{t('multidimensionalTable.autoCollect.operator.gt')}</SelectItem>
                           <SelectItem value="lt">{t('multidimensionalTable.autoCollect.operator.lt')}</SelectItem>

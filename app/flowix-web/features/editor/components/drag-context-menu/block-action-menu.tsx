@@ -161,7 +161,7 @@ export function BlockActionMenu({
       onMouseLeave={scheduleSubmenuClose}
       // 块手柄点击后条件渲染挂载 → 挂共享入场类即播。内部 hover 展开的
       // SubmenuPanel 刻意不加（指针扫过会频繁挂载，每次播动画会闪）。
-      className="flowix-popover-enter fixed z-[150] rounded-xl border border-[var(--border-popup)] bg-[var(--card)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
+      className="flowix-popover-enter fixed z-[150] rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
       style={{ ...style, outline: 'none', transformOrigin: 'top left' }}
     >
       <div ref={scrollerRef}>
@@ -188,20 +188,20 @@ export function BlockActionMenu({
                 onClick={() => handleItemClick(action, hasChildren, index)}
                 // 文案节奏对齐 bubble 块样式下拉 (selection-bubble-dropdown-item):
                 // 13px 字号; 主文案恒为前景色, 快捷键 Kbd 保持次级弱化色。
-                className={`group relative flex ${itemHeightClassName} w-full items-center justify-start gap-3 rounded-lg px-2 py-0 text-left text-[13px] transition-colors${mouseHoverEnabled ? ' hover:bg-[var(--hover-bg)]' : ''}${index === selectedIndex ? ' bg-[var(--hover-bg)]' : ''}`}
+                className={`group relative flex ${itemHeightClassName} w-full items-center justify-start gap-3 rounded-lg px-2 py-0 text-left text-[13px] transition-colors${mouseHoverEnabled ? ' hover:bg-[var(--editor-hover-background)]' : ''}${index === selectedIndex ? ' bg-[var(--editor-hover-background)]' : ''}`}
                 style={{ outline: 'none', boxShadow: 'none' }}
               >
                 {action.icon}
-                <span className="min-w-0 flex-1 text-[var(--foreground)]">{action.label}</span>
+                <span className="min-w-0 flex-1 text-[var(--editor-ui-foreground)]">{action.label}</span>
                 {action.shortcut && (
                   <Kbd
                     chord={action.shortcut}
-                    className={`shrink-0 ${index === selectedIndex ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]'}`}
+                    className={`shrink-0 ${index === selectedIndex ? 'text-[var(--editor-ui-foreground)]' : 'text-[var(--editor-muted-foreground)] group-hover:text-[var(--editor-ui-foreground)]'}`}
                   />
                 )}
                 {action.trailingIcon && (
                   <span
-                    className={`ml-auto shrink-0 ${index === selectedIndex ? 'text-[var(--foreground)]' : 'text-[var(--brand)] group-hover:text-[var(--foreground)]'}`}
+                    className={`ml-auto shrink-0 ${index === selectedIndex ? 'text-[var(--editor-ui-foreground)]' : 'text-[var(--editor-brand)] group-hover:text-[var(--editor-ui-foreground)]'}`}
                   >
                     {action.trailingIcon}
                   </span>
@@ -211,7 +211,7 @@ export function BlockActionMenu({
                     size={12}
                     weight="bold"
                     aria-hidden="true"
-                    className={`ml-auto shrink-0 ${index === selectedIndex ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]'}`}
+                    className={`ml-auto shrink-0 ${index === selectedIndex ? 'text-[var(--editor-ui-foreground)]' : 'text-[var(--editor-muted-foreground)] group-hover:text-[var(--editor-ui-foreground)]'}`}
                   />
                 )}
               </button>
@@ -301,7 +301,7 @@ function SubmenuPanel({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onMouseDown={(event) => event.stopPropagation()}
-      className="fixed z-[151] rounded-xl border border-[var(--border-popup)] bg-[var(--card)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
+      className="fixed z-[151] rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
       style={{
         left: position ? `${position.left}px` : '-9999px',
         top: position ? `${position.top}px` : '-9999px',
@@ -314,7 +314,7 @@ function SubmenuPanel({
         // vertical rhythm so the heading breathes like the slash popup's.
         <div
           aria-hidden="true"
-          className="flex items-center px-2 py-[0.35rem] text-xs leading-[1.2] text-[var(--muted-foreground)]"
+          className="flex items-center px-2 py-[0.35rem] text-xs leading-[1.2] text-[var(--editor-muted-foreground)]"
         >
           {groupLabel}
         </div>
@@ -335,13 +335,13 @@ function SubmenuPanel({
             // `gap-3` is applied only when a leading icon exists, otherwise an
             // absent icon would still indent the label. 主文案恒为前景色
             // (对齐 bubble 块样式下拉)。
-            className={`group flex h-7 min-h-7 w-full items-center justify-start rounded-lg px-2 py-0 text-left text-[13px] text-[var(--foreground)] transition-colors${action.disabled ? ' cursor-default opacity-40' : ' hover:bg-[var(--hover-bg)]'}${action.icon ? ' gap-3' : ''}`}
+            className={`group flex h-7 min-h-7 w-full items-center justify-start rounded-lg px-2 py-0 text-left text-[13px] text-[var(--editor-ui-foreground)] transition-colors${action.disabled ? ' cursor-default opacity-40' : ' hover:bg-[var(--editor-hover-background)]'}${action.icon ? ' gap-3' : ''}`}
             style={{ outline: 'none', boxShadow: 'none' }}
           >
             {action.icon}
-            <span className="min-w-0 flex-1 truncate text-[var(--foreground)]">{action.label}</span>
+            <span className="min-w-0 flex-1 truncate text-[var(--editor-ui-foreground)]">{action.label}</span>
             {action.checked && (
-                <span className="ml-auto shrink-0 text-[var(--brand)] group-hover:text-[var(--foreground)]">
+                <span className="ml-auto shrink-0 text-[var(--editor-brand)] group-hover:text-[var(--editor-ui-foreground)]">
                 {action.trailingIcon}
               </span>
             )}

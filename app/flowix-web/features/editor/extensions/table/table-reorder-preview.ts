@@ -48,7 +48,10 @@ export class TableReorderPreview {
   show(source: HTMLElement, table: HTMLTableElement, axis: Axis, index: number, event: { clientX: number; clientY: number }): void {
     if (this.dom.hidden) {
       const style = getComputedStyle(source);
-      for (const token of ['--brand', '--info', '--background', '--document-bg', '--foreground', '--border', '--editor-table-drag-fill']) {
+      for (const token of [
+        '--editor-brand', '--editor-info', '--editor-background', '--editor-surface',
+        '--editor-ui-foreground', '--editor-border', '--editor-table-drag-background',
+      ]) {
         this.dom.style.setProperty(token, style.getPropertyValue(token));
       }
       this.dom.style.font = style.font;

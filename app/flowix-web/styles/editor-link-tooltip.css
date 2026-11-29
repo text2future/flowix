@@ -72,8 +72,8 @@
 
 .editor-link-hover-tooltip-text {
   /* URL 是气泡里的次要信息: 用次级前景色, 与气泡菜单里的辅助文案同一档;
-   * 底色是 --popover 派生的浅/深浮层, 这个 token 在各主题下都能保证对比度。 */
-  color: var(--muted-foreground);
+   * 底色是 --editor-popover-background 派生的浅/深浮层, 这个 token 在各主题下都能保证对比度。 */
+  color: var(--editor-muted-foreground);
   /* Tailwind text-xs 档 (0.75rem / 1rem): 气泡比正文小一号, 长 URL 不会
    * 在正文旁边显得臃肿, 也与气泡菜单里的快捷键/辅助文案同一字号。 */
   font-size: 0.75rem;
@@ -115,13 +115,13 @@
 }
 
 /* 复制成功后的勾选图标 (描边) 短暂换成成功色: 不额外弹 toast, 避免在气泡
- * 旁边再压一层浮层。混入 --foreground 让描边跟着主题明暗反转, 浅色主题不发
+ * 旁边再压一层浮层。混入 --editor-ui-foreground 让描边跟着主题明暗反转, 浅色主题不发
  * 灰、深色主题不发暗。选择器要比共享按钮的 hover 组更具体, 否则指针停在按钮
- * 上时绿色会被中性的 --foreground 顶掉。 */
+ * 上时绿色会被中性的 --editor-ui-foreground 顶掉。 */
 .editor-link-hover-tooltip .editor-link-hover-tooltip-button.is-copied,
 .editor-link-hover-tooltip .editor-link-hover-tooltip-button.is-copied:hover,
 .editor-link-hover-tooltip .editor-link-hover-tooltip-button.is-copied:active {
-  color: color-mix(in oklch, var(--success) 76%, var(--foreground));
+  color: color-mix(in oklch, var(--editor-success) 76%, var(--editor-ui-foreground));
 }
 
 /* ── 链接输入控件 (编辑器里的链接输入只有这一套) ──
@@ -134,7 +134,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;
@@ -155,19 +155,19 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.75rem;
   line-height: 1rem;
   outline: none;
 }
 
 .editor-link-hover-tooltip-input::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 /* 没有外框可染色, 非法地址改成文字色提示。 */
 .editor-link-hover-tooltip-input[aria-invalid='true'] {
-  color: var(--destructive, #ef4444);
+  color: var(--editor-destructive);
 }
 
 /* ── 链接输入态 ──

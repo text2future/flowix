@@ -99,11 +99,11 @@ function noteReferenceDestination(attrs: NoteReferenceAttrs, context: NoteRefere
   return wikiDocumentHref(href);
 }
 
-/** Wiki is reserved for Markdown notes inside the source notebook. */
+/** Wiki references can address files inside the source notebook. */
 function canUseWiki(path: string, context: NoteReferenceContext): boolean {
   const owner = notebookForPath(context.documentPath, context.notebooks);
   const targetOwner = notebookForPath(path, context.notebooks);
-  return Boolean(owner && targetOwner?.id === owner.id && /\.(md|markdown)$/i.test(path));
+  return Boolean(owner && targetOwner?.id === owner.id && !/[\\/]$/.test(path));
 }
 
 export function noteReferenceWikiMarkdown(attrs: NoteReferenceAttrs, context: NoteReferenceContext): string | null {
@@ -121,7 +121,7 @@ export function noteReferenceMarkdownNode(attrs: NoteReferenceAttrs, context: No
   // Context-free parser extensions also render snapshots already normalized by the host.
   if (!context.documentPath && attrs.linkStyle === 'wiki'
     && !/^(?:[\\/]|[a-z]:[\\/]|[a-z][a-z0-9+.-]*:)/i.test(decodeDocumentHref(attrs.linkTarget ?? ''))
-    && /\.(md|markdown)$/i.test(attrs.linkTarget ?? '')) return null;
+    && !/[\\/]$/.test(attrs.linkTarget ?? '')) return null;
   if (target.kind === 'path' && canUseWiki(target.path, context)
     && !(attrs.linkStyle === 'wiki' && /^(?:[\\/]|[a-z]:[\\/]|file:)/i.test(decodeDocumentHref(attrs.linkTarget ?? '')))
     && !(attrs.linkStyle === 'markdown' && attrs.title.startsWith('@'))) return null;
@@ -193,7 +193,9 @@ export function renderNoteReferenceMarkdown(attrs: NoteReferenceAttrs, context: 
     return `[${escapeLinkText(link.text!)}](${href})`;
   }
   if (attrs.linkStyle === 'wiki' && attrs.linkTarget) {
-    return `[[${attrs.linkTarget}${attrs.heading ? `#${encodeURIComponent(attrs.heading)}` : ''}]]`;
+    const defaultTitle = stripMdSuffix(decodeDocumentHref(attrs.linkTarget).replace(/\\/g, '/').split('/').pop() || '');
+    const alias = attrs.title && attrs.title !== defaultTitle ? `|${attrs.title}` : '';
+    return `[[${attrs.linkTarget}${attrs.heading ? `#${encodeURIComponent(attrs.heading)}` : ''}${alias}]]`;
   }
   const wiki = noteReferenceWikiMarkdown(attrs, context);
   if (wiki) return wiki;

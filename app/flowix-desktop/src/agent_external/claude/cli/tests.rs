@@ -357,7 +357,7 @@ fn drops_claude_synthetic_user_marker_while_streaming() {
 
 #[test]
 fn emits_claude_subagent_event_while_streaming() {
-    // 反向测试 —sub-agent 活动要展示在�?thread card �?带真实工具名�?        // ToolResult �?name 字�?�?stream.rs �?tool_use_id->name 映射�?��
+    // 反向测试 —sub-agent 活动要展示在�?conversation surface �?带真实工具名�?        // ToolResult �?name 字�?�?stream.rs �?tool_use_id->name 映射�?��
     // (这里单测�?���?chunk emit, 不验�?name �?��)�?        // type=user + subagent_type(sub-agent tool_result) -> �?ToolResult
     let user_row = serde_json::json!({
         "type": "user",
@@ -416,7 +416,7 @@ fn emits_claude_subagent_event_while_streaming() {
 #[test]
 fn emits_subagent_spawn_tool_use_blocks_in_assistant_message() {
     // �?agent �?assistant 行里并�?调起多个 Agent (Task) sub-agent ──
-    // 每个 tool_use 块�?应一�?spawn,�?thread card **应当**展示这些
+    // 每个 tool_use 块�?应一�?spawn,�?conversation surface **应当**展示这些
     // tool_call 卡片(带真实工具名 "Agent")。文�?/ �?��工�?(Bash / Read)
     // 鍚屾牱姝ｅ父鍙戙€?
     let value = serde_json::json!({
@@ -464,7 +464,7 @@ fn emits_subagent_spawn_tool_use_blocks_in_assistant_message() {
 #[test]
 fn emits_agent_launch_metadata_tool_result() {
     // 反向测试 —"Async agent launched successfully" launch metadata
-    // 也�? emit(�?thread card 展示 Agent tool 调起后的 launch 状�?�?        // content �?string �?array 两�?形�?都应正常�?ToolResult�?
+    // 也�? emit(�?conversation surface 展示 Agent tool 调起后的 launch 状�?�?        // content �?string �?array 两�?形�?都应正常�?ToolResult�?
     let string_form = serde_json::json!({
         "type": "user",
         "message": {

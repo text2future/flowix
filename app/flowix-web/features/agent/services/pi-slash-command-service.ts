@@ -1,4 +1,4 @@
-import type { ComposerSlashSkill } from "@features/agent/thread-card/composer/composer-slash-command-controller";
+import type { ComposerSlashSkill } from "@features/agent/conversation/ui/composer/composer-slash-command-controller";
 import { agent } from "@platform/tauri/client/agent";
 import { isValidPiSkillCommandName } from "./pi-skill-name";
 

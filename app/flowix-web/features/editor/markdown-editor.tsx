@@ -14,7 +14,7 @@ import { HeadingOutlineNavigation } from '@features/editor/components/heading-ou
 import { DragContextMenu } from '@features/editor/components/drag-context-menu';
 import { attachLinkHoverTooltip } from '@features/editor/components/link-hover-tooltip';
 import { navigateToHeadingAnchor } from '@features/editor/components/heading-anchor-navigation';
-import { CustomComponentPickerDialog } from '@features/editor/components/custom-component-picker-dialog';
+import { CustomComponentPickerDialog } from '@features/editor/extensions/custom-component/custom-component-picker-dialog';
 import {
   registerCustomComponentEditorTarget,
   type NotebookCustomComponent,
@@ -22,9 +22,8 @@ import {
 import type { EditorLinkContext } from '@features/editor/editor-link-resolution';
 import { pasteClipboardSnapshot } from '@features/editor/extensions/paste-rules';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
-import { SearchReplacePanel } from '@features/editor/components/search-replace-panel';
-import { REPLACE_PROTECTED_COMMENTS_META } from '@features/editor/extensions/protected-comment';
-import { SKIP_AGENT_THREAD_CARD_CLEANUP_META } from '@features/agent/thread-card/agent-thread-card-extension';
+import { SearchReplacePanel } from '@features/editor/extensions/search-replace/search-replace-panel';
+import { REPLACE_PROTECTED_COMMENTS_META } from '@features/editor/extensions/protected-comment/protected-comment';
 import { translate, useI18n } from '@/lib/i18n';
 import { samePath } from '@/lib/path';
 import { toast } from '@/lib/toast';
@@ -41,17 +40,19 @@ import {
   isBlankEditorDocument,
 } from './editor-body-navigation';
 import { attachEditorViewRecovery } from './editor-view-recovery';
-import { focusTerminalBlockGap } from './extensions/block-gap-cursor';
-import { isSlashMenuOpen } from './extensions/slash-menu';
+import { focusTerminalBlockGap } from './extensions/block-gap-cursor/block-gap-cursor';
+import { isSlashMenuOpen } from './extensions/slash-menu/slash-menu';
 import { normalizeTaskItemPlaceholders, resetEditorHistory } from './editor-document-reset';
 import { useSearchPanelState } from './use-search-panel-state';
+import { removeEmbeddedAgentCards } from './remove-embedded-agent-cards';
+import { createEnterScrollController } from './enter-scroll';
+import { useFirstVisibleFrameTrace } from './use-first-visible-frame-trace';
 
 import type { MarkdownEditorProps, MarkdownEditorHandle, PendingExternalContent } from './markdown-editor-types';
 export type { MarkdownEditorHandle } from './markdown-editor-types';
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor({
   ownerPath,
-  workspaceHost = 'column-1',
   getAttachmentContext,
   propertyTargetId,
   onPropertyAreaHoverChange,
@@ -102,9 +103,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     searchPanelOpen,
     onSearchPanelOpenChange,
   );
-  const firstFrameTraceRef = useRef<number | null>(null);
-  const onEditorScrollRef = useRef(onEditorScroll);
-  const contentRef = useRef(content);
+  const onEditorScrollRef = useRef(onEditorScroll);  const contentRef = useRef(content);
   const isApplyingExternalContentRef = useRef(false);
   const isComposingRef = useRef(false);
   const localEditVersionRef = useRef(0);
@@ -126,6 +125,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   onFocusTitleRef.current = onFocusTitle;
   onAppendToTitleRef.current = onAppendToTitle;
   editableRef.current = editable;
+  const persistNormalizedContent = useCallback((value: string): void => { if (editableRef.current) onChangeRef.current?.(value); }, []);
   linkContextRef.current = linkContext;
   imageContextRef.current = imageContext;
 
@@ -208,15 +208,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       return;
     }
 
-    // A local edit can reach the document buffer before contentRef is updated
-    // by the debounced serializer (notably after an async image upload). If
-    // the incoming content is already exactly what ProseMirror currently
-    // serializes, it is only a reconciliation echo. Calling setContent here
-    // would unnecessarily destroy the editor's history and make the previous
-    // paste appear non-undoable.
+    // Async local edits can arrive before debounced serialization updates
+    // contentRef. If ProseMirror already serializes the same markdown,
+    // setContent would clear undo history and make the paste non-undoable.
+    const normalizedContent = removeEmbeddedAgentCards(nextContent, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
     const currentEditorContent = serializeEditorMarkdown(editor, getCurrentDocumentPath());
-    if (nextContent === currentEditorContent) {
-      contentRef.current = nextContent;
+    if (normalizedContent === currentEditorContent) {
+      contentRef.current = normalizedContent;
       return;
     }
 
@@ -228,15 +226,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const scrollTop = scrollEl?.scrollTop ?? 0;
     const scrollLeft = scrollEl?.scrollLeft ?? 0;
 
-    contentRef.current = nextContent;
+    contentRef.current = normalizedContent;
     isApplyingExternalContentRef.current = true;
     try {
       editor
         .chain()
-        .setMeta(SKIP_AGENT_THREAD_CARD_CLEANUP_META, true)
         .setMeta(REPLACE_PROTECTED_COMMENTS_META, true)
         .setMeta('addToHistory', false)
-        .setContent(nextContent, { contentType: 'markdown', emitUpdate: false })
+        .setContent(normalizedContent, { contentType: 'markdown', emitUpdate: false })
         .run();
       normalizeTaskItemPlaceholders(editor);
       resetEditorHistory(editor);
@@ -244,7 +241,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       isApplyingExternalContentRef.current = false;
     }
     logEditorPerf('MarkdownEditor:setContent', startedAt, {
-      nextChars: nextContent.length,
+      nextChars: normalizedContent.length,
     });
     perfMark('editor-apply-external-ms', performance.now() - startedAt, {
       chars: nextContent.length,
@@ -258,7 +255,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       scrollEl.scrollTop = scrollTop;
       scrollEl.scrollLeft = scrollLeft;
     }
-  }, [clearSerializeTimer, findScrollable, getCurrentDocumentPath, logEditorPerf, pendingSerializeDirtyRef]);
+  }, [
+    clearSerializeTimer, findScrollable,
+    getCurrentAttachmentContext,
+    getCurrentDocumentPath,
+    logEditorPerf,
+    pendingSerializeDirtyRef,
+    persistNormalizedContent,
+  ]);
 
   const focusBodyStart = useCallback(() => {
     const editor = editorRef.current;
@@ -425,7 +429,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       return;
     }
     const mountStartedAt = performance.now();
-    const initialContent = content;
+    const enterScroll = createEnterScrollController();
+    const initialContent = removeEmbeddedAgentCards(content, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
     contentRef.current = initialContent;
 
     const constructorStartedAt = performance.now();
@@ -442,7 +447,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       onViewSourceMode,
       onOpenComponentPicker: openComponentPicker,
       transitionId,
-      workspaceHost,
       getPlaceholder: () => resolvedPlaceholderRef.current,
     }, CodeBlockShiki);
     logEditorPerf('MarkdownEditor:extensions-build', extensionsBuildStartedAt, {
@@ -455,11 +459,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       // 修复跨多块复制时多余空行：ProseMirror 默认在块间插入 `\n\n`，
       // 改成单个 `\n`，粘贴到纯文本目标时块间只保留一个换行。
       editorProps: {
-        // The formatting toolbar overlays the bottom of the scroller. Start
-        // scrolling about three lines early and keep the caret above it.
-        // Threshold triggers the scroll; margin controls its destination.
-        scrollThreshold: { top: 0, right: 0, bottom: 96, left: 0 },
-        scrollMargin: { top: 5, right: 5, bottom: 96, left: 5 },
+        // Keep focus changes from triggering an early scroll. Enter has its
+        // own one-line threshold and eight-line scroll below.
+        scrollThreshold: { top: 0, right: 0, bottom: 0, left: 0 },
+        scrollMargin: { top: 5, right: 5, bottom: 5, left: 5 },
         attributes: editable
           ? {}
           : {
@@ -496,6 +499,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           // current editable state.
           if (!editableRef.current) return false;
 
+          if (event.key === 'Enter') {
+            const scroller = elementRef.current ? findScrollable(elementRef.current) : null;
+            if (scroller) enterScroll.schedule(view, scroller);
+          }
+
           if (event.key === 'Backspace' && handleBackspaceAtBodyStart()) {
             event.preventDefault();
             return true;
@@ -517,9 +525,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       },
       // onBlur 仍需要触发 onEditingFinished (最终化重命名等); toolbar 显隐
       // 不再依赖 focus, 去掉 onFocus 以避免无谓的 setState。
-      onBlur: ({ event }) => {
-        const nextTarget = event.relatedTarget as HTMLElement | null;
-        if (nextTarget?.closest?.('.agent-thread-card')) return;
+      onBlur: () => {
         serializePendingChanges({ force: true });
         onEditingFinishedRef.current?.();
       },
@@ -593,6 +599,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       scrollEl.addEventListener('scroll', handleScroll, { passive: true });
 
       return () => {
+        enterScroll.cancel();
         viewRecoveryRef.current?.dispose();
         viewRecoveryRef.current = null;
         serializePendingChanges({ force: true });
@@ -607,6 +614,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     return () => {
+      enterScroll.cancel();
       viewRecoveryRef.current?.dispose();
       viewRecoveryRef.current = null;
       serializePendingChanges({ force: true });
@@ -624,7 +632,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     getCurrentAttachmentContext,
     openComponentPicker,
     handleBackspaceAtBodyStart,
-    pendingSerializeDirtyRef,
+    pendingSerializeDirtyRef, persistNormalizedContent,
     schedulePendingSerialization,
     serializePendingChanges,
   ]);
@@ -641,42 +649,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     };
   }, [editorInstance, recovery, findScrollable]);
 
-  useLayoutEffect(() => {
-    if (!editorInstance || transitionId === null || firstFrameTraceRef.current === transitionId) {
-      return;
-    }
-
-    firstFrameTraceRef.current = transitionId;
-    markDocumentOpenTrace(transitionId, 'editor:react-commit', {
-      domNodes: editorMountRef.current?.querySelectorAll('*').length ?? 0,
-    });
-
-    let firstFrameId: number | null = null;
-    let secondFrameId: number | null = null;
-    const scheduleFrame = (callback: FrameRequestCallback) => {
-      if (typeof requestAnimationFrame === 'function') {
-        return requestAnimationFrame(callback);
-      }
-      return window.setTimeout(() => callback(performance.now()), 16);
-    };
-
-    firstFrameId = scheduleFrame(() => {
-      secondFrameId = scheduleFrame(() => {
-        markDocumentOpenTrace(transitionId, 'editor:first-visible-frame', {
-          domNodes: editorMountRef.current?.querySelectorAll('*').length ?? 0,
-        });
-      });
-    });
-
-    return () => {
-      if (firstFrameId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(firstFrameId);
-      }
-      if (secondFrameId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(secondFrameId);
-      }
-    };
-  }, [editorInstance, transitionId]);
+  useFirstVisibleFrameTrace(editorInstance, transitionId, editorMountRef);
 
   useEffect(() => {
     const editor = editorInstance;

@@ -8,9 +8,9 @@ import { getAgentType } from '@/lib/agent-types';
 import { useAgentDataStore } from '@features/agent/store/agent-data-store';
 import { useAgentSessionStore } from '@features/agent/store/agent-session-store';
 import { AgentIcon } from '@features/agent/components/agent-icon';
-import { BadgeHoverCard } from '@features/agent/thread-card/badge-hover-card';
-import { computeAgentThreadCardBadgeData } from '@features/agent/thread-card/runtime/run-status-presenter';
-import { createRuntimeInfoRequester } from '@features/agent/thread-card/runtime/runtime-info-requester';
+import { BadgeHoverCard } from '@features/agent/conversation/ui/badge-hover-card';
+import { computeAgentConversationBadgeData } from '@features/agent/conversation';
+import { createRuntimeInfoRequester } from '@features/agent/conversation/ui/runtime/runtime-info-requester';
 import { getResolvedExternalSessionId } from '@features/agent/services/external-agent-runtime-service';
 import { getAgentConversationRuntimeCwd } from '@features/agent/conversation-presentation';
 
@@ -60,7 +60,7 @@ export function AgentConversationIdentity({
   const cwd = getAgentConversationRuntimeCwd(instance) ?? fallbackCwd;
   const agent = getAgentType(typeKey);
 
-  const badgeData = useMemo(() => computeAgentThreadCardBadgeData({
+  const badgeData = useMemo(() => computeAgentConversationBadgeData({
     threadState: projection ? {
       lastRun: projection.runs.lastRun,
       activeRunId: projection.runs.activeRunId,

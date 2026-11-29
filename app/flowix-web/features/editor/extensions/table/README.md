@@ -31,8 +31,8 @@ Backgrounds store validated color identifiers only: `rowBackground` on row
 nodes and `columnBackground` on cell nodes. Pipe-table metadata encodes row
 colors plus sparse column-cell entries; HTML tables use data attributes.
 `flowix-text-colors.ts` defines the shared color identifiers, and the
-`--flowix-highlight-background-*` tokens in `editor.css` define the actual
-fills for text highlighting, palettes and tables. Row fills win over column
+`--editor-mark-*-background` tokens in `styles/editor-tokens.css` define the
+theme-aware fills for text highlighting, palettes and tables. Row fills win over column
 fills; clearing a fill returns to the theme. New rows inherit uniform column
 fills. Drag previews snapshot these computed fills without persisting colors.
 
@@ -41,7 +41,7 @@ fills. Drag previews snapshot these computed fills without persisting colors.
 1. Every initialized column is fixed. Resizing panes changes the viewport only. Inserting/deleting/resizing a column must not redistribute other widths.
 2. Top-level tables initially align with prose, may extend into pane margins, and clip within the pane. Lists/quotes retain local scrolling. Printing removes breakout/padding/chrome.
 3. Horizontal gestures scroll the table; vertical gestures chain to the editor. The thumb appears on scrolling, dragging, or hovering the scrollbar band (`data-horizontal-track-hover` from the shared controller), and stays hit-testable so it can be grabbed. It fades after 700ms plus the platform opacity transition once scrolling ends. Scrolling clears the edge insert controls, leaving the bottom gutter to the scrollbar.
-4. There is no table bottom margin. The rail reserves 14px above/left for the row/column drag grips (top-level breakout keeps its existing leading inset) and 28px right/below for the square edge-insert controls (24px button + 4px gap). The horizontal thumb starts 6px below the final table border (28px bottom padding - 22px thumb offset = 6). The row insert bridge spans the full bottom gutter but is stacked below the scrollbar track/thumb (z-index 0 vs 1/2); the 24px square button stays above them (z-index 18) and remains clickable.
+4. There is no table bottom margin. The rail has no top padding and reserves 14px left for the row drag grip (top-level breakout keeps its existing leading inset); the column grip is mounted in the outer frame, which clips horizontal overflow while allowing the grip to straddle the top edge. The rail reserves 28px right/below for the square edge-insert controls (24px button + 4px gap). The horizontal thumb starts 6px below the final table border (28px bottom padding - 22px thumb offset = 6). The row insert bridge spans the full bottom gutter but is stacked below the scrollbar track/thumb (z-index 0 vs 1/2); the 24px square button stays above them (z-index 18) and remains clickable.
 5. Collapsed fine-line borders must use opaque foreground/background blends. Alpha colors can be composited twice on WebKit's shared edges, making internal lines darker than the outside. Explicit user borders must still override templates.
 
 ## Regression checks

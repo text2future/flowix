@@ -1,9 +1,9 @@
 import type { Editor } from '@tiptap/core';
+import type { Transaction } from '@tiptap/pm/state';
 import {
   linkSelectionHighlightPluginKey,
-  normalizePlainLinkHref,
-} from '@features/editor/extensions/markdown-link';
-import { isRelativePathHref } from '@features/editor/editor-link-resolution';
+} from '@features/editor/extensions/markdown-link/markdown-link';
+import { normalizeEditorLinkDraft } from '@features/editor/editor-link-resolution';
 import { positionFloatingBubble } from '@features/editor/components/floating-bubble-position';
 import { translate } from '@/lib/i18n';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
@@ -40,6 +40,7 @@ let session: LinkInlineEditorOptions | null = null;
 let repositionFrame: number | null = null;
 let revealFrame: number | null = null;
 let handleEditorDestroy: (() => void) | null = null;
+let handleEditorTransaction: ((event: { transaction: Transaction }) => void) | null = null;
 
 function clearSelectionHighlight(editor: Editor): void {
   if (editor.view.isDestroyed) return;
@@ -49,11 +50,6 @@ function clearSelectionHighlight(editor: Editor): void {
 function showSelectionHighlight(editor: Editor, from: number, to: number): void {
   if (from >= to || editor.view.isDestroyed) return;
   editor.view.dispatch(editor.state.tr.setMeta(linkSelectionHighlightPluginKey, { from, to }));
-}
-
-function normalizeDraftHref(raw: string): string {
-  // 与文档里保存时的口径一致: 路径形态原样保留, web 地址补全协议。
-  return isRelativePathHref(raw) ? raw.trim() : normalizePlainLinkHref(raw);
 }
 
 function applyHref(editor: Editor, range: LinkInlineEditorRange, href: string): void {
@@ -167,6 +163,10 @@ export function closeLinkInlineEditor(result: LinkInlineEditorResult = 'canceled
     active.editor.off('destroy', handleEditorDestroy);
     handleEditorDestroy = null;
   }
+  if (handleEditorTransaction) {
+    active.editor.off('transaction', handleEditorTransaction);
+    handleEditorTransaction = null;
+  }
 
   const element = bubbleEl;
   bubbleEl = null;
@@ -208,11 +208,16 @@ export function openLinkInlineEditor(options: LinkInlineEditorOptions): void {
   input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
 
   const save = () => {
-    const href = normalizeDraftHref(input.value);
+    const href = normalizeEditorLinkDraft(input.value);
     if (!href) {
       input.setAttribute('aria-invalid', 'true');
       input.focus();
       return;
+    }
+    // The editor's own save changes the document; stop watching before it runs.
+    if (handleEditorTransaction) {
+      editor.off('transaction', handleEditorTransaction);
+      handleEditorTransaction = null;
     }
     applyHref(editor, range, href);
     closeLinkInlineEditor('saved');
@@ -238,6 +243,13 @@ export function openLinkInlineEditor(options: LinkInlineEditorOptions): void {
   bubbleEl = bubble;
   session = options;
   showSelectionHighlight(editor, range.from, range.to);
+
+  // A document change can invalidate the stored range. Cancel rather than
+  // applying the address to unrelated text; selection-only transactions are safe.
+  handleEditorTransaction = ({ transaction }) => {
+    if (transaction.docChanged) closeLinkInlineEditor('canceled');
+  };
+  editor.on('transaction', handleEditorTransaction);
 
   document.addEventListener('scroll', handleScroll, true);
   window.addEventListener('resize', handleResize);

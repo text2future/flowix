@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
 import {
-  activateAgentThreadCard,
   getBlockInfoForInteraction,
   type CurrentBlockInfo,
 } from '@features/editor/components/drag-context-menu/block-info'
@@ -245,14 +244,11 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     const info = interactionBlockInfoRef.current ?? getBlockInfoForInteraction(editor, state.blockInfo)
     if (!info) return
 
-    // Set this synchronously. The AgentThreadCard composer can blur the outer
-    // editor before React's post-commit effect runs.
     menuOpenRef.current = true
     menuTargetRef.current = info
     menuAnchorRectRef.current = anchorRect ?? containerRef.current?.getBoundingClientRect() ?? null
     setMenuTarget(info)
     interactionBlockInfoRef.current = null
-    activateAgentThreadCard(editor, info)
     pinBlock(editor, info)
     setMenuPosition(null)
     setIsHovered(false)
@@ -368,8 +364,8 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
           justifyContent: 'center',
           pointerEvents: 'auto',
           zIndex: 1,
-          background: showMenu ? 'var(--brand)' : (isHovered ? 'var(--muted)' : 'transparent'),
-          color: showMenu ? 'var(--primary-foreground)' : 'var(--brand)',
+          background: showMenu ? 'var(--editor-brand)' : (isHovered ? 'var(--editor-muted-background)' : 'transparent'),
+          color: showMenu ? 'var(--editor-primary-foreground)' : 'var(--editor-brand)',
           borderRadius: '4px',
           cursor: isDragging ? 'grabbing' : 'pointer',
           touchAction: 'none',

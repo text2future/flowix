@@ -40,7 +40,7 @@
 .mermaid-surface > svg {
   display: block;
   margin: 0 auto;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-family: var(--editor-font-family), var(--font-sans), sans-serif !important;
 }
 
@@ -138,8 +138,8 @@
 .mermaid-surface > svg .messageText,
 .mermaid-surface > svg text.actor,
 .mermaid-surface > svg .taskText {
-  color: var(--foreground) !important;
-  fill: var(--foreground) !important;
+  color: var(--editor-ui-foreground) !important;
+  fill: var(--editor-ui-foreground) !important;
 }
 
 .mermaid-surface > svg .node rect,
@@ -151,8 +151,8 @@
 .mermaid-surface > svg .task,
 .mermaid-surface > svg rect.taskTextOutsideRight,
 .mermaid-surface > svg rect.taskTextOutsideLeft {
-  fill: var(--card) !important;
-  stroke: var(--border) !important;
+  fill: var(--editor-card-background) !important;
+  stroke: var(--editor-border) !important;
 }
 
 .mermaid-surface > svg .cluster rect,
@@ -162,8 +162,8 @@
 .mermaid-surface > svg .activation0,
 .mermaid-surface > svg .activation1,
 .mermaid-surface > svg .activation2 {
-  fill: var(--muted) !important;
-  stroke: var(--border) !important;
+  fill: var(--editor-muted-background) !important;
+  stroke: var(--editor-border) !important;
 }
 
 .mermaid-surface > svg .edgePath .path,
@@ -173,7 +173,7 @@
 .mermaid-surface > svg line,
 .mermaid-surface > svg path.relation,
 .mermaid-surface > svg .tick line {
-  stroke: color-mix(in oklch, var(--muted-foreground) 82%, transparent) !important;
+  stroke: color-mix(in oklch, var(--editor-muted-foreground) 82%, transparent) !important;
 }
 
 .mermaid-surface > svg .edgePath .path,
@@ -186,29 +186,29 @@
 
 .mermaid-surface > svg marker path,
 .mermaid-surface > svg defs marker path {
-  fill: color-mix(in oklch, var(--muted-foreground) 82%, transparent) !important;
-  stroke: color-mix(in oklch, var(--muted-foreground) 82%, transparent) !important;
+  fill: color-mix(in oklch, var(--editor-muted-foreground) 82%, transparent) !important;
+  stroke: color-mix(in oklch, var(--editor-muted-foreground) 82%, transparent) !important;
 }
 
 .mermaid-surface > svg .edgeLabel,
 .mermaid-surface > svg .edgeLabel p,
 .mermaid-surface > svg .labelBkg,
 .mermaid-surface > svg .labelBox {
-  background: var(--background) !important;
-  fill: var(--background) !important;
+  background: var(--editor-background) !important;
+  fill: var(--editor-background) !important;
 }
 
 .mermaid-surface > svg .today {
-  stroke: var(--brand) !important;
+  stroke: var(--editor-brand) !important;
 }
 
 .mermaid-surface > svg .done,
 .mermaid-surface > svg .active,
 .mermaid-surface > svg .crit {
-  stroke: var(--brand) !important;
+  stroke: var(--editor-brand) !important;
 }
 
 .mermaid-surface > svg .active,
 .mermaid-surface > svg .crit {
-  fill: color-mix(in oklch, var(--brand) 14%, var(--card)) !important;
+  fill: color-mix(in oklch, var(--editor-brand) 14%, var(--editor-card-background)) !important;
 }

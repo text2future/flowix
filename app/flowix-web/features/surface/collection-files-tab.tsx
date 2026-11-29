@@ -11,7 +11,7 @@
  * 该文件夹自己的集合视图（同一套外壳、同一套 tab），层级导航交给视图本身完成，
  * 所以这里永远只渲染一层。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { collections, dialogs, files } from '@platform/tauri/client';
 import type { CollectionChangedEvent, DocTreeItem, FileBrowserDirectoriesChangedEvent } from '@platform/tauri/client';
@@ -19,7 +19,7 @@ import { CollectionResourceIcon } from '@features/collection/public/appearance-a
 import { ContentIcon, HtmlFileIcon } from '@features/content/public/content-api';
 import { treeEntryPresentation } from '@features/content/public/tree-entry-api';
 import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
-import { mergeNoteMetadata, noteMetadata, NOTE_COLOR_HEX, useNoteMetadata } from '@features/memo/public/tree-metadata-api';
+import { NOTE_COLOR_HEX, useNoteMetadata } from '@features/memo/public/tree-metadata-api';
 import { openFolderCollectionFromFolder } from '@features/workspace/public/main-window-api';
 import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
 import { createLogger } from '@/lib/logger';
@@ -31,6 +31,8 @@ import { canonicalDirectoryPath, canonicalPath, isPathInDirectory, joinNotebookM
 import { subscribeNotebookChanges } from '@platform/tauri/notebook-change-events';
 import { subscribe } from '@platform/tauri/event-bus';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';
+import { useCollectionFileWindow } from './use-collection-file-window';
+import { useCollectionDirectoryListing } from './use-collection-directory-listing';
 import { CollectionAreaMenu } from '@shared/ui/collection-area-menu';
 import { filesAreaMenuItems } from '@shared/ui/collection-area-menu-items';
 import folderIcon from '@/assets/folder-outline.svg?raw';
@@ -178,10 +180,7 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
 }) {
   const { t, language } = useI18n();
   const identity = JSON.stringify([notebookId, notebookPath, collectionId ?? rootPath]);
-  const [listing, setListing] = useState<{ identity: string; rootPath: string; items: DocTreeItem[] } | null>(null);
-  /** 导入 / 新建完成后就地重读本层目录（文件树只有一层，不需要展开状态）。 */
-  const [refreshToken, setRefreshToken] = useState(0);
-  const reload = useCallback(() => setRefreshToken((token) => token + 1), []);
+  const { items, reload } = useCollectionDirectoryListing(identity, rootPath);
   const [collectionRefreshToken, setCollectionRefreshToken] = useState(0);
   const refreshCollectionIdentities = useCallback(() => {
     setCollectionRefreshToken((token) => token + 1);
@@ -348,18 +347,6 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
       if (collectionTimer !== undefined) clearTimeout(collectionTimer);
     };
   }, [active, notebookId, notebookPath, refreshCollectionIdentities, reload, rootPath]);
-  // A renamed folder has the same children. Rebase their addresses immediately
-  // so retained rows remain safe to open while the new directory is read.
-  const items = useMemo(() => {
-    if (!listing || listing.identity !== identity) return null;
-    if (listing.rootPath === rootPath) return listing.items;
-    const prefix = `${canonicalDirectoryPath(listing.rootPath)}/`;
-    const nextPrefix = `${canonicalDirectoryPath(rootPath)}/`;
-    return listing.items.map((item) => {
-      const path = canonicalPath(item.fullPath);
-      return { ...item, fullPath: path.startsWith(prefix) ? nextPrefix + path.slice(prefix.length) : path };
-    });
-  }, [identity, listing, rootPath]);
   const headerScrollerRef = useRef<HTMLDivElement>(null);
 
   // Only the active panel receives the reporter. Re-publish when a retained
@@ -396,6 +383,8 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
     });
   }, [rows, sort, language]);
 
+  const { bodyRef, visibleRows, trailingRows, rowHeight, setFocusedRowId } = useCollectionFileWindow(sortedItems);
+
   const renderHeader = (field: SortField, kind: 'note' | 'date' | 'number', label: string) => {
     const direction = sort?.field === field ? sort.direction : null;
     const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
@@ -412,21 +401,6 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
       </div>
     </th>;
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    const checkpoint = noteMetadata.checkpoint();
-    files.getDirChildren(rootPath)
-      .then((next) => {
-        if (cancelled) return;
-        const items = next.map((item) => item.type === 'document' && item.memoMeta
-          ? { ...item, memoMeta: mergeNoteMetadata(item.fullPath, item.memoMeta, checkpoint) }
-          : item);
-        setListing({ identity, rootPath, items });
-      })
-      .catch(() => { if (!cancelled) setListing({ identity, rootPath, items: [] }); });
-    return () => { cancelled = true; };
-  }, [identity, refreshToken, rootPath]);
 
   const openItem = useCallback(async (item: DocTreeItem) => {
     if (!notebookId || !notebookPath) return;
@@ -591,18 +565,20 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
             <th scope="col">{t('collection.filesTab.sizeColumn')}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={bodyRef}>
           {items === null || items.length === 0
             ? <tr><td colSpan={3} className="py-6 text-center text-sm text-[var(--muted-foreground)]">
               {items === null ? '…' : t('collection.emptyFiles')}
             </td></tr>
-            : sortedItems?.map(({ item, presentation }, index) => {
+            : <>
+              {visibleRows.map(({ index, gap }) => {
+              const { item, presentation } = sortedItems![index];
               const updated = updatedLabel(item);
               const isDefaultFolder = item.type === 'folder'
                 && defaultCreateFolderPath !== null
                 && samePath(defaultCreateFolderPath, item.fullPath);
               const cellClass = `${index < items.length - 1 ? 'border-b ' : ''}border-[var(--border)] p-0 align-middle`;
-              return <tr key={item.id} onClick={() => void openItem(item)} className="group cursor-pointer hover:bg-[var(--muted)]/25">
+              return <Fragment key={item.id}>{gap > 0 && <tr aria-hidden="true"><td colSpan={3} style={{ height: gap * rowHeight, padding: 0, border: 0 }} /></tr>}<tr data-collection-file-row onFocus={() => setFocusedRowId(item.id)} onBlur={() => setFocusedRowId(null)} onClick={() => void openItem(item)} className="group cursor-pointer hover:bg-[var(--muted)]/25">
                 <td className={cellClass}>
                   <div className="multidimensional-table__cell-content">
                     <button data-file-row type="button" onClick={(event) => { event.stopPropagation(); void openItem(item); }}
@@ -632,8 +608,10 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
                     <span className="truncate tabular-nums">{fileSizeLabel(item)}</span>
                   </div>
                 </td>
-              </tr>;
-            })}
+              </tr></Fragment>;
+              })}
+              {trailingRows > 0 && <tr aria-hidden="true"><td colSpan={3} style={{ height: trailingRows * rowHeight, padding: 0, border: 0 }} /></tr>}
+            </>}
           {folderDraft !== null && <tr>
             <td colSpan={3} className="p-0 align-middle">
               <div className="multidimensional-table__cell-content">

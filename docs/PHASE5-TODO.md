@@ -10,6 +10,9 @@ key: gmxv77no
 
 Phase 5 已完成，以下原清单保留为历史实施记录。
 
+> 本清单中的 “Agent Thread Card” 指当时嵌在编辑器中的对话形态，现已退役；当前对话 UI 是侧边栏独立对话，
+> 旧格式只用于历史数据清理和兼容读取。
+
 - `useAgentSessionStore` 现直接拥有 dispatch/chunk bridge、load、rename、send、stop、delete、snapshot reconcile 和 instance/message actions。
 - Agent Thread Card 的消息、运行态、分页、会话实例与 metadata 均直接读写 `sessionMeta` / `conversationRegistry` / `threadProjections`。
 - 已删除 `chat-store.ts`、`agent-conversation-store.ts`、`session-mirror.ts`、旧 chat persist/migration、legacy load/snapshot helper 与 late binding。

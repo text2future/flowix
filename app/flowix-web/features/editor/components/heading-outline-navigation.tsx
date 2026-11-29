@@ -5,7 +5,7 @@ import { useI18n } from '@/lib/i18n'
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area'
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4'
-const NON_DOCUMENT_HEADING_SELECTOR = '.agent-thread-card, .frontmatter-property-node'
+const NON_DOCUMENT_HEADING_SELECTOR = '.frontmatter-property-node'
 const MAX_OUTLINE_ITEMS = 30
 const REVEAL_DELAY_MS = 450
 const HEADING_REFRESH_DEBOUNCE_MS = 200

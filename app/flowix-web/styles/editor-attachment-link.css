@@ -1,11 +1,9 @@
 /* 编辑器附件 & 文档内链接样式
  *
- * 覆盖以下四类视觉:
+ * 覆盖以下三类视觉:
  *   - 视频附件  (.editor-video-attachment)
- *   - 文件附件  (.editor-file-attachment)
  *   - 图片附件  (.editor-image-attachment)
- *   - 正文链接  (.tiptap a, .tiptap a:hover) —— 这三种"对象型"附件/引用用
- *     --document-link 标记品牌色; 正文链接改用前景色 60%, 与文字同一色系、
+ *   - 正文链接  (.tiptap a, .tiptap a:hover) —— 正文链接使用前景色 60%, 与文字同一色系、
  *     只降一档, 避免通篇链接都染成品牌色。
  */
 
@@ -16,14 +14,14 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   margin-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.32);
   overflow: hidden;
   background:
     linear-gradient(
       135deg,
-      color-mix(in oklch, var(--muted) 8%, transparent),
-      color-mix(in oklch, var(--card) 8%, transparent)
+      color-mix(in oklch, var(--editor-muted-background) 8%, transparent),
+      color-mix(in oklch, var(--editor-card-background) 8%, transparent)
     );
 }
 
@@ -38,7 +36,7 @@
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  outline: 1px solid var(--brand);
+  outline: 1px solid var(--editor-brand);
   outline-offset: 0px;
 }
 
@@ -62,87 +60,8 @@
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls,
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls-enclosure,
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls-panel {
-  background-color: rgb(96 96 96 / 8%) !important;
+  background-color: var(--editor-video-controls-background) !important;
   background-image: none !important;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  display: inline;
-  /* caret 视觉位置由 NodeView 内部的零宽空格 spacer 接管,
-   * 见 nodes/file-attachment.ts createCard(). CSS 不再需要 margin-left. */
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* inline 而非 inline-flex: 行盒允许在子节点之间换行,
-   * 长文件名换行后,图标不会被孤立——它属于第一段文字所在行.
-   * 注意: inline 不支持 gap, icon 与文件名的间距改由 icon 的 margin-right 提供. */
-  display: inline;
-  padding: 2px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  cursor: pointer;
-  vertical-align: baseline;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:hover *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  cursor: pointer;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:hover .editor-file-attachment__name:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* 与正文链接 hover 走同一条派生公式 (color-mix --document-link × white 20%),
-   * 保证附件卡片的 "可点击" 视觉权重和正文 a:hover 完全一致. */
-  color: color-mix(in oklch, var(--document-link), white 20%);
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:hover .editor-file-attachment__icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  color: color-mix(in oklch, var(--document-link), white 20%);
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  color: var(--document-link);
-  flex-shrink: 0;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__card *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-  user-select: none;
-  -webkit-user-drag: none;
-  user-drag: none;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment__name:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* 附件名称文字颜色统一到 --document-link token, 与正文 <a> 同源:
-   * - 基色一致 → "这是链接" 的视觉信号强度统一
-   * - hover 派生公式一致 → 鼠标悬停时和正文链接同步提亮
-   * - 跨主题 → 随 --document-link 走, 三个主题都能融入
-   *   此前 #5262DC 在 dark/rock 主题下既不融入也不警示, 显得是"未主题化的孤儿色" */
-  color: var(--document-link);
-  font-weight: 500;
-  cursor: default;
-  /* 允许长文件名在任意字符处断行, 避免超出编辑器宽度;
-   * overflow-wrap 优先在词边界换行, 仅在单"词"超长时强制断字. */
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  transition: color 0.15s ease;
-}
-
-/* 节点被 NodeSelection 选中 — 与 .editor-note-reference.is-selected 同源
- * 走 color-mix(--document-link × transparent) 派生公式, 跨主题自动适配.
- * 浓度 10% 与 .editor-note-reference.is-selected 对齐, inline 卡片在文本
- * 行内不应铺大色块喧宾夺主, 视觉权重对齐 hover 反馈。 */
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-file-attachment.is-selected .editor-file-attachment__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: color-mix(in oklch, var(--document-link) 10%, transparent);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -153,13 +72,13 @@
   aspect-ratio: 16 / 9;
   margin: 0 auto calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.32);
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 8px;
   background:
     linear-gradient(
       135deg,
-      color-mix(in oklch, var(--muted) 92%, transparent),
-      color-mix(in oklch, var(--card) 96%, transparent)
+      color-mix(in oklch, var(--editor-muted-background) 92%, transparent),
+      color-mix(in oklch, var(--editor-card-background) 96%, transparent)
     );
   cursor: default;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
@@ -195,7 +114,7 @@
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  outline: 1px solid var(--brand);
+  outline: 1px solid var(--editor-brand);
   outline-offset: 0;
 }
 
@@ -245,7 +164,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 14px;
   line-height: 1.5;
   text-align: center;
@@ -263,9 +182,9 @@
   width: 10px;
   height: 44px;
   padding: 0;
-  border: 1px solid color-mix(in oklch, var(--border) 76%, transparent);
+  border: 1px solid color-mix(in oklch, var(--editor-border) 76%, transparent);
   border-radius: 999px;
-  background: color-mix(in oklch, var(--background) 82%, transparent);
+  background: color-mix(in oklch, var(--editor-background) 82%, transparent);
   cursor: ew-resize;
   opacity: 0;
   transform: translateY(-50%);
@@ -280,7 +199,7 @@
   left: 50%;
   width: 2px;
   border-radius: 999px;
-  background: var(--brand);
+  background: var(--editor-brand);
   transform: translateX(-50%);
 }
 
@@ -309,9 +228,9 @@ body.is-image-resizing {
 .markdown-editor .tiptap:not(.agent-composer__input-content) a:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* 链接文字: 前景色的 60% 透明档 —— 比正文淡一档, 靠「更亮/更暗一档 +
    * hover 加深下划线 + 细下划线」表达可点击, 不再占用品牌色
-   * (--document-link 仍留给附件卡片 / 笔记引用这类"对象型"内容)。
+   * (--editor-link 仍留给笔记引用这类"对象型"内容)。
    * 用 color-mix 而不是写死 rgba: 前景色随主题切换, 深色主题自动变成浅灰。 */
-  color: color-mix(in oklch, var(--foreground) 60%, transparent);
+  color: color-mix(in oklch, var(--editor-ui-foreground) 60%, transparent);
   /* 下划线是"这是链接"的主要信号: 1px + 离开字底线一点, 比浏览器默认的
    * auto 更细更轻, 不会把密排正文压得很脏。文字色已经压到 60%, 下划线取
    * 当前文字色的 80%(≈48% 前景色) —— 再低就几乎看不见了。 */
@@ -328,5 +247,5 @@ body.is-image-resizing {
 .markdown-editor .tiptap:not(.agent-composer__input-content) a:where(:not(.agent-conversation-surface, .agent-conversation-surface *)):hover {
   /* hover 只加深下划线 (到满前景色), 文字颜色保持 60% 不动:
    * 反馈落在"被指到的那条线"上, 整段文字不会跟着跳亮, 密集链接段落更稳。 */
-  text-decoration-color: var(--foreground);
+  text-decoration-color: var(--editor-ui-foreground);
 }

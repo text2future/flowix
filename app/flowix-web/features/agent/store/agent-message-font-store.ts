@@ -70,8 +70,8 @@ export const useAgentMessageFontStore = create<AgentMessageFontStore>()(
 );
 
 // Zustand's persist middleware writes localStorage but does not subscribe to
-// changes made by sibling windows. Keep dedicated conversation windows and
-// the editor's embedded Thread Cards on the same typography selection.
+// changes made by sibling windows. Keep dedicated conversation windows on
+// the same typography selection.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEYS.AGENT_MESSAGE_FONT || event.key === null) {

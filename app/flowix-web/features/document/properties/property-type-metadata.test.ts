@@ -2,7 +2,7 @@ import { act } from 'react';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
-import Frontmatter from '@features/editor/extensions/frontmatter';
+import Frontmatter from '@features/editor/extensions/frontmatter/frontmatter';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '@/lib/store/settings-store';
 import { parseDocument } from 'yaml';

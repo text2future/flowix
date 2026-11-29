@@ -18,7 +18,7 @@ import { subscribe } from '@platform/tauri/event-bus';
 import { canonicalPath } from '@/lib/path';
 import { createLogger } from '@/lib/logger';
 import { resolveFileBrowserRoot, type FileBrowserTarget } from '@features/workspace/store/file-browser-target';
-import { ResourceFileIcon, ResourceFolderIcon } from './resource-file-icon';
+import { ResourceFileIcon, ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 
 const FILE_BROWSER_DIRECTORIES_CHANGED_EVENT = 'file-browser-directories-changed';
 const fileBrowserLogger = createLogger('file-browser-watch');

@@ -4,7 +4,7 @@ export const TYPOGRAPHY_FONT_MODES = ['standard', 'serif', 'wenkai'] as const;
 export type TypographyFontMode = (typeof TYPOGRAPHY_FONT_MODES)[number];
 
 const FONT_ID_BY_MODE: Record<TypographyFontMode, string> = {
-  standard: 'inter',
+  standard: 'nunito-sans',
   serif: 'noto-serif-sc',
   wenkai: 'lxgw-wenkai',
 };

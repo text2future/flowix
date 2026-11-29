@@ -70,25 +70,16 @@ interface MermaidTokenColors {
   number: string
 }
 
-// The Shiki Mermaid grammar is designed for Mermaid embedded in Markdown and
-// returns standalone Mermaid source as one default-colored token. Keep the
-// lightweight code-mode fallback aligned with the two bundled GitHub themes.
-const MERMAID_LIGHT_COLORS: MermaidTokenColors = {
-  keyword: '#D73A49',
-  string: '#032F62',
-  variable: '#E36209',
-  comment: '#6A737D',
-  operator: '#6F42C1',
-  number: '#005CC5',
-}
-
-const MERMAID_DARK_COLORS: MermaidTokenColors = {
-  keyword: '#F97583',
-  string: '#9ECBFF',
-  variable: '#FFAB70',
-  comment: '#6A737D',
-  operator: '#B392F0',
-  number: '#79B8FF',
+// The Shiki Mermaid grammar returns standalone source as one default-colored
+// token. Use semantic editor roles so its lightweight syntax colors follow the
+// active Flowix palette just like the rest of the editor.
+const MERMAID_COLORS: MermaidTokenColors = {
+  keyword: 'var(--editor-code-keyword)',
+  string: 'var(--editor-code-string)',
+  variable: 'var(--editor-code-variable)',
+  comment: 'var(--editor-code-comment)',
+  operator: 'var(--editor-code-operator)',
+  number: 'var(--editor-code-number)',
 }
 
 const MERMAID_KEYWORDS = new Set([
@@ -131,17 +122,10 @@ const MERMAID_DIRECTIONS = new Set(['TB', 'TD', 'BT', 'RL', 'LR'])
 
 const MERMAID_EDGE_PATTERN = /^(?:[-.=~]{2,}[>x]?|[<][-=.]{2,})/
 
-function getMermaidTokenColors(theme: string): MermaidTokenColors {
-  return theme.toLowerCase().includes('dark')
-    ? MERMAID_DARK_COLORS
-    : MERMAID_LIGHT_COLORS
-}
-
 function getMermaidDecorations(
   block: { node: ProseMirrorNode; pos: number },
-  theme: string,
 ): Decoration[] {
-  const colors = getMermaidTokenColors(theme)
+  const colors = MERMAID_COLORS
   const decorations: Decoration[] = []
   const source = block.node.textContent
   let lineStart = 0
@@ -226,22 +210,12 @@ function getMermaidDecorations(
   return decorations
 }
 
-// ── --shiki-theme CSS var 缓存 ────────────────────────────────────
+// ── --editor-code-theme CSS var 缓存 ──────────────────────────────
 //
-// 该 var 由 useApplyTheme 在 app 主题切换时改写, 编辑过程中静态。
-// 旧实现每次 getDecorations() 都直接 getComputedStyle(documentElement),
-// 而该调用在存在 pending layout 的场景会强制同步 reflow ──
-//
-//   keystroke → transaction → apply() → getDecorations() → getComputedStyle
-//   ────────────────── 同一调用栈, reflow 阻断后续代码 ──────────────────
-//
-// 1000 行代码块连续输入时, reflow 跟 tokenize 串联叠加, 主线程被
-// 长时间占用。缓存读取结果, 把读路径退化成一个普通变量访问, 消
-// 除 reflow。
-//
-// 失效时机 ── 由 shiki-plugin.ts 在 view() 挂载时监听
-// 'app-theme-changed'。切主题后由 plugin 安排 Worker 重算装饰。
-// 本模块只负责读取缓存并提供失效接口。
+// `collectShikiHighlightInputs` needs the active Shiki theme for Worker jobs.
+// Theme changes are infrequent, so cache the computed-style read and avoid
+// forcing layout while collecting code blocks on ordinary editor updates.
+// `shiki-plugin.ts` invalidates this cache when `app-theme-changed` fires.
 let cachedCssTheme: string | null | undefined = undefined
 
 function readCssTheme(): string {
@@ -251,7 +225,7 @@ function readCssTheme(): string {
     return ''
   }
   cachedCssTheme = getComputedStyle(document.documentElement)
-    .getPropertyValue('--shiki-theme')
+    .getPropertyValue('--editor-code-theme')
     .trim()
   return cachedCssTheme ?? ''
 }
@@ -287,21 +261,13 @@ export function collectShikiHighlightInputs({
   return { codeBlockCount, blocks }
 }
 
-export function getDecorations({ doc, name, defaultTheme }: DecorationsOptions) {
+export function getDecorations({ doc, name }: DecorationsOptions) {
   const decorations: Decoration[] = []
   const codeBlocks = findChildren(doc, node => node.type.name === name)
 
   codeBlocks.forEach((block) => {
     if ((block.node.attrs.language || '').toLowerCase() !== 'mermaid') return
-    let theme = block.node.attrs.theme || defaultTheme
-    // Theme resolution: the --shiki-theme CSS var (app theme) is authoritative
-    // whenever set — which is always, so node.attrs.theme / defaultTheme only act
-    // as a fallback if the var is empty. node.attrs.theme remains in the schema for
-    // forward-compat (future per-block picker).
-    // 读路径走 readCssTheme() 缓存, 避免每个 keystroke 触发 getComputedStyle 强制 reflow。
-    const cssTheme = readCssTheme()
-    if (cssTheme) theme = cssTheme as BundledTheme
-    decorations.push(...getMermaidDecorations(block, theme))
+    decorations.push(...getMermaidDecorations(block))
   })
 
   return DecorationSet.create(doc, decorations)

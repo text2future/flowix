@@ -130,6 +130,10 @@ await build({
   format: 'esm',
   outfile: bundlePath,
   alias: {
+    '@tiptap/core/jsx-runtime': join(frontendRoot, 'features/editor/core/jsx-runtime.ts'),
+    '@tiptap/core/jsx-dev-runtime': join(frontendRoot, 'features/editor/core/jsx-runtime.ts'),
+    '@tiptap/core': join(frontendRoot, 'features/editor/core/index.ts'),
+    '@tiptap/markdown': join(frontendRoot, 'features/editor/extensions/markdown/index.ts'),
     '@features': join(frontendRoot, 'features'),
     '@shared': join(frontendRoot, 'shared'),
     '@platform': join(frontendRoot, 'platform'),

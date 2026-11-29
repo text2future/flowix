@@ -15,7 +15,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "memo.fileTree.sectionIntro.repositoriesTitle": "Repositories and resources",
   "memo.fileTree.sectionIntro.repositoriesDescription": "Manage files and code separately from your workspace while keeping them readable by AI.",
   "memo.fileTree.contentCreationBlocked": "This folder is excluded from the note index, so notes and views created here would not appear in any list.",
-  "memo.fileTree.hiddenFolderTitle": "This is a hidden folder",
+  "memo.fileTree.hiddenFolderTitle": "This is a hidden or system folder",
   "memo.fileTree.hiddenFolderNoPreview": "Its contents cannot be shown here.",
   "memo.fileTree.folderUsageSubmenu": "Used for...",
   "memo.fileTree.setAsNotesFolder": "Set as notes folder",

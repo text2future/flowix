@@ -78,49 +78,6 @@ export function getCurrentBlockInfo(editor: Editor): CurrentBlockInfo | null {
   }
 }
 
-/**
- * Resolve an AgentThreadCard whose nested composer currently owns focus.
- *
- * The composer is a second ProseMirror editor mounted inside the card's
- * NodeView. In that state the outer editor selection is deliberately cleared
- * (so the card does not remain NodeSelected), which means
- * `getCurrentBlockInfo()` can no longer describe the card. Match the live
- * NodeView DOM back to the document instead of relying on the outer selection.
- */
-export function getFocusedAgentThreadCardInfo(editor: Editor): CurrentBlockInfo | null {
-  if (editor.isDestroyed) return null
-
-  const view = editor.view
-  if (!view || view.isDestroyed) return null
-
-  const activeElement = view.dom.ownerDocument.activeElement
-  if (!(activeElement instanceof HTMLElement)) return null
-
-  const composer = activeElement.closest<HTMLElement>('.agent-composer')
-  if (!composer || !view.dom.contains(composer)) return null
-
-  const card = composer.closest<HTMLElement>('[data-agent-thread-card="true"]')
-  if (!card || !view.dom.contains(card)) return null
-
-  let result: CurrentBlockInfo | null = null
-  view.state.doc.descendants((node, pos) => {
-    if (node.type.name !== 'agentThreadCard') return true
-    if (view.nodeDOM(pos) !== card) return true
-
-    result = {
-      node,
-      typeName: node.type.name,
-      attrs: node.attrs,
-      pos,
-      nodeSize: node.nodeSize,
-      dom: card,
-    }
-    return false
-  })
-
-  return result
-}
-
 function isCurrentBlockInfo(editor: Editor, info: CurrentBlockInfo): boolean {
   if (editor.isDestroyed || editor.view.isDestroyed) return false
 
@@ -140,43 +97,7 @@ export function getBlockInfoForInteraction(
   preferredInfo?: CurrentBlockInfo | null,
 ): CurrentBlockInfo | null {
   if (preferredInfo && isCurrentBlockInfo(editor, preferredInfo)) return preferredInfo
-  return getFocusedAgentThreadCardInfo(editor) ?? getCurrentBlockInfo(editor)
-}
-
-/**
- * Re-activate the AgentThreadCard after the menu has locked its explicit
- * interaction target. The nested composer intentionally leaves the outer
- * editor selection on the previous text block, so relying on that selection
- * would target the wrong block.
- */
-export function activateAgentThreadCard(
-  editor: Editor,
-  info: CurrentBlockInfo | null,
-): boolean {
-  if (editor.isDestroyed || !info || info.typeName !== 'agentThreadCard') return false
-
-  const view = editor.view
-  if (!view || view.isDestroyed) return false
-
-  const node = view.state.doc.nodeAt(info.pos)
-  if (
-    !node ||
-    node.type.name !== 'agentThreadCard' ||
-    node.nodeSize !== info.nodeSize ||
-    view.nodeDOM(info.pos) !== info.dom
-  ) {
-    return false
-  }
-
-  const { selection } = view.state
-  if (selection instanceof NodeSelection && selection.from === info.pos) return true
-
-  try {
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, info.pos)))
-    return true
-  } catch {
-    return false
-  }
+  return getCurrentBlockInfo(editor)
 }
 
 function getTargetBlockDepth($from: { depth: number; node: (depth: number) => PMNode }): number {

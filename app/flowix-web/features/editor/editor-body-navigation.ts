@@ -14,7 +14,6 @@ export interface EditableBodyStart {
 
 /** Top-level node types that render editor chrome instead of document content. */
 export const FRONTMATTER_NODE_TYPE = 'frontmatter';
-export const AGENT_CARD_NODE_TYPE = 'agentThreadCard';
 
 export interface FirstBlock {
   node: ProseMirrorNode;
@@ -26,11 +25,8 @@ export interface FirstBlock {
 /**
  * Range of the first top-level block whose type is not in `skippedTypes`.
  *
- * Callers intentionally skip different chrome: body navigation skips the
- * frontmatter row only, while the first-block CSS marks also skip a leading
- * agent card (the card carries its own top offset, but the gap above it still
- * needs the caret compensation). Each caller owns its skip set; this stays the
- * single traversal over the document.
+ * Callers intentionally skip different chrome through their own skip sets;
+ * this stays the single traversal over the document.
  */
 export function findFirstBlock(
   doc: ProseMirrorNode,

@@ -9,8 +9,8 @@ import { check, assert, installCrashGuard, report } from './harness.js';
 
 installCrashGuard();
 
-const { renderAgentThreadCardMarkdownToHtml } = await import(
-  '@features/agent/thread-card/agent-thread-card-markdown'
+const { renderAgentConversationMarkdownToHtml } = await import(
+  '@features/agent/conversation/ui/agent-conversation-markdown'
 );
 
 function mount(html) {
@@ -21,7 +21,7 @@ function mount(html) {
 }
 
 check('renders GFM structure', () => {
-  const html = renderAgentThreadCardMarkdownToHtml('## 标题\n\n- a\n- b\n\n```ts\nconst x = 1;\n```');
+  const html = renderAgentConversationMarkdownToHtml('## 标题\n\n- a\n- b\n\n```ts\nconst x = 1;\n```');
   assert(html.includes('<h2'), '标题未渲染');
   assert(html.includes('<li'), '列表未渲染');
   assert(html.includes('<code'), '代码块未渲染');
@@ -29,7 +29,7 @@ check('renders GFM structure', () => {
 
 check('raw HTML is rendered as text, never as markup', () => {
   const raw = '<img src=x onerror="window.__xss=1">';
-  const html = renderAgentThreadCardMarkdownToHtml(raw);
+  const html = renderAgentConversationMarkdownToHtml(raw);
   const host = mount(html);
   assert(host.querySelector('img') === null, 'raw HTML 被当成标记渲染（XSS 面）');
   assert(!host.innerHTML.includes('<img'), 'DOM 里出现了真实 img 标签');
@@ -38,7 +38,7 @@ check('raw HTML is rendered as text, never as markup', () => {
 });
 
 check('javascript: and data: links are neutralised', () => {
-  const html = renderAgentThreadCardMarkdownToHtml(
+  const html = renderAgentConversationMarkdownToHtml(
     '[a](javascript:alert(1))\n\n[b](data:text/html,<script>alert(1)</script>)\n\n[c](https://example.com)',
   );
   const host = mount(html);
@@ -52,7 +52,7 @@ check('javascript: and data: links are neutralised', () => {
 });
 
 check('script tags do not execute', () => {
-  const html = renderAgentThreadCardMarkdownToHtml('<script>window.__scriptRan=1</script>');
+  const html = renderAgentConversationMarkdownToHtml('<script>window.__scriptRan=1</script>');
   const host = mount(html);
   assert(host.querySelector('script') === null, 'script 节点进入了 DOM');
   assert((window.__scriptRan ?? undefined) === undefined, 'script 被执行');

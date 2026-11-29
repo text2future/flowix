@@ -38,7 +38,6 @@ function alternatingListDocument(): string {
 
 const manager = new MarkdownManager({
   extensions: createMarkdownEditorExtensions({
-    workspaceHost: 'column-1',
     getPlaceholder: () => '',
   }),
 });

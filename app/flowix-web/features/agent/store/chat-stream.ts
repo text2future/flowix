@@ -54,7 +54,7 @@ export async function dispatchChatStream({
   onResolvedProvider,
 }: DispatchChatStreamArgs): Promise<void> {
   await ensureAgentPreferencesReady(agentType);
-  // Thread Card 首次运行前会冻结 workspaceSnapshot，后续 turn 只使用快照。
+  // 首次运行前冻结 workspaceSnapshot，后续对话轮次只使用该快照。
   // 没有快照的调用读取 local.db notebook add-dirs。
   const workspaceSnapshot =
     normalizeConversationWorkspaceState(instanceRuntimeConfig)?.desired ??

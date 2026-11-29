@@ -1,4 +1,4 @@
-import type { ComposerSlashSkill } from "@features/agent/thread-card/composer/composer-slash-command-controller";
+import type { ComposerSlashSkill } from "@features/agent/conversation/ui/composer/composer-slash-command-controller";
 import type { AgentEvent } from "@/types/agent";
 import { agent } from "@platform/tauri/client/agent";
 import { useAgentSessionStore } from "@features/agent/store/agent-session-store";

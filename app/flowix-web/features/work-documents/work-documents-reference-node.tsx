@@ -145,7 +145,7 @@ function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onR
     }
   };
 
-  return <section className="my-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--editor-block-bg)] px-3 pb-3 pt-1.5" contentEditable={false} aria-label={`资料列表：${displayName}`}>
+  return <section className="my-3 overflow-hidden rounded-xl border border-[var(--editor-border)] bg-[var(--editor-code-block-background)] px-3 pb-3 pt-1.5" contentEditable={false} aria-label={`资料列表：${displayName}`}>
       <div className="mb-1.5 flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
           <CollectionTitle
@@ -159,22 +159,22 @@ function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onR
         </div>
         <div className="flex shrink-0 items-center gap-0">
           <CollectionActionsSlot onTargetChange={setActionsTarget} />
-          <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开资料列表" title="打开" disabled={!filePath || external} onClick={() => void openOriginal()}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开资料列表" title="打开" disabled={!filePath || external} onClick={() => void openOriginal()}>
             <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
           </Button>
-          {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换资料列表" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
-          {editable && <button type="button" title="移除引用" aria-label="移除资料列表引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)]"><X className="h-4 w-4" /></button>}
+          {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换资料列表" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
+          {editable && <button type="button" title="移除引用" aria-label="移除资料列表引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)]"><X className="h-4 w-4" /></button>}
         </div>
       </div>
       {!attrs.notebookId || !attrs.collectionId
-        ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">资料列表引用信息不完整</div>
+        ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">资料列表引用信息不完整</div>
         : external
-          ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">此资料列表不属于当前笔记本</div>
+          ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">此资料列表不属于当前笔记本</div>
           : !notebook
-            ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">找不到引用所在的笔记本</div>
+            ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">找不到引用所在的笔记本</div>
             : !filePath
-              ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">{reference.error ?? '正在定位资料列表…'}</div>
-              : <Suspense fallback={<div className="py-8 text-center text-sm text-[var(--muted-foreground)]">正在打开资料列表…</div>}>
+              ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">{reference.error ?? '正在定位资料列表…'}</div>
+              : <Suspense fallback={<div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">正在打开资料列表…</div>}>
                 <WorkDocumentsCollectionView
                   key={attrs.collectionId}
                   filePath={filePath}

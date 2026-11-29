@@ -1,0 +1,31 @@
+/* Interaction defaults for the dedicated Agent conversation surface. */
+.agent-conversation-detail__panel {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  outline: none;
+}
+
+.agent-conversation-detail__panel * {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.agent-conversation-detail__panel:focus,
+.agent-conversation-detail__panel:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+
+.agent-conversation-detail__panel button,
+.agent-conversation-detail__panel a,
+.agent-conversation-detail__panel [role="button"] {
+  cursor: pointer;
+}
+
+.agent-conversation-detail__panel button *,
+.agent-conversation-detail__panel a *,
+.agent-conversation-detail__panel [role="button"] * {
+  cursor: inherit;
+}

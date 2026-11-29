@@ -28,6 +28,7 @@ interface MemoListViewportProps {
   loading: boolean;
   skipInitialLoading: boolean;
   loadingMore: boolean;
+  hasMore: boolean;
   revealKey: string | null;
   onRevealed: () => void;
   renderRow: (item: NoteListItem, onKeepAliveChange: MemoRowKeepAliveChange) => ReactNode;
@@ -76,6 +77,7 @@ export function MemoListViewport({
   loading,
   skipInitialLoading,
   loadingMore,
+  hasMore,
   revealKey,
   onRevealed,
   renderRow,
@@ -117,6 +119,8 @@ export function MemoListViewport({
             </div>
           ) : !hasData && loading ? (
             skipInitialLoading ? null : <ListSurfaceLoadingState ariaLabel={t('memo.list.loadingLibrary')} />
+          ) : items.length === 0 && hasMore && error?.kind !== 'more' ? (
+            <ListSurfaceLoadingState ariaLabel={t('memo.list.loadingMore')} />
           ) : items.length > 0 ? (
             <div key={queryKey} className="flowix-list-content-enter">
               <MemoListRows

@@ -61,7 +61,7 @@ pub struct PersonalizeConfig {
     pub selected_tags: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FormatConfig {
     #[serde(default)]
@@ -72,6 +72,9 @@ pub struct FormatConfig {
     pub font_size: f64,
     #[serde(default)]
     pub line_height: f64,
+    /// Base block spacing as a fraction of the configured line height.
+    #[serde(default = "default_block_base_spacing")]
+    pub block_base_spacing: f64,
     /// First-line indent in em; the editor offers 0 or 2.
     #[serde(default, deserialize_with = "deserialize_first_line_indent")]
     pub first_line_indent: u8,
@@ -80,6 +83,24 @@ pub struct FormatConfig {
     /// 时由 `#[serde(default)]` 兜底�?0, 前�? sanitizeSettings 会用默�?值�?盖�?
     #[serde(default)]
     pub document_width: f64,
+}
+
+fn default_block_base_spacing() -> f64 {
+    0.36
+}
+
+impl Default for FormatConfig {
+    fn default() -> Self {
+        Self {
+            font_family: String::default(),
+            font_id: None,
+            font_size: 0.0,
+            line_height: 0.0,
+            block_base_spacing: default_block_base_spacing(),
+            first_line_indent: 0,
+            document_width: 0.0,
+        }
+    }
 }
 
 fn deserialize_first_line_indent<'de, D>(deserializer: D) -> Result<u8, D::Error>

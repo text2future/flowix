@@ -119,6 +119,23 @@ export default tseslint.config(
   },
   ...FEATURES.map((name) => crossFeatureRule(name)),
   {
+    // Upstream Tiptap extension source retains its original types and comments.
+    files: ['app/flowix-web/features/editor/extensions/tiptap/**/*.ts', 'app/flowix-web/features/editor/extensions/tiptap/**/*.tsx'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/ban-ts-comment': 'off' },
+  },
+  {
+    // Imported Tiptap baseline: keep other lint rules active while avoiding
+    // rewriting upstream types and suppressions solely for house style.
+    files: ['app/flowix-web/features/editor/core/**/*.ts', 'app/flowix-web/features/editor/extensions/markdown/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/ban-ts-comment': 'off',
+      '@typescript-eslint/no-namespace': 'off',
+      '@typescript-eslint/no-unsafe-function-type': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+    },
+  },
+  {
     // foundation 与组合根对 feature 的依赖由 check-architecture 的基线管理；
     // 这里不禁用，否则 app/ 下 25 条存量会与基线规则重复报错。
     files: ['app/flowix-web/app/**/*.{ts,tsx}'],

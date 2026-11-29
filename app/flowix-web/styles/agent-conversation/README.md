@@ -4,20 +4,13 @@
 
 - `surface.css` defines product typography and shared content-column tokens on
   `.agent-conversation-surface`. Theme tokens remain shared with the product.
-- `../agent-thread-card/chrome.css` owns the inline card and fullscreen frame.
-  `controls.css` owns card controls and standalone/fullscreen message layout.
-- `../agent-thread-card/messages.css` and `markdown.css` own message content and
-  empty states. `composer.css` owns the input, reference chips and remove actions.
-- Standalone conversations use `.agent-conversation-detail`; fullscreen cards
-  use `.agent-thread-card--fullscreen`. Both use the expanded composer. Embedded
-  cards use the compact composer. These modes change layout, not chip rendering.
-- `../agent-thread-card/editor-host.css` is the only stylesheet that may depend
-  on the outer document editor. It handles placement of the Agent NodeView itself.
-- Composer geometry tokens (`--atc-send-size`, `--atc-bottom-pad`,
-  `--atc-composer-max-h`) live on `.agent-conversation-surface`, not on
-  `.agent-thread-card`. A composer must never depend on having a card ancestor.
-  Card-only tokens (`--atc-min-height`, `--atc-max-height`, `--atc-header-h`)
-  stay in `chrome.css`.
+- This folder contains shared conversation message, composer, settings, and
+empty-state styles. The embedded editor frame and its editor-host stylesheet have
+  been removed.
+- Sidebar conversations use `.agent-conversation-detail`. Shared composer and
+message rules must work in a standalone conversation surface without an outer `.markdown-editor`.
+- Composer geometry tokens (`--agent-composer-send-size`, `--agent-composer-bottom-padding`,
+  `--agent-composer-max-height`) live on `.agent-conversation-surface`.
 - Every selector in this tree must be namespaced with `agent-`. Sibling
   namespaces (`media-*`, `pi-model-picker*`) belong to their own stylesheet or
   must be prefixed.
@@ -63,5 +56,5 @@ The static half of that check enforces the rules above so they cannot rot:
   `pi-model-picker*` selector fails the check — move it out or prefix it);
 - the surface root tokens are declared on `.agent-conversation-surface` in
   `surface.css` and nowhere else;
-- every `var(--agent-*)` / `var(--atc-*)` consumed here is declared by Agent CSS,
+- every `var(--agent-*)` / `var(--agent-composer-*)` consumed here is declared by Agent CSS,
   a theme file, or the explicit JS-provided list in the script.

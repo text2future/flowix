@@ -89,9 +89,8 @@ export interface CloudAccessDerivation {
 }
 
 /**
- * The newest failed assistant row owns the notice. Both surfaces that render a
- * conversation (the note-embedded Thread Card and the standalone detail page)
- * derive it the same way so they cannot disagree.
+ * The newest failed assistant row owns the notice shown in the conversation
+ * detail page.
  */
 export function deriveCloudAccess(
   messages: readonly CloudAccessMessageLike[],

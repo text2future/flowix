@@ -34,6 +34,7 @@ function createEditorFixture(href: string, options: FixtureOptions = {}) {
   document.body.append(scroller);
 
   const calls: Array<{ name: string; arg?: unknown }> = [];
+  const listeners = new Map<string, () => void>();
   const chain: Record<string, unknown> = { focus: () => chain };
   for (const name of ['setTextSelection', 'extendMarkRange', 'setLink', 'insertContent']) {
     chain[name] = (arg: unknown) => {
@@ -61,8 +62,8 @@ function createEditorFixture(href: string, options: FixtureOptions = {}) {
     chain: () => chain,
     commands: { focus: vi.fn() },
     // 链接输入气泡会订阅 destroy 事件, 假编辑器给出同样的最小接口。
-    on: vi.fn(),
-    off: vi.fn(),
+    on: vi.fn((event: string, listener: () => void) => listeners.set(event, listener)),
+    off: vi.fn((event: string) => listeners.delete(event)),
   } as unknown as Editor;
   const context = options.documentPath
     ? { documentPath: options.documentPath, openLocalPath: options.openLocalPath }
@@ -70,6 +71,8 @@ function createEditorFixture(href: string, options: FixtureOptions = {}) {
   const detach = attachLinkHoverTooltip(editor, mount, () => context);
 
   return {
+    editor,
+    listeners,
     anchor: editorDom.querySelector('a') as HTMLAnchorElement,
     calls,
     detach,
@@ -134,7 +137,6 @@ describe('link hover tooltip navigation', () => {
     closeLinkInlineEditor('canceled');
     document.body.innerHTML = '';
     // 模块级共享状态: 每个用例结束时把选区气泡的可见性复位。
-    setSelectionBubbleMenuVisible(false);
   });
 
   it('handles a heading fragment inside the current editor instead of opening it externally', () => {
@@ -235,8 +237,8 @@ describe('link hover tooltip navigation', () => {
   });
 
   it('defers to the selection bubble when both could show at once', async () => {
-    const { anchor, detach } = createEditorFixture('https://example.com');
-    setSelectionBubbleMenuVisible(true);
+    const { anchor, detach, editor } = createEditorFixture('https://example.com');
+    setSelectionBubbleMenuVisible(editor, true);
 
     anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -246,16 +248,77 @@ describe('link hover tooltip navigation', () => {
   });
 
   it('steps aside as soon as the selection bubble appears', async () => {
-    const { anchor, detach } = createEditorFixture('https://example.com');
+    const { anchor, detach, editor } = createEditorFixture('https://example.com');
 
     anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(document.querySelector('.editor-link-hover-tooltip')).not.toBeNull();
 
-    setSelectionBubbleMenuVisible(true);
+    setSelectionBubbleMenuVisible(editor, true);
 
     expect(document.querySelector('.editor-link-hover-tooltip')).toBeNull();
     detach();
+  });
+
+  it('keeps selection visibility scoped to its editor', async () => {
+    const first = createEditorFixture('https://first.example');
+    const second = createEditorFixture('https://second.example');
+    try {
+      setSelectionBubbleMenuVisible(first.editor, true);
+      second.anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await wait(150);
+      expect(document.querySelector('.editor-link-hover-tooltip-text')?.textContent).toBe('https://second.example');
+    } finally {
+      first.detach();
+      second.detach();
+    }
+  });
+
+  it('resolves a replacement link under the pointer after a redraw', async () => {
+    const { anchor, detach } = createEditorFixture('./xxx');
+    const replacement = anchor.cloneNode(true) as HTMLAnchorElement;
+    const hitTest = vi.fn(() => replacement);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: hitTest });
+    try {
+      anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 20, clientY: 30 }));
+      anchor.replaceWith(replacement);
+      await wait(150);
+      expect(hitTest).toHaveBeenCalledWith(20, 30);
+      expect(document.querySelector('.editor-link-hover-tooltip-text')?.textContent).toBe('./xxx');
+    } finally {
+      detach();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('does not show a changed destination after the hover delay', async () => {
+    const { anchor, detach } = createEditorFixture('./xxx');
+    const replacement = anchor.cloneNode(true) as HTMLAnchorElement;
+    replacement.href = './other';
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => replacement });
+    try {
+      anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      anchor.replaceWith(replacement);
+      await wait(150);
+      expect(document.querySelector('.editor-link-hover-tooltip')).toBeNull();
+    } finally {
+      detach();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('closes an open bubble when a transaction changes its link', async () => {
+    const { anchor, detach, listeners } = createEditorFixture('./xxx');
+    try {
+      anchor.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await wait(150);
+      expect(document.querySelector('.editor-link-hover-tooltip')).not.toBeNull();
+      anchor.setAttribute('href', './other');
+      listeners.get('transaction')?.();
+      expect(document.querySelector('.editor-link-hover-tooltip')).toBeNull();
+    } finally {
+      detach();
+    }
   });
 
   it('keeps using the system opener for a regular external link', () => {
@@ -265,6 +328,19 @@ describe('link hover tooltip navigation', () => {
 
     expect(openerMocks.openUrl).toHaveBeenCalledWith('https://example.com');
     detach();
+  });
+
+  it('reports an external opener failure to the user', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    openerMocks.openUrl.mockRejectedValueOnce(new Error('opener failed'));
+    const { anchor, detach } = createEditorFixture('https://example.com');
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(toastMocks.error).toHaveBeenCalledOnce());
+    } finally {
+      detach();
+      errorLog.mockRestore();
+    }
   });
 
   it('opens a sibling path through the document layer instead of a browser', () => {
@@ -284,6 +360,50 @@ describe('link hover tooltip navigation', () => {
     expect(openerMocks.openUrl).not.toHaveBeenCalled();
     expect(toastMocks.error).not.toHaveBeenCalled();
     detach();
+  });
+
+  it('corrects a legacy hostname before opening it without local navigation', async () => {
+    const openLocalPath = vi.fn();
+    const { anchor, detach } = createEditorFixture('./baidu.com/path?q=1#part', {
+      documentPath: '/nb/note.md', openLocalPath,
+    });
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(openerMocks.openUrl).toHaveBeenCalledWith('http://baidu.com/path?q=1#part'));
+      expect(openLocalPath).not.toHaveBeenCalled();
+    } finally { detach(); }
+  });
+
+  it('corrects a legacy hostname even without a document context', async () => {
+    const { anchor, detach } = createEditorFixture('./baidu.com');
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(openerMocks.openUrl).toHaveBeenCalledWith('http://baidu.com'));
+    } finally { detach(); }
+  });
+
+  it.each(['./missing.md', '../baidu.com'])('keeps %s as a local link', async href => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const openLocalPath = vi.fn().mockRejectedValue(new Error('missing'));
+    const { anchor, detach } = createEditorFixture(href, { documentPath: '/nb/note.md', openLocalPath });
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(toastMocks.error).toHaveBeenCalledOnce());
+      expect(openLocalPath).toHaveBeenCalledOnce();
+      expect(openerMocks.openUrl).not.toHaveBeenCalled();
+    } finally { detach(); errorLog.mockRestore(); }
+  });
+
+  it('reports synchronous local navigation failures', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { anchor, detach } = createEditorFixture('./notes.md', {
+      documentPath: '/nb/note.md', openLocalPath: () => { throw new Error('permission denied'); },
+    });
+    try {
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(toastMocks.error).toHaveBeenCalledOnce());
+      expect(openerMocks.openUrl).not.toHaveBeenCalled();
+    } finally { detach(); errorLog.mockRestore(); }
   });
 
   it('never invents a web host for a sibling path without a document base', () => {

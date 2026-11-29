@@ -51,6 +51,8 @@ export interface FormatConfig {
   fontSize: number;
   /** 行间距 (unitless line-height) */
   lineHeight: number;
+  /** 块基础间距 (行高倍数) */
+  blockBaseSpacing: number;
   /** 正文段落首行缩进 (em)，只影响显示 */
   firstLineIndent: 0 | 2;
   /** 文档编辑区宽度 (px)；大于 1000 表示全宽 */
@@ -147,15 +149,15 @@ export const LXGW_WENKAI_FONT_STACK = "'霞鹜文楷', 'LXGW WenKai', 'Nunito Sa
 
 export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
   {
-    id: 'inter',
-    label: 'Inter',
-    value: INTER_FONT_STACK,
-    source: 'bundled',
-  },
-  {
     id: 'nunito-sans',
     label: 'Nunito Sans',
     value: "'Nunito Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif, BlinkMacSystemFont",
+    source: 'bundled',
+  },
+  {
+    id: 'inter',
+    label: 'Inter',
+    value: INTER_FONT_STACK,
     source: 'bundled',
   },
   {
@@ -218,12 +220,17 @@ export const LINE_HEIGHT_MIN = 1.0;
 export const LINE_HEIGHT_MAX = 2.4;
 export const LINE_HEIGHT_STEP = 0.05;
 
+/** 块基础间距范围 (行高倍数) */
+export const BLOCK_BASE_SPACING_MIN = 0;
+export const BLOCK_BASE_SPACING_MAX = 1;
+export const BLOCK_BASE_SPACING_STEP = 0.01;
+
 /** 文档编辑区宽度 (px)；500–1000 为固定宽度，1050 为全宽档位 */
 export const DOCUMENT_WIDTH_MIN = 500;
 export const DOCUMENT_WIDTH_FULL_THRESHOLD = 1000;
 export const DOCUMENT_WIDTH_MAX = DOCUMENT_WIDTH_FULL_THRESHOLD + 50;
 export const DOCUMENT_WIDTH_STEP = 50;
-export const DOCUMENT_WIDTH_DEFAULT = 950;
+export const DOCUMENT_WIDTH_DEFAULT = 800;
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   personalize: {
@@ -239,6 +246,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
     fontId: FONT_FAMILY_OPTIONS[0].id,
     fontSize: 16,
     lineHeight: 1.8,
+    blockBaseSpacing: 0.36,
     firstLineIndent: 0,
     documentWidth: DOCUMENT_WIDTH_DEFAULT,
   },

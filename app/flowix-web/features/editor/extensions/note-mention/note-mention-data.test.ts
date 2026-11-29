@@ -69,4 +69,14 @@ describe('queryMentionNotes', () => {
       originalPath: null,
     });
   });
+
+  it('limits matches while still finding a result late in a large notebook', async () => {
+    listSummaries.mockResolvedValue(Array.from({ length: 20_000 }, (_, i) => ({
+      relativePath: `${i}.md`, title: i === 19_999 ? 'Rare target' : `Common ${i}`, updatedAt: 20_000 - i,
+    })));
+    const common = await queryMentionNotes('common', 'nb-a');
+    expect(common).toHaveLength(200);
+    expect(common[0].title).toBe('Common 0');
+    expect((await queryMentionNotes('TARGET', 'nb-a')).map((item) => item.title)).toEqual(['Rare target']);
+  });
 });

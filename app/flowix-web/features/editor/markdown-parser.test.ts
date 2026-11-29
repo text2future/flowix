@@ -1,6 +1,8 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as resourceContext from '@features/document/public/resource-context';
+import { attachLinkHoverTooltip } from './components/link-hover-tooltip';
+import { isLinkInlineEditorOpen, openLinkInlineEditor } from './components/link-inline-editor';
 import { createMarkdownEditorExtensions, serializeEditorMarkdown } from './markdown-editor-extensions';
 
 const editors: Editor[] = [];
@@ -10,7 +12,6 @@ afterEach(() => editors.splice(0).forEach(editor => editor.destroy()));
 function createEditor(content: string | JSONContent): Editor {
   const editor = new Editor({
     extensions: createMarkdownEditorExtensions({
-          workspaceHost: 'column-1',
       getPlaceholder: () => '',
     }),
     content,
@@ -25,6 +26,42 @@ function tableSource(value: string): string {
 }
 
 describe('Markdown parsing and browser compatibility', () => {
+  it('cancels link editing if the document changes before saving', () => {
+    const editor = createEditor('前面 [链接](./xxx) 后面');
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    editor.mount(mount);
+    try {
+      const link = mount.querySelector('a')!;
+      const from = editor.view.posAtDOM(link, 0);
+      const to = editor.view.posAtDOM(link, link.childNodes.length);
+      openLinkInlineEditor({ editor, range: { from, to }, initialHref: './xxx', mode: 'edit', getAnchorRect: () => null });
+      expect(isLinkInlineEditorOpen()).toBe(true);
+      editor.commands.insertContentAt(1, '插入内容');
+      expect(isLinkInlineEditorOpen()).toBe(false);
+      expect(editor.getHTML()).toContain('href="./xxx"');
+    } finally {
+      mount.remove();
+    }
+  });
+
+  it('shows the hover address for a relative link in a live editor', async () => {
+    const editor = createEditor('文字 [链接](./xxx)');
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    editor.mount(mount);
+    const detach = attachLinkHoverTooltip(editor, mount, () => ({ documentPath: '/book/note.md' }));
+    try {
+      const link = mount.querySelector('a')!;
+      link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 150));
+      expect(document.querySelector('.editor-link-hover-tooltip-text')?.textContent).toBe('./xxx');
+    } finally {
+      detach();
+      mount.remove();
+    }
+  });
+
   it.each([
     ['report.pdf', 'fileAttachment'],
     ['clip.mp4', 'videoAttachment'],

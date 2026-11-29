@@ -1,0 +1,12 @@
+{
+  "name": "@tiptap/extension-gapcursor",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/extensions": "3.35.0"
+  }
+}

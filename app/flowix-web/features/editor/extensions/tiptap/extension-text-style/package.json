@@ -1,0 +1,19 @@
+{
+  "name": "@tiptap/extension-text-style",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./background-color": "./src/background-color/index.ts",
+    "./color": "./src/color/index.ts",
+    "./font-family": "./src/font-family/index.ts",
+    "./font-size": "./src/font-size/index.ts",
+    "./line-height": "./src/line-height/index.ts",
+    "./text-style": "./src/text-style/index.ts",
+    "./text-style-kit": "./src/text-style-kit/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0"
+  }
+}

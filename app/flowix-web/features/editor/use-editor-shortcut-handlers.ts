@@ -1,8 +1,8 @@
 import { useEffect, type RefObject } from 'react';
 import type { Editor } from '@tiptap/core';
 import { pushHandler } from '@/lib/shortcuts';
-import { selectEditableDocumentContent } from '@features/editor/extensions/frontmatter';
-import { applyListType } from '@features/editor/extensions/list-transforms';
+import { selectEditableDocumentContent } from '@features/editor/extensions/frontmatter/frontmatter';
+import { applyListType } from '@features/editor/extensions/lists/list-transforms';
 
 export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, handleSearchPanelOpenChange: (open: boolean) => void) {
   // 把 editor.find / editor.undo / editor.redo 以及块级格式 action 的实例级

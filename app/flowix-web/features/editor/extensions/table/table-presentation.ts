@@ -1,5 +1,5 @@
 import { Extension, type JSONContent } from '@tiptap/core';
-import { isFlowixTextColor, type FlowixTextColor } from '../flowix-text-colors';
+import { isFlowixTextColor, type FlowixTextColor } from '../shared/flowix-text-colors';
 
 export const TABLE_STYLE_IDS = [
   'default', 'striped', 'business-blue', 'comparison', 'financial-brief',

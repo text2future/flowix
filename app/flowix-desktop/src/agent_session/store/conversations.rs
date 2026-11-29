@@ -466,7 +466,7 @@ impl ThreadManager {
         let created_at = input.created_at.unwrap_or(now);
         let updated_at = input.updated_at.unwrap_or(now);
         let source_kind = if input.source.kind.trim().is_empty() {
-            "thread-card".to_string()
+            "dedicated".to_string()
         } else {
             input.source.kind
         };

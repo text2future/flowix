@@ -811,6 +811,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn conversation_source_defaults_to_dedicated_for_new_instances() {
+        let manager = ThreadManager::for_tests();
+        let saved = manager
+            .upsert_agent_conversation_instance(UpsertAgentConversationInstance {
+                instance_id: "new-conversation".to_string(),
+                agent_type: "codex".to_string(),
+                initial_title: "New conversation".to_string(),
+                thread_id: None,
+                runtime_config: None,
+                source: AgentConversationSource {
+                    kind: String::new(),
+                    document_path: None,
+                    relative_path: None,
+                    notebook_id: None,
+                },
+                created_at: None,
+                updated_at: None,
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(saved.source.kind, "dedicated");
+    }
+
+    #[tokio::test]
     async fn stale_conversation_upsert_cannot_overwrite_newer_state() {
         let manager = ThreadManager::for_tests();
         let input = |title: &str, updated_at: i64| UpsertAgentConversationInstance {

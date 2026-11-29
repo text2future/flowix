@@ -3,10 +3,8 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { OrderedList, TaskList } from '@tiptap/extension-list';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMarkdownEditorExtensions } from './markdown-editor-extensions';
-import { FLOWIX_AGENT_THREAD_CARD_MARKER } from '@features/agent/thread-card/agent-thread-card-markdown';
 
 const editorContext = {
-  workspaceHost: 'column-1' as const,
   getPlaceholder: () => '',
 };
 
@@ -48,14 +46,6 @@ function documentText(node: JSONContent | undefined): string {
   return (node.content ?? []).map(child => documentText(child)).join('');
 }
 
-const cardMetadata = JSON.stringify({
-  version: 1,
-  threadId: 'thread-1',
-  agentType: 'codex',
-  collapsed: false,
-  fullscreen: false,
-});
-
 describe('Markdown parsing of constructs that previously needed the browser parser', () => {
   it('registers guarded list tokenizers instead of the stock ones', () => {
     const extensions = createMarkdownEditorExtensions(editorContext);
@@ -67,24 +57,6 @@ describe('Markdown parsing of constructs that previously needed the browser pars
     expect(task).toHaveLength(1);
     expect(ordered[0]).not.toBe(OrderedList);
     expect(task[0]).not.toBe(TaskList);
-  });
-
-  it('keeps a new-form Agent Thread Card as a node', () => {
-    const document = parseMarkdown(
-      `Before\n\n<!-- ${FLOWIX_AGENT_THREAD_CARD_MARKER} ${cardMetadata} -->\n\nAfter`,
-    );
-    const card = document.content?.find(node => node.type === 'agentThreadCard');
-    expect(card).toBeDefined();
-    expect(JSON.stringify(card)).toContain('thread-1');
-  });
-
-  it('keeps a legacy Agent Thread Card as a node', () => {
-    const document = parseMarkdown(
-      'Before\n\n::agent-thread-card{threadId="thread-legacy" agentType="codex"}\n\nAfter',
-    );
-    const card = document.content?.find(node => node.type === 'agentThreadCard');
-    expect(card).toBeDefined();
-    expect(JSON.stringify(card)).toContain('thread-legacy');
   });
 
   it.each<[string, string, { types?: string[]; text?: string[] }]>([

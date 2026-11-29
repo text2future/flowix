@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useI18n } from '@/lib/i18n';
-import { FLOWIX_TEXT_COLORS, flowixHighlightBackground, type FlowixTextColor } from '../extensions/flowix-text-colors';
+import { FLOWIX_TEXT_COLORS, flowixHighlightBackground, type FlowixTextColor } from '../extensions/shared/flowix-text-colors';
 import { flowixColorLabelKeys } from './flowix-color-palette';
 
 interface FlowixBackgroundPaletteProps {
@@ -25,7 +25,7 @@ export function FlowixBackgroundPalette({ value, onChange, showLabel = true }: F
         type="button" data-active={value === color} aria-pressed={value === color}
         aria-label={t(flowixColorLabelKeys[color])} title={t(flowixColorLabelKeys[color])}
         onMouseDown={event => event.preventDefault()} onClick={() => onChange(value === color ? null : color)}
-        style={{ '--flowix-swatch-color': `var(--flowix-text-${color})`, '--flowix-swatch-background': flowixHighlightBackground(color) } as CSSProperties} />)}
+        style={{ '--editor-swatch-foreground': `var(--editor-mark-${color}-foreground)`, '--editor-swatch-background': flowixHighlightBackground(color) } as CSSProperties} />)}
     </div>
   </div>;
 }

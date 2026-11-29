@@ -25,7 +25,7 @@ describe('agent conversation presentation', () => {
     const presentation = getAgentConversationPresentation({
       title: '  ',
       source: {
-        kind: 'thread-card',
+        kind: 'dedicated',
         documentPath: null,
       },
       runtimeConfig: null,

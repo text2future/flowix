@@ -79,7 +79,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   opacity: 0;
   pointer-events: none;
   cursor: grab;
@@ -115,7 +115,7 @@
 }
 
 .multidimensional-table tbody tr[data-selected='true'] > td:not(.multidimensional-table__row-control-cell) {
-  background-color: color-mix(in oklch, var(--info) 12%, transparent);
+  background-color: color-mix(in oklch, var(--editor-info) 12%, transparent);
 }
 
 .multidimensional-table tbody tr[data-row-dragging-source] > td {
@@ -124,7 +124,7 @@
 
 .multidimensional-table thead,
 .multidimensional-table thead th:not(.multidimensional-table__row-control-cell) {
-  background-color: var(--document-bg);
+  background-color: var(--editor-surface);
 }
 
 /* The zero-width control anchor has no grid lines. */
@@ -141,7 +141,7 @@
   right: 0;
   bottom: 0;
   width: 1px;
-  background-color: var(--border);
+  background-color: var(--editor-border);
   pointer-events: none;
 }
 
@@ -150,7 +150,7 @@
 }
 
 .multidimensional-table thead th:not(.multidimensional-table__row-control-cell) {
-  box-shadow: inset 0 -1px 0 var(--border);
+  box-shadow: inset 0 -1px 0 var(--editor-border);
 }
 
 .multidimensional-table__tag-chips .frontmatter-property__edit-tag-chip {
@@ -200,7 +200,7 @@
   bottom: 0;
   left: 0;
   height: 1px;
-  background: var(--border);
+  background: var(--editor-border);
   pointer-events: none;
 }
 
@@ -290,7 +290,7 @@ html[data-platform="mac"] .multidimensional-table__scrollbar--bottom-clearance.o
   min-height: 500px;
   max-height: 800px;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--background) 98%, var(--brand) 2%);
+  background-color: color-mix(in srgb, var(--editor-background) 98%, var(--editor-brand) 2%);
 }
 
 .multidimensional-table__kanban-lane-content {
@@ -299,11 +299,11 @@ html[data-platform="mac"] .multidimensional-table__scrollbar--bottom-clearance.o
 }
 
 .multidimensional-table__kanban-lane[data-kanban-unassigned='true'] {
-  background-color: var(--muted);
+  background-color: var(--editor-muted-background);
 }
 
 .multidimensional-table__kanban-card {
-  background-color: var(--card);
+  background-color: var(--editor-card-background);
   transition: background-color 120ms ease;
 }
 
@@ -315,7 +315,7 @@ html[data-platform="mac"] .multidimensional-table__scrollbar--bottom-clearance.o
 }
 
 .multidimensional-table__kanban-card:hover {
-  background-color: color-mix(in srgb, var(--card) 50%, var(--hover-bg) 50%);
+  background-color: color-mix(in srgb, var(--editor-card-background) 50%, var(--editor-hover-background) 50%);
 }
 
 .multidimensional-table__calendar-card,
@@ -326,19 +326,19 @@ html[data-platform="mac"] .multidimensional-table__scrollbar--bottom-clearance.o
 
 .multidimensional-table__calendar-card {
   cursor: pointer;
-  background-color: var(--multidimensional-table-calendar-card-background, color-mix(in oklch, var(--brand) 10%, var(--background)));
+  background-color: var(--multidimensional-table-calendar-card-background, color-mix(in oklch, var(--editor-brand) 10%, var(--editor-background)));
   transition: background-color 120ms ease;
 }
 
 .multidimensional-table__calendar-card:hover {
-  background-color: var(--multidimensional-table-calendar-card-hover-background, color-mix(in oklch, var(--brand) 28%, color-mix(in oklch, var(--foreground) 16%, var(--background))));
+  background-color: var(--multidimensional-table-calendar-card-hover-background, color-mix(in oklch, var(--editor-brand) 28%, color-mix(in oklch, var(--editor-ui-foreground) 16%, var(--editor-background))));
 }
 
 .multidimensional-table__calendar {
-  --multidimensional-table-calendar-weekend-bg: color-mix(in srgb, var(--foreground) 1.6%, var(--background));
-  --multidimensional-table-calendar-today-bg: color-mix(in srgb, var(--brand) 8%, var(--background));
-  --multidimensional-table-calendar-drop-bg: color-mix(in srgb, var(--brand) 16%, var(--background));
-  --multidimensional-table-calendar-active-bg: color-mix(in srgb, var(--foreground) 3.2%, var(--background));
+  --multidimensional-table-calendar-weekend-bg: color-mix(in srgb, var(--editor-ui-foreground) 1.6%, var(--editor-background));
+  --multidimensional-table-calendar-today-bg: color-mix(in srgb, var(--editor-brand) 8%, var(--editor-background));
+  --multidimensional-table-calendar-drop-bg: color-mix(in srgb, var(--editor-brand) 16%, var(--editor-background));
+  --multidimensional-table-calendar-active-bg: color-mix(in srgb, var(--editor-ui-foreground) 3.2%, var(--editor-background));
   box-sizing: border-box;
 }
 
@@ -400,7 +400,7 @@ button.multidimensional-table__primary-title {
   border: 0;
   background: transparent;
   padding: 0;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   text-align: left;
   font-size: 0.875rem;
   cursor: text;
@@ -431,7 +431,7 @@ button.multidimensional-table__primary-title > span {
 }
 
 button.multidimensional-table__primary-title--placeholder {
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 .multidimensional-table__primary-editor {
@@ -450,7 +450,7 @@ button.multidimensional-table__primary-title--placeholder {
   border-radius: 0.5rem !important;
   padding-block: 0 !important;
   padding-inline: 0.5rem !important;
-  box-shadow: 0 0 24px -3px rgb(0 0 0 / 0.12) !important;
+  box-shadow: var(--editor-shadow-soft-popover) !important;
 }
 
 .multidimensional-table__field-editor-popover > .min-w-0 {
@@ -458,13 +458,13 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .multidimensional-table__option-input::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .multidimensional-table__field-options-popover {
   overflow: hidden;
   border-radius: 0.5rem !important;
-  box-shadow: 0 0 24px -3px rgb(0 0 0 / 0.12) !important;
+  box-shadow: var(--editor-shadow-soft-popover) !important;
 }
 
 .multidimensional-table__cell-editor-popover .multidimensional-table__primary-editor {
@@ -490,18 +490,18 @@ button.multidimensional-table__primary-title--placeholder {
   border-radius: 0.5rem;
   background: transparent;
   padding: 0.25rem 0;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.875rem;
   line-height: 1.25rem;
   outline: none;
 }
 
 .multidimensional-table__primary-title-input::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .multidimensional-table__primary-title-input:focus-visible {
-  outline: 1px solid var(--input-ring);
+  outline: 1px solid var(--editor-input-ring);
   outline-offset: 1px;
 }
 
@@ -517,7 +517,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .calendar-note-create-fields :is(input, textarea, button, [role='combobox']) {
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: inherit;
   line-height: inherit;
 }
@@ -533,7 +533,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .calendar-note-create-field-input:hover {
-  background-color: var(--hover-bg);
+  background-color: var(--editor-hover-background);
 }
 
 .multidimensional-table__primary-editor-actions {
@@ -547,7 +547,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .multidimensional-table__icon-placeholder {
-  border-color: color-mix(in oklch, var(--border) 80%, var(--foreground));
+  border-color: color-mix(in oklch, var(--editor-border) 80%, var(--editor-ui-foreground));
 }
 
 .multidimensional-table__note-picker-option {
@@ -566,7 +566,7 @@ button.multidimensional-table__primary-title--placeholder {
 
 .multidimensional-table__primary-editor:not(.is-keyboard-navigation) .multidimensional-table__note-picker-option:hover,
 .multidimensional-table__note-picker-option.is-selected {
-  background: var(--hover-bg);
+  background: var(--editor-hover-background);
 }
 
 .multidimensional-table__note-picker-option:disabled { opacity: 0.5; }
@@ -577,24 +577,24 @@ button.multidimensional-table__primary-title--placeholder {
   height: 1.5rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 0.5rem;
-  background: var(--background);
-  color: var(--muted-foreground);
+  background: var(--editor-background);
+  color: var(--editor-muted-foreground);
 }
 
 .multidimensional-table__primary-editor-actions button:hover {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .multidimensional-table__primary-editor-actions button[aria-expanded='true'] {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .multidimensional-table__primary-editor-actions button:last-child:hover {
-  color: var(--destructive);
+  color: var(--editor-destructive);
 }
 
 .multidimensional-table__primary-editor-actions button:disabled {
@@ -614,23 +614,23 @@ button.multidimensional-table__primary-title--placeholder {
   transform: translateY(-50%);
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 0.5rem;
-  background: var(--background);
+  background: var(--editor-background);
   padding: 0;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   opacity: 1;
   transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .multidimensional-table__open-note:hover {
-  border-color: var(--border);
-  background: var(--muted);
-  color: var(--foreground);
+  border-color: var(--editor-border);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .multidimensional-table__open-note:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--editor-ring);
   outline-offset: 2px;
 }
 
@@ -662,14 +662,14 @@ button.multidimensional-table__primary-title--placeholder {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 .multidimensional-table__option-chip {
   --multidimensional-table-option-lightness: 0.52;
   --multidimensional-table-option-text-lightness: 0.48;
   --multidimensional-table-option-chroma: 0.14;
-  --multidimensional-table-option-text-color: color-mix(in oklch, oklch(var(--multidimensional-table-option-text-lightness) var(--multidimensional-table-option-chroma) var(--multidimensional-table-option-hue)) 50%, var(--foreground));
+  --multidimensional-table-option-text-color: color-mix(in oklch, oklch(var(--multidimensional-table-option-text-lightness) var(--multidimensional-table-option-chroma) var(--multidimensional-table-option-hue)) 50%, var(--editor-ui-foreground));
   box-sizing: border-box;
   display: inline-flex;
   min-width: 0;
@@ -705,7 +705,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .frontmatter-property__edit-input.multidimensional-table__tag-input::placeholder {
-  color: var(--input-placeholder) !important;
+  color: var(--editor-input-placeholder) !important;
   font-size: inherit !important;
 }
 
@@ -718,7 +718,7 @@ button.multidimensional-table__primary-title--placeholder {
 .table-reference-node__surface {
   min-width: 0;
   overflow: hidden;
-  background: var(--document-bg);
+  background: var(--editor-surface);
 }
 
 .table-reference-node__surface:not(.table-reference-node__surface--unavailable) {
@@ -726,7 +726,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .table-reference-node__surface--unavailable {
-  background: var(--editor-block-bg);
+  background: var(--editor-code-block-background);
 }
 
 .multidimensional-table__view-nav-actions {
@@ -745,7 +745,7 @@ button.multidimensional-table__primary-title--placeholder {
   height: 1rem;
   flex: none;
   margin-inline: 0.25rem;
-  background: var(--border);
+  background: var(--editor-border);
 }
 
 .multidimensional-table__view-nav:hover .multidimensional-table__view-nav-actions,
@@ -781,12 +781,12 @@ button.multidimensional-table__primary-title--placeholder {
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 .table-reference-node__remove:hover {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .table-reference-picker.slash-menu-dropdown {
@@ -798,13 +798,13 @@ button.multidimensional-table__primary-title--placeholder {
 .table-reference-picker__title {
   flex: 0 0 auto;
   padding: 0.375rem 0.5rem 0.25rem;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25rem;
 }
 
-.agent-thread-card__featured-notes-view-picker {
+.agent-conversation__featured-notes-view-picker {
   position: fixed;
   z-index: 2147483647;
   display: flex;
@@ -813,28 +813,28 @@ button.multidimensional-table__primary-title--placeholder {
   max-height: min(320px, calc(100vh - 16px));
   flex-direction: column;
   overflow: hidden;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
 }
 
-.agent-thread-card__featured-notes-view-picker[hidden] {
+.agent-conversation__featured-notes-view-picker[hidden] {
   display: none;
 }
 
-.agent-thread-card__featured-notes-view-heading {
+.agent-conversation__featured-notes-view-heading {
   flex: 0 0 auto;
   padding: 0.25rem 0.3125rem 0.1875rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.75rem;
 }
 
-.agent-thread-card__featured-notes-view-status {
+.agent-conversation__featured-notes-view-status {
   padding: 1rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.875rem;
   text-align: center;
 }
 
-.agent-thread-card__featured-notes-view-option {
+.agent-conversation__featured-notes-view-option {
   display: flex;
   height: 2rem;
   min-height: 2rem;
@@ -843,21 +843,21 @@ button.multidimensional-table__primary-title--placeholder {
   color: inherit;
 }
 
-.agent-thread-card__featured-notes-view-option:hover,
-.agent-thread-card__featured-notes-view-option:focus-visible,
-.agent-thread-card__featured-notes-view-option[aria-selected="true"] {
+.agent-conversation__featured-notes-view-option:hover,
+.agent-conversation__featured-notes-view-option:focus-visible,
+.agent-conversation__featured-notes-view-option[aria-selected="true"] {
   outline: none;
-  background: var(--hover-bg);
-  color: var(--foreground);
+  background: var(--editor-hover-background);
+  color: var(--editor-ui-foreground);
 }
 
-.agent-thread-card__featured-notes-view-option-icon {
+.agent-conversation__featured-notes-view-option-icon {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
 }
 
-.agent-thread-card__featured-notes-view-option-label {
+.agent-conversation__featured-notes-view-option-label {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
@@ -866,29 +866,29 @@ button.multidimensional-table__primary-title--placeholder {
   line-height: 1.15rem;
 }
 
-.agent-thread-card__featured-notes-view-option-title {
+.agent-conversation__featured-notes-view-option-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.875rem;
 }
 
-.agent-thread-card__featured-notes-view-create-row {
+.agent-conversation__featured-notes-view-create-row {
   display: block;
   padding: 0 0 0.125rem;
 }
 
 /* 分割线和上下间距参照 Agent「管理仓库」设置项。 */
-.agent-thread-card__featured-notes-view-create::before {
+.agent-conversation__featured-notes-view-create::before {
   position: absolute;
   top: -4px;
   right: 8px;
   left: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--editor-border);
   content: "";
 }
 
-.agent-thread-card__featured-notes-view-create {
+.agent-conversation__featured-notes-view-create {
   position: relative;
   display: flex;
   width: 100%;
@@ -900,17 +900,17 @@ button.multidimensional-table__primary-title--placeholder {
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
 }
 
-.agent-thread-card__featured-notes-view-create:hover,
-.agent-thread-card__featured-notes-view-create:focus-visible {
+.agent-conversation__featured-notes-view-create:hover,
+.agent-conversation__featured-notes-view-create:focus-visible {
   outline: none;
-  background: var(--hover-bg);
-  color: var(--foreground);
+  background: var(--editor-hover-background);
+  color: var(--editor-ui-foreground);
 }
 
 .table-reference-picker .slash-menu-item {
@@ -942,7 +942,7 @@ button.multidimensional-table__primary-title--placeholder {
 
 .table-reference-picker__candidate-folder {
   overflow: hidden;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.75rem;
   line-height: 1rem;
   text-overflow: ellipsis;
@@ -951,8 +951,8 @@ button.multidimensional-table__primary-title--placeholder {
 
 .table-reference-picker.slash-menu-dropdown:not(.is-keyboard-navigation) .slash-menu-item:hover,
 .table-reference-picker.slash-menu-dropdown:not(.is-keyboard-navigation) .slash-menu-item:focus-visible {
-  background: var(--hover-bg);
-  color: var(--foreground);
+  background: var(--editor-hover-background);
+  color: var(--editor-ui-foreground);
   outline: none;
 }
 
@@ -960,7 +960,7 @@ button.multidimensional-table__primary-title--placeholder {
   height: auto;
   min-width: 0;
   overflow: visible;
-  background: var(--document-bg);
+  background: var(--editor-surface);
 }
 
 .table-reference-node__content > div {
@@ -1047,7 +1047,7 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -1065,8 +1065,8 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
 }
 .multidimensional-table th[data-column-drag-preview] {
   opacity: 0.5;
-  background: var(--muted);
-  outline: 2px solid var(--border);
+  background: var(--editor-muted-background);
+  outline: 2px solid var(--editor-border);
   outline-offset: -2px;
 }
 .multidimensional-table__column-drag-floating,
@@ -1079,11 +1079,11 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
   user-select: none;
   cursor: grabbing;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 6px;
-  background: var(--document-bg);
-  color: var(--foreground);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  background: var(--editor-surface);
+  color: var(--editor-ui-foreground);
+  box-shadow: var(--editor-shadow-record-actions);
 }
 
 .multidimensional-table__row-drag-floating .multidimensional-table__row-leading-controls,
@@ -1098,8 +1098,8 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
   height: 2px;
   transform: translateY(-1px);
   pointer-events: none;
-  background: var(--info);
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--info) 24%, transparent);
+  background: var(--editor-info);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--editor-info) 24%, transparent);
 }
 
 .multidimensional-table__row-drop-marker::before {
@@ -1110,7 +1110,7 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
   height: 8px;
   transform: translateY(-50%);
   border-radius: 50%;
-  background: var(--info);
+  background: var(--editor-info);
   content: '';
 }
 

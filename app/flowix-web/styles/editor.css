@@ -1,57 +1,19 @@
 /* Tiptap Editor — Markdown Styles
  * Editor-owned selectors exclude .agent-conversation-surface on the target
  * element via :where(:not(...)). Excluding only the outer .tiptap is insufficient
- * for nested Agent composers. Placement of the Agent NodeView belongs in
- * agent-thread-card/editor-host.css; Agent internals own all other styling. */
+ * for nested Agent composers. Agent internals own their own styling. */
 /* 代码块高亮由 shiki 内联样式负责（codeblock-shiki 扩展），无 .hljs 类消费，不再引入 highlight.js CSS 主题 */
 
 :root {
-  /* Top offset for the first block of a document. Single source: the Agent card
-   * offset in agent-thread-card/editor-host.css and the insertion-caret
-   * compensation below both read it. */
+  /* Top offset for the first block of a document and its insertion caret. */
   --editor-first-block-offset: 0.8rem;
-  /* Table selection is an outline, not a fill: the info state color frames the
-   * selection rectangle and nothing is painted inside it, so cell fills, zebra
-   * rows and header tints keep their own colors while selected. Only the
-   * rectangle's outline is painted, never the inner cell grid. */
-  --editor-table-selection-frame: var(--info);
-  /* Drag previews float outside the table with no frame to carry the state, so
-   * the copied row/column keeps the fill the selection itself no longer has. */
-  --editor-table-drag-fill: color-mix(in srgb, var(--info) 10%, transparent);
-  /* Divider selection: same info-derived tint as .is-block-selected and the
-   * text selection. A 1px rule box cannot paint a band by itself, so the
-   * selected state expands it with a spread shadow that costs no layout.
-   * 0.25rem each side → a 9px band around the 1px rule. */
-  --editor-selection-fill: color-mix(in oklch, var(--info) 16%, transparent);
-  --editor-divider-selected-background: var(--editor-selection-fill);
   --editor-divider-selected-spread: 0.25rem;
-  --document-tag-font-scale: 0.875;
+  --document-tag-font-scale: 0.95;
   --document-tag-font-size: calc(100% * var(--document-tag-font-scale));
   --document-tag-line-height: 1.2;
-  --document-tag-prefix-line-height: 1;
+  --document-tag-prefix-line-height: 1.2;
   --document-tag-padding-block: 2px;
   --document-tag-padding-inline: 6px;
-  /* Editor tag fill; --document-tag-bg also contributes to property-tag hover. */
-  --document-tag-background: var(--muted);
-  --flowix-text-red: var(--memo-color-red);
-  --flowix-text-orange: var(--memo-color-orange);
-  --flowix-text-yellow: var(--memo-color-yellow);
-  --flowix-text-green: var(--memo-color-green);
-  --flowix-text-cyan: var(--memo-color-cyan);
-  --flowix-text-blue: var(--memo-color-blue);
-  --flowix-text-purple: oklch(60% 0.16 300);
-  --flowix-text-pink: oklch(66% 0.2 350);
-  --flowix-text-gray: var(--memo-color-gray);
-  --flowix-highlight-background-red: color-mix(in oklch, var(--flowix-text-red) 20%, transparent);
-  --flowix-highlight-background-orange: color-mix(in oklch, var(--flowix-text-orange) 20%, transparent);
-  --flowix-highlight-background-yellow: color-mix(in oklch, var(--flowix-text-yellow) 20%, transparent);
-  --flowix-highlight-background-green: color-mix(in oklch, var(--flowix-text-green) 20%, transparent);
-  --flowix-highlight-background-cyan: color-mix(in oklch, var(--flowix-text-cyan) 20%, transparent);
-  --flowix-highlight-background-blue: color-mix(in oklch, var(--flowix-text-blue) 20%, transparent);
-  --flowix-highlight-background-purple: color-mix(in oklch, var(--flowix-text-purple) 20%, transparent);
-  --flowix-highlight-background-pink: color-mix(in oklch, var(--flowix-text-pink) 20%, transparent);
-  --flowix-highlight-background-gray: color-mix(in oklch, var(--flowix-text-gray) 20%, transparent);
-  --flowix-default-mark-bg: var(--flowix-highlight-background-red);
 }
 
 /* Editable text tags keep the Windows icon face. Property chips use the
@@ -60,15 +22,9 @@ html[data-os="windows"] .markdown-editor .tag-node-prefix-box > .tag-node-prefix
   --document-tag-icon-font-family: 'Flowix Tag Icon Consolas';
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) {
-  --flowix-text-purple: oklch(70% 0.18 300);
-  --flowix-text-pink: oklch(74% 0.18 350);
-}
-
 .markdown-editor:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   isolation: isolate;
   container: document-editor / inline-size;
-  --table-header-fill: color-mix(in srgb, var(--muted) 32%, var(--background));
   display: block;
   height: 100%;
   width: 100%;
@@ -96,8 +52,10 @@ html[data-platform] .markdown-editor .editor-content-frame > .overlay-scrollbar-
   z-index: 22;
 }
 
+/* Scale padding with the smaller of the pane and configured document width. */
 .markdown-editor .editor-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --editor-document-padding-inline: 3rem;
+  --editor-document-padding-inline: clamp(3rem, min(10cqi, calc(var(--editor-document-padding-width, 800px) * 0.1)), 6rem);
+  --editor-enter-scroll-lines: 8;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -112,25 +70,9 @@ html[data-platform] .markdown-editor .editor-content-frame > .overlay-scrollbar-
   scrollbar-gutter: stable;
 }
 
-/* Use the editor pane width so split panes and sidebars affect the spacing. */
-@container document-editor (width > 860px) {
-  .markdown-editor .editor-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-    --editor-document-padding-inline: 6rem;
-  }
-}
-
-/* Note loading skeleton (shared/ui/note-document-loading-skeleton.tsx) mirrors
- * the editor column: same inline padding stepped at the same 860px pane width.
- * Its own wrapper is the container so the rule also holds for the Suspense
- * fallback, which paints before .markdown-editor exists. */
+/* Keep the loading column aligned with the editor as its pane changes width. */
 .note-document-skeleton {
-  padding-inline: 3rem;
-}
-
-@container note-skeleton (width > 860px) {
-  .note-document-skeleton {
-    padding-inline: 6rem;
-  }
+  padding-inline: clamp(3rem, min(10cqi, calc(var(--editor-document-padding-width, 800px) * 0.1)), 6rem);
 }
 
 html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -179,7 +121,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .heading-outline-navigation:focus-visible {
-  outline: 2px solid color-mix(in oklch, var(--ring) 60%, transparent);
+  outline: 2px solid color-mix(in oklch, var(--editor-ring) 60%, transparent);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -195,11 +137,11 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   overflow: hidden;
   z-index: 150;
   padding: 0.25rem;
-  border: 1px solid var(--border-popup);
+  border: 1px solid var(--editor-popup-border);
   border-radius: 0.75rem;
-  background: var(--card);
-  box-shadow: var(--floating-shadow-popup, 0 4px 24px -3px rgb(0 0 0 / 24%));
-  color: var(--foreground);
+  background: var(--editor-card-background);
+  box-shadow: var(--editor-shadow-popup);
+  color: var(--editor-ui-foreground);
   font-size: 88%;
   pointer-events: auto;
   animation: heading-outline-popover-in 120ms ease-out both;
@@ -220,7 +162,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .heading-outline-navigation__popover-title {
   flex: none;
   padding: 0.375rem 0.5rem 0.25rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: inherit;
   line-height: 1.3;
 }
@@ -248,7 +190,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   cursor: pointer;
   font: inherit;
   font-size: inherit;
@@ -276,7 +218,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .heading-outline-navigation__popover-item[data-level='3']::before {
   display: inline-block;
   width: 1em;
-  color: var(--brand);
+  color: var(--editor-brand);
   content: '•';
   text-align: center;
 }
@@ -287,8 +229,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .heading-outline-navigation__popover-item:hover,
 .heading-outline-navigation__popover-item.is-active {
-  background: var(--hover-bg, var(--muted));
-  color: var(--foreground);
+  background: var(--editor-hover-background, var(--editor-muted-background));
+  color: var(--editor-ui-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -318,7 +260,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   right: 0;
   height: 2px;
   border-radius: 999px;
-  background: var(--border);
+  background: var(--editor-border);
   content: '';
   transform: translateY(-50%);
   transition: background-color 120ms ease;
@@ -338,12 +280,12 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .heading-outline-navigation__item.is-active::before {
-  background: var(--foreground);
+  background: var(--editor-ui-foreground);
 }
 
 .memo-document-header {
   width: 100%;
-  max-width: var(--editor-document-width, 680px);
+  max-width: var(--editor-document-width, 800px);
   margin: 0 auto;
   box-sizing: border-box;
   padding: 0 var(--editor-document-padding-inline, 3rem);
@@ -354,7 +296,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   min-height: 25px;
   box-sizing: border-box;
   padding: 4px 0;
-  color: var(--muted-foreground);
+  margin-bottom: 48px;
+  color: var(--editor-muted-foreground);
   font-family: var(--editor-font-family, var(--font-sans));
   font-size: 0.75rem;
   line-height: 1.4;
@@ -387,7 +330,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .memo-title-note-icon-trigger:focus-visible,
 /* picker 弹窗打开期间保留 hover 底色 (Radix 在 trigger 上标 data-state)。 */
 .memo-title-note-icon-trigger[data-state='open'] {
-  background: var(--muted);
+  background: var(--editor-muted-background);
   outline: none;
 }
 
@@ -403,6 +346,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .memo-title-shell {
   position: relative;
   width: 100%;
+  margin-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
   /* Multiply a length by a number: typed length division needs Chromium 140+. */
   --memo-title-font-size: calc(var(--editor-font-size, 16px) * 2.1);
   --memo-title-line-height: 1.15;
@@ -419,8 +363,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   overflow: hidden;
   align-items: center;
   border-radius: 0.5rem;
-  background: var(--document-bg);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 4.5%), inset 0 0 0 1px var(--border);
+  background: var(--editor-surface);
+  box-shadow: var(--editor-shadow-inline-action);
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -444,7 +388,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   justify-content: center;
   border: 0;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   padding: 0;
   font: inherit;
   cursor: pointer;
@@ -452,15 +396,15 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .memo-title-property-action:hover,
 .memo-title-property-action:focus-visible {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
   outline: none;
 }
 
 /* 图标 picker 打开期间保留选中底色 (仅图标按钮带 data-state)。 */
 .memo-title-property-action[data-state='open'] {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .memo-title-property-action svg {
@@ -480,18 +424,18 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   bottom: 0;
   left: 0;
   width: 1px;
-  background: var(--border);
+  background: var(--editor-border);
   content: '';
   pointer-events: none;
 }
 
 .memo-title-properties-toggle[data-state='visible'] {
-  color: var(--brand);
+  color: var(--editor-brand);
 }
 
 .memo-title-properties-toggle[data-state='visible']:hover,
 .memo-title-properties-toggle[data-state='visible']:focus-visible {
-  color: var(--brand);
+  color: var(--editor-brand);
 }
 
 .memo-title-properties-toggle svg {
@@ -509,8 +453,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   outline: 0;
   padding: 0;
   background: transparent;
-  color: var(--document-foreground);
-  caret-color: var(--brand);
+  color: var(--editor-foreground);
+  caret-color: var(--editor-brand);
   cursor: text;
   font-family: var(--editor-font-family, var(--font-sans));
   font-size: var(--memo-title-font-size);
@@ -519,16 +463,16 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   line-height: var(--memo-title-line-height);
 }
 
-/* 标题占位(空笔记的默认标题): 在 --muted-foreground 基础上再融底 50%,
+/* 标题占位(空笔记的默认标题): 在 --editor-muted-foreground 基础上再融底 50%,
  * 亮度差减半 (light: L 0.62 → ≈0.80), 让占位只作为提示存在, 不与正文标题
  * 抢层级. 正文空块占位另一套规则见下方 p.is-empty::before (自带 opacity). */
 .memo-title-editor::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .memo-title-editor--document-selection:empty::before {
   content: attr(data-placeholder);
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
   pointer-events: none;
 }
 
@@ -536,10 +480,10 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   display: block;
   width: 100%;
   min-height: 100%;
-  max-width: var(--editor-document-width, 680px);
+  max-width: var(--editor-document-width, 800px);
   margin: 0 auto;
   box-sizing: border-box;
-  padding: 0 var(--editor-document-padding-inline, 3rem) 10rem;
+  padding: 0 var(--editor-document-padding-inline, 3rem) max(10rem, calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * (var(--editor-enter-scroll-lines, 8) + 1)));
   /* Full-width table viewports extend beyond the centered prose column.
    * The outer editor-content scroller owns clipping at the pane boundary. */
   overflow: visible;
@@ -547,9 +491,9 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   font-family: var(--editor-font-family, var(--font-sans));
   font-size: var(--editor-font-size, 16px);
   line-height: var(--editor-line-height, 1.8);
-  color: var(--document-foreground);
+  color: var(--editor-foreground);
   background: transparent !important;
-  caret-color: var(--brand);
+  caret-color: var(--editor-brand);
   cursor: text;
   tab-size: 5;
   overflow-wrap: anywhere;
@@ -591,7 +535,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   z-index: 1;
   width: var(--editor-caret-width, 2px);
   border-radius: 999px;
-  background: var(--brand);
+  background: var(--editor-brand);
   pointer-events: none;
   animation: document-stable-editor-caret-blink 1.05s steps(1, end) infinite;
 }
@@ -612,11 +556,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * re-scans siblings per element for an `of S` nth-child inside `:has()`, which
  * made a 100 KB note with 103 code blocks take 32-39 s inside `Editor.mount()`
  * (0.2 s with the class form). `styles/selector-cost.test.ts` guards this. */
-.markdown-editor .ProseMirror:not(.agent-composer__input-content) > .editor-first-block:is(h1, h2, h3, h4, h5, h6, p):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  padding-top: var(--editor-first-block-offset) !important;
-}
-
-.markdown-editor .ProseMirror:not(.agent-composer__input-content) > .editor-first-block:not(h1, h2, h3, h4, h5, h6, p):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror:not(.agent-composer__input-content) > .editor-first-block:not(h1, h2, h3, h4, h5, h6, p, blockquote):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin-top: var(--editor-first-block-offset) !important;
 }
 
@@ -632,14 +572,14 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * card also gets `margin-top` from the rule above, but that margin collapses
  * with the card's own `margin-bottom`, so the caret already sits inside the
  * merged gap and pulling it down by another offset would push it into the block.
- * Text blocks use `padding-top` and need no compensation. The gap widget and the
+ * Text blocks need no compensation. The gap widget and the
  * caret are siblings, so `:has()` with `+` covers both orders. */
-.markdown-editor .editor-block-gap:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .editor-block-gap:has(+ .ProseMirror-gapcursor + .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-block-gap:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .editor-block-gap:has(+ .ProseMirror-gapcursor + .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   top: calc(-6px + var(--editor-first-block-offset));
 }
 
-.markdown-editor .ProseMirror-gapcursor:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p)):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
+.markdown-editor .ProseMirror-gapcursor:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
   top: calc(-5px + var(--editor-first-block-offset));
 }
 
@@ -660,40 +600,43 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tiptap:not(.agent-composer__input-content) h1:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   /* Keep heading scaling compatible with older Windows WebView2 runtimes. */
   font-size: calc(var(--editor-font-size, 16px) * 1.8);
-  padding-top: 1rem;
-  padding-bottom: calc(var(--editor-font-size, 16px) * 0.3);
+  padding-top: 1.2rem;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h2:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.5);
-  padding-top: 0.6rem;
+  padding-top: 0.9rem;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h3:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.2);
-  padding-top: 0.4rem;
+  padding-top: 0.8rem;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h4:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.05);
+  padding-top: 0.2rem;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) h4:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) h5:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) h6:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   padding-top: 0.3rem;
 }
 
-/* 行高相关公式统一走 var(--editor-font-size) × var(--editor-line-height):
- *  - 用 1rem 是错的 — 那是根 html 字号 (16px), 跟 --editor-font-size (16px) 脱节,
- *    用户在 Preferences 改字号时 p 的下填充 / 空 p 的 min-height 不会跟着缩放。
- *  - 空 p / 非空 p 共享同一行高基线 (27px),
- *    段落下填充为行高的 0.25 倍 (6.75px)。 */
+.markdown-editor .tiptap:not(.agent-composer__input-content) h1:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
+.markdown-editor .tiptap:not(.agent-composer__input-content) h2:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
+.markdown-editor .tiptap:not(.agent-composer__input-content) h3:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
+.markdown-editor .tiptap:not(.agent-composer__input-content) h4:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
+  padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
+}
+
+/* Paragraph spacing follows the user-controlled block-base-spacing fraction
+ * of the configured line box. */
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) > p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* 0.25 行 box, 作为块间节奏 */
+  /* The configured fraction of one line box sets the gap after each paragraph. */
   margin: 0;
-  padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.25);
+  padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
   white-space: pre-wrap;
   text-indent: var(--editor-first-line-indent, 0em);
 }
@@ -745,25 +688,22 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   /* Preserve normal word boundaries, but allow long paths and identifiers to wrap. */
   white-space: inherit;
   overflow-wrap: anywhere;
-}
-
-.markdown-editor .tiptap:not(.agent-composer__input-content) p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) code:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-code-inline-border);
   border-radius: 0.4rem;
   padding: 0rem 0.3rem;
-  font-family: inherit;
-  font-size: inherit;
-  color: var(--foreground);
+  background: var(--editor-code-inline-background);
+  font-family: var(--code-font-family, ui-monospace, monospace);
+  font-size: 0.95em;
+  color: var(--editor-code-inline-foreground);
 }
 
-/* Agent Thread Card messages are nested DOM under .tiptap. Their Markdown
- * blocks own their styling and must not inherit these editor rules. The
- * boundary is message-level so the nested composer remains an editor. */
+/* Agent conversation messages have their own Markdown styling and must not
+ * inherit document editor rules. */
 .markdown-editor
   .tiptap:not(.agent-composer__input-content)
-  pre:where(:not(.agent-conversation-surface, .agent-conversation-surface *)):not(.agent-thread-card__message-code-block) {
-  background: var(--editor-block-bg);
-  border: 1px solid var(--border);
+  pre:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  background: var(--editor-code-block-background);
+  border: 1px solid var(--editor-code-block-border);
   border-radius: 0.5rem;
   padding: 0.4rem 0.8rem 1.2rem;
   padding-top: 0;
@@ -778,7 +718,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor
   .tiptap:not(.agent-composer__input-content)
-  pre:where(:not(.agent-conversation-surface, .agent-conversation-surface *)):not(.agent-thread-card__message-code-block)
+  pre:where(:not(.agent-conversation-surface, .agent-conversation-surface *))
   code:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   padding: 0;
   font-family: inherit;
@@ -786,20 +726,25 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) blockquote:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-left: 0.1875rem solid var(--border);
-  margin: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.2) 0
-    calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.52);
+  border-left: 0.1875rem solid var(--editor-quote-border);
+  margin: 0 0 calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
   padding: 0 0 0 1rem;
-  color: var(--document-foreground);
+  color: var(--editor-quote-foreground);
   font-style: normal;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) ol:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  margin: 0;
+  margin: 0 0 calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
   padding-top: 0;
   padding-right: 0;
   padding-left: 1.5rem;
+}
+
+/* Only the final, non-nested list in a consecutive list run owns the block gap. */
+.markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol):has(+ :is(ul, ol)):where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol) :is(ul, ol):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  margin-bottom: 0;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) li:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -824,7 +769,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) li p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin: 0;
-  padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * 0.25);
+  padding-bottom: 0;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -836,87 +781,87 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: var(--flowix-mark-bg, var(--flowix-default-mark-bg));
-  color: var(--flowix-mark-fg, inherit);
-  /* 文字色继承 document-foreground, 不另设 token */
+  background-color: var(--editor-mark-current-background, var(--editor-mark-default-background));
+  color: var(--editor-mark-current-foreground, inherit);
+  /* Unset annotation text inherits the document color through --editor-foreground. */
   border-radius: 0.15rem;
   padding: 0.1rem 0.2rem;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="red"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-red);
+  --editor-mark-current-background: var(--editor-mark-red-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg]:not([data-flowix-bg]):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: transparent;
+  --editor-mark-current-background: transparent;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="orange"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-orange);
+  --editor-mark-current-background: var(--editor-mark-orange-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="yellow"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-yellow);
+  --editor-mark-current-background: var(--editor-mark-yellow-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="green"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-green);
+  --editor-mark-current-background: var(--editor-mark-green-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="cyan"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-cyan);
+  --editor-mark-current-background: var(--editor-mark-cyan-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="blue"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-blue);
+  --editor-mark-current-background: var(--editor-mark-blue-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="purple"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-purple);
+  --editor-mark-current-background: var(--editor-mark-purple-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="pink"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-pink);
+  --editor-mark-current-background: var(--editor-mark-pink-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-bg="gray"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-bg: var(--flowix-highlight-background-gray);
+  --editor-mark-current-background: var(--editor-mark-gray-background);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="red"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-red);
+  --editor-mark-current-foreground: var(--editor-mark-red-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="orange"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-orange);
+  --editor-mark-current-foreground: var(--editor-mark-orange-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="yellow"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-yellow);
+  --editor-mark-current-foreground: var(--editor-mark-yellow-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="green"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-green);
+  --editor-mark-current-foreground: var(--editor-mark-green-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="cyan"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-cyan);
+  --editor-mark-current-foreground: var(--editor-mark-cyan-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="blue"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-blue);
+  --editor-mark-current-foreground: var(--editor-mark-blue-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="purple"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-purple);
+  --editor-mark-current-foreground: var(--editor-mark-purple-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="pink"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-pink);
+  --editor-mark-current-foreground: var(--editor-mark-pink-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) mark[data-flowix-fg="gray"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-mark-fg: var(--flowix-text-gray);
+  --editor-mark-current-foreground: var(--editor-mark-gray-foreground);
 }
 
 /* ProseMirror adds .ProseMirror-hideselection for invisible selections such as
@@ -953,6 +898,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   z-index: 2;
   box-sizing: border-box;
   border: 0 solid var(--editor-table-selection-frame);
+  border-radius: 0;
   pointer-events: none;
 }
 
@@ -960,7 +906,20 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tiptap.ProseMirror-focused[contenteditable="true"]:not(.agent-composer__input-content) .table-editing-cell:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after,
 .markdown-editor .tiptap.ProseMirror-focused[contenteditable="true"]:not(.agent-composer__input-content) .table-editing-cell:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
   border-width: 2px;
+  /* A 3px outer radius leaves a 1px inner corner on the 2px frame. */
+  border-radius: 3px;
 }
+
+/* Round only corners belonging to the selection rectangle, not the joins
+ * between its cells. Both pseudo-elements paint a half of each corner. */
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="t"][data-flowix-cell-frame~="l"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="t"][data-flowix-cell-frame~="l"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after { border-top-left-radius: 3px; }
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="t"][data-flowix-cell-frame~="r"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="t"][data-flowix-cell-frame~="r"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after { border-top-right-radius: 3px; }
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="b"][data-flowix-cell-frame~="l"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="b"][data-flowix-cell-frame~="l"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after { border-bottom-left-radius: 3px; }
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="b"][data-flowix-cell-frame~="r"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="b"][data-flowix-cell-frame~="r"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after { border-bottom-right-radius: 3px; }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) .selectedCell[data-flowix-cell-frame~="t"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
   border-top-width: 2px;
@@ -1031,12 +990,12 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   position: absolute;
   z-index: 18;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   padding: 0;
   margin: 0;
   border-radius: 6px;
-  background: var(--card, var(--background));
-  color: var(--muted-foreground, #6b7280);
+  background: var(--editor-card-background, var(--editor-background));
+  color: var(--editor-muted-foreground);
   cursor: pointer;
   opacity: 1;
   box-shadow: none;
@@ -1086,8 +1045,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 /* Hover keeps the card surface and only lifts the glyph, so the chip never
  * flashes a different fill than its resting state. */
 .markdown-editor .table-edge-insert-button:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--card, var(--background));
-  color: var(--foreground, #111827);
+  background: var(--editor-card-background, var(--editor-background));
+  color: var(--editor-ui-foreground);
 }
 
 /* A pane that does not own edit focus stays read-only, but its table chrome has
@@ -1101,7 +1060,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::marker {
-  color: var(--brand);
+  color: var(--editor-brand);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1129,7 +1088,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   cursor: pointer;
   appearance: none;
   background-color: transparent;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--editor-brand);
   border-radius: 6px;
   position: relative;
   transform: translateY(3px);
@@ -1137,7 +1096,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"] > li:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) > label input[type="checkbox"]:checked:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   background-color: transparent;
-  border-color: var(--muted-foreground);
+  border-color: var(--editor-muted-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"] > li:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) > label input[type="checkbox"]:checked:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
@@ -1146,7 +1105,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 11px;
   font-weight: bold;
 }
@@ -1156,7 +1115,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   width: 11px;
   height: 9px;
   top: 51%;
-  background-color: var(--muted-foreground);
+  background-color: var(--editor-muted-foreground);
   color: transparent;
   font-size: 0;
   font-weight: normal;
@@ -1171,14 +1130,14 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * 子 todo，所以选择器要限定到本级文本所在的 <p>，避免子级被划线。 */
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"] > li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))[data-checked="true"] > div > p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   text-decoration: line-through;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 /* todo 切到已完成态时, 标签底色跟着文本一起走灰, 视觉上"这条 todo 已经
  * 收尾, 标签也一并沉寂"。复用与文本同色的 muted-foreground, 保持和上方 li > p 的
  * color 一致 — 改 li 文字色时这里要同步。 */
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"] > li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))[data-checked="true"] > div > p .tag-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--muted-foreground);
+  background: var(--editor-muted-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ol:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1186,7 +1145,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ol li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::marker {
-  color: var(--brand);
+  color: var(--editor-brand);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) > img:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
@@ -1194,7 +1153,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tiptap:not(.agent-composer__input-content) li > img:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) li > p > img:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   margin-bottom: 0;
   padding-bottom: 1rem;
 }
@@ -1203,22 +1162,22 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tiptap:not(.agent-composer__input-content) > p > img.error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) li > img.error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) li > p > img.error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border: 1px dashed var(--muted-foreground);
+  border: 1px dashed var(--editor-muted-foreground);
   border-radius: 8px;
   opacity: 1 !important;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) .editor-link-selection-highlight:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* 链接选区高亮: 与 .is-block-selected / 拖动选区 ::selection 同源,
-   * 用 --info 派生透明底, 各主题下选中语义统一, 避免硬编码 indigo. */
-  background: var(--editor-selection-fill);
+   * 用 --editor-info 派生透明底, 各主题下选中语义统一, 避免硬编码 indigo. */
+  background: var(--editor-selection-background);
   border-radius: 2px;
 }
 
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) hr:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   border: none;
-  border-top: 0.0625rem solid var(--border);
+  border-top: 0.0625rem solid var(--editor-border);
   margin: 0.4rem 0 0.8rem 0;
   padding: 0;
   /* 让 .is-block-selected / .ProseMirror-selectednode 的色带平滑入场,
@@ -1230,7 +1189,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * 背景色铺不到线上, 视觉上读不出"被选中"。这里用 box-shadow 把柔背景外扩
  * 成一圈色带 (不参与布局, 选中时不会推动上下文), 与 .is-block-selected /
  * 文本选区同源 —— info 派生 16% 透明度, 各主题下选中语义统一。
- * 边线本身保持常色的 --border: 选中只表达"这块被选中", 不把分割线染成
+ * 边线本身保持常色的 --editor-border: 选中只表达"这块被选中", 不把分割线染成
  * 品牌色, 避免与正文里的强调色抢视觉。
  *   - is-block-selected: drag context menu 钉住 (与通用 .is-block-selected
  *     的背景色 + 圆角共用);
@@ -1241,7 +1200,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) hr.is-block-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) hr.ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   border-radius: 6px;
-  box-shadow: 0 0 0 var(--editor-divider-selected-spread) var(--editor-divider-selected-background);
+  box-shadow: 0 0 0 var(--editor-divider-selected-spread) var(--editor-divider-selection-background);
 }
 
 .markdown-editor .tag-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1249,11 +1208,11 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
    * formatting context so WebKit can derive caret and IME geometry from the
    * text run instead of treating it as a flex container. */
   display: inline;
-  color: var(--document-tag-foreground, var(--primary-foreground));
+  color: var(--editor-tag-foreground, var(--editor-primary-foreground));
   font-weight: 400;
   font-size: var(--document-tag-font-size);
   cursor: pointer;
-  background: var(--document-tag-background);
+  background: var(--editor-tag-background);
   border-radius: 8px;
   line-height: var(--document-tag-line-height);
   padding: var(--document-tag-padding-block) var(--document-tag-padding-inline);
@@ -1272,7 +1231,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   font-size: inherit;
   line-height: var(--document-tag-prefix-line-height);
   font-weight: 400;
-  color: var(--brand);
+  color: var(--editor-brand);
   caret-color: currentColor;
 }
 
@@ -1298,7 +1257,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tag-node-prefix-box:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tag-node-content-box:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   font-family: var(--editor-font-family, var(--font-sans));
-  background: var(--document-tag-background);
+  background: var(--editor-tag-background);
   padding-block: 0;
 }
 
@@ -1313,8 +1272,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tag-node-prefix-box > .tag-node-prefix:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* Restore the icon's original size inside the scaled tag wrapper. */
-  font-size: calc(100% / var(--document-tag-font-scale));
+  font-size: calc(120% / var(--document-tag-font-scale));
+  vertical-align: -1px;
 }
 
 @keyframes editor-block-input-popup-in {
@@ -1342,7 +1301,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .math-block-node.is-active:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--editor-block-bg);
+  background: var(--editor-code-block-background);
 }
 
 .markdown-editor .math-block-display:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1352,7 +1311,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   justify-content: center;
   overflow-x: auto;
   padding: 0.125rem 0;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
 }
 
 .markdown-editor .math-block-node.is-active .math-block-display:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1372,10 +1331,10 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   max-width: calc(100vw - 3rem);
   transform: translateX(-50%);
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 5px 12px color-mix(in oklch, var(--foreground) 7%, transparent);
+  border: 1px solid var(--editor-border);
+  background: var(--editor-popover-background);
+  color: var(--editor-popover-foreground);
+  box-shadow: 0 5px 12px color-mix(in oklch, var(--editor-ui-foreground) 7%, transparent);
   padding: 0.55rem;
   animation: editor-block-input-popup-in 0.14s ease-out;
   transform-origin: top center;
@@ -1386,7 +1345,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   padding-bottom: 0.35rem;
   font-size: 0.72rem;
   line-height: 1.2;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 .markdown-editor .math-block-input:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1395,24 +1354,24 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   resize: vertical;
   border: none;
   outline: none;
-  background: var(--card);
-  color: var(--foreground);
+  background: var(--editor-card-background);
+  color: var(--editor-ui-foreground);
   font-family: var(--font-mono);
   font-size: 0.86rem;
   line-height: 1.5;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 6px;
   padding: 0.42rem 0.5rem;
 }
 
 .markdown-editor .math-block-input:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-color: var(--input-ring);
-  outline: 1px solid var(--input-ring);
+  border-color: var(--editor-input-ring);
+  outline: 1px solid var(--editor-input-ring);
   outline-offset: 0;
 }
 
 .markdown-editor .math-block-input:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .markdown-editor .web-card-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1428,9 +1387,9 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   justify-content: center;
   min-height: 5.25rem;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 8px;
-  background: color-mix(in oklch, var(--card) 86%, var(--background));
+  background: color-mix(in oklch, var(--editor-card-background) 86%, var(--editor-background));
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
@@ -1441,7 +1400,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .web-card-node:not(.has-url) .web-card:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
   content: "点击输入网址";
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.84rem;
   opacity: 0.72;
 }
@@ -1453,8 +1412,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .web-card-node.is-active .web-card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-color: var(--border);
-  background: var(--editor-block-bg);
+  border-color: var(--editor-border);
+  background: var(--editor-code-block-background);
 }
 
 .markdown-editor .web-card-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1465,7 +1424,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .web-card-title:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   overflow: hidden;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.94rem;
   font-weight: 600;
   line-height: 1.35;
@@ -1477,7 +1436,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   display: -webkit-box;
   margin-top: 0.32rem;
   overflow: hidden;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.82rem;
   line-height: 1.45;
   -webkit-box-orient: vertical;
@@ -1487,7 +1446,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .web-card-link:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin-top: 0.48rem;
   overflow: hidden;
-  color: color-mix(in oklch, var(--brand) 72%, var(--muted-foreground));
+  color: color-mix(in oklch, var(--editor-brand) 72%, var(--editor-muted-foreground));
   font-size: 0.76rem;
   line-height: 1.25;
   text-overflow: ellipsis;
@@ -1497,8 +1456,8 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .web-card-preview:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   width: 8.5rem;
   flex: 0 0 8.5rem;
-  border-left: 1px solid var(--border);
-  background: var(--muted);
+  border-left: 1px solid var(--editor-border);
+  background: var(--editor-muted-background);
 }
 
 .markdown-editor .web-card-preview img:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1524,10 +1483,10 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   align-items: center;
   gap: 0.45rem;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 5px 12px color-mix(in oklch, var(--foreground) 7%, transparent);
+  border: 1px solid var(--editor-border);
+  background: var(--editor-popover-background);
+  color: var(--editor-popover-foreground);
+  box-shadow: 0 5px 12px color-mix(in oklch, var(--editor-ui-foreground) 7%, transparent);
   padding: 0.45rem 0.55rem;
   animation: editor-block-input-popup-in 0.14s ease-out;
   transform-origin: top center;
@@ -1540,31 +1499,31 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   border-radius: 6px;
   outline: none;
   background: transparent;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.86rem;
   line-height: 1.35;
   padding: 0.24rem 0.3rem;
 }
 
 .markdown-editor .web-card-input:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .markdown-editor .web-card-status:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   flex: 0 0 auto;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.68rem;
   line-height: 1.2;
   opacity: 0.72;
 }
 
 .markdown-editor .web-card-node.is-loading .web-card-status:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  color: color-mix(in oklch, var(--brand) 70%, var(--foreground));
+  color: color-mix(in oklch, var(--editor-brand) 70%, var(--editor-ui-foreground));
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) p.is-empty:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
   content: attr(data-placeholder);
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
   pointer-events: none;
   float: left;
   height: 0;
@@ -1583,19 +1542,19 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 /* 块级选中态: 由 drag context menu 在用户点击 handle 后切换, 用来指示
  * 浮动菜单的 transform / delete 操作作用于哪一段。柔背景 + 圆角 + 左侧
  * 强调色, 视觉上读作"行指示", 不抢文本。
- * 底色用 --info 派生透明度 (与原 --brand 同比例), info 是状态色而非
+ * 底色用 --editor-info 派生透明度 (与原 --editor-brand 同比例), info 是状态色而非
  * 品牌强调色, 选中提示更中性、不与内容里的品牌色元素抢视觉。
  * transition 只动画会被改动的属性, 避免影响光标闪烁等 ProseMirror 内部更新。 */
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .is-block-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   position: relative;
-  background-color: var(--editor-selection-fill);
+  background-color: var(--editor-block-selection-background);
   border-radius: 6px;
   transition:
     background-color 120ms ease-out;
 }
 
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .is-block-selected:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: color-mix(in oklch, var(--info) 19%, transparent);
+  background-color: color-mix(in oklch, var(--editor-info) 19%, transparent);
 }
 
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .flowix-block-drop-indicator:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1603,7 +1562,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   height: 1px;
   margin: 0;
   border-radius: 999px;
-  background: var(--brand);
+  background: var(--editor-brand);
   pointer-events: none;
 }
 
@@ -1622,10 +1581,10 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   max-height: min(320px, calc(100vh - 16px));
   overflow: hidden;
   pointer-events: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 6px;
-  background: var(--document-bg, var(--card));
-  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 32%);
+  background: var(--editor-surface, var(--editor-card-background));
+  box-shadow: var(--editor-shadow-drag-preview);
   opacity: 0.9;
   transform: translate3d(0, 0, 0);
   transform-origin: top left;
@@ -1645,7 +1604,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * 的浅蓝 #8cf, 与 .is-block-selected 左侧描边、::selection 文字底色共
  * 同收口, 各主题下视觉一致。 */
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* outline: 2px solid var(--brand);
+  /* outline: 2px solid var(--editor-brand);
   outline-offset: 2px; */
   border-radius: 6px;
   /* border: none; */
@@ -1658,7 +1617,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * 语义, 各主题下视觉一致。限定在 .markdown-editor 内, 避免影响侧栏 /
  * 输入框等非编辑区域的选区色。 */
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) :where(:not(.agent-conversation-surface, .agent-conversation-surface *))::selection {
-  background: var(--editor-selection-fill) !important;
+  background: var(--editor-selection-background) !important;
   color: inherit !important;
 }
 
@@ -1690,27 +1649,27 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 500;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   transition: background-color 0.15s ease, color 0.15s ease;
   min-width: 28px;
   text-align: center;
 }
 
 .editor-toolbar .toolbar-button:hover {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-ui-foreground);
 }
 
 .editor-toolbar .toolbar-button.active {
-  /* 激活态: 用 --brand 派生浅底 + 品牌色文字, 避免硬编码的紫蓝 */
-  background: color-mix(in oklch, var(--brand) 12%, transparent);
-  color: var(--brand);
+  /* 激活态: 用 --editor-brand 派生浅底 + 品牌色文字, 避免硬编码的紫蓝 */
+  background: color-mix(in oklch, var(--editor-brand) 12%, transparent);
+  color: var(--editor-brand);
 }
 
 .editor-toolbar .toolbar-divider {
   width: 1px;
   height: 20px;
-  background: var(--divider);
+  background: var(--editor-divider);
   margin: 0 4px;
 }
 
@@ -1718,11 +1677,11 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * 设为透明无框, 由这一层统一提供边框 / 圆角 / 底色 / 投影 (随气泡减半的 12%)。 */
 .editor-highlight-palette {
   width: 160px;
-  border: 1px solid var(--border-popup);
+  border: 1px solid var(--editor-popup-border);
   border-radius: 0.75rem;
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: var(--floating-shadow-bubble, 0 4px 24px -3px rgb(0 0 0 / 12%));
+  background: var(--editor-card-background);
+  color: var(--editor-ui-foreground);
+  box-shadow: var(--editor-shadow-bubble);
   box-sizing: border-box;
   overflow: hidden;
   padding: 0;
@@ -1749,7 +1708,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .editor-highlight-palette__label {
   min-width: 0;
   flex: 1 1 auto;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.75rem;
   line-height: 1.2;
 }
@@ -1775,7 +1734,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   cursor: pointer;
   font-size: 12px;
   font-weight: 700;
@@ -1783,34 +1742,34 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .editor-highlight-palette__swatch--default {
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.7rem;
   font-weight: 600;
 }
 
-/* 文字色的色块未选中时保留一半 --border 色的外框, 给「A」一个可见边界。 */
+/* 文字色的色块未选中时保留一半 --editor-border 色的外框, 给「A」一个可见边界。 */
 .editor-highlight-palette__swatch--foreground:not([data-active='true']) {
-  border-color: color-mix(in oklch, var(--border) 50%, transparent);
+  border-color: color-mix(in oklch, var(--editor-border) 50%, transparent);
 }
 
 .editor-highlight-palette__swatch:hover,
 .editor-highlight-palette__swatch:focus-visible {
-  border-color: var(--flowix-swatch-color, var(--brand));
+  border-color: var(--editor-swatch-foreground, var(--editor-brand));
   outline: none;
 }
 
 .editor-highlight-palette__swatch[data-active="true"] {
-  border-color: color-mix(in oklch, var(--brand) 50%, transparent);
+  border-color: color-mix(in oklch, var(--editor-brand) 50%, transparent);
   box-shadow: none;
 }
 
 .editor-highlight-palette__swatch--background {
-  background: var(--flowix-swatch-background);
-  color: var(--flowix-swatch-color);
+  background: var(--editor-swatch-background);
+  color: var(--editor-swatch-foreground);
 }
 
 .editor-highlight-palette__swatch--foreground {
-  color: var(--flowix-swatch-color);
+  color: var(--editor-swatch-foreground);
   font-weight: 400;
 }
 
@@ -1835,14 +1794,14 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .search-result:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: rgba(255, 213, 79, 0.4);
+  background-color: var(--editor-search-match-background);
   border-radius: 2px;
   padding: 0 1px;
 }
 
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .search-result-current:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: rgba(255, 193, 7, 0.6);
-  outline: 1px solid rgba(255, 152, 0, 0.8);
+  background-color: var(--editor-search-match-current-background);
+  outline: 1px solid var(--editor-search-match-current-outline);
 }
 html.flowix-block-dragging,
 html.flowix-block-dragging * {
@@ -1881,16 +1840,16 @@ html.flowix-block-dragging * {
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 999px;
-  background: var(--input-bg, var(--document-bg));
-  color: var(--muted-foreground);
+  background: var(--editor-input-background, var(--editor-surface));
+  color: var(--editor-muted-foreground);
   cursor: pointer;
 }
 
 .markdown-editor .editor-inline-atom:not(.agent-composer__inline-atom-wrapper) .agent-inline-atom__action:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .editor-inline-atom:not(.agent-composer__inline-atom-wrapper) .agent-inline-atom__action:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   outline: none;
 }
 
@@ -1939,7 +1898,7 @@ html.flowix-block-dragging * {
    * Scale with the editor line height while the gap hit area stays full-width. */
   right: auto;
   width: 0.8lh;
-  border-top: 2px solid var(--brand);
+  border-top: 2px solid var(--editor-brand);
   animation: editor-block-gap-blink 1.1s steps(2, start) infinite;
 }
 
@@ -1962,13 +1921,13 @@ html.flowix-block-dragging * {
   display: block;
   overflow: hidden;
   margin: 0.75rem 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 8px;
   background: transparent;
 }
 
 .markdown-editor .custom-component-block.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  outline: 1px solid var(--brand);
+  outline: 1px solid var(--editor-brand);
   outline-offset: 0;
 }
 
@@ -1984,5 +1943,5 @@ html.flowix-block-dragging * {
 
 .markdown-editor .custom-component-block--invalid:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   padding: 0.75rem;
-  color: var(--destructive);
+  color: var(--editor-destructive);
 }

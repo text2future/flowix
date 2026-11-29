@@ -157,7 +157,7 @@ export function TableFieldEditorForm({
       onManage={onManagePresets}
     />}
     {showOptions && supportsOptions && <div>
-      <p className="agent-thread-card__codex-settings-title px-2">选项</p>
+      <p className="agent-conversation__codex-settings-title px-2">选项</p>
       <TableFieldList
         ids={options.map((option) => option.id)}
         disabled={disabled}

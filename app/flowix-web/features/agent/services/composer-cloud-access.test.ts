@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@features/agent/store/agent-session-store', () => ({ useAgentSessionStore: { getState: () => ({ sendMessageToThread: mocks.send }) } }));
 vi.mock('@features/preferences/public/cloud-login-dialog', () => ({ openCloudLoginDialog: mocks.login }));
-vi.mock('@features/agent/thread-card/cloud-access/cloud-credits-dialog', () => ({ openCloudCreditsDialog: mocks.credits }));
+vi.mock('@features/agent/conversation/ui/cloud-access/cloud-credits-dialog', () => ({ openCloudCreditsDialog: mocks.credits }));
 vi.mock('@features/agent/runtime/workspace-snapshot', () => ({ markConversationWorkspaceStarted: mocks.started }));
 
 import { acceptComposerSubmission } from './composer-submission-service';

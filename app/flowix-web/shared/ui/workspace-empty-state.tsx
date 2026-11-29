@@ -10,7 +10,7 @@ export interface WorkspaceEmptyStateProps {
    * surface (`--agent-bg`), `document` matches the document pane
    * (`--document-bg`). Every empty state is opaque, because hosts render their
    * own idle content underneath — e.g. a thread that failed to load still has
-   * an `agent-thread-card__empty` card mounted below the error layer.
+   * an `agent-conversation__empty` card mounted below the error layer.
    */
   tone?: 'document' | 'agent';
   /**

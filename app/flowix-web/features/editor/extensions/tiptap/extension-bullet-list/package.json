@@ -1,0 +1,12 @@
+{
+  "name": "@tiptap/extension-bullet-list",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/extension-list": "3.35.0"
+  }
+}

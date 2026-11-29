@@ -131,6 +131,10 @@ export default defineConfig(({ command }) => {
     plugins: [react(), modernFontWoff2Only(), removePackagedCrossorigin()],
     resolve: {
       alias: {
+        "@tiptap/core/jsx-runtime": resolve(frontendRoot, "features/editor/core/jsx-runtime.ts"),
+        "@tiptap/core/jsx-dev-runtime": resolve(frontendRoot, "features/editor/core/jsx-runtime.ts"),
+        "@tiptap/core": resolve(frontendRoot, "features/editor/core/index.ts"),
+        "@tiptap/markdown": resolve(frontendRoot, "features/editor/extensions/markdown/index.ts"),
         "@": frontendRoot,
         "@app": resolve(frontendRoot, "app"),
         "@features": resolve(frontendRoot, "features"),

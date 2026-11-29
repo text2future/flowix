@@ -3,10 +3,10 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isSlashMenuOpen, SlashMenu } from '../slash-menu';
+import { isSlashMenuOpen, SlashMenu } from '../slash-menu/slash-menu';
 import { createTablePlugin } from './table-plugin';
 import { insertTableTemplate } from './table-templates';
-import { SLASH_MENU_ITEMS } from '../../components/slash-menu-dropdown';
+import { SLASH_MENU_ITEMS } from '../slash-menu/slash-menu-dropdown';
 
 vi.mock('@features/agent/public/runtime-status-api', () => ({
   getAgentRuntimeStatusSnapshot: () => ({ hasChecked: true, isChecking: false, statusByType: {} }),

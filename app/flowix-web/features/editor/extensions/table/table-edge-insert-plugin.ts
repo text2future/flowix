@@ -46,7 +46,7 @@ function getEdgeTarget(view: EditorView, eventTarget: EventTarget | null): EdgeT
   // NodeView 内部的 HTML 表格不属于 ProseMirror 表格节点，它们的 cell
   // 在编辑器文档中没有对应位置。若继续显示边缘插入按钮，控件会错位，
   // 点击 addRowAfter/addColumnAfter 也会作用到编辑器里的其他表格。
-  if (cell.closest('.agent-thread-card, .table-reference-node')) return null;
+  if (cell.closest('.table-reference-node')) return null;
 
   if (cell.closest('.ProseMirror') !== view.dom) return null;
   const rail = table.closest<HTMLElement>('.markdown-table-rail');

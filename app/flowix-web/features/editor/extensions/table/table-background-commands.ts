@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
-import { isFlowixTextColor, type FlowixTextColor } from '../flowix-text-colors';
+import { isFlowixTextColor, type FlowixTextColor } from '../shared/flowix-text-colors';
 
 /** Direct formatting: row fills follow row nodes, column fills follow cells. */
 export function setTableBackground(editor: Editor, axis: 'row' | 'column', color: FlowixTextColor | null): boolean {

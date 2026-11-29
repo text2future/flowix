@@ -1,7 +1,7 @@
 import type { EditorLinkContext } from './editor-link-resolution';
-import { PreservedHtmlBlock, PreservedHtmlInline } from './extensions/preserved-html';
-import { ProtectedComment } from './extensions/protected-comment';
-import { CustomComponentBlock } from './extensions/custom-component-block';
+import { PreservedHtmlBlock, PreservedHtmlInline } from './extensions/preserved-html/preserved-html';
+import { ProtectedComment } from './extensions/protected-comment/protected-comment';
+import { CustomComponentBlock } from './extensions/custom-component/custom-component-block';
 import { getDocumentResourceContext, getDocumentResourceSnapshot } from '@features/document/public/resource-context';
 import type { DocumentResourceContext } from '@/lib/document-resource-context';
 import { notebookForPath } from '@/lib/path';
@@ -20,11 +20,11 @@ import { ListItem } from '@tiptap/extension-list';
 import { Markdown } from '@tiptap/markdown';
 import Placeholder from '@tiptap/extension-placeholder';
 import { AttachmentLink } from '@features/editor/extensions/attachment-link';
-import { FlowixHighlight } from '@features/editor/extensions/flowix-text-mark';
-import { Tag } from '@features/editor/extensions/tag';
-import MarkdownPaste from '@features/editor/extensions/markdown-paste';
+import { FlowixHighlight } from '@features/editor/extensions/flowix-text-mark/flowix-text-mark';
+import { Tag } from '@features/editor/extensions/tag/tag';
+import MarkdownPaste from '@features/editor/extensions/markdown-paste/markdown-paste';
 import ManagedPasteRules from '@features/editor/extensions/paste-rules';
-import { LinkSelectionHighlight, MarkdownLink } from '@features/editor/extensions/markdown-link';
+import { LinkSelectionHighlight, MarkdownLink } from '@features/editor/extensions/markdown-link/markdown-link';
 import { normalizeNoteReferenceDocument } from './extensions/note-link/note-reference-path';
 import { createNoteReferenceExtension } from '@features/editor/extensions/note-link';
 import { NoteMention, WikiNoteMention, ChineseWikiNoteMention } from '@features/editor/extensions/note-mention';
@@ -32,35 +32,32 @@ import { NoteMentionContext } from '@features/editor/extensions/note-mention/not
 import { TagMention } from '@features/editor/extensions/tag-mention';
 import { CodeBlockShikiBase } from '@features/editor/extensions/codeblock-shiki/codeblock-shiki-base';
 import { MarkdownEscape, LegacyAdjacentStrongMarkdown } from './markdown-parser-core-extensions';
-import { AsteriskOnlyBold } from '@features/editor/extensions/asterisk-only-bold';
-import { LiteralUnderscoreStrong } from '@features/editor/extensions/literal-underscore-markdown';
-import { MathBlock } from '@features/editor/extensions/math-block';
-import { WebCard } from '@features/editor/extensions/web-card';
+import { AsteriskOnlyBold } from '@features/editor/extensions/asterisk-only-bold/asterisk-only-bold';
+import { LiteralUnderscoreStrong } from '@features/editor/extensions/literal-underscore-markdown/literal-underscore-markdown';
+import { MathBlock } from '@features/editor/extensions/math-block/math-block';
+import { WebCard } from '@features/editor/extensions/web-card/web-card';
 import { TableReference } from '@features/multidimensional-table/table-reference-node';
 import { MediaLibraryReference } from '@features/media-library/media-library-reference-node';
 import { WorkDocumentsReference } from '@features/work-documents/public/reference-api';
-import { SearchAndReplace } from '@features/editor/extensions/search-replace';
-import Frontmatter from '@features/editor/extensions/frontmatter';
-import { MenuPinExtension } from '@features/editor/extensions/menu-pin';
-import { BlockDragExtension } from '@features/editor/extensions/block-drag';
-import { ListTypeShortcuts } from '@features/editor/extensions/list-transforms';
-import { SlashMenu } from '@features/editor/extensions/slash-menu';
-import { AgentThreadCard } from '@features/agent/thread-card';
-import { TabAgentRun } from '@features/editor/extensions/tab-agent-run';
-import { TabCharacter } from '@features/editor/extensions/tab-character';
+import { SearchAndReplace } from '@features/editor/extensions/search-replace/search-replace';
+import Frontmatter from '@features/editor/extensions/frontmatter/frontmatter';
+import { MenuPinExtension } from '@features/editor/extensions/menu-pin/menu-pin';
+import { BlockDragExtension } from '@features/editor/extensions/block-drag/block-drag';
+import { ListTypeShortcuts } from '@features/editor/extensions/lists/list-transforms';
+import { SlashMenu } from '@features/editor/extensions/slash-menu/slash-menu';
+import { TabCharacter } from '@features/editor/extensions/tab-character/tab-character';
 import { tableNeedsHtml } from '@features/editor/extensions/table/flowix-table';
 import { createTablePlugin } from '@features/editor/extensions/table/table-plugin';
 import type { TablePluginOptions } from '@features/editor/extensions/table/table-plugin';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { translate } from '@/lib/i18n/provider';
-import { BlockGapCursor } from './extensions/block-gap-cursor';
-import { EditorFirstBlockMark } from './extensions/editor-first-block-mark';
-import { HorizontalRuleBackspace } from '@features/editor/extensions/horizontal-rule-backspace';
-import { StableCaret } from '@features/editor/extensions/stable-caret';
-import { ImeEnterGuard } from '@features/editor/extensions/ime-enter-guard';
+import { BlockGapCursor } from './extensions/block-gap-cursor/block-gap-cursor';
+import { EditorFirstBlockMark } from './extensions/editor-first-block-mark/editor-first-block-mark';
+import { HorizontalRuleBackspace } from '@features/editor/extensions/horizontal-rule-backspace/horizontal-rule-backspace';
+import { StableCaret } from '@features/editor/extensions/stable-caret/stable-caret';
+import { ImeEnterGuard } from '@features/editor/extensions/ime-enter-guard/ime-enter-guard';
 import { MarkdownParagraph, MarkdownTaskItem, GuardedTaskList } from './markdown-parser-common-extensions';
 import { isEmptyMarkdownPlaceholderOnly } from './markdown-normalization';
-import type { WorkspaceColumnId } from '@features/workspace/public/host-api';
 
 type MarkdownRenderContext = {
   parentType?: string | null;
@@ -371,7 +368,6 @@ export interface MarkdownEditorExtensionContext {
   onViewSourceMode?: () => void;
   onOpenComponentPicker?: (editor: Editor) => void;
   transitionId?: number | null;
-  workspaceHost: WorkspaceColumnId;
   getPlaceholder: () => string;
 }
 
@@ -425,7 +421,6 @@ export function createMarkdownEditorExtensions({
   onViewSourceMode,
   onOpenComponentPicker,
   transitionId,
-  workspaceHost,
   getPlaceholder,
 }: MarkdownEditorExtensionContext, codeBlockExtension = CodeBlockShikiBase) {
   const getContext = getAttachmentContext ?? (() => getDocumentResourceContext(ownerPath));
@@ -542,10 +537,8 @@ export function createMarkdownEditorExtensions({
   ];
 
   const interactionExtensions = [
-    AgentThreadCard.configure({ workspaceHost }),
     SlashMenu.configure({ onOpenComponentPicker }),
     TabCharacter,
-    TabAgentRun,
     SearchAndReplace,
     MenuPinExtension,
     BlockDragExtension,

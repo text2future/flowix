@@ -40,11 +40,11 @@
 		--font-line-height: 1.8;
 
 		/* Preferences → Format controls editor content only. */
-		--editor-font-family: var(--font-sans);
+		--editor-font-family: 'Flowix Small Emoji', 'Nunito Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif;
 		--editor-font-size: 16px;
 		--editor-line-height: 1.8;
 		--editor-first-line-indent: 0em;
-		--editor-document-width: 700px;
+		--editor-document-width: 800px;
 
 		/* Shared code typography for rendered code blocks and CodeMirror. */
 		--code-text-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'DengXian', '等线', 'Microsoft YaHei', '微软雅黑', monospace;
@@ -547,7 +547,7 @@
 /* Agent 运行列表中运行中实例的 icon 外框,
  * 复用 agent-conversation.css 中的
  * `agent-type-badge-running-border` keyframes,
- * 视觉与 AgentThreadCard header 的 running icon 完全一致。
+ * 视觉与 Agent conversation header 的 running icon 完全一致。
  *
  * 选择器不在 .markdown-editor 下, 因此 keyframes 必须能在全局范围
  * 被找到 (agent-conversation.css 中 keyframes 定义本身没有

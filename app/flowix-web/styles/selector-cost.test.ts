@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * element: a 100 KB note with 103 code blocks spent 32–39 s inside
  * `Editor.mount()` with two such rules, and mounted in 0.2 s once they were
  * rewritten against a class (see
- * `features/editor/extensions/editor-first-block-mark.ts`).
+ * `features/editor/extensions/editor-first-block-mark/editor-first-block-mark.ts`).
  *
  * Chromium is not affected, so nothing else in the toolchain catches this.
  */

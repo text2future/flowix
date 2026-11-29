@@ -1,4 +1,3 @@
-import { reportWorkspaceHeaderFullscreen, clearWorkspaceHeaderFullscreen } from '@features/workspace/public/header-api';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -19,10 +18,6 @@ vi.mock('@features/document/public/shell-api', () => ({
     {capabilities.memoColors && <button aria-label="document.color.button" />}
   </div>,
   NoteShareControl: ({ filePath }: { filePath: string }) => <button data-folder-share={filePath} />,
-  AgentThreadCardFullscreenExitButton: () => null,
-  AgentThreadCardFullscreenIdentity: () => <span>fullscreen agent</span>,
-  AgentThreadCardFullscreenMoreMenu: () => <button data-fullscreen-menu />,
-  useFullscreenAgentThreadCardInfo: () => null,
 }));
 vi.mock('@features/document/public/header-api', () => import('@features/document/public/shell-api'));
 vi.mock('@features/agent/public/header-api', () => ({ AgentIcon: () => null, AgentConversationHeaderContent: () => <span>agent header</span>, useNewConversationAgentSelection: () => ({ options: [] }) }));
@@ -195,58 +190,6 @@ it('computes Browser note identity relative to the notebook root, not the narrow
     node.remove();
   }
 });
-
-it('hides the underlying note controls only in the fullscreen host, restores them on exit, and follows plugin preview capabilities', async () => {
-  const { useNoteStore } = await import('@features/memo/store/note-store');
-  const previousNotebooks = useNoteStore.getState().notebooks;
-  useNoteStore.setState({ notebooks: [{ id: 'book', path: '/book' }] as never });
-  const node = document.createElement('div');
-  document.body.append(node);
-  const root = createRoot(node);
-  const mainOwner = {}, browserOwner = {};
-  const info = { title: 'Fullscreen', typeKey: 'codex' as const, instanceId: 'agent', threadId: null };
-  ensureFileDisplayIdentity('/book/note.md');
-  const current: BrowserColumnEntry = { id: 'note', title: 'Note', icon: null, target: {
-    kind: 'file-browser', activeFilePath: '/book/note.md', folderPath: null, scopePath: '/book',
-    notebookId: 'book', fileTreeVisible: false, fileTreeWidth: 220,
-  } };
-  const render = (preview = false) => root.render(<BrowserColumnHeader current={current}
-    activeSurfaceChrome="document" surfaceContentKind={preview ? 'mindmap' : 'file-markdown'}
-    surfaceCapabilities={preview ? ['fullscreen'] : ['edit', 'copy-content']}
-    onToggleMemoEditorMode={vi.fn()}
-    onCreateNote={vi.fn()} onCreateAgentConversation={vi.fn()} />);
-  const color = () => node.querySelector('[aria-label="document.color.button"]');
-  try {
-    await act(async () => render());
-    expect(color()).not.toBeNull();
-    expect(node.querySelector('[data-history="true"]')).not.toBeNull();
-    await act(async () => reportWorkspaceHeaderFullscreen('column-1', mainOwner, info));
-    expect(color()).not.toBeNull();
-    await act(async () => reportWorkspaceHeaderFullscreen('column-2', browserOwner, info));
-    expect(color()).toBeNull();
-    expect(node.querySelector('[data-document-actions]')).toBeNull();
-    expect(node.querySelector('[data-fullscreen-menu]')).not.toBeNull();
-    const header = node.querySelector<HTMLElement>('[data-browser-column-header]')!;
-    expect(header.dataset.headerStyle).toBe('agent');
-    await act(async () => clearWorkspaceHeaderFullscreen('column-1', mainOwner));
-    expect(header.dataset.headerStyle).toBe('agent');
-    await act(async () => clearWorkspaceHeaderFullscreen('column-2', browserOwner));
-    expect(color()).not.toBeNull();
-    expect(header.dataset.headerStyle).toBe('document');
-    await act(async () => render(true));
-    expect(color()).toBeNull();
-    expect(node.querySelector('[data-history="false"]')).not.toBeNull();
-  } finally {
-    await act(async () => {
-      clearWorkspaceHeaderFullscreen('column-1', mainOwner);
-      clearWorkspaceHeaderFullscreen('column-2', browserOwner);
-      root.unmount();
-    });
-    useNoteStore.setState({ notebooks: previousNotebooks });
-    node.remove();
-  }
-});
-
 
 it('keeps back and forward in the owning column after swapping positions', async () => {
   const { useWorkspaceSessionStore } = await import('@features/workspace/store/workspace-session-store');

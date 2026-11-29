@@ -9,21 +9,14 @@ let handleSeq = 0;
 
 export function createExternalAgentRuntimeHandle(): string {
   handleSeq += 1;
-  return `external-agent-card-${Date.now()}-${handleSeq}`;
+  return `external-agent-conversation-${Date.now()}-${handleSeq}`;
 }
 
 export function isLocalExternalThreadId(threadId: string, typeKey: AgentTypeKey): boolean {
   return getExternalAgentRuntimeAdapter(typeKey)?.isLocalThreadId(threadId) ?? false;
 }
 
-export function getExternalAgentRuntimeThreadId(
-  handleId: string,
-  persistedThreadId: string | null
-): string | null {
-  return persistedThreadId ?? localThreadIdsByHandle.get(handleId) ?? null;
-}
-
-export function beginExternalAgentThreadCardRun(
+export function beginExternalAgentConversationRun(
   handleId: string,
   typeKey: AgentTypeKey,
   persistedThreadId: string | null,
@@ -85,16 +78,4 @@ export async function resolveExternalSessionId(
     });
   resolvingSessionIds.set(runtimeThreadId, resolution);
   return resolution;
-}
-
-export async function stopExternalAgentThreadCardRun(
-  handleId: string,
-  persistedThreadId: string | null
-): Promise<void> {
-  const runtimeThreadId = getExternalAgentRuntimeThreadId(handleId, persistedThreadId);
-  if (!runtimeThreadId) return;
-  // Phase 4 (2026-08-02): 真源是 session-store.threadProjections.
-  const projection = useAgentSessionStore.getState().threadProjections[runtimeThreadId];
-  const runId = projection?.runs.activeRunId ?? undefined;
-  await useAgentSessionStore.getState().stopThreadRun(runtimeThreadId, runId);
 }

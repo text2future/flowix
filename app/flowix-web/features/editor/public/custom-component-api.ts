@@ -1,16 +1,16 @@
 import { samePath } from '@/lib/path';
-import type { NotebookCustomComponent } from '../extensions/custom-component-format';
+import type { NotebookCustomComponent } from '../extensions/custom-component/custom-component-format';
 
 /** Public bridge for loading notebook components and inserting them in the active Markdown editor. */
 export {
   componentPreviewDocument,
   getComponentPreviewHeight,
   parseNotebookComponent,
-} from '../extensions/custom-component-format';
+} from '../extensions/custom-component/custom-component-format';
 export type {
   CustomComponent,
   NotebookCustomComponent,
-} from '../extensions/custom-component-format';
+} from '../extensions/custom-component/custom-component-format';
 
 export interface CustomComponentEditorTarget {
   notebookPath: string;

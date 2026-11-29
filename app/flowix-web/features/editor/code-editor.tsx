@@ -217,7 +217,7 @@ const rangeSelectionState = ViewPlugin.fromClass(class {
 const codeEditorTheme = EditorView.theme({
   '&': {
     height: '100%',
-    color: 'var(--document-foreground, var(--foreground, #1f2937))',
+    color: 'var(--editor-foreground)',
     backgroundColor: 'transparent',
     fontSize: 'var(--code-editor-font-size, 13px)',
     // Source text must show the characters users typed. In particular, do
@@ -241,20 +241,20 @@ const codeEditorTheme = EditorView.theme({
     // Keep the document text color on the actual content layer. Relying on
     // inheritance from `.cm-editor` makes text disappear in WebKit when a
     // theme variable is unavailable during the production-app startup.
-    color: 'var(--document-foreground, var(--foreground, #1f2937))',
-    caretColor: 'var(--foreground)',
+    color: 'var(--editor-foreground)',
+    caretColor: 'var(--editor-ui-foreground)',
   },
   '.cm-line': {
     padding: '0 var(--code-editor-line-padding-right, 20px) 0 var(--code-editor-line-padding-left, 10px)',
-    color: 'var(--document-foreground, var(--foreground, #1f2937))',
+    color: 'var(--editor-foreground)',
   },
   '.cm-gutters': {
     border: 'none',
-    color: 'var(--muted-foreground)',
-    backgroundColor: 'var(--document-bg)',
+    color: 'var(--editor-muted-foreground)',
+    backgroundColor: 'var(--editor-surface)',
   },
   '.cm-lineNumbers .cm-gutterElement': {
-    color: 'color-mix(in oklch, var(--muted-foreground) 40%, transparent)',
+    color: 'color-mix(in oklch, var(--editor-muted-foreground) 40%, transparent)',
   },
   '.cm-foldGutter .cm-gutterElement > span': {
     opacity: 0,
@@ -269,50 +269,50 @@ const codeEditorTheme = EditorView.theme({
     top: '-3px',
   },
   '.cm-activeLine, .cm-activeLineGutter': {
-    backgroundColor: 'var(--code-editor-active-surface-bg, color-mix(in oklch, var(--muted) 58%, transparent))',
+    backgroundColor: 'var(--editor-source-active-surface-background, color-mix(in oklch, var(--editor-muted-background) 58%, transparent))',
   },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': {
-    backgroundColor: 'color-mix(in oklch, var(--brand, var(--primary)) 26%, transparent)',
+    backgroundColor: 'color-mix(in oklch, var(--editor-brand, var(--editor-primary)) 26%, transparent)',
     color: 'inherit',
   },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
-    backgroundColor: 'color-mix(in oklch, var(--brand, var(--primary)) 26%, transparent)',
+    backgroundColor: 'color-mix(in oklch, var(--editor-brand, var(--editor-primary)) 26%, transparent)',
   },
   '.cm-cursor, .cm-dropCursor': {
-    borderLeftColor: 'var(--foreground)',
+    borderLeftColor: 'var(--editor-ui-foreground)',
   },
   '.cm-panels': {
-    color: 'var(--foreground)',
-    backgroundColor: 'var(--card)',
+    color: 'var(--editor-ui-foreground)',
+    backgroundColor: 'var(--editor-card-background)',
   },
   '.cm-panels.cm-panels-top': {
-    borderBottom: '1px solid var(--border)',
+    borderBottom: '1px solid var(--editor-border)',
   },
   '.cm-search': {
     padding: '6px 10px',
   },
   '.cm-textfield': {
     height: '26px',
-    border: '1px solid var(--border)',
+    border: '1px solid var(--editor-border)',
     borderRadius: '6px',
-    color: 'var(--foreground)',
-    backgroundColor: 'var(--background)',
+    color: 'var(--editor-ui-foreground)',
+    backgroundColor: 'var(--editor-background)',
   },
   '.cm-button': {
-    border: '1px solid var(--border)',
+    border: '1px solid var(--editor-border)',
     borderRadius: '6px',
-    color: 'var(--foreground)',
+    color: 'var(--editor-ui-foreground)',
     backgroundImage: 'none',
-    backgroundColor: 'var(--muted)',
+    backgroundColor: 'var(--editor-muted-background)',
   },
   '.cm-tooltip': {
-    border: '1px solid var(--border)',
-    color: 'var(--foreground)',
-    backgroundColor: 'var(--popover)',
+    border: '1px solid var(--editor-border)',
+    color: 'var(--editor-ui-foreground)',
+    backgroundColor: 'var(--editor-popover-background)',
   },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-    color: 'var(--foreground)',
-    backgroundColor: 'var(--muted)',
+    color: 'var(--editor-ui-foreground)',
+    backgroundColor: 'var(--editor-muted-background)',
   },
 });
 

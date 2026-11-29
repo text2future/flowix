@@ -4,6 +4,11 @@
 > **T4-0 千行文件冻结闸门**、**CSS 预算**、**T2 domain 层下沉**。
 > 所有现状数字均为写作时实测（`app/flowix-web`）。
 
+> **状态更新（2026-11-29）**：文中 `agent/thread-card` UI 路径及行数是写作时的历史记录。
+> 嵌入式 Agent 对话卡片已退役；独立对话 UI 位于 `features/agent/conversation/ui/`，样式位于
+> `styles/agent-conversation/`。旧 Markdown 标记和 `source.kind: "thread-card"` 仅由迁移及派生兼容逻辑读取，
+> 新建对话使用 `dedicated`。
+
 ---
 
 ## 0. 目标与评分映射
@@ -236,4 +241,3 @@ app/flowix-web/
 | flaky：notebook-file-tree 5s 超时 | ⬜ 未开始 | 全量并发下偶发超时（单跑 918ms），待调整测试自身 |
 
 **存量豁免账本变化**：`eslint-suppressions.json` 中该模块的 `no-restricted-imports` 从 22 涨到 36 —— 搬到 hook 的回调带着原文件的跨 feature import 走，且 view 与 hook 共用 `reviseCollection` 等同批依赖，拆分让同一批存量分散到多文件计数。这是拆分的已知代价，不是新增违规类型。
-

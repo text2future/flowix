@@ -5,11 +5,11 @@
   box-sizing: border-box;
   height: 34px;
   padding: 3px;
-  border: 1px solid var(--border-popup);
+  border: 1px solid var(--editor-popup-border);
   border-radius: 10px;
-  background: color-mix(in oklch, var(--popover) 94%, transparent);
-  color: var(--popover-foreground);
-  box-shadow: var(--floating-shadow-popup, 0 4px 24px -3px rgb(0 0 0 / 24%));
+  background: color-mix(in oklch, var(--editor-popover-background) 94%, transparent);
+  color: var(--editor-popover-foreground);
+  box-shadow: var(--editor-shadow-popup);
   backdrop-filter: blur(18px);
   font-size: 12px;
   line-height: 1.4;
@@ -29,7 +29,7 @@
 }
 
 .editor-video-paste-bubble button:is(:hover, :focus-visible) {
-  background: var(--accent);
+  background: var(--editor-accent);
 }
 
 .editor-video-embed {
@@ -45,10 +45,10 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 10px;
-  background: var(--muted);
-  color: var(--muted-foreground);
+  background: var(--editor-muted-background);
+  color: var(--editor-muted-foreground);
   font-size: 13px;
 }
 
@@ -64,16 +64,16 @@
 
 .editor-video-embed__empty button {
   padding: 5px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 6px;
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--editor-background);
+  color: var(--editor-ui-foreground);
   font: inherit;
   cursor: pointer;
 }
 
 .editor-video-embed__empty button:is(:hover, :focus-visible) {
-  background: var(--accent);
+  background: var(--editor-accent);
 }
 
 .editor-video-embed__actions {
@@ -88,10 +88,10 @@
   box-sizing: border-box;
   height: 34px;
   padding: 3px;
-  border: 1px solid var(--border-popup);
+  border: 1px solid var(--editor-popup-border);
   border-radius: 10px;
-  background: color-mix(in oklch, var(--popover) 94%, transparent);
-  box-shadow: var(--floating-shadow-popup, 0 4px 24px -3px rgb(0 0 0 / 24%));
+  background: color-mix(in oklch, var(--editor-popover-background) 94%, transparent);
+  box-shadow: var(--editor-shadow-popup);
   backdrop-filter: blur(18px);
   font-size: 12px;
   line-height: 1.4;
@@ -111,14 +111,14 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--popover-foreground);
+  color: var(--editor-popover-foreground);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
 
 .editor-video-embed__actions :is(a, button):hover {
-  background: var(--accent);
+  background: var(--editor-accent);
 }
 
 /* Bridge the gap so the pointer can travel from the player to the actions. */
@@ -140,7 +140,7 @@
 .editor-video-embed__reload:focus-visible,
 .editor-video-paste-bubble button:focus-visible,
 .editor-video-embed__empty button:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--editor-ring);
   outline-offset: 2px;
 }
 
@@ -148,7 +148,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 10px;
-  background: var(--muted);
+  background: var(--editor-muted-background);
 }
 
 .editor-video-embed__player {

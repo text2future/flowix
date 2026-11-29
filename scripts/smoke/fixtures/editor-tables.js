@@ -56,6 +56,40 @@ const click = button => button.dispatchEvent(new MouseEvent('mousedown', { bubbl
 const near = (actual, expected, label) => assert(Math.abs(actual - expected) < 1, `${label}: ${actual} != ${expected}`);
 await settle();
 
+// The temporary resize widget must not change the full-cell text layout.
+const tallRow = content([120, 150, 90]);
+tallRow.content[1].content[0].content[1].content = [p('A long cell '.repeat(20))];
+editor.commands.setContent(tallRow);
+await settle();
+const resizeCell = table().rows[0].cells[0];
+const resizeParagraph = resizeCell.querySelector('p');
+const beforeResize = resizeParagraph.getBoundingClientRect();
+check('single paragraph fills a tall cell with consistent spacing', () => {
+  near(beforeResize.height, resizeCell.clientHeight, 'Paragraph fills cell height');
+  assertEqual(getComputedStyle(resizeParagraph).padding, '6px 8px', 'Text padding');
+});
+await restOnEdge(resizeCell);
+check('resize widget preserves cell content layout', () => {
+  assert(resizeCell.querySelector('.column-resize-handle'), 'Resize widget is present');
+  near(resizeParagraph.getBoundingClientRect().height, beforeResize.height, 'Paragraph height stays stable');
+  assertEqual(getComputedStyle(resizeCell).padding, '0px', 'Cell padding stays on paragraph');
+  assertEqual(getComputedStyle(resizeParagraph).padding, '6px 8px', 'Paragraph padding stays stable');
+});
+
+const multiBlockRow = content([120, 150, 90]);
+multiBlockRow.content[1].content[0].content[0].content = [p('First'), p('Second')];
+multiBlockRow.content[1].content[0].content[1].content = [p('A long cell '.repeat(20))];
+editor.commands.setContent(multiBlockRow);
+await settle();
+check('multi-paragraph cells retain their normal block layout', () => {
+  const cell = table().rows[0].cells[0];
+  const paragraphs = cell.querySelectorAll('p');
+  assertEqual(paragraphs.length, 2, 'Both paragraphs remain separate blocks');
+  assertEqual(getComputedStyle(cell).padding, '6px 8px', 'Cell retains text spacing');
+  assert(paragraphs[1].getBoundingClientRect().bottom <= cell.getBoundingClientRect().bottom,
+    'Paragraphs do not overflow the cell');
+});
+
 for (const platform of ['mac', 'non-mac']) {
   document.documentElement.dataset.platform = platform;
   editor.commands.setContent(content([120, 150, 90]));

@@ -1,0 +1,2087 @@
+/* ── end: 居中小字 + 时间戳 ────────────────────────────────────
+ * 面板 message-end = `text-xs text-[var(--muted-foreground)]
+ * text-center`, 内容或时间戳。卡片里 mt-2 让 end 消息与前一条
+ * 有视觉间距, 不与下一条 user/assistant "贴" 一起。 */
+.agent-conversation-surface .agent-conversation__message--end {
+  display: block;
+  margin: 4px 0;
+  text-align: center;
+}
+
+/* 消息正文容器 ── 现在内容是 marked 输出的 HTML 树, 不能再用
+ * white-space: pre-wrap (会把 <p> 节点当文本节点, 不再分段)。改成
+ * 默认 block 流式 + overflow-wrap: anywhere (替代 word-break:
+ * break-word, 语义更准), 字号跟随 agent 字号档位。 */
+.agent-conversation-surface .agent-conversation__message-content {
+  color: var(--foreground);
+  cursor: text;
+  font-family: var(--agent-message-font-family, var(--font-sans));
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1));
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  :where(:not(a):not(button):not([role="button"])) {
+  cursor: text;
+}
+
+/* reasoning 正文跟随 agent 字号档位, 使用 muted-foreground。 */
+.agent-conversation-surface
+  .agent-conversation__message--reasoning
+  .agent-conversation__message-content {
+  color: var(--muted-foreground);
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1));
+}
+
+/* end 角色的 content: 居中灰字 (保留在 .--end 修饰里)。 */
+.agent-conversation-surface
+  .agent-conversation__message--end
+  .agent-conversation__message-content {
+  color: var(--muted-foreground);
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1));
+  text-align: center;
+}
+
+/* ── Markdown 元素排版 ── 面板和卡片共用消息渲染器及这些样式。
+ * 标题尺寸为 H1–H3 1.2 倍 agent 字号、H4–H6 继承 agent 字号；
+ * 正文跟随 agent 字号档位。 */
+.agent-conversation-surface .agent-conversation__message-content > *:first-child {
+  margin-top: 0;
+}
+.agent-conversation-surface .agent-conversation__message-content > *:last-child {
+  margin-bottom: 0;
+}
+
+.agent-conversation-surface .agent-conversation__message-content > p:last-child {
+  padding-bottom: 0;
+}
+.agent-conversation-surface
+  .agent-conversation__message-content
+  > :is(ul, ol, blockquote):last-child {
+  padding-bottom: 0;
+}
+
+.agent-conversation-surface .agent-conversation__message-content p {
+  margin: 0;
+  padding: 0 0 8px;
+}
+
+.agent-conversation-surface .agent-conversation__message-display-toggle {
+  justify-self: flex-start;
+  width: fit-content;
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  /* Same contract as message body text: base size × the user's size scale. */
+  font-size: calc(
+    var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1) * 0.82
+  );
+  line-height: 1.4;
+}
+
+.agent-conversation-surface .agent-conversation__message-display-toggle:hover {
+  color: var(--foreground);
+}
+
+.agent-conversation-surface .agent-conversation__message-content h1,
+.agent-conversation-surface .agent-conversation__message-content h2,
+.agent-conversation-surface .agent-conversation__message-content h3,
+.agent-conversation-surface .agent-conversation__message-content h4,
+.agent-conversation-surface .agent-conversation__message-content h5,
+.agent-conversation-surface .agent-conversation__message-content h6 {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.agent-conversation-surface .agent-conversation__message-content h4,
+.agent-conversation-surface .agent-conversation__message-content h5,
+.agent-conversation-surface .agent-conversation__message-content h6 {
+  padding-top: 0;
+}
+.agent-conversation-surface .agent-conversation__message-content h1 {
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1) * 1.2);
+}
+.agent-conversation-surface .agent-conversation__message-content h2 {
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1) * 1.2);
+}
+.agent-conversation-surface .agent-conversation__message-content h3 {
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1) * 1.2);
+}
+.agent-conversation-surface .agent-conversation__message-content h4 {
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1));
+  font-weight: 500;
+}
+.agent-conversation-surface .agent-conversation__message-content h5,
+.agent-conversation-surface .agent-conversation__message-content h6 {
+  font-size: calc(var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1));
+  font-weight: 500;
+}
+
+.agent-conversation-surface .agent-conversation__message-content ul,
+.agent-conversation-surface .agent-conversation__message-content ol {
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 8px;
+  padding-left: 22px;
+}
+.agent-conversation-surface .agent-conversation__message-content ul {
+  list-style: disc;
+}
+.agent-conversation-surface .agent-conversation__message-content ol {
+  list-style: decimal;
+}
+.agent-conversation-surface .agent-conversation__message-content li {
+  margin: 0;
+  line-height: 1.7;
+}
+.agent-conversation-surface .agent-conversation__message-content li > p {
+  margin: 0;
+}
+
+.agent-conversation-surface .agent-conversation__message-content strong {
+  font-weight: 600;
+}
+.agent-conversation-surface .agent-conversation__message-content em {
+  font-style: italic;
+}
+.agent-conversation-surface .agent-conversation__message-content del {
+  color: var(--muted-foreground);
+}
+
+/* 链接 ── 面板走 text-primary + hover:underline; 卡片用 var(--brand)
+ * + hover:underline。target=_blank / rel=noopener 在 marked 输出
+ * 不会自动加, 后续如需可注入属性 (此处保留基础样式)。 */
+.agent-conversation-surface .agent-conversation__message-content a {
+  color: var(--brand);
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in oklch, var(--brand) 35%, transparent);
+}
+
+.agent-conversation-surface .agent-conversation__message-content a *,
+.agent-conversation-surface .agent-conversation__message-content button *,
+.agent-conversation-surface .agent-conversation__message-content [role="button"] * {
+  cursor: inherit;
+}
+.agent-conversation-surface .agent-conversation__message-content a:hover {
+  border-bottom-color: var(--brand);
+}
+
+/* Markdown images are regular <img> elements rather than editor attachment
+ * NodeViews. Keep them inside the message column after editor image rules
+ * are intentionally excluded. */
+.agent-conversation-surface .agent-conversation__message-content img {
+  box-sizing: border-box;
+  display: block;
+  max-width: min(120px, 100%);
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.agent-conversation-surface .agent-conversation__message-content img[data-agent-image-preview]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.agent-conversation-surface .agent-conversation__generated-image-strip {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 0 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.agent-conversation-surface .agent-conversation__generated-image-frame {
+  display: flex;
+  flex: 0 0 120px;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  max-width: 120px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: center;
+}
+
+.agent-conversation-surface .agent-conversation__generated-image {
+  display: block;
+  width: 120px;
+  height: 120px;
+  max-width: 120px;
+  object-fit: contain;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+
+.agent-conversation-surface .agent-conversation__generated-image:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* 独立对话中的工具命令收起态是 nowrap 单行摘要；完整参数只在展开态
+ * 进入详情列表。所有尺寸约束都落在工具自己的内容轨道内。 */
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message--tool,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-tool-content,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-line,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-list,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-line {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-name,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-args-inline,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-tool-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-conversation-surface.agent-conversation-detail
+  .agent-conversation__message-tool-content--expanded
+  .agent-conversation__message-tool-summary {
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* 收起态命令名也必须保持单行；否则该高 specificity 规则会覆盖
+ * messages.css 的 nowrap，导致 run/bash 等命令参数出现多行布局。 */
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-name {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-tool-name {
+  /* 工具名是参数摘要左侧的稳定锚点，不参与 sibling 的负空间分配。
+   * 否则长参数会把它压到接近 0px，overflow:hidden 最终只露出半个字；
+   * 参数摘要自身已设置 min-width:0 + ellipsis，应由它承担收缩。 */
+  flex: 0 0 auto;
+  min-width: 0;
+  width: fit-content;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-args-inline {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.agent-conversation-surface.agent-conversation-detail
+  .agent-conversation__message-tool-content--expanded {
+  display: block;
+  overflow: visible;
+}
+
+.agent-conversation-surface.agent-conversation-detail
+  .agent-conversation__message-tool-content--expanded
+  .agent-conversation__command-line {
+  width: 100%;
+  overflow: visible;
+  white-space: normal;
+}
+
+.agent-conversation-surface.agent-conversation-detail
+  .agent-conversation__message-tool-content--expanded
+  .agent-conversation__command-name,
+.agent-conversation-surface.agent-conversation-detail
+  .agent-conversation__message-tool-content--expanded
+  .agent-conversation__command-args-inline {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__command-args-inline,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-tool-summary {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 第三列中的历史正文必须在自己的内容轨道内收缩。尤其是列表、引用、
+ * 链接和媒体，它们不能因为某个不可断开的 token 把 body 撑出横向滚动。 */
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content > *,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content li,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content blockquote,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content a,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content img,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content video,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content iframe {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content img,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content video,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content iframe {
+  height: auto;
+}
+
+/* Keep the conversation-detail media guard from overriding the compact
+ * dimensions of Markdown images in Agent replies. */
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content img {
+  max-width: min(120px, 100%);
+  width: 120px;
+  height: 120px;
+  border-radius: 4px;
+}
+
+.agent-conversation__image-preview {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 48px 24px 24px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.agent-conversation__image-preview[open] {
+  animation: agent-conversation-image-preview-fade-in 140ms ease-out both;
+}
+
+.agent-conversation__image-preview::backdrop {
+  background: rgb(0 0 0 / 78%);
+  backdrop-filter: blur(2px);
+  animation: agent-conversation-image-preview-backdrop-in 150ms ease-out both;
+}
+
+.agent-conversation__image-preview-image {
+  display: block;
+  max-width: min(94vw, 1600px);
+  max-height: calc(100vh - 72px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+  animation: agent-conversation-image-preview-image-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.agent-conversation__image-preview-image[hidden] {
+  display: none;
+}
+
+.agent-conversation__image-preview-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 64%);
+  color: white;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.agent-conversation__image-preview-loading[hidden] {
+  display: none;
+}
+
+.agent-conversation__image-preview-spinner {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: white;
+  border-radius: 50%;
+  --flowix-spin-duration: 0.8s;
+}
+
+.agent-conversation__image-preview-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 28%);
+  color: white;
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.agent-conversation__image-preview-close:hover {
+  background: rgb(0 0 0 / 52%);
+}
+
+.agent-conversation__image-preview-close:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+@keyframes agent-conversation-image-preview-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes agent-conversation-image-preview-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes agent-conversation-image-preview-image-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-conversation__image-preview[open],
+  .agent-conversation__image-preview::backdrop,
+  .agent-conversation__image-preview-image {
+    animation: none;
+  }
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content table {
+  table-layout: fixed;
+}
+
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content th,
+.agent-conversation-surface.agent-conversation-detail .agent-conversation__message-content td {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 引用块 ── 颜色对齐编辑器内的 quote (tiptap blockquote border-left:
+ * 0.1875rem 边线), 用 var(--border) token 做各主题自适应
+ * (与右栏面板 markdown-renderer 同源, 不写死颜色)。卡片
+ * 映射到 3px 左边框 + 12px 左 padding, italic + muted-foreground
+ * 跟编辑器一致。 */
+.agent-conversation-surface .agent-conversation__message-content blockquote {
+  margin: 6px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+/* 分隔线 ── 面板 border-t 10% 透明; 卡片走 1px 透明分割。 */
+.agent-conversation-surface .agent-conversation__message-content hr {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid
+    color-mix(in oklch, var(--muted-foreground) 12%, transparent);
+}
+
+/* 内联 code ── 严格对齐 .agent-conversation-surface .tiptap:not(.agent-composer__input-content) p code 的视觉口径:
+ *   border: 1px solid color-mix(in oklch, var(--border) 90%, transparent)
+ *   border-radius: 0.4rem
+ *   padding: 0 0.3rem
+ *   color:   var(--text-hint)
+ *   font-family: inherit; font-size: 0.84rem
+ *
+ * 选择器用 :not(pre) > code ── 让 inline code 规则只命中"pre 之外
+ * 的直接子 code", <pre><code> 内的 code 不会被这条规则命中, 避免
+ * 与下面 pre 块样式叠加 (双重 border / 双重 border-radius / 字色
+ * 被 color-mix 改写 等)。
+ *  - <p><code>foo</code></p>              命中 (p 不是 pre)
+ *  - <li>foo <code>bar</code></li>        命中 (li 不是 pre)
+ *  - <h1>foo <code>bar</code></h1>        命中 (h1 不是 pre)
+ *  - <pre><code>foo</code></pre>          不命中 (pre 是 pre)
+ * 编辑器正文也不带背景色 ── 仅靠 1px 边框 + 品牌色文字做区分。
+ * 卡片跨三处 (Tiptap 正文 / 卡片 / 右栏面板) 走同一套 token。 */
+.agent-conversation-surface .agent-conversation__message-content .agent-conversation__math,
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math
+  * {
+  cursor: copy;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math--inline {
+  display: inline;
+  max-width: 100%;
+  border-radius: 4px;
+  padding: 0 2px;
+  vertical-align: baseline;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math--block {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 0 10px;
+  overflow: visible;
+  border: 1px solid color-mix(in oklch, var(--border) 82%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--muted) 58%, transparent);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+/* Keep display math naturally sized while allowing long formulas to scroll. */
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math-scroller {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 0;
+  box-sizing: border-box;
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math:hover {
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--primary) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math--copied {
+  background: color-mix(in oklch, var(--primary) 16%, transparent);
+}
+
+.agent-conversation-surface
+  .agent-conversation__message-content
+  .agent-conversation__math--block.agent-conversation__math--copied {
+  border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+}
+
+.agent-conversation-surface .agent-conversation__message-content .katex-display {
+  margin: 0;
+}
+
+.agent-conversation-surface .agent-conversation__message-content :not(pre) > code {
+  padding: 0 0.3rem;
+  border: 1px solid color-mix(in oklch, var(--border) 90%, transparent);
+  border-radius: 0.4rem;
+  color: var(--text-hint);
+  font-family: inherit;
+  font-size: calc(
+    var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1)
+  );
+  font-weight: 400;
+}
+
+/* fenced code 块 ── 严格对齐 .agent-conversation-surface .tiptap:not(.agent-composer__input-content) pre / pre code
+ * 的视觉口径: 把"边框 / 底色 / 圆角 / padding / 字号 / 行高"全部
+ * 挂在 pre 上 (跟编辑器一致), pre code 只还原 padding 与透明背景
+ * (让内层 code 不再叠加边框/底色 ── 避免双层视觉)。
+ *
+ *   pre:     background  var(--editor-block-bg)
+ *            border      var(--border)
+ *            radius      0.5rem
+ *            padding     0.5rem 0.8rem 8px
+ *            margin      0 0 6px
+ *            font-size   inherit (from message-content)
+ *            line-height var(--code-line-height, 1.8)
+ *            language   small label in the top-right corner
+ *            white-space pre-wrap (跟编辑器一致, 长代码在卡片宽度下自动换行)
+ *   pre code: padding 0 / background transparent (还原内层, 让 pre
+ *            的样式不被 code 覆盖)
+ *
+ * 卡片之前把样式挂在 pre code 上 ── 与编辑器结构相反, 这里收口到
+ * pre。pre-wrap + 卡片宽度窄, 代码块天然按卡片宽换行, 不需要
+ * overflow-x: auto (编辑器是 overflow-x: visible, 同源)。 */
+.agent-conversation-surface .agent-conversation__message-content pre {
+  position: relative;
+  margin: 0 0 6px;
+  padding: 0.5rem 0.8rem 8px;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--editor-block-bg);
+  font-family: var(--code-font-family);
+  font-size: inherit;
+  line-height: var(--code-line-height, 1.8);
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 5;
+}
+.agent-conversation-surface .agent-conversation__message-content pre::before {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.8rem;
+  color: var(--muted-foreground);
+  content: attr(data-language-label);
+  font-family: var(--font-sans);
+  font-size: 0.75em;
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.agent-conversation-surface .agent-conversation__message-content pre code {
+  /* 还原: 1) 上方 :not(pre) > code 已经让 inline code 规则不命中
+   * pre code ── 但浏览器 UA stylesheet 默认给 code 元素
+   * font-family: monospace, 会盖过 pre 的 font-family: inherit,
+   * 这里显式把字体 / 字号 / 颜色全部按 pre 继承, 让 pre code 视觉
+   * 与 pre 完全一致; 2) 背景 / 边框 / 内边距全部归零, 防止任何
+   * 残留样式 ── 这条规则是"边界声明", 写在这里表达 pre code 故意
+   * 不带 inline code 视觉, 后续若改 inline code 选择器, 这条不需
+   * 跟着改。 */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* 表格 ── 沿用编辑器 .tiptap table 的视觉规格 (separate + 单边 border)
+ * table 统一负责整体 8px 圆角与 overflow 裁剪; border-collapse: separate
+ * + border-spacing: 0 保证 cell 边框按整体形状自然收口。 */
+.agent-conversation-surface .agent-conversation__message-content table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: calc(
+    var(--agent-message-base-font-size, 15px) * var(--agent-message-size-scale, 1)
+  );
+}
+.agent-conversation-surface .agent-conversation__message-content thead {
+  background: transparent;
+}
+/* table 是外层圆角容器, tbody 保留圆角作为内部边界兜底; overflow: hidden
+ * 把 thead / tbody 的 cell 边框按表格整体形状裁剪成圆角视觉。 */
+.agent-conversation-surface .agent-conversation__message-content tbody {
+  border-radius: 8px;
+  overflow: hidden;
+}
+.agent-conversation-surface
+  .agent-conversation__message-content
+  tbody
+  tr:last-child
+  td:first-child,
+.agent-conversation-surface
+  .agent-conversation__message-content
+  tbody
+  tr:last-child
+  th:first-child {
+  border-bottom-left-radius: 8px;
+}
+.agent-conversation-surface
+  .agent-conversation__message-content
+  tbody
+  tr:last-child
+  td:last-child,
+.agent-conversation-surface
+  .agent-conversation__message-content
+  tbody
+  tr:last-child
+  th:last-child {
+  border-bottom-right-radius: 8px;
+}
+.agent-conversation-surface .agent-conversation__message-content th,
+.agent-conversation-surface .agent-conversation__message-content td {
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, var(--background));
+  color: var(--foreground);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+/* 头行底色对齐编辑器 (--muted); thead transparent 让 th 的底色
+ * 直接透出, 不与 table 自身重叠。 */
+.agent-conversation-surface .agent-conversation__message-content th {
+  background: color-mix(in srgb, var(--muted) 50%, var(--background));
+  font-weight: 600;
+}
+/* 相邻 cell 共用一条边 ── 把每条边归属到"左/上"侧, 让行内/列内交界
+ * 不出现双倍 1px 视觉。 */
+.agent-conversation-surface .agent-conversation__message-content th + th,
+.agent-conversation-surface .agent-conversation__message-content td + td,
+.agent-conversation-surface .agent-conversation__message-content th + td,
+.agent-conversation-surface .agent-conversation__message-content td + th {
+  border-left: 0;
+}
+.agent-conversation-surface .agent-conversation__message-content tr + tr th,
+.agent-conversation-surface .agent-conversation__message-content tr + tr td {
+  border-top: 0;
+}
+/* thead ↔ tbody 接缝去重 ── 默认两段 cell 各画一条边会在接缝处叠
+ * 成 2px, 这里压掉 tbody 首行 cell 的 border-top, 让 thead 末行 cell
+ * 的 border-bottom 独自承担"分隔线"职责, 视觉上仍是 1px。 */
+.agent-conversation-surface .agent-conversation__message-content
+  tbody
+  tr:first-child
+  th,
+.agent-conversation-surface .agent-conversation__message-content
+  tbody
+  tr:first-child
+  td {
+  border-top: 0;
+}
+
+.agent-conversation-surface .agent-conversation__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  color: var(--muted-foreground);
+  font-size: calc(var(--font-size, 16px) * 0.9);
+}
+
+.agent-conversation-surface .agent-conversation__empty--codex-settings {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  min-height: 46px;
+  padding: 4px 10px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-agent-icon {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+/* Keep the empty conversation state centered.
+ * The composer remains the independent bottom row; only the empty-state
+ * content (Agent setup plus featured notes) participates in this centering. */
+.agent-conversation-surface
+  .agent-conversation__body:has(> .agent-conversation__empty--codex-settings) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.agent-conversation-surface
+  .agent-conversation__body:has(> .agent-conversation__empty--codex-settings)
+  > .agent-conversation__loading-indicator {
+  height: 0;
+  overflow: hidden;
+}
+
+.agent-conversation-surface .agent-conversation__dsh-update-notice {
+  position: relative;
+  overflow: hidden;
+  display: none;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  border-radius: 999px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-conversation-surface .agent-conversation__dsh-update-label {
+  position: relative;
+  z-index: 1;
+}
+
+.agent-conversation-surface .agent-conversation__dsh-update-notice:disabled {
+  cursor: default;
+}
+
+@keyframes dsh-update-progress-indeterminate {
+  from { transform: translateX(-100%) scaleX(0.35); }
+  to { transform: translateX(100%) scaleX(0.35); }
+}
+
+.agent-conversation-surface
+  .agent-conversation__empty--expanded
+  .agent-conversation__dsh-update-notice {
+  display: inline-flex;
+}
+
+.agent-conversation-surface .agent-conversation__dsh-update-notice[hidden] {
+  display: none;
+}
+
+.agent-conversation-surface .agent-conversation__pi-unavailable-notice:not([hidden]) {
+  display: inline-flex;
+  cursor: default;
+}
+
+.agent-conversation-surface .agent-conversation__empty--expanded {
+  /* Welcome and skill guidance remain in the message flow above the composer. */
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--agent-content-inline-inset));
+  max-width: var(--agent-content-max-width);
+  margin-inline: auto;
+  margin-block: auto;
+  padding: 28px 0;
+  gap: 0;
+  align-items: stretch;
+  color: var(--foreground);
+}
+
+.agent-conversation-surface .agent-conversation__body:has(
+  > .agent-conversation__empty--expanded
+) {
+  justify-content: flex-start;
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--muted) 36%, transparent);
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome:hover
+  .agent-conversation__empty-welcome-actions,
+.agent-conversation-surface .agent-conversation__empty-welcome:focus-within
+  .agent-conversation__empty-welcome-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 展开态欢迎卡里的可点击控件共用一份字体基线（取值与笔记卡片 __featured-note 一致）：
+   字体族 / 字号 / 字重只在这里声明一次，各控件按自身形态决定行高与尺寸。
+   button 不继承字体族与字重，必须在这里补回，否则会落到 UA 默认或用 font 简写隐式继承。
+   技能卡片把它当默认基准，标题（0.9375rem）在卡片内覆盖，描述沿用基准。 */
+.agent-conversation-surface .agent-conversation__empty-welcome-action,
+.agent-conversation-surface .agent-conversation__empty-prompt,
+.agent-conversation-surface .agent-conversation__empty-skill {
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome-action {
+  display: inline-flex;
+  min-width: 52px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--foreground);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome-action:hover:not(:disabled) {
+  background: #fff;
+  color: var(--foreground);
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome-action:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 42%, var(--border));
+  outline-offset: 2px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-welcome-action:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+@media (hover: none) {
+  .agent-conversation-surface .agent-conversation__empty-welcome-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.agent-conversation-surface
+  .agent-conversation__empty--expanded
+  .agent-conversation__empty-agent-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 0 14px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-start {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(27px, 3vw, 31.5px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.agent-conversation-surface .agent-conversation__empty-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-prompt {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 13px;
+  border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  color: var(--foreground);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__empty-prompt:hover,
+.agent-conversation-surface .agent-conversation__empty-skill:hover {
+  color: var(--primary);
+}
+
+.agent-conversation-surface .agent-conversation__empty-prompt:focus-visible,
+.agent-conversation-surface .agent-conversation__empty-skill:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 42%, var(--border));
+  outline-offset: 2px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skills {
+  width: 100%;
+  margin-top: 28px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-section-title {
+  margin: 0 0 9px;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* 与卡片最小高度保持一致，加载占位不多留空白。 */
+  min-height: 65px;
+  gap: 8px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-list--empty {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2.5rem 1rem;
+  border: 1px dashed color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-market {
+  padding-inline: 12px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 65px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  color: var(--foreground);
+  /* 字体基线见上方欢迎卡按钮的统一声明；标题直接继承，描述单独降档。 */
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted-foreground);
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-content {
+  display: grid;
+  /* 轨道必须可收缩，否则 nowrap 的标题/副标题会把卡片撑宽、省略号永不触发。 */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-title {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  /* 标题比卡片正文基准（0.875rem）高 1px：0.9375rem = 15px。 */
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-title-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill--more {
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  text-align: center;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-more-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: var(--muted-foreground);
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-description {
+  /* 单行展示：超出用省略号截断。 */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  /* 副标题与卡片正文基准同档（0.875rem），仅收紧行高。 */
+  line-height: 1.35;
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill:hover
+  .agent-conversation__empty-skill-description {
+  color: var(--primary);
+}
+
+.agent-conversation-surface .agent-conversation__empty-skill-hint {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Featured notes stay on one horizontal row; arrows page through overflow. */
+.agent-conversation-surface .agent-conversation__featured-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  background-color: var(--agent-bg, var(--document-bg));
+  color: var(--foreground);
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-viewport {
+  position: relative;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.agent-conversation-surface
+  .agent-conversation-detail__composer-stack
+  > .agent-conversation__featured-notes {
+  box-sizing: border-box;
+  width: calc(
+    100% - var(--agent-content-inline-inset) - var(--agent-content-inline-inset)
+  );
+  max-width: var(--agent-content-max-width);
+  align-self: center;
+  margin: 0 auto 8px;
+}
+
+/* 弹层与运算符菜单已挂到 document.body, 不再是 .agent-conversation-surface 的后代,
+ * 必须单独列出, 否则 [hidden] 不生效、关闭后仍会显示。 */
+
+.agent-conversation-surface .agent-conversation__featured-notes-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-navigation[hidden],
+.agent-conversation-surface .agent-conversation__featured-notes-nav[hidden] {
+  display: none;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-navigation {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-nav {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-nav svg {
+  width: 16px;
+  height: 16px;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-nav:hover:not(:disabled),
+.agent-conversation-surface .agent-conversation__featured-notes-nav:focus-visible {
+  background: var(--muted);
+  color: var(--foreground);
+  outline: none;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-nav:disabled {
+  color: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+  cursor: default;
+}
+
+/* 管理入口与笔记卡片共用下方的卡片外观与交互样式。 */
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button {
+  white-space: nowrap;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-footer {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  justify-content: flex-end;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-footer[hidden] {
+  display: none;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-list {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 4px 1px;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-list::-webkit-scrollbar {
+  display: none;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button,
+.agent-conversation-surface .agent-conversation__featured-note {
+  display: flex;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button {
+  gap: 0;
+  min-height: 30px;
+  padding-inline: 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--muted) 48%, transparent);
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button:hover,
+.agent-conversation-surface .agent-conversation__featured-note:hover {
+  color: var(--primary);
+}
+
+.agent-conversation-surface .agent-conversation__featured-notes-settings-button:focus-visible,
+.agent-conversation-surface .agent-conversation__featured-note:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 42%, var(--border));
+  outline-offset: 2px;
+}
+
+.agent-conversation-surface .agent-conversation__featured-note-icon {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  place-items: center;
+  color: var(--primary);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.agent-conversation-surface .agent-conversation__featured-note-icon > img,
+.agent-conversation-surface .agent-conversation__featured-note-icon > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.agent-conversation-surface .agent-conversation__featured-note-content {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-conversation-surface .agent-conversation__featured-note-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.agent-conversation__codex-settings-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 105;
+  /* 模型/权限等设置下拉：基准宽度扩大 20%，给较长模型名留出空间。 */
+  width: 212px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 0.25rem;
+  border: 1px solid var(--border-popup);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--agent-foreground);
+  box-shadow: var(--floating-shadow-popup, 0 4px 24px -3px rgb(0 0 0 / 24%));
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: top left;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.agent-conversation__codex-settings-popover--mode {
+  width: min(308px, calc(100vw - 16px));
+  max-height: min(520px, calc(100vh - 16px));
+}
+
+.agent-conversation__codex-settings-popover--pi-mode {
+  width: 180px;
+}
+
+/* 可访问 / 仓库管理 / 模型 / 权限等手搓设置弹窗的入场动画不再在这里定义 ──
+ * 统一走共享类 `.flowix-popover-enter` (index.css), 由控制器在打开与翻页时
+ * 经 `lib/replay-enter-animation.ts` 重放。 */
+
+/* Codex keeps the model list scrollable above a persistent reasoning control. */
+.agent-conversation__codex-settings-popover--model-picker {
+  display: flex;
+  width: min(212px, calc(100vw - 16px));
+  max-height: min(280px, calc(100vh - 16px));
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.agent-conversation__codex-settings-model-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0.25rem;
+}
+
+.agent-conversation__codex-settings-model-scroll-frame {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.agent-conversation__codex-settings-model-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.agent-conversation__codex-settings-model-scroll--inset {
+  padding: 0.25rem;
+}
+
+.agent-conversation__codex-settings-reasoning-footer {
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: 0 0 auto;
+  height: 24px;
+  margin: 4px 12px 10px;
+  padding: 0;
+}
+
+.agent-conversation__codex-settings-reasoning-track {
+  position: absolute;
+  inset: 2px 0;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--brand, #3b82f6) var(--reasoning-progress),
+    var(--border) var(--reasoning-progress)
+  );
+}
+
+.agent-conversation__codex-settings-reasoning-tick {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, white 48%, var(--brand, #3b82f6));
+  transform: translate(-50%, -50%);
+}
+
+.agent-conversation__codex-settings-reasoning-slider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.agent-conversation__codex-settings-reasoning-slider::-webkit-slider-runnable-track {
+  height: 20px;
+  background: transparent;
+}
+
+.agent-conversation__codex-settings-reasoning-slider::-moz-range-track {
+  height: 20px;
+  background: transparent;
+}
+
+.agent-conversation__codex-settings-reasoning-slider::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -2px;
+  box-sizing: border-box;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 50%;
+  background: var(--card, white);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 18%, transparent);
+}
+
+.agent-conversation__codex-settings-reasoning-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 50%;
+  background: var(--card, white);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 18%, transparent);
+}
+
+.agent-conversation__codex-settings-reasoning-slider:focus-visible {
+  outline: 2px solid var(--brand, #3b82f6);
+  outline-offset: 3px;
+  border-radius: 9999px;
+}
+
+.agent-conversation__codex-settings-popover:not([hidden]) {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.agent-conversation__codex-settings-popover[hidden] {
+  display: none;
+}
+
+.agent-conversation__codex-settings-title,
+.agent-conversation__codex-settings-section {
+  padding: 0.35rem 0.375rem 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.agent-conversation__codex-settings-section--model {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  gap: 8px;
+}
+
+.agent-conversation__codex-speed-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 42px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--hover-bg);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.agent-conversation__codex-speed-toggle:hover,
+.agent-conversation__codex-speed-toggle:focus-visible {
+  color: var(--foreground);
+}
+
+.agent-conversation__codex-speed-toggle:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.agent-conversation__codex-speed-icon {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.agent-conversation__codex-settings-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 28px;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: calc(var(--font-size, 16px) * 0.9);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+/* 菜单项 hover / 键盘聚焦 ── 底色用 `--hover-bg` (各主题下即 `--muted` 的浅
+ * 底)。
+ *
+ * 关键: 文字 / 图标一律**不跟着反色**。 所有 item 的前景色都是为浅色底调的
+ * (`--foreground` 深字、`--muted-foreground` 次级字), 一旦在这里翻成浅色
+ * (例如 `--primary-foreground`) 就会变成"浅字压浅底"而完全看不清。 所以
+ * hover 只换底色, 前景色全部保持静止态的值。 */
+.agent-conversation__codex-settings-item:hover,
+.agent-conversation__codex-settings-item:focus-visible {
+  background: var(--hover-bg);
+  color: var(--foreground);
+}
+
+.agent-conversation__codex-settings-item--readonly {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.agent-conversation__codex-settings-item--readonly:hover,
+.agent-conversation__codex-settings-item--readonly:focus-visible {
+  background: var(--hover-bg);
+  color: var(--foreground);
+  outline: none;
+}
+
+.agent-conversation__codex-settings-item--readonly:hover
+  .agent-conversation__codex-settings-item-selected-label,
+.agent-conversation__codex-settings-item--readonly:focus-visible
+  .agent-conversation__codex-settings-item-selected-label {
+  color: var(--muted-foreground);
+}
+
+.agent-conversation__codex-settings-settings {
+  position: relative;
+  justify-content: center;
+  gap: 4px;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  margin-top: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  text-align: center;
+  transition: none;
+}
+
+/* 按钮上方的分割线 ── 参照 pi 模型下拉列表「添加自定义模型」分类的
+ * `.agent-pi-model-picker__category--custom::before` 画法: 左右缩进 8px,
+ * 颜色走 `var(--border)`。 */
+.agent-conversation__codex-settings-settings::before {
+  position: absolute;
+  top: -4px;
+  right: 8px;
+  left: 8px;
+  border-top: 1px solid var(--border);
+  content: "";
+}
+
+.agent-conversation__codex-settings-settings:hover,
+.agent-conversation__codex-settings-settings:focus-visible {
+  background: var(--hover-bg);
+  color: var(--foreground);
+}
+
+.agent-conversation__codex-settings-settings-chevron {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: currentColor;
+}
+
+/* 行内说明文字 hover 时保持弱化色 ── 底是浅色, 不能再翻成浅色前景。 */
+.agent-conversation__codex-settings-item:hover
+  .agent-conversation__codex-settings-item-description,
+.agent-conversation__codex-settings-item:focus-visible
+  .agent-conversation__codex-settings-item-description {
+  color: var(--muted-foreground);
+}
+
+.agent-conversation__codex-settings-item-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 仓库列表页 (「可访问」弹窗的第二页) ─────────────────────────────────
+ * 与第一页共用同一个弹窗容器, 只替换内容 ── 翻页不重建 popover, 所以定位、
+ * 外点关闭、焦点语义都不受影响。
+ *
+ * 行样式完全复用第一页的 `.codex-settings-item` 契约 (高度 / 内边距 / 圆角 /
+ * hover 底色), 让两页看起来是同一个菜单的不同层, 而不是两套设计。 */
+
+/* 页头 ── 返回按钮 + 标题。 标题复用 `.codex-settings-title` 的字号与颜色,
+ * 与第一页的「可访问」标题视觉同级。 */
+.agent-conversation__codex-settings-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0.35rem 0.375rem 0.35rem;
+}
+
+.agent-conversation__codex-settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 16px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.agent-conversation__codex-settings-back:hover,
+.agent-conversation__codex-settings-back:focus-visible {
+  color: var(--foreground);
+  outline: none;
+}
+
+.agent-conversation__codex-settings-back .agent-conversation__chevron-icon {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+.agent-conversation__codex-settings-header-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-conversation__codex-settings-empty {
+  padding: 12px 8px;
+  color: var(--muted-foreground);
+  font-size: calc(var(--font-size, 16px) * 0.9);
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ── 仓库行 ──────────────────────────────────────────────────────────────
+ *
+ * 独立样式, **不叠加** `.codex-settings-item`。
+ *
+ * 之前它复用 `.codex-settings-item` 再逐条覆盖, 结果基类的
+ * `background: transparent` 与基类 hover 的 `background: --hover-bg` 同为
+ * 0-2-0 特异性, 靠源码顺序决胜负 —— 仓库行位置更靠后, 于是 hover 底色被
+ * 静默吃掉。 这类"复合选择器 + 顺序竞争"已经在本文件里咬过两次, 所以这里
+ * 改为自持一套声明: 排版值从基类抄过来保持视觉一致, 状态色自己定义, 不再
+ * 存在任何覆盖链。
+ *
+ * 与基类的唯一差异: 这一行是 div 容器 (内含删除 button, 避免 button 嵌套),
+ * 且行本身没有动作, 所以 cursor 是 default 而不是 pointer。 */
+.agent-conversation__codex-settings-repository {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 28px;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: calc(var(--font-size, 16px) * 0.9);
+  line-height: 1.2;
+  text-align: left;
+  cursor: default;
+  transition: background-color 120ms ease;
+}
+
+/* hover / 键盘聚焦 ── 浅底 `--hover-bg`, 前景色不反色 (深字压浅底)。 */
+.agent-conversation__codex-settings-repository:hover,
+.agent-conversation__codex-settings-repository:focus-within {
+  background: var(--hover-bg);
+  color: var(--foreground);
+}
+
+/* 移除按钮 ── 复用 `.codex-settings-item` 的尺寸语言 (圆角 8px), 默认隐藏,
+ * 行 hover / 键盘聚焦时出现。 */
+.agent-conversation__codex-settings-repository-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* 触摸设备没有 hover, 常显移除按钮, 否则用户无法发现删除入口。 */
+@media (hover: none) {
+  .agent-conversation__codex-settings-repository-remove {
+    opacity: 1;
+  }
+}
+
+/* 行 hover / 键盘聚焦时浮出删除入口。 行底色是浅色 `--hover-bg`, 图标保持
+ * 弱化色即可 (与行内文字同层), 不反色。 */
+.agent-conversation__codex-settings-repository:hover
+  .agent-conversation__codex-settings-repository-remove,
+.agent-conversation__codex-settings-repository:focus-within
+  .agent-conversation__codex-settings-repository-remove,
+.agent-conversation__codex-settings-repository-remove:focus-visible {
+  opacity: 1;
+}
+
+/* 删除入口自身 hover / focus 时改用破坏色, 表达"这个动作会删除"。 */
+.agent-conversation__codex-settings-repository-remove:hover,
+.agent-conversation__codex-settings-repository-remove:focus-visible {
+  color: var(--destructive);
+  outline: none;
+}
+
+.agent-conversation__codex-settings-repository-remove
+  .agent-icon__trash {
+  width: 14px;
+  height: 14px;
+}
+
+.agent-conversation__codex-settings-item-selected-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.agent-conversation__codex-settings-item-selected-label
+  + .agent-conversation__codex-settings-item-selected-label {
+  margin-left: -4px;
+}
+
+.agent-conversation__codex-settings-item-content {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-conversation__permission-mode-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+}
+
+.agent-conversation__model-provider-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+  object-fit: contain;
+}
+
+.agent-conversation__permission-mode-icon--warning {
+  color: var(--destructive);
+}
+
+.agent-conversation__codex-settings-item-description {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-conversation__codex-settings-item .agent-conversation__copy-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+/* 选中勾选图标 hover 时保持主色 ── 浅底下 `--primary` 本身可读, 不必反色。 */
+.agent-conversation__codex-settings-item:hover
+  .agent-conversation__copy-icon,
+.agent-conversation__codex-settings-item:focus-visible
+  .agent-conversation__copy-icon {
+  color: var(--primary);
+}
+
+/* DSH 模式选择器: 田字格双列布局, 每个 cell 内标题在上、副标题在下。
+   与单列菜单不同的视觉密度, 适合 4 个 short-label + short-desc 的候选项。 */
+.agent-conversation__codex-settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.agent-conversation__codex-settings-item--grid {
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 6px 8px;
+}
+
+.agent-conversation__codex-settings-item-content--grid {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.agent-conversation__codex-settings-item--grid
+  .agent-conversation__codex-settings-item-label {
+  font-weight: 400;
+}
+
+.agent-conversation__codex-settings-item--grid
+  .agent-conversation__codex-settings-item-description {
+  white-space: normal;
+  font-size: 11px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.agent-conversation-surface .agent-conversation__loading-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  /* Width and margins belong to the message-column layout in controls.css. */
+  flex-shrink: 0;
+  height: 38px;
+  padding: 0rem;
+  color: var(--muted-foreground);
+  font-size: calc(var(--font-size, 16px) * 0.9); /* was 0.78rem ≈ 12.48px */
+  font-weight: 500;
+  line-height: 1;
+}
+
+.agent-conversation-surface .agent-conversation__loading-indicator[role="status"] {
+  min-width: 0;
+}
+
+.agent-conversation-surface .agent-conversation__loading-cells {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 4px);
+  grid-template-rows: repeat(2, 4px);
+  gap: 1px;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.agent-conversation-surface .agent-conversation__loading-cell {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  box-sizing: border-box;
+  border-radius: 1px;
+  /*
+   * 显式 background-color, 不用 background: 简写 — 关键帧里混用
+   * color-mix / var(--token) 时部分 WebKit 解析为不同 background-image
+   * 类型, 导致整条 @keyframes 被标 invalid 停在 0% (底色)。
+   * will-change: background-color 提示合成器把每个 cell 提到独立 GPU 层。
+   */
+  /* Keep a solid fallback for older embedded WebKit before color-mix. */
+  background-color: var(--muted-foreground);
+  background-color: color-mix(
+    in oklch,
+    var(--muted-foreground) 35%,
+    transparent
+  );
+  will-change: auto;
+  animation: agentConversationLoadingCell 2.4s ease-in-out infinite;
+  /*
+   * 4 格按 DOM 顺序顺序点亮 (0..3)。 周期 2.4s ÷ 4 = 0.6s/格。
+   *
+   *   delay(N) = N × 0.6s − 0.36s
+   *
+   * 使 cell 0 在 t=0 恰好处于峰值相位 (delay=−0.36 意味着动画已运行
+   * 0.36s, 关键帧峰值即在 15% = 0.36s), 后续每个 cell 依次延迟 0.6s
+   * 启动, 各自在 t=N×0.6s 达到峰值。 所有 cell 的第一次峰值都落在
+   * 同一个 2.4s 周期内 (cell 3 在 t=1.8s, 距下一周期还有 0.6s 缓冲),
+   * 视觉上是 cell 0 → 1 → 2 → 3 → (循环) 的严格 DOM 顺序。
+   */
+  animation-delay: calc(var(--cell-step, 0) * 0.6s - 0.36s);
+}
+
+.agent-conversation-surface .agent-conversation__loading-text {
+  line-height: 1.5;
+  /* 文本不再做扫光 ── 动效交给 2×2 格顺序点亮; 文字本身保持纯前景色,
+   * 视觉负担小, 也避免 WebKit 在 background-clip:text + background:
+   * 简写 + color-mix 关键帧上的解析坑。 */
+  color: var(--muted-foreground);
+}
+
+.agent-conversation-surface .agent-conversation__loading-cells[hidden],
+.agent-conversation-surface .agent-conversation__loading-text[hidden] {
+  display: none;
+}
+
+@keyframes agentConversationLoadingCell {
+  /*
+   * 4 格顺序点亮: 每格在自己的 0.6s 槽位里快速起亮→峰值→回底色,
+   * 亮峰窗口 (8%-22%) ≈ 14% 周期 = 0.336s, 让相邻
+   * 格在边界处轻微叠加淡出尾巴, 但每格的峰值时刻正好落在自己的槽位
+   * 中央 (15%), 视觉上是逐格亮起而非扫过。
+   *
+   * 显式写 background-color: 而非 background: 简写 — 关键帧里混用
+   * color-mix(in oklch, var(--…) …, transparent) 和 var(--foreground)
+   * 时, 部分 WebKit (Tauri desktop 嵌入的 WebKit / WebView2) 解析
+   * background 简写为不同 background-image 与 background-color 的组合,
+   * 整条动画被标记 invalid 而停在 0% 状态 (底色)。
+   */
+  0%,
+  100% {
+    background-color: color-mix(
+      in oklch,
+      var(--muted-foreground) 35%,
+      transparent
+    );
+  }
+  8% {
+    background-color: color-mix(
+      in oklch,
+      var(--muted-foreground) 100%,
+      transparent
+    );
+  }
+  15% {
+    background-color: var(--foreground);
+  }
+  22% {
+    background-color: color-mix(
+      in oklch,
+      var(--muted-foreground) 100%,
+      transparent
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-conversation-surface .agent-conversation__loading-cell {
+    animation: none;
+    background-color: var(--muted-foreground);
+  }
+}
+
+/* 折叠态 ── 与 body 一起消失, 不留孤立的 24px 空白带。 */

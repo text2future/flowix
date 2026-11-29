@@ -61,6 +61,7 @@ import { PROPERTY_ICON_OPTIONS } from '@features/document/properties/property-ic
 import { noteMetadata } from '@features/memo/public/tree-metadata-api';
 import { publishNotebookPathCreated } from '@platform/tauri/notebook-change-events';
 import { CollectionFilesTab } from './collection-files-tab';
+import { CollectionScrollContext } from '@shared/ui/collection-scroll-context';
 
 let root: Root | undefined;
 
@@ -90,6 +91,75 @@ async function renderTab(props = baseProps): Promise<HTMLDivElement> {
 }
 
 describe('collection files tab', () => {
+  it('bounds mounted rows for a 20,000-file directory before viewport measurement', async () => {
+    calls.getDirChildren.mockResolvedValue(Array.from({ length: 20_000 }, (_, index) => item({
+      id: `file-${index}`, name: `image-${index}.png`, fullPath: `/book/客户周报/image-${index}.png`, type: 'document', resourceKind: 'image',
+    })));
+    const node = await renderTab();
+    expect(node.querySelectorAll('[data-file-row]').length).toBeLessThanOrEqual(30);
+    expect(node.querySelector('[data-file-name]')?.textContent).toBe('image-0.png');
+    expect(node.querySelector('tbody tr[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('renders the rows at the page scroll position', async () => {
+    calls.getDirChildren.mockResolvedValue(Array.from({ length: 1_000 }, (_, index) => item({
+      id: `file-${index}`, name: `image-${index}.png`, fullPath: `/book/客户周报/image-${index}.png`, type: 'document', resourceKind: 'image',
+    })));
+    const host = document.createElement('div');
+    Object.defineProperty(host, 'clientHeight', { value: 400 });
+    host.getBoundingClientRect = () => ({ top: 0 } as DOMRect);
+    const node = document.createElement('div');
+    document.body.appendChild(node);
+    root = createRoot(node);
+    await act(async () => root?.render(<CollectionScrollContext value={host}><CollectionFilesTab {...baseProps} /></CollectionScrollContext>));
+    for (let i = 0; i < 4; i += 1) await act(async () => { await Promise.resolve(); });
+    const body = node.querySelector('tbody')!;
+    const focused = node.querySelector<HTMLButtonElement>('[data-file-row]')!;
+    await act(async () => focused.focus());
+    body.getBoundingClientRect = () => ({ top: -20_000 } as DOMRect);
+    await act(async () => { host.dispatchEvent(new Event('scroll')); await new Promise((resolve) => setTimeout(resolve, 40)); });
+    const names = [...node.querySelectorAll('[data-file-name]')].map((element) => element.textContent);
+    expect(names).toContain('image-500.png');
+    expect(names.length).toBeLessThan(40);
+    expect(document.activeElement).toBe(focused);
+    node.remove();
+  });
+
+  it('waits for the initial directory read before reconciling the watcher lease', async () => {
+    vi.useFakeTimers();
+    let finish!: (items: ReturnType<typeof item>[]) => void;
+    calls.getDirChildren.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValue([]);
+    await renderTab();
+    await act(async () => { vi.advanceTimersByTime(200); await Promise.resolve(); });
+    expect(calls.getDirChildren).toHaveBeenCalledTimes(1);
+    await act(async () => { finish([]); await Promise.resolve(); await Promise.resolve(); });
+    expect(calls.getDirChildren).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not wait for a previous folder when switching folders', async () => {
+    let finish!: (items: ReturnType<typeof item>[]) => void;
+    calls.getDirChildren.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValue([]);
+    const node = await renderTab();
+    await act(async () => root?.render(<CollectionFilesTab {...baseProps} rootPath="/book/other" />));
+    await act(async () => { await Promise.resolve(); });
+    expect(calls.getDirChildren).toHaveBeenCalledWith('/book/other');
+    await act(async () => { finish([item({ name: 'stale.md', type: 'document' })]); await Promise.resolve(); });
+    expect(node.textContent).not.toContain('stale.md');
+  });
+
+  it('shows the first result while the same folder is being reconciled', async () => {
+    vi.useFakeTimers();
+    let finishFirst!: (items: ReturnType<typeof item>[]) => void;
+    let finishSecond!: (items: ReturnType<typeof item>[]) => void;
+    calls.getDirChildren.mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { finishSecond = resolve; }));
+    const node = await renderTab();
+    await act(async () => { vi.advanceTimersByTime(200); await Promise.resolve(); });
+    await act(async () => { finishFirst([item({ name: 'first.md', type: 'document' })]); await Promise.resolve(); await Promise.resolve(); });
+    expect(node.querySelector('[data-file-name]')?.textContent).toBe('first');
+    await act(async () => { finishSecond([item({ name: 'updated.md', type: 'document' })]); await Promise.resolve(); });
+    expect(node.querySelector('[data-file-name]')?.textContent).toBe('updated');
+  });
   it('shares the notebook watch root and refreshes only affected visible directories', async () => {
     calls.getDirChildren.mockResolvedValue([]);
     vi.useFakeTimers();

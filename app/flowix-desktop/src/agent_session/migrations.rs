@@ -98,6 +98,7 @@ impl super::store::ThreadManager {
                 FOREIGN KEY(thread_id) REFERENCES threads(thread_id) ON DELETE CASCADE
             );
 
+            -- Legacy source default identifies rows written before conversations became standalone.
             CREATE TABLE IF NOT EXISTS agent_conversation_instances (
                 instance_id TEXT PRIMARY KEY,
                 agent_type TEXT NOT NULL,
@@ -263,6 +264,7 @@ impl super::store::ThreadManager {
         let tx = conn.transaction()?;
         tx.execute_batch(
             "
+            -- This pre-conversation table remains for importing embedded-session metadata.
             CREATE TABLE IF NOT EXISTS agent_instances (
                 id TEXT PRIMARY KEY,
                 agent TEXT NOT NULL,
@@ -749,6 +751,7 @@ impl super::store::ThreadManager {
             ALTER TABLE agent_conversation_instances
                 RENAME TO agent_conversation_instances_legacy;
 
+            -- Preserve the old default while rebuilding and copying legacy instance rows.
             CREATE TABLE agent_conversation_instances (
                 instance_id TEXT PRIMARY KEY,
                 agent_type TEXT NOT NULL,

@@ -211,7 +211,7 @@ fn is_synthetic_user_event(value: &Value) -> bool {
 
 /// [both paths] 流式 `isSynthetic=true` + 持久�?`isMeta=true` 的统一
 /// helper。两者�?义相�?标�?"harness / CLI 合成�?user 消息"(主�?�?/// Skill 工具调用时注入的 skill body,以及 `Your previous response had no
-/// visible output...` 一类的隐式提醒),�?thread card 上不应展示�?///
+/// visible output...` 一类的隐式提醒),�?conversation surface 上不应展示�?///
 /// 字�?名随载体不同,�?helper 同时覆盖两条�?��:
 ///   - [stream path]  娴佸紡 stdout(v2.1.207+): 椤跺眰 `isSynthetic` 瀛楁
 ///   - [history path] 持久�?JSONL: 顶层 `isMeta` 字�?(出现�?--resume /
@@ -521,7 +521,7 @@ pub(crate) fn claude_event_to_chunks_with_state(
 /// 原生流式事件, `index` 标识 content_block。tool_use �?`input` 通过
 /// `input_json_delta` 分片�?���?`state`, �?`content_block_stop` flush �?/// `AgentChunk::ToolCall`(解析失败 / �?-> `{}`)�?///
 /// sub-agent �?stream_event �?`parent_tool_use_id`(�?null)── 与非 partial
-/// �?��一�? sub-agent 活动按�?计展示在�?thread card �?�?cli.rs
+/// �?��一�? sub-agent 活动按�?计展示在�?conversation surface �?�?cli.rs
 /// `emits_claude_subagent_event_while_streaming`), 姝ゅ涓嶉澶栬繃婊ゃ€?
 fn stream_event_to_chunks(
     thread_id: &str,

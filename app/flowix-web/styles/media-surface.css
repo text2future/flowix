@@ -1,11 +1,11 @@
 /* Media resource surfaces (video / image / pdf viewers and their titlebar).
  *
- * These rules used to live in agent-thread-card/controls.css, which made the
+ * These rules used to live in agent-conversation/controls.css, which made the
  * Agent stylesheet carry media-specific chrome. They stay visually aligned with
  * the Agent conversation surface (same --agent-bg window, same rounded video
  * clipping), but they are owned by the media surfaces: the document titlebar
  * (document-titlebar.tsx) and the browser column header
- * (browser-column-header.tsx) are the consumers, not Thread Cards. */
+ * (browser-column-header.tsx) are the consumers, not conversation surfaces. */
 
 /* WebView native video controls are painted inside the replaced element and
  * may ignore the element's border-radius at the corners. Clip the complete

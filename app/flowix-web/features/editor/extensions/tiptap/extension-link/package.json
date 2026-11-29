@@ -1,0 +1,16 @@
+{
+  "name": "@tiptap/extension-link",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "linkifyjs": "^4.3.3"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0"
+  }
+}

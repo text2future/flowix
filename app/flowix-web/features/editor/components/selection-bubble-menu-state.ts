@@ -1,5 +1,5 @@
 import { isTextSelection, type Editor } from '@tiptap/core';
-import { isFlowixTextColor, type FlowixTextColor } from '@features/editor/extensions/flowix-text-colors';
+import { isFlowixTextColor, type FlowixTextColor } from '@features/editor/extensions/shared/flowix-text-colors';
 
 export type BubbleHeadingLevel = 1 | 2 | 3 | 4;
 
@@ -262,24 +262,34 @@ export function sameSelectionBubbleMenuSnapshot(
  * —— 选区气泡在场时链接气泡不显示; 链接气泡模块不是 React 树的一部分, 所以
  * 这里用一个小广播让它在选区气泡出现的瞬间立即收起自己。
  */
-let selectionBubbleMenuVisible = false;
-const selectionBubbleMenuVisibilityListeners = new Set<(visible: boolean) => void>();
+const selectionBubbleStates = new WeakMap<Editor, { visible: boolean; listeners: Set<(visible: boolean) => void> }>();
 
-export function isSelectionBubbleMenuVisible(): boolean {
-  return selectionBubbleMenuVisible;
+export function isSelectionBubbleMenuVisible(editor: Editor): boolean {
+  return selectionBubbleStates.get(editor)?.visible ?? false;
 }
 
-export function setSelectionBubbleMenuVisible(visible: boolean): void {
-  if (selectionBubbleMenuVisible === visible) return;
-  selectionBubbleMenuVisible = visible;
-  for (const listener of selectionBubbleMenuVisibilityListeners) listener(visible);
+export function setSelectionBubbleMenuVisible(editor: Editor, visible: boolean): void {
+  let state = selectionBubbleStates.get(editor);
+  if (!state) {
+    state = { visible: false, listeners: new Set() };
+    selectionBubbleStates.set(editor, state);
+  }
+  if (state.visible === visible) return;
+  state.visible = visible;
+  for (const listener of state.listeners) listener(visible);
 }
 
 export function subscribeSelectionBubbleMenuVisibility(
+  editor: Editor,
   listener: (visible: boolean) => void,
 ): () => void {
-  selectionBubbleMenuVisibilityListeners.add(listener);
+  let state = selectionBubbleStates.get(editor);
+  if (!state) {
+    state = { visible: false, listeners: new Set() };
+    selectionBubbleStates.set(editor, state);
+  }
+  state.listeners.add(listener);
   return () => {
-    selectionBubbleMenuVisibilityListeners.delete(listener);
+    state.listeners.delete(listener);
   };
 }

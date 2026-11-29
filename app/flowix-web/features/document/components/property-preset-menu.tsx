@@ -74,7 +74,7 @@ export function PropertyPresetMenu({
   const visibleCustomPresets = customPresets.filter(matchesQuery);
 
   const renderGroup = (title: string, presets: PropertyPreset[]) => presets.length > 0 && <section className="space-y-0.5">
-    <p className="agent-thread-card__codex-settings-title">{title}</p>
+    <p className="agent-conversation__codex-settings-title">{title}</p>
     {presets.map((preset) => {
       const added = isAdded?.(preset) ?? false;
       return <button

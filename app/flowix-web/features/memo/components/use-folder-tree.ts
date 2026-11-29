@@ -788,11 +788,21 @@ function isHiddenFolderName(name: string): boolean {
   return name.startsWith('.') && name !== '.' && name !== '..';
 }
 
+function lowercaseTreeName(item: DocTreeItem, names: Map<DocTreeItem, string>): string {
+  let name = names.get(item);
+  if (name === undefined) {
+    name = item.name.toLocaleLowerCase();
+    names.set(item, name);
+  }
+  return name;
+}
+
 function compareTreeItems(
   sort: FolderTreeSort,
   a: DocTreeItem,
   b: DocTreeItem,
   pinnedFolderOrder: ReadonlyMap<string, number>,
+  lowercaseNames: Map<DocTreeItem, string>,
 ): number {
   // Keep directories grouped before documents for every selected sort.
   if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
@@ -811,7 +821,7 @@ function compareTreeItems(
   }
 
   if (sort === 'filenameAsc' || sort === 'filenameDesc') {
-    const order = a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase())
+    const order = lowercaseTreeName(a, lowercaseNames).localeCompare(lowercaseTreeName(b, lowercaseNames))
       || a.name.localeCompare(b.name)
       || a.fullPath.localeCompare(b.fullPath);
     return sort === 'filenameDesc' ? -order : order;
@@ -824,7 +834,7 @@ function compareTreeItems(
   if (aTime === null && bTime !== null) return 1;
   if (aTime !== null && bTime === null) return -1;
   if (aTime !== null && bTime !== null && aTime !== bTime) return bTime - aTime;
-  return a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase())
+  return lowercaseTreeName(a, lowercaseNames).localeCompare(lowercaseTreeName(b, lowercaseNames))
     || a.name.localeCompare(b.name)
     || a.fullPath.localeCompare(b.fullPath);
 }
@@ -855,11 +865,12 @@ export function flattenFolderSubtrees(
   ownRootKeys: ReadonlySet<string> = new Set<string>(),
 ): VisibleTreeNode[] {
   const out: VisibleTreeNode[] = [];
+  const lowercaseNames = new Map<DocTreeItem, string>();
   const pinnedFolderOrder = new Map<string, number>(
     pinnedFolderPaths.map((path, index): [string, number] => [canonicalDirectoryPath(path), index]),
   );
   const walk = (items: readonly DocTreeItem[], depth: number) => {
-    for (const item of [...items].sort((a, b) => compareTreeItems(sort, a, b, pinnedFolderOrder))) {
+    for (const item of [...items].sort((a, b) => compareTreeItems(sort, a, b, pinnedFolderOrder, lowercaseNames))) {
       if (item.type === 'folder' && depth > 0 && ownRootKeys.has(canonicalPath(item.fullPath))) continue;
       out.push({ item, depth });
       if (item.type !== 'folder') continue;

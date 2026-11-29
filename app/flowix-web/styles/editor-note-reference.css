@@ -3,14 +3,13 @@
  * 形态: [📄 title] (inline 卡片, 长标题可换行)
  * 状态: 正常 / hover (info 12% 淡底) / 键盘选中 / stale (链接失效)
  *
- * 完全对照 .editor-file-attachment 的结构 / 配色 token:
- *   - 透明底 (无边框/无阴影) — 跟文件附件卡片视觉权重一致
- *   - 颜色统一到 --foreground, 跨各主题自动适配
- *   - 键盘选中 (NodeSelection) 复用 hover 那一档 --info 淡底, 不再用品牌色
- *   - hover 时给 --info 12% 淡底, 文案和图标保持前景色; 单击直接打开文档
+ * 配色与交互:
+ *   - 透明底 (无边框/无阴影)
+ *   - 颜色统一到 --editor-ui-foreground, 跨各主题自动适配
+ *   - 键盘选中 (NodeSelection) 复用 hover 那一档 --editor-info 淡底, 不再用品牌色
+ *   - hover 时给 --editor-info 12% 淡底, 文案和图标保持前景色; 单击直接打开文档
  *
- * 与 file attachment 的差异: 标题放在独立的 __title 中; stale 状态降低
- * 整卡片透明度并追加状态文字。
+ * stale 状态降低整卡片透明度并追加状态文字。
  *
  * 本样式表只服务正文编辑器。Agent composer 使用独立的扩展注册和
  * Agent Conversation composer 样式，不依赖这里的笔记链接展示规则。
@@ -49,7 +48,7 @@
   align-items: center;
   vertical-align: middle;
   margin-right: 4px;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   flex-shrink: 0;
   transition: color 0.15s ease;
 }
@@ -65,7 +64,7 @@
 
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__name:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* 名称与图标统一使用主题前景色。 */
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   /* 与 __title 保持一致: @ 引用和正文链接同权重 */
   font-weight: 400;
   cursor: default;
@@ -79,22 +78,22 @@
 
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__title:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* 标题与正文保持相同的前景色和字重。 */
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-weight: 400;
 }
 
-/* hover: 整卡给一层 --info 12% 的淡底 (与文件/图片附件卡片同一档"可点"信号),
+/* hover: 整卡给一层 --editor-info 12% 的淡底 (与文件/图片附件卡片同一档"可点"信号),
  * 而不是把文字染成品牌色 —— 引用本身已经是文字, 底色比色块文字更克制。 */
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: color-mix(in oklch, var(--info) 12%, transparent);
+  background-color: color-mix(in oklch, var(--editor-info) 12%, transparent);
 }
 
 /* 节点被 NodeSelection 选中。
  * 单击现在直接打开文档, 不再顺手选中节点, 所以这个状态只剩键盘导航
- * (方向键 / 拖动后) 会命中 —— 保留和 hover 同一档的 --info 淡底作为"当前
+ * (方向键 / 拖动后) 会命中 —— 保留和 hover 同一档的 --editor-info 淡底作为"当前
  * 焦点在这个原子节点上"的提示, 不再用品牌色铺底。 */
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference).is-selected .note-reference__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-color: color-mix(in oklch, var(--info) 12%, transparent);
+  background-color: color-mix(in oklch, var(--editor-info) 12%, transparent);
 }
 
 /* ─── Stale state (链接失效) ──────────────────────────────────────────────────
@@ -104,15 +103,15 @@
 
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card[data-stale="true"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* 整卡片半透明形成"明显已失效但仍占位"的视觉信号;
-   * 透明度而非 color-mix 灰化是为了保留 --foreground 颜色信号,
+   * 透明度而非 color-mix 灰化是为了保留 --editor-ui-foreground 颜色信号,
    * 跨主题行为一致. */
   opacity: 0.5;
 }
 
 .markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__stale-mark:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* 失效标签: 跟 __name 同色同源 (--foreground), 不加粗;
+  /* 失效标签: 跟 __name 同色同源 (--editor-ui-foreground), 不加粗;
    * 跟名称字段保持间距, 作为状态注解显示. */
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-weight: 400;
   margin-left: 4px;
   white-space: nowrap;

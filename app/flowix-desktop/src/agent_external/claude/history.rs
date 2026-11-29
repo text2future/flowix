@@ -22,7 +22,7 @@ pub async fn list_sessions() -> Result<Vec<ThreadInfo>, String> {
 }
 
 /// [history path] �?`~/.claude/projects/.../<sid>.jsonl` 全量,�?��
-/// `Vec<ChatMessage>` 推到 thread card。�?前�? IPC `get_session` 调用�?/// 同会话的 stream path �?`events.rs::parse_claude_stdout_line`,
+/// `Vec<ChatMessage>` 推到 conversation surface。�?前�? IPC `get_session` 调用�?/// 同会话的 stream path �?`events.rs::parse_claude_stdout_line`,
 /// 数据源是 Claude Code 子进程的 stdout ── 两条 path 处理的是同一�?/// 对话的不同�?�?streaming �?��时切�? history �?��缩后的全�?�?
 pub async fn get_session(session_id: &str) -> Result<Vec<ChatMessage>, String> {
     let session_id = session_id.to_string();
@@ -208,7 +208,7 @@ fn close_orphan_claude_tool_calls(messages: &mut [ChatMessage]) {
 
 /// [history path] �?`value_to_chat_messages` 产生�?`ChatMessage` 追加
 /// 到消�?���?特殊处理 tool_result ── 若已有同 tool_call_id �?/// tool_call_message(说明 tool_use 已先�?,则原地合并而非追加,
-/// 避免 thread card 上同时显�?调用�?�?已返�?两条 tool 气泡�?
+/// 避免 conversation surface 上同时显�?调用�?�?已返�?两条 tool 气泡�?
 fn append_claude_history_message(messages: &mut Vec<ChatMessage>, message: ChatMessage) {
     let is_tool_result = message.role == "tool"
         && message.tool_name.as_deref() == Some("tool_result")

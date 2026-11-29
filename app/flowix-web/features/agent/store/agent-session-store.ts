@@ -296,7 +296,7 @@ export const useAgentSessionStore = create<AgentSessionStore>()(
             });
           } catch (err) {
             runProviders.delete(runId);
-            logger.error("Failed to dispatch thread card chat_stream", { error: String(err) });
+            logger.error("Failed to dispatch agent conversation chat_stream", { error: String(err) });
             const errorMessage = createSendErrorMessage(
               err,
               translate(getLanguage(), "agent.chat.sendFailed"),
@@ -476,7 +476,7 @@ export const useAgentSessionStore = create<AgentSessionStore>()(
             if (reply) {
               runProviders.delete(event.runId);
               if (useAgentCloudAccessStore.getState().entries[threadId] === "no_credits") {
-                void import("@features/agent/thread-card/cloud-access/cloud-credits-dialog")
+                void import("@features/agent/conversation/ui/cloud-access/cloud-credits-dialog")
                   .then(({ openCloudCreditsDialog }) => openCloudCreditsDialog())
                   .catch((error) => logger.error("Failed to open credits dialog", { error: String(error) }));
               }

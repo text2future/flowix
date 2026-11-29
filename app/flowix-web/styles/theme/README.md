@@ -16,9 +16,14 @@ roles even when their current values match.
   `--info` is also used for selections and borders. Its white foreground must
   have at least 4.5:1 contrast for normal text.
 - `--document-tag-bg` contributes to property-tag hover; the editor's
-  `--document-tag-background` is a separate fill defined in `editor.css`.
-- Memo colors, document links, Shiki, and window material have separate roles;
-  check their consumers before merging or removing a token.
+  `--editor-tag-background` is defined in `editor-tokens.css` and currently
+  follows `--muted`.
+- `editor-tokens.css` is the editor's semantic color contract. Add editor roles
+  there and have editor-owned styles consume them; it covers surfaces, text,
+  controls, Markdown/code, selection/tables, annotations/search and elevation.
+- Memo colors, document links, and Shiki remain source roles that editor tokens
+  map to editor-specific uses. Window material has its own roles; check consumers
+  before merging or removing a token.
 
 Keep component rules in their owning stylesheet. Use theme-specific selectors
 only for behavior that cannot be expressed with semantic tokens. Changes to

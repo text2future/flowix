@@ -985,7 +985,7 @@ function TableDocumentViewSession({
           <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" aria-hidden="true" />
         </button>)}
       children={<div className="w-full min-w-0 max-w-full space-y-0.5 overflow-x-hidden">
-        <p className="agent-thread-card__codex-settings-title truncate whitespace-nowrap px-2 py-1.5">展示字段</p>
+        <p className="agent-conversation__codex-settings-title truncate whitespace-nowrap px-2 py-1.5">展示字段</p>
         <TableFieldList ids={fieldOrder} primaryId={document.dataset.schema.primary_field_id} activeId={fieldPanelHeaderId} disabled={!editable || saving}
           label={(id) => {
             const field = document.dataset.schema.fields.find((item) => item.id === id);

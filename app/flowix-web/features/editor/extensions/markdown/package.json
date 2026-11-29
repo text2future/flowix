@@ -1,0 +1,16 @@
+{
+  "name": "flowix-editor-markdown",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "marked": "^17.0.1"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0"
+  }
+}

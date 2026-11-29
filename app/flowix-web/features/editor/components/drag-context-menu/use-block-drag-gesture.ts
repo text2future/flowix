@@ -16,7 +16,7 @@ import {
   dropBlockDragAt,
   startBlockDrag,
   updateBlockDragPosition,
-} from '@features/editor/extensions/block-drag'
+} from '@features/editor/extensions/block-drag/block-drag'
 
 interface PointerBlockDragState {
   pointerId: number
@@ -155,8 +155,6 @@ export function useBlockDragGesture({
       startY: event.clientY,
       currentX: event.clientX,
       currentY: event.clientY,
-      // Capture geometry before a nested AgentThreadCard composer can blur
-      // the outer editor and temporarily hide the handle.
       anchorRect: event.currentTarget.getBoundingClientRect(),
       started: false,
     }

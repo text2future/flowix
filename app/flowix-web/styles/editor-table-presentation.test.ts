@@ -50,7 +50,11 @@ it('keeps every table selector out of the multidimensional table view', () => {
 
 it('assigns theme variables only to tables that carry a style id', () => {
   const assignments: string[] = [];
-  parse(tableCss).walkDecls(/^--flowix-table-/, (declaration) => {
+  // Base-grid defaults are not theme tokens: row/column backgrounds are
+  // runtime values written per row and cell by `table-presentation.ts`, and
+  // cell padding is layout. Every other table token is a theme override and
+  // must stay behind a style id.
+  parse(tableCss).walkDecls(/^--editor-table-(?!row-background|column-background|cell-padding)/, (declaration) => {
     const selector = declaration.parent?.type === 'rule'
       ? (declaration.parent as { selector: string }).selector
       : '';

@@ -2,10 +2,7 @@ import type { AgentTypeKey, RuntimeConfig } from "@/types/agent";
 import type { ChatMessage } from "@/types";
 
 export type AgentConversationSource = {
-  /**
-   * `thread-card` ── 笔记内嵌的对话卡片 (documentPath 指向来源文档);
-   * `dedicated` ── 从侧边栏「对话」列表独立创建的对话, 只归属 notebook, 无来源文档。
-   */
+  /** `thread-card` is a persisted legacy value; it is promoted to `dedicated` on migration. */
   kind: "thread-card" | "dedicated";
   documentPath?: string | null;
   relativePath?: string | null;

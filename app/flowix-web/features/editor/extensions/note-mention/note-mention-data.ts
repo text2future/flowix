@@ -42,8 +42,7 @@ async function fetchMentionNotes(notebookId: string): Promise<MentionNoteItem[]>
       notebookName: notebook.name,
       notebookPath: notebook.path,
       originalPath: null,
-    }))
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+    }));
 }
 
 /** Cache summaries independently so one notebook cannot poison another. */
@@ -87,10 +86,14 @@ export function queryMentionNotes(
 
   const normalizedQuery = query.trim().toLocaleLowerCase();
   return loadMentionNotes(notebookId).then((items) => {
-    const matched = normalizedQuery
-      ? items.filter((item) => item.title.toLocaleLowerCase().includes(normalizedQuery))
-      : items;
-    return matched.slice(0, MENTION_LIMIT);
+    if (!normalizedQuery) return items.slice(0, MENTION_LIMIT);
+    const matched: MentionNoteItem[] = [];
+    for (const item of items) {
+      if (!item.title.toLocaleLowerCase().includes(normalizedQuery)) continue;
+      matched.push(item);
+      if (matched.length === MENTION_LIMIT) break;
+    }
+    return matched;
   });
 }
 

@@ -148,27 +148,30 @@ impl MemoFile {
             return Ok(HashSet::new());
         }
         let conn = self.open_notebook_db(notebook_id)?;
-        let placeholders = (2..=relative_paths.len() + 1)
-            .map(|index| format!("?{index}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        let sql = format!(
-            "SELECT relative_path FROM resource_catalog
-             WHERE notebook_id = ?1 AND deleted_at IS NULL
-               AND json_extract(properties, '$.{PINNED_PROPERTY_KEY}') = 1
-               AND relative_path IN ({placeholders})"
-        );
-        let mut values = Vec::with_capacity(relative_paths.len() + 1);
-        values.push(Value::Text(notebook_id.to_owned()));
-        values.extend(relative_paths.iter().cloned().map(Value::Text));
-        let mut statement = conn.prepare(&sql).map_err(sqlite_to_io)?;
-        let rows = statement
-            .query_map(rusqlite::params_from_iter(values.iter()), |row| {
-                row.get::<_, String>(0)
-            })
-            .map_err(sqlite_to_io)?;
-        rows.collect::<Result<HashSet<_>, _>>()
-            .map_err(sqlite_to_io)
+        let mut pinned = HashSet::new();
+        // Keep the query below SQLite's host-parameter limit on older builds.
+        // Reuse the prepared statement for all equally sized batches.
+        for paths in relative_paths.chunks(300) {
+            let placeholders = (2..=paths.len() + 1)
+                .map(|index| format!("?{index}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let sql = format!(
+                "SELECT relative_path FROM resource_catalog
+                 WHERE notebook_id = ?1 AND deleted_at IS NULL
+                   AND json_extract(properties, '$.{PINNED_PROPERTY_KEY}') = 1
+                   AND relative_path IN ({placeholders})"
+            );
+            let mut values = Vec::with_capacity(paths.len() + 1);
+            values.push(Value::Text(notebook_id.to_owned()));
+            values.extend(paths.iter().cloned().map(Value::Text));
+            let mut statement = conn.prepare_cached(&sql).map_err(sqlite_to_io)?;
+            let rows = statement
+                .query_map(rusqlite::params_from_iter(values.iter()), |row| row.get::<_, String>(0))
+                .map_err(sqlite_to_io)?;
+            for row in rows { pinned.insert(row.map_err(sqlite_to_io)?); }
+        }
+        Ok(pinned)
     }
 
     /// Page pinned notes, documents, and collections together, newest first.
@@ -347,6 +350,22 @@ mod tests {
             .unwrap();
         assert_eq!(page.entries.len(), 1);
         assert_eq!(page.entries[0].relative_path, "spec-renamed.html");
+    }
+
+    #[test]
+    fn pinned_resource_lookup_handles_large_directory_in_batches() {
+        let (memo_file, _temp, root) = fixture();
+        for name in ["first.html", "last.html"] {
+            let path = root.join(name);
+            fs::write(&path, "<html></html>").unwrap();
+            memo_file.ensure_indexed_resource(NOTEBOOK_ID, name, ResourceKind::Web, &path).unwrap();
+            memo_file.set_indexed_resource_favorite(NOTEBOOK_ID, name, true).unwrap();
+        }
+        let mut paths = vec!["first.html".to_owned()];
+        paths.extend((0..20_000).map(|index| format!("unlisted-{index}.png")));
+        paths.push("last.html".to_owned());
+        let pinned = memo_file.read_pinned_resource_paths(NOTEBOOK_ID, &paths).unwrap();
+        assert_eq!(pinned, std::collections::HashSet::from(["first.html".to_owned(), "last.html".to_owned()]));
     }
 
     #[test]

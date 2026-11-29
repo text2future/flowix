@@ -12,7 +12,6 @@ export interface WorkspaceHeaderInput {
   identity?: { title?: string | null; icon?: string | null; ready?: boolean };
   indexable?: boolean;
   collection?: boolean;
-  fullscreen?: boolean;
   collectionScrolled?: boolean;
   backgroundColor?: string | null;
 }
@@ -24,8 +23,8 @@ export function resolveWorkspaceHeaderModel(input: WorkspaceHeaderInput) {
   const capabilities: readonly WorkspaceSurfaceCapability[] = input.indexable && contentKind === 'file-markdown'
     ? [...new Set([...rendererCapabilities, ...NOTE_CAPABILITIES])]
     : rendererCapabilities;
-  const chrome = input.fullscreen ? 'agent' : input.runtime?.appearance?.headerStyle ?? input.chrome ?? 'document';
-  const showSurfaceActions = !input.fullscreen;
+  const chrome = input.runtime?.appearance?.headerStyle ?? input.chrome ?? 'document';
+  const showSurfaceActions = true;
   const sourceKind = input.sourceKind ?? contentKind;
   const identity = showSurfaceActions && !input.collection && input.identity?.ready !== false
     && (input.identity?.title || input.identity?.icon)

@@ -56,10 +56,8 @@ const EXPECTED_EXTENSION_ORDER = [
   'editorFirstBlockMark',
   'horizontalRuleBackspace',
   'stableCaret',
-  'agentThreadCard',
   'slashMenu',
   'tabCharacter',
-  'tabAgentRun',
   'searchAndReplace',
   'menuPin',
   'blockDrag',
@@ -68,7 +66,6 @@ const EXPECTED_EXTENSION_ORDER = [
 
 function registryNames(): string[] {
   return createMarkdownEditorExtensions({
-    workspaceHost: 'column-1',
     getPlaceholder: () => '',
   }).map((extension) => extension.name);
 }

@@ -17,6 +17,9 @@ import {
   LINE_HEIGHT_MIN,
   LINE_HEIGHT_MAX,
   LINE_HEIGHT_STEP,
+  BLOCK_BASE_SPACING_MIN,
+  BLOCK_BASE_SPACING_MAX,
+  BLOCK_BASE_SPACING_STEP,
   DOCUMENT_WIDTH_MIN,
   DOCUMENT_WIDTH_MAX,
   DOCUMENT_WIDTH_STEP,
@@ -193,10 +196,16 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
             lineHeight: settings.lineHeight,
           }}
         >
-          <p className="m-0" style={{ textIndent: `${settings.firstLineIndent}em` }}>
+          <p className="m-0" style={{
+            textIndent: `${settings.firstLineIndent}em`,
+            paddingBottom: settings.fontSize * settings.lineHeight * settings.blockBaseSpacing,
+          }}>
             We are what we repeatedly do. Excellence, then, is not an act, but a habit.
           </p>
-          <p className="m-0 mt-2" style={{ textIndent: `${settings.firstLineIndent}em` }}>
+          <p className="m-0" style={{
+            textIndent: `${settings.firstLineIndent}em`,
+            paddingBottom: settings.fontSize * settings.lineHeight * settings.blockBaseSpacing,
+          }}>
             我们成为我们反复做的事。
           </p>
         </div>
@@ -308,6 +317,22 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
       </FieldRow>
 
       <FieldRow
+        title={t('preferences.format.blockBaseSpacing.title')}
+        description={t('preferences.format.blockBaseSpacing.description')}
+        controlId="preferences-format-block-base-spacing"
+      >
+        <SliderRow
+          id="preferences-format-block-base-spacing"
+          value={settings.blockBaseSpacing}
+          min={BLOCK_BASE_SPACING_MIN}
+          max={BLOCK_BASE_SPACING_MAX}
+          step={BLOCK_BASE_SPACING_STEP}
+          onChange={(v) => updateSettings({ format: { blockBaseSpacing: v } })}
+          formatValue={(v) => v.toFixed(2)}
+        />
+      </FieldRow>
+
+      <FieldRow
         title={t('preferences.format.firstLineIndent.title')}
         description={t('preferences.format.firstLineIndent.description')}
         controlId="preferences-format-first-line-indent"
@@ -338,6 +363,7 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
                 fontId: DEFAULT_USER_SETTINGS.format.fontId,
                 fontSize: DEFAULT_USER_SETTINGS.format.fontSize,
                 lineHeight: DEFAULT_USER_SETTINGS.format.lineHeight,
+                blockBaseSpacing: DEFAULT_USER_SETTINGS.format.blockBaseSpacing,
                 firstLineIndent: DEFAULT_USER_SETTINGS.format.firstLineIndent,
                 documentWidth: DEFAULT_USER_SETTINGS.format.documentWidth,
               },

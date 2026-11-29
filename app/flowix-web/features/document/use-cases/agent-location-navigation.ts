@@ -1,5 +1,5 @@
 import { canonicalPath } from '@/lib/path';
-import type { SourceLocation } from '@features/agent/thread-card/link-navigation';
+import type { SourceLocation } from '@features/agent/conversation/ui/link-navigation';
 
 export interface AgentLocationRequest {
   id: number;

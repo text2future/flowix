@@ -173,3 +173,21 @@ it('routes Wiki clicks through the same document host callback as Markdown links
     expect(navigationMocks.openNoteByPhysicalPath).not.toHaveBeenCalled();
   } finally { editor.destroy(); }
 });
+
+it('opens a Wiki attachment through the local file navigation callback', async () => {
+  const openLocalPath = vi.fn(async () => {});
+  const editor = new Editor({ extensions: [StarterKit, createNoteReferenceExtension('document', {
+    getReferenceContext: () => ({ documentPath: '/work/source.md', notebooks }),
+    getLinkContext: () => ({ documentPath: '/work/source.md', openLocalPath }),
+  })], content: '<p></p>' });
+  try {
+    editor.commands.insertContent({ type: 'noteReference', attrs: {
+      title: '报告.pdf', linkStyle: 'wiki', linkTarget: './attachments/报告.pdf',
+    } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    cardOf(editor).click();
+    await vi.waitFor(() => expect(openLocalPath).toHaveBeenCalledWith({
+      path: '/work/attachments/报告.pdf', anchor: null, fallbackPath: '/work/attachments/报告.pdf',
+    }));
+  } finally { editor.destroy(); }
+});

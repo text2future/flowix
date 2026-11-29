@@ -1,5 +1,9 @@
 # 前端架构整改实施方案
 
+> **状态更新（2026-11-29）**：本文提及的 `agent/thread-card` 目录和相关体量是当时的历史记录。
+> 嵌入式 Agent 对话卡片已退役；独立对话 UI 现位于 `features/agent/conversation/ui/`，样式位于
+> `styles/agent-conversation/`。旧 Markdown 标记与持久化来源值只在迁移及元数据派生兼容逻辑中处理。
+
 > 配套报告：`docs/FRONTEND-ARCH-REVIEW-2026-10-25.md`
 > 目标：把已有架构意图变成**机器可执行的规则**，并打断最顽固的几条双向依赖。
 > 原则：**先可执行，再谈重构**；P0 每项 ≤2 天且可独立合入；拆解按 seam（接缝）而非按文件。

@@ -40,7 +40,6 @@ export interface ThreadLifecycleSlice {
   loadHermesThread(threadId: string): Promise<void>;
   loadAgentThread(typeKey: AgentTypeKey, threadId: string): Promise<void>;
   loadLocalAgentThreadList(typeKey: AgentTypeKey): Promise<void>;
-  loadThreadCache(threadId: string): Promise<void>;
   loadMoreHistory(typeKey: AgentTypeKey, threadId: string): Promise<void>;
   deleteThread(threadId: string, onProviderSuccess?: () => void): Promise<void>;
   archiveThread(threadId: string, onProviderSuccess?: () => void): Promise<void>;
@@ -253,13 +252,6 @@ export function createThreadLifecycleSlice(
       const type = getAgentType(typeKey);
       if (["dsh", "codex", "claudecode", "hermes"].includes(type.id)) return;
       await loadThreadList(get, type.id, type.name);
-    },
-    loadThreadCache: async (threadId) => {
-      try {
-        await get().loadMessages("dsh", threadId);
-      } catch (error) {
-        logger.error("Failed to load thread cache", { error: String(error) });
-      }
     },
     loadMoreHistory: async (typeKey, threadId) => {
       await get().loadMoreMessages(getAgentType(typeKey).id, threadId);

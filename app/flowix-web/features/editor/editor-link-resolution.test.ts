@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeEditorHref, isRelativePathHref, resolveEditorLocalHref } from './editor-link-resolution';
+import { decodeEditorHref, isRelativePathHref, legacyWebHref, normalizeEditorLinkDraft, resolveEditorLocalHref } from './editor-link-resolution';
 
 // 案例文档：课程与实验/水循环D组材料复试/任务记录.md
 const DOCUMENT_PATH = '/Notes/开发任务管理/个人流程选题/科学课程/课程与实验/水循环D组材料复试/任务记录.md';
@@ -172,4 +172,27 @@ it('keeps bare extensionless destinations editable and probes a notebook note', 
 it('opens a native UNC path as an absolute local link', () => {
   expect(resolveEditorLocalHref(String.raw`\\server\share\资料.md`, DOCUMENT_PATH))
     .toEqual({ path: '//server/share/资料.md', anchor: null });
+});
+
+
+describe('editor web address compatibility', () => {
+  it.each([
+    ['baidu.com/path', 'http://baidu.com/path'],
+    ['./baidu.com', './baidu.com'],
+    ['../baidu.com', '../baidu.com'],
+    ['notes/a.md', 'notes/a.md'],
+    ['https://example.com', 'https://example.com'],
+  ])('normalizes editor input %s', (input, expected) => {
+    expect(normalizeEditorLinkDraft(input)).toBe(expected);
+  });
+
+  it.each([
+    ['./baidu.com?q=1#part', 'http://baidu.com?q=1#part'],
+    ['./notes/a.md', null],
+    ['../baidu.com', null],
+    ['baidu.com', null],
+    [null, null],
+  ])('recognizes only eligible legacy links: %s', (input, expected) => {
+    expect(legacyWebHref(input)).toBe(expected);
+  });
 });

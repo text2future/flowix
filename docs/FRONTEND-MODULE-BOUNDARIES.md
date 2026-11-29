@@ -75,6 +75,30 @@ per-block tokenizer scan. `markdown-list-tokenizer.ts` and
 stock list extensions alongside the guarded variants (that runs the expensive
 tokenizer twice).
 
+## Editor loading
+
+The editor is entered through one lazy root: `features/document/components/lazy-document-editor.tsx`
+imports `features/editor/markdown-editor`, so opening the first document pays for
+the editor graph and nothing before that does.
+
+Inside that graph the editor must stay self-contained. Feature UI that only
+appears for certain content or a certain user action is loaded on demand instead
+of being imported by the extension registry:
+
+| Surface | Loaded when |
+| --- | --- |
+| `multidimensional-table/table-document-view` | a `tableReference` node renders (React.lazy + Suspense) |
+| media-library, table, and work-documents reference pickers | the slash item is chosen |
+| legacy embedded conversation cards | a card is actually found while opening a note |
+| Shiki languages, KaTeX, Mermaid | the first code block, math block, or diagram needs it |
+
+So the registry may reference other features' *nodes* (they are schema), but not
+their screens. Two checks guard this: `scripts/check-architecture.mjs` keeps
+cross-feature imports on `public/` entrypoints, and the bundle budget in
+`scripts/check-web-bundle.mjs` covers the startup graph. Reviewer rule of thumb:
+if a new editor-side import pulls a feature's components or stores, convert it to
+`await import()` at the point of use.
+
 ## Navigation transaction
 
 Workspace owns the order of a navigation change:

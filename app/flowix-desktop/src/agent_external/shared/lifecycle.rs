@@ -101,7 +101,7 @@ pub fn create_run_id(thread_id: &str) -> String {
 }
 
 /// Resolve the run id for a chat invocation. Frontend may attach an id (used
-/// by the thread-card UI to disambiguate overlapping runs on the same
+/// by the conversation UI to disambiguate overlapping runs on the same
 /// thread); otherwise we mint one. Trimmed-empty values fall through to the
 /// generated branch so callers never see a blank `run_id`.
 pub fn resolve_run_id(thread_id: &str, provided_run_id: Option<&str>) -> String {

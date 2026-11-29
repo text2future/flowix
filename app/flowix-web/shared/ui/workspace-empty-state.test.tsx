@@ -38,7 +38,7 @@ describe('WorkspaceEmptyState', () => {
   });
 
   // 空状态盖在宿主自己的空态之上（例如加载失败的对话下面还挂着一张
-  // agent-thread-card__empty 卡片），所以底色必须始终不透明，只允许去掉水印图。
+  // agent-conversation__empty 卡片），所以底色必须始终不透明，只允许去掉水印图。
   it('keeps the host fill but drops the artwork when asked', () => {
     const surface = render(<WorkspaceEmptyState tone="agent" artwork={false} message="对话读取失败" />);
 

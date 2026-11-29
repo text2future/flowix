@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { noteRepository, notebookRepository, type FilterType, type SortType } from '@features/memo/services/note-repository';
 import { getNoteQueryKey } from '@features/memo/services/note-query-key';
+import { scanNotePages } from '@features/memo/services/note-page-scanner';
 import { STORAGE_KEYS } from '@/lib/constants';
 import { createLogger } from '@/lib/logger';
 import { useTagStore } from '@features/memo/store/tag-store';
@@ -57,6 +58,8 @@ interface MemoListPageQuery {
 }
 
 const MEMO_LIST_PAGE_SIZE = 50;
+// Yield between bounded batches when a client-only predicate is sparse.
+const MAX_FILTER_SCAN_PAGES = 5;
 
 /**
  * O(1) lookup for "the note behind this tree row". Rows used to call
@@ -359,34 +362,36 @@ async function loadMatchingMemoPage(
   isCurrent: () => boolean,
   cursor?: string,
 ) {
-  const notes: NoteListItem[] = [];
-  let nextCursor = cursor;
-  let hasMore = false;
   const matchesDataCondition = createNoteFilterMatcher(query.dataCondition, getMemoFilterPropertyFields());
   const titleFilter = noteFilterTitleQuery(query.dataCondition);
-  do {
-    const response = await noteRepository.listByPath({
-      notebookId: query.notebookId,
-      filter: toBackendFilter(query.filter),
-      sort: query.sort,
-      tagId: query.tagId,
-      color: query.color,
-      ...(nextCursor ? { cursor: nextCursor } : {}),
-      limit: MEMO_LIST_PAGE_SIZE - notes.length,
-      titleFilter,
-    });
-    if (!isCurrent()) return { notes: [], nextCursor: null, hasMore: false };
-    notes.push(...mapMemoPage(response.notes, query.notebookId, customFilter)
-      .filter(matchesDataCondition));
-    const previousCursor = nextCursor;
-    nextCursor = response.nextCursor ?? undefined;
-    hasMore = (response.hasMore ?? Boolean(nextCursor)) && Boolean(nextCursor);
-    if (nextCursor && nextCursor === previousCursor) {
-      hasMore = false;
-      break;
-    }
-  } while (query.dataCondition && hasMore && notes.length < MEMO_LIST_PAGE_SIZE);
-  return { notes, nextCursor: nextCursor ?? null, hasMore };
+  const result = await scanNotePages({
+    cursor,
+    isCurrent,
+    fillPage: Boolean(query.dataCondition),
+    targetSize: MEMO_LIST_PAGE_SIZE,
+    maxPages: MAX_FILTER_SCAN_PAGES,
+    fetchPage: async (nextCursor) => {
+      const response = await noteRepository.listByPath({
+        notebookId: query.notebookId,
+        filter: toBackendFilter(query.filter),
+        sort: query.sort,
+        tagId: query.tagId,
+        color: query.color,
+        ...(nextCursor ? { cursor: nextCursor } : {}),
+        // Fetch full pages even after partial matches; shrinking to one row near
+        // the target can otherwise turn a sparse scan into thousands of IPCs.
+        limit: MEMO_LIST_PAGE_SIZE,
+        titleFilter,
+      });
+      if (!isCurrent()) return { items: [], nextCursor: null, hasMore: false };
+      return {
+        items: mapMemoPage(response.notes, query.notebookId, customFilter).filter(matchesDataCondition),
+        nextCursor: response.nextCursor ?? null,
+        hasMore: response.hasMore ?? Boolean(response.nextCursor),
+      };
+    },
+  });
+  return { notes: result.items, nextCursor: result.nextCursor, hasMore: result.hasMore };
 }
 
 function matchesMemoListQuery(

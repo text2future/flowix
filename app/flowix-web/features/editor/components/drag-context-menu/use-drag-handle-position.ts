@@ -113,9 +113,6 @@ export function useDragHandlePosition(
     const handleBlur = () => {
       if (keepVisibleRef?.current) return
       if (ignoreBlurRef?.current) return
-      // A nested AgentThreadCard composer causes the outer editor to blur.
-      // Recompute after the browser updates activeElement so the positioning
-      // layer can resolve the card NodeView instead of hiding the handle.
       scheduleUpdate()
     }
     const handleResize = () => {

@@ -10,9 +10,6 @@
   "app/flowix-web/features/agent/components/agent-conversation-detail.tsx": {
     "no-restricted-imports": {
       "count": 2
-    },
-    "prefer-const": {
-      "count": 1
     }
   },
   "app/flowix-web/features/agent/components/agent-conversation-list.tsx": {
@@ -28,6 +25,104 @@
   "app/flowix-web/features/agent/components/use-agent-conversation-surface.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/agent-conversation-markdown.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/agent-link-parser.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-attachment-node-view.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-attachment-token.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-controller.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-folder-controller.ts": {
+    "no-unsafe-finally": {
+      "count": 2
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-folder-data.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-folder-token.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-inline-atom-caret.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-skill-token.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/composer/composer-slash-token.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/link-navigation.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/note/note-picker-controller.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/settings/external-agent-settings-controller.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/settings/featured-note-cards.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "app/flowix-web/features/agent/conversation/ui/settings/featured-notes-controller.ts": {
+    "no-restricted-imports": {
+      "count": 2
     }
   },
   "app/flowix-web/features/agent/runtime/workspace-snapshot.ts": {
@@ -55,122 +150,6 @@
       "count": 2
     }
   },
-  "app/flowix-web/features/agent/thread-card/agent-link-parser.ts": {
-    "no-control-regex": {
-      "count": 2
-    },
-    "no-useless-escape": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/agent-thread-card-markdown.ts": {
-    "no-control-regex": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/agent-thread-card-view.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/chrome/header-chrome-controller.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-attachment-node-view.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-attachment-token.ts": {
-    "no-control-regex": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    },
-    "no-useless-escape": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-controller.ts": {
-    "no-control-regex": {
-      "count": 2
-    },
-    "no-restricted-imports": {
-      "count": 2
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-folder-controller.ts": {
-    "no-unsafe-finally": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-folder-data.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-folder-token.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-inline-atom-caret.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-skill-token.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/composer/composer-slash-token.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/link-navigation.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/note/note-picker-controller.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/runtime/thread-card-source.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/settings/external-agent-settings-controller.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/settings/featured-note-cards.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/agent/thread-card/settings/featured-notes-controller.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "app/flowix-web/features/agent/use-cases/new-conversation.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -188,17 +167,12 @@
   },
   "app/flowix-web/features/collection/note-filter-menu.tsx": {
     "no-restricted-imports": {
-      "count": 9
+      "count": 8
     }
   },
   "app/flowix-web/features/collection/recovery.ts": {
     "no-restricted-imports": {
       "count": 2
-    }
-  },
-  "app/flowix-web/features/document/components/agent-thread-card-titlebar.tsx": {
-    "no-restricted-imports": {
-      "count": 5
     }
   },
   "app/flowix-web/features/document/components/csv-preview.tsx": {
@@ -299,47 +273,42 @@
       "count": 3
     }
   },
-  "app/flowix-web/features/editor/components/drag-context-menu/actions.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/editor/extensions/attachment-link/nodes/view-image.ts": {
     "no-useless-escape": {
       "count": 1
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-node-view.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-node-view.ts": {
     "no-restricted-imports": {
       "count": 8
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-property-editor.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-editor.ts": {
     "no-restricted-imports": {
       "count": 8
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-property-error.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-error.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-property-key-picker.tsx": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-key-picker.tsx": {
     "no-restricted-imports": {
       "count": 2
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-property-value.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-value.ts": {
     "no-restricted-imports": {
       "count": 5
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter-view-lifecycle.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-view-lifecycle.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter.ts": {
+  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter.ts": {
     "no-restricted-imports": {
       "count": 3
     }
@@ -374,19 +343,14 @@
       "count": 2
     }
   },
-  "app/flowix-web/features/editor/extensions/slash-menu.tsx": {
+  "app/flowix-web/features/editor/extensions/slash-menu/slash-menu.tsx": {
     "no-restricted-imports": {
-      "count": 4
+      "count": 2
     }
   },
   "app/flowix-web/features/editor/markdown-editor-extensions.ts": {
     "no-restricted-imports": {
-      "count": 3
-    }
-  },
-  "app/flowix-web/features/editor/markdown-editor.tsx": {
-    "no-restricted-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "app/flowix-web/features/editor/markdown-parser.test.ts": {
@@ -395,11 +359,6 @@
     }
   },
   "app/flowix-web/features/media-library/add-location.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/media-library/media-library-filter-panel.tsx": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -471,7 +430,7 @@
   },
   "app/flowix-web/features/memo/components/notebook-repositories-section.tsx": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/memo/components/notebook-tree-file-icon.tsx": {

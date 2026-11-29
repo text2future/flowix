@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
-import Frontmatter from '@features/editor/extensions/frontmatter';
+import Frontmatter from '@features/editor/extensions/frontmatter/frontmatter';
 
 const attachmentUploadMock = vi.hoisted(() => ({
   handleFileUpload: vi.fn(),

@@ -2,12 +2,6 @@
 export { ExternalTitlebarBadge, SurfaceHeaderIcon, MediaActions } from '../components/document-titlebar-controls';
 export { DocumentTitlebarActions as ExternalDocumentActions } from '../components/document-titlebar-actions';
 export { NoteShareControl } from '../components/note-share-control';
-export {
-  AgentThreadCardFullscreenExitButton,
-  AgentThreadCardFullscreenIdentity,
-  AgentThreadCardFullscreenMoreMenu,
-  useAgentThreadCardFullscreenActive,
-} from '../components/agent-thread-card-titlebar-shell';
 export type { DocumentTitlebarProps, DocumentTitlebarTarget } from '../components/document-titlebar-model';
 
 import { getBuffer } from '../store/buffer-registry';

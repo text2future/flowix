@@ -2,9 +2,20 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { ImageAttachment } from '@features/editor/extensions/attachment-link/nodes/view-image';
-import { insertUploadContent } from './build-content';
+import { buildUploadContent, insertUploadContent } from './build-content';
 
 describe('insertUploadContent', () => {
+  it('inserts local files as Wiki references', () => {
+    expect(buildUploadContent([{ kind: 'file', url: 'asset://x', name: '报告 #1.pdf',
+      mimeType: 'application/pdf', size: 1, markdownHref: './attachments/%E6%8A%A5%E5%91%8A%20%231.pdf' }]))
+      .toMatchObject([{ type: 'noteReference', attrs: { linkStyle: 'wiki', linkTarget: './attachments/报告 %231.pdf' } }]);
+  });
+
+  it('inserts extensionless files as Markdown links so they are not resolved as notes', () => {
+    expect(buildUploadContent([{ kind: 'file', url: 'asset://x', name: 'LICENSE',
+      mimeType: 'application/octet-stream', size: 1, markdownHref: './attachments/LICENSE' }]))
+      .toMatchObject([{ type: 'text', text: 'LICENSE', marks: [{ type: 'link', attrs: { href: './attachments/LICENSE' } }] }]);
+  });
   let editor: Editor | null = null;
 
   afterEach(() => {

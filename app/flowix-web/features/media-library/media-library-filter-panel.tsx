@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { DropdownMenuLabel } from '@shared/ui/dropdown-menu';
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
 import { useI18n } from '@/lib/i18n';
-import { ResourceFolderIcon } from '@features/surface/resource-file-icon';
+import { ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 
 export function MediaLibraryFilterPanel({
   fileName,
@@ -182,7 +182,7 @@ export function MediaLibraryFilterPanel({
   return <>
     <div className="space-y-1">
       {showLocationMenu && locationMenu}
-      <p className="agent-thread-card__codex-settings-title">{t('mediaLibrary.filterByType')}</p>
+      <p className="agent-conversation__codex-settings-title">{t('mediaLibrary.filterByType')}</p>
       <label className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-center gap-2">
         <span className="px-0.5 text-sm text-[var(--foreground)]">{t('mediaLibrary.filterFileName')}</span>
         <input

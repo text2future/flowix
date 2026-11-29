@@ -1,10 +1,9 @@
 import type { Editor } from '@tiptap/core'
 import { NodeSelection } from 'prosemirror-state'
-import { menuPinPluginKey } from '@features/editor/extensions/menu-pin'
+import { menuPinPluginKey } from '@features/editor/extensions/menu-pin/menu-pin'
 import { getCurrentBlockInfo, type CurrentBlockInfo } from '@features/editor/components/drag-context-menu/block-info'
 import type { BlockMenuItem, ImageAlignment } from '@features/editor/components/drag-context-menu/items'
-import { terminateAgentThreadCardRuntime } from '@features/agent/thread-card/agent-thread-card-cleanup'
-import { applyListType } from '@features/editor/extensions/list-transforms'
+import { applyBlockquote, applyListType } from '@features/editor/extensions/lists/list-transforms'
 
 /**
  * Editor command dispatchers used by the drag handle. Kept separate from
@@ -14,7 +13,7 @@ import { applyListType } from '@features/editor/extensions/list-transforms'
 
 // Pin / unpin the "this block is the menu's target" decoration via the
 // menu-pin extension's transaction metadata API. The decoration is
-// rendered by ProseMirror's view-update pipeline (see extensions/menu-pin.ts),
+// rendered by ProseMirror's view-update pipeline (see extensions/menu-pin/menu-pin.ts),
 // not by direct DOM mutation, so it survives any external class-stripping.
 export function pinBlock(editor: Editor, info: CurrentBlockInfo): void {
   // blur / click-outside 事件可能在 editor 已销毁后还 flush 进来 ──
@@ -37,11 +36,6 @@ export function applyMenuItem(
   item: BlockMenuItem,
   target?: CurrentBlockInfo | null,
 ): void {
-  // AgentThreadCard is a custom block with a nested composer, not a text
-  // block that can be converted to a heading/list/code block. Its context
-  // menu intentionally exposes only actions that apply to the card itself.
-  if (target?.typeName === 'agentThreadCard') return
-
   if (item.kind === 'heading') {
     editor.chain().focus().toggleHeading({ level: item.level }).run()
   } else if (item.kind === 'paragraph') {
@@ -50,7 +44,7 @@ export function applyMenuItem(
     applyListType(editor, item.listType, target)
   } else if (item.kind === 'block') {
     if (item.blockType === 'blockquote') {
-      editor.chain().focus().toggleBlockquote().run()
+      applyBlockquote(editor, target)
     } else {
       editor.chain().focus().toggleCodeBlock().run()
     }
@@ -69,9 +63,6 @@ export function applyMenuItem(
  */
 export function deleteBlock(editor: Editor, target?: CurrentBlockInfo | null): boolean {
   if (target) {
-    if (target.typeName === 'agentThreadCard') {
-      terminateAgentThreadCardRuntime(target.attrs)
-    }
     if (target.typeName === 'table') {
       editor.chain().focus().deleteTable().run()
       return true
@@ -88,17 +79,11 @@ export function deleteBlock(editor: Editor, target?: CurrentBlockInfo | null): b
 
   const { selection } = editor.state
   if (selection instanceof NodeSelection) {
-    if (selection.node.type.name === 'agentThreadCard') {
-      terminateAgentThreadCardRuntime(selection.node.attrs)
-    }
     editor.chain().focus().deleteSelection().run()
     return true
   }
   const info: CurrentBlockInfo | null = getCurrentBlockInfo(editor)
   if (info) {
-    if (info.typeName === 'agentThreadCard') {
-      terminateAgentThreadCardRuntime(info.attrs)
-    }
     if (info.typeName === 'table') {
       editor.chain().focus().deleteTable().run()
       return true

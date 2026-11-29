@@ -41,8 +41,8 @@ async function setup() {
   await act(async () => root.render(<I18nProvider language="zh-CN"><TableAxisMenu editor={editor} /></I18nProvider>));
 }
 
-async function open(axis: 'row' | 'column') {
-  const cell = editor.view.dom.querySelector<HTMLTableCellElement>('td')!;
+async function open(axis: 'row' | 'column', row = 1, column = 0) {
+  const cell = editor.view.dom.querySelectorAll<HTMLTableRowElement>('tr')[row].cells[column];
   await act(async () => {
     cell.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     const handle = [...editor.view.dom.querySelectorAll<HTMLButtonElement>(`.table-reorder-handle--${axis}`)].find(item => !item.hidden)!;
@@ -58,6 +58,35 @@ function button(label: string, root: ParentNode = document) {
 }
 
 describe('table axis action menu', () => {
+  it.each([
+    { axis: 'row' as const, label: '标题行', row: 0, column: 1, initial: 'true' },
+    { axis: 'column' as const, label: '标题列', row: 1, column: 0, initial: 'false' },
+  ])('toggles $label from the first $axis menu', async ({ axis, label, row, column, initial }) => {
+    await setup();
+    await open(axis, row, column);
+    let toggle = button(label, document.querySelector('.table-axis-menu')!);
+    expect(document.querySelector('.table-axis-menu button')).toBe(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('role')).toBe('switch');
+    expect(toggle.getAttribute('aria-checked')).toBe(initial);
+    await act(async () => toggle.click());
+    await open(axis, row, column);
+    toggle = button(label, document.querySelector('.table-axis-menu')!);
+    expect(toggle.getAttribute('aria-checked')).toBe(initial === 'true' ? 'false' : 'true');
+    await act(async () => toggle.click());
+    await open(axis, row, column);
+    expect(button(label, document.querySelector('.table-axis-menu')!).getAttribute('aria-checked')).toBe(initial);
+  });
+
+  it.each([
+    { axis: 'row' as const, row: 1, column: 0, label: '标题行' },
+    { axis: 'column' as const, row: 1, column: 1, label: '标题列' },
+  ])('does not offer $label outside the first $axis', async ({ axis, row, column, label }) => {
+    await setup();
+    await open(axis, row, column);
+    expect(document.querySelector('.table-axis-menu')?.textContent).not.toContain(label);
+  });
+
   it.each([
     { axis: 'row' as const, label: '上方插入行', rows: 4, columns: 2 },
     { axis: 'row' as const, label: '下方插入行', rows: 4, columns: 2 },

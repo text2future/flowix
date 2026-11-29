@@ -1,0 +1,21 @@
+{
+  "name": "@tiptap/extensions",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./character-count": "./src/character-count/index.ts",
+    "./drop-cursor": "./src/drop-cursor/index.ts",
+    "./focus": "./src/focus/index.ts",
+    "./gap-cursor": "./src/gap-cursor/index.ts",
+    "./undo-redo": "./src/undo-redo/index.ts",
+    "./placeholder": "./src/placeholder/index.ts",
+    "./selection": "./src/selection/index.ts",
+    "./trailing-node": "./src/trailing-node/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0"
+  }
+}

@@ -153,7 +153,7 @@ vi.mock("@features/preferences/store/user-settings-store", () => ({
   },
 }));
 
-describe("chat-store Agent Thread Card streaming flow", () => {
+describe("chat-store conversation streaming flow", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -202,7 +202,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "codex",
       title: "Original title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
     useChatStore.setState((state) => ({
       activeThreadIds: { ...state.activeThreadIds, codex: threadId },

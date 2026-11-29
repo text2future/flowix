@@ -3,6 +3,8 @@ import { preferences as tauriPreferences } from '@platform/tauri/client';
 import {
   DEFAULT_USER_SETTINGS,
   DEFAULT_AI_MEMORY_LOCATIONS,
+  BLOCK_BASE_SPACING_MIN,
+  BLOCK_BASE_SPACING_MAX,
   type AiMemoryLocation,
   type AgentsConfig,
   FONT_FAMILY_OPTIONS,
@@ -261,7 +263,7 @@ function sanitizeProductUpdatesConfig(productUpdates: ProductUpdatesConfig | und
  *  关键: 这些 fallback 必须等于 DEFAULT_USER_SETTINGS 的对应字段, 否则
  *  会出现"全新安装显示 A, 数据损坏后变成 B"的诡异跳变 (P3#1 修过)。
  *  - responseLength / preferredLanguage: 与 DEFAULT_USER_SETTINGS 一致
- *  - fontFamily / fontSize / lineHeight: 同上
+ *  - fontFamily / fontSize / lineHeight / blockBaseSpacing: 同上
  *  - customInstruction / selectedTags: 允许空, 不兜底
  *  - shortcuts: 缺省 (老 preference.json 没有此字段) 走 DEFAULT, 即 {} — 不抛错。
  */
@@ -281,6 +283,11 @@ function sanitizeSettings(settings: UserSettings): UserSettings {
       ),
       fontSize: settings.format.fontSize || DEFAULT_USER_SETTINGS.format.fontSize,
       lineHeight: settings.format.lineHeight || DEFAULT_USER_SETTINGS.format.lineHeight,
+      blockBaseSpacing: Number.isFinite(settings.format.blockBaseSpacing)
+        && settings.format.blockBaseSpacing >= BLOCK_BASE_SPACING_MIN
+        && settings.format.blockBaseSpacing <= BLOCK_BASE_SPACING_MAX
+        ? settings.format.blockBaseSpacing
+        : DEFAULT_USER_SETTINGS.format.blockBaseSpacing,
       firstLineIndent: settings.format.firstLineIndent === 2 ? 2 : DEFAULT_USER_SETTINGS.format.firstLineIndent,
       documentWidth: settings.format.documentWidth || DEFAULT_USER_SETTINGS.format.documentWidth,
     },

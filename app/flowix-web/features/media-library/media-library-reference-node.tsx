@@ -23,7 +23,6 @@ import { useTitleEditCaret } from '@shared/hooks/use-title-edit-caret';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { useI18n } from '@/lib/i18n';
 import { NotebookTreeResourceIcon } from '@features/memo/components/file-type-icon';
-import { openMediaLibraryReferencePicker } from './media-library-reference-picker';
 import { importMediaLibraryFiles } from './media-import';
 import { renameMediaLibrary } from './rename-media-library';
 import { MediaLibraryPhotoWall } from './media-library-photo-wall';
@@ -98,7 +97,10 @@ class MediaLibraryReferenceNodeView implements ProseMirrorNodeView {
     if (pos === undefined) return;
     const current = this.view.state.doc.nodeAt(pos);
     if (!current || current.type.name !== 'mediaLibraryReference') return;
-    openMediaLibraryReferencePicker(this.editor, { from: pos, to: pos + current.nodeSize }, { kind: 'button', element: anchor });
+    const range = { from: pos, to: pos + current.nodeSize };
+    // The picker is a separate surface; load it when the reference is replaced.
+    void import('./media-library-reference-picker').then(({ openMediaLibraryReferencePicker }) =>
+      openMediaLibraryReferencePicker(this.editor, range, { kind: 'button', element: anchor }));
   }
 
   update(node: ProseMirrorNode): boolean {
@@ -262,7 +264,7 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
     }
   }}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]' + (open || activeCount ? ' bg-[var(--muted)] text-[var(--foreground)]' : '')} aria-label="数据集合" title="数据集合" disabled={!editable || busy || !document || !notebook || !filePath}>
+      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]' + (open || activeCount ? ' bg-[var(--editor-muted-background)] text-[var(--editor-ui-foreground)]' : '')} aria-label="数据集合" title="数据集合" disabled={!editable || busy || !document || !notebook || !filePath}>
         <FunnelIcon size={14} weight="bold" aria-hidden="true" />
       </Button>
     </PopoverTrigger>
@@ -297,11 +299,11 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
           onApply={() => {}}
         />
         <Popover open={filterMenuOpen} onOpenChange={setFilterMenuOpen}>
-          <div className={`rounded-lg transition-colors ${filterMenuOpen ? 'bg-[var(--hover-bg)]' : 'hover:bg-[var(--hover-bg)]'}`}>
+          <div className={`rounded-lg transition-colors ${filterMenuOpen ? 'bg-[var(--editor-hover-background)]' : 'hover:bg-[var(--editor-hover-background)]'}`}>
             <PopoverTrigger asChild>
-              <button type="button" className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:text-[var(--foreground)] data-[state=open]:text-[var(--foreground)]">
+              <button type="button" className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:text-[var(--editor-ui-foreground)] data-[state=open]:text-[var(--editor-ui-foreground)]">
                 <span>资料筛选</span>
-                <span className="flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
+                <span className="flex items-center gap-1 text-xs text-[var(--editor-muted-foreground)]">
                   {fileName.trim() || fileTypes.length ? '已设置' : '未设置'}
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
@@ -591,7 +593,7 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
     ? collectionDisplayName(filePath, document.collection.placement)
     : reference.item?.name ?? attrs.relativePath?.split('/').pop()?.replace(/\.(?:index\.ya?ml|(?:table|lib)\.ya?ml)$/i, '') ?? '媒体库';
 
-  return <section ref={sectionRef} className="my-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--editor-block-bg)] px-3 pb-3 pt-1.5" contentEditable={false} aria-label={`媒体库：${displayName}`}>
+  return <section ref={sectionRef} className="my-3 overflow-hidden rounded-xl border border-[var(--editor-border)] bg-[var(--editor-code-block-background)] px-3 pb-3 pt-1.5" contentEditable={false} aria-label={`媒体库：${displayName}`}>
     <div className="mb-1.5 flex items-center gap-2">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
         <NotebookTreeResourceIcon path={filePath ?? 'media-library.lib.yaml'} collectionType="media_library" className="h-5 w-5 shrink-0" />
@@ -607,7 +609,7 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
             if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
             else if (event.key === 'Escape') { event.preventDefault(); setEditingName(false); setNameDraft(document && filePath ? collectionDisplayName(filePath, document.collection.placement) : reference.item?.name ?? ''); }
           }}
-          className="box-border h-[22px] min-w-[2em] max-w-full flex-[0_1_auto] rounded px-0.5 py-1 [field-sizing:content] border-0 bg-[var(--muted)] text-sm font-medium leading-none text-[var(--foreground)] outline-none"
+          className="box-border h-[22px] min-w-[2em] max-w-full flex-[0_1_auto] rounded px-0.5 py-1 [field-sizing:content] border-0 bg-[var(--editor-muted-background)] text-sm font-medium leading-none text-[var(--editor-ui-foreground)] outline-none"
         /> : <button
           type="button"
           onDoubleClick={(event) => {
@@ -620,7 +622,7 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
           title={`双击重命名：${displayTitleFromFilename(filePath)}`}
           disabled={!editable || renaming || addingMedia || !filePath}
           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); beginRename(); } }}
-          className="min-w-[2em] flex-[0_1_auto] truncate rounded px-0.5 py-1 text-left text-sm font-medium leading-none text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] disabled:opacity-100"
+          className="min-w-[2em] flex-[0_1_auto] truncate rounded px-0.5 py-1 text-left text-sm font-medium leading-none text-[var(--editor-ui-foreground)] transition-colors hover:bg-[var(--editor-muted-background)] disabled:opacity-100"
         >{displayName}</button>}
       </div>
       <div className="flex shrink-0 items-center gap-0">
@@ -633,32 +635,32 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
           title={t('mediaLibrary.addMedia')}
           disabled={!document || !notebook || !filePath || addingMedia || renaming || editingName}
           onClick={() => void addMedia()}
-          className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+          className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"
         ><PlusIcon size={14} weight="bold" aria-hidden="true" /></Button>}
-        <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开媒体库" title="打开" disabled={!filePath || !notebook || !attrs.collectionId} onClick={openLibrary}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开媒体库" title="打开" disabled={!filePath || !notebook || !attrs.collectionId} onClick={openLibrary}>
           <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
         </Button>
-        {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换媒体库" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
-        {editable && <button type="button" title="移除引用" aria-label="移除媒体库引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--muted)]"><X className="h-4 w-4" aria-hidden="true" /></button>}
+        {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换媒体库" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
+        {editable && <button type="button" title="移除引用" aria-label="移除媒体库引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)]"><X className="h-4 w-4" aria-hidden="true" /></button>}
       </div>
     </div>
     {!attrs.notebookId || !attrs.collectionId
-      ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">媒体库引用信息不完整</div>
+      ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">媒体库引用信息不完整</div>
       : external
-        ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">{t('collection.notInCurrentNotebook')}</div>
+        ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">{t('collection.notInCurrentNotebook')}</div>
       : !notebook || reference.error
-        ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">{reference.error ? t('errors.friendly.mediaLoad') : '找不到媒体库所属的笔记本'}</div>
+        ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">{reference.error ? t('errors.friendly.mediaLoad') : '找不到媒体库所属的笔记本'}</div>
         : !nearViewport || loadingLibrary || loadingResources
-          ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-video animate-pulse rounded-md bg-[var(--muted)]" />)}</div>
+          ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-video animate-pulse rounded-md bg-[var(--editor-muted-background)]" />)}</div>
           : error
-            ? <div className="py-8 text-center text-sm text-[var(--muted-foreground)]">{error}</div>
+            ? <div className="py-8 text-center text-sm text-[var(--editor-muted-foreground)]">{error}</div>
             : resources.length === 0
-            ? <div className="flex items-center justify-center gap-1 py-8 text-sm text-[var(--muted-foreground)]">
+            ? <div className="flex items-center justify-center gap-1 py-8 text-sm text-[var(--editor-muted-foreground)]">
                 <span>未添加图片或视频，</span>
-                <button type="button" disabled={!editable || !document || !notebook || !filePath || addingMedia || renaming || editingName} onClick={() => setDatasetMenuOpen(true)} className="inline-flex items-center gap-0.5 text-[var(--foreground)] hover:text-[var(--brand)] disabled:opacity-50">
+                <button type="button" disabled={!editable || !document || !notebook || !filePath || addingMedia || renaming || editingName} onClick={() => setDatasetMenuOpen(true)} className="inline-flex items-center gap-0.5 text-[var(--editor-ui-foreground)] hover:text-[var(--editor-brand)] disabled:opacity-50">
                   选择数据<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                <button type="button" disabled={!editable || !document || !notebook || !filePath || addingMedia || renaming || editingName} onClick={() => void addMedia()} className="inline-flex items-center gap-0.5 text-[var(--foreground)] hover:text-[var(--brand)] disabled:opacity-50">
+                <button type="button" disabled={!editable || !document || !notebook || !filePath || addingMedia || renaming || editingName} onClick={() => void addMedia()} className="inline-flex items-center gap-0.5 text-[var(--editor-ui-foreground)] hover:text-[var(--editor-brand)] disabled:opacity-50">
                   添加<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>

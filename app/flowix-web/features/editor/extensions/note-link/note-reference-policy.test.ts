@@ -10,7 +10,7 @@ vi.mock('@features/memo/public/note-navigation-api', () => ({ openNoteByPhysical
 import { createNoteReferenceExtension } from './view-note';
 import { noteReferenceMarkdownNode } from './note-reference-path';
 import { attrsFromWikiNoteLink, parseWikiNoteLinkAtStart } from './note-reference-markdown';
-import { MarkdownLink } from '../markdown-link';
+import { MarkdownLink } from '../markdown-link/markdown-link';
 
 const editors: Editor[] = [];
 afterEach(() => { editors.splice(0).forEach(editor => editor.destroy()); vi.clearAllMocks(); });
@@ -31,7 +31,6 @@ describe('Wiki and Markdown destination policy', () => {
     ['[[../../other/note.md]]', '/other/note.md', 'note'],
     ['[[https://example.com|网页]]', 'https://example.com', '网页'],
     ['[[./资料/]]', './%E8%B5%84%E6%96%99/', './资料/'],
-    ['[[./data.custom]]', './data.custom', 'data.custom'],
   ])('converts %s into an ordinary link', async (source, href, title) => {
     const editor = editorFor(source);
     await vi.waitFor(() => expect(editor.view.dom.querySelector('a')).not.toBeNull());
@@ -47,6 +46,17 @@ describe('Wiki and Markdown destination policy', () => {
     await vi.waitFor(() => expect(location).toHaveBeenCalled());
     expect(editor.getJSON().content![0].content![0].type).toBe('noteReference');
     expect(editor.getMarkdown()).toBe('[[../target.md#Heading]]');
+  });
+
+  it.each([
+    ['[[../attachments/个人简历.pdf]]', '[[../attachments/个人简历.pdf]]'],
+    ['[[./attachments/report.pdf|年度报告]]', '[[./attachments/report.pdf|年度报告]]'],
+  ])('keeps local attachment %s as a Wiki reference', async (source, expected) => {
+    const editor = editorFor(source);
+    await vi.waitFor(() => expect(location).toHaveBeenCalled());
+    expect(editor.getJSON().content![0].content![0].type).toBe('noteReference');
+    expect(editor.getMarkdown()).toBe(expected);
+    expect(editor.view.dom.querySelector('.editor-note-reference')).not.toBeNull();
   });
 
   it.each(['[[./folder.md]]', '[[资料]]', '[[LICENSE]]'])('converts an actual directory even without a trailing slash: %s', async source => {

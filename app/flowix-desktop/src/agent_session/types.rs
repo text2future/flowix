@@ -189,6 +189,7 @@ pub struct Thread {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentConversationSource {
+    /// New writers use `dedicated`; `thread-card` remains readable for legacy rows.
     pub kind: String,
     pub document_path: Option<String>,
     #[serde(default)]

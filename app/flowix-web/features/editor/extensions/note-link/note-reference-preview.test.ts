@@ -97,7 +97,7 @@ it('keeps the current note (and its embedded conversation) in the work column', 
   useNoteStore.setState({ notebooks: [notebook], selectedNotebook: notebook, selectedNotebookId: notebook.id });
   useBrowserColumnStore.getState().reset();
   resetBrowserColumnCoordinator();
-  // The agent conversation lives in a thread card embedded in the current note,
+  // The agent conversation lives in its own surface, separate from the current note,
   // so the work column target is the note document, not an agent-conversation.
   const currentNote = {
     kind: 'external' as const, path: '/notes/Projects/Plan.md', scopePath: '/notes', transitionId: null,

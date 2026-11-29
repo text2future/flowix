@@ -5,9 +5,9 @@
  *
  * The content column mirrors the real document exactly: the user-configured
  * --editor-document-width (set on :root by useApplyFontSettings, "none" for
- * full width) centered with margin auto, and the same 3rem/6rem inline
- * padding the editor switches on at 860px pane width. The outer node is an
- * inline-size container so the padding reacts to the surface pane width even
+ * full width) centered with margin auto, and the same responsive inline
+ * padding as the editor. The outer node is an inline-size container so the
+ * padding reacts to the surface pane width even
  * outside .markdown-editor (Suspense fallback paints before the editor mounts).
  */
 export function NoteDocumentLoadingSkeleton({ className = '' }: { className?: string }) {
@@ -22,11 +22,11 @@ export function NoteDocumentLoadingSkeleton({ className = '' }: { className?: st
     >
       <div
         aria-hidden="true"
-        className="note-document-skeleton mx-auto w-full pt-[25px]"
-        style={{ maxWidth: 'var(--editor-document-width, 680px)' }}
+        className="note-document-skeleton mx-auto w-full pt-[73px]"
+        style={{ maxWidth: 'var(--editor-document-width, 800px)' }}
       >
-        {/* 25px = .memo-date-line height: the skeleton title box starts where
-         * the real title glyphs start (date line + optional icon row aside).
+        {/* 73px = .memo-date-line height + 48px spacing: the skeleton title
+         * box starts where the real title glyphs start (date line + optional icon row aside).
          * Title box height mirrors .memo-title-shell: font size x2.1, line
          * height 1.15, so it tracks the user's font-size setting. */}
         <span

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
-import { MarkdownLink } from '../markdown-link';
+import { MarkdownLink } from '../markdown-link/markdown-link';
 import ManagedPasteRules from '../paste-rules';
 
 const navigation = vi.hoisted(() => ({ openNoteByPhysicalPath: vi.fn(async () => undefined) }));

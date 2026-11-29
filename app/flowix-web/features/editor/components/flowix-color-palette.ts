@@ -1,5 +1,5 @@
 import type { I18nKey } from '@/lib/i18n';
-import type { FlowixTextColor } from '../extensions/flowix-text-colors';
+import type { FlowixTextColor } from '../extensions/shared/flowix-text-colors';
 
 export const flowixColorLabelKeys: Record<FlowixTextColor, I18nKey> = {
   red: 'editor.highlight.red',

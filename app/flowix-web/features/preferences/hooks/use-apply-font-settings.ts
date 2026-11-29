@@ -22,8 +22,10 @@ import {
  *   --editor-font-family
  *   --editor-font-size
  *   --editor-line-height
+ *   --editor-block-base-spacing
  *   --editor-first-line-indent
  *   --editor-document-width
+ *   --editor-document-padding-width
  *
  * 调用方: app.tsx (主窗口 + 偏好设置窗口都会挂载, 因此跨窗口都会立即响应)。
  */
@@ -52,12 +54,18 @@ export function useApplyFontSettings(format: FormatConfig | undefined) {
     if (typeof format.lineHeight === 'number' && !Number.isNaN(format.lineHeight)) {
       root.style.setProperty('--editor-line-height', String(format.lineHeight));
     }
+    if (typeof format.blockBaseSpacing === 'number' && Number.isFinite(format.blockBaseSpacing)) {
+      root.style.setProperty('--editor-block-base-spacing', String(format.blockBaseSpacing));
+    }
     root.style.setProperty('--editor-first-line-indent', format.firstLineIndent === 2 ? '2em' : '0em');
     if (typeof format.documentWidth === 'number' && !Number.isNaN(format.documentWidth)) {
+      const fullWidth = format.documentWidth > DOCUMENT_WIDTH_FULL_THRESHOLD;
       root.style.setProperty(
         '--editor-document-width',
-        format.documentWidth > DOCUMENT_WIDTH_FULL_THRESHOLD ? 'none' : `${format.documentWidth}px`,
+        fullWidth ? 'none' : `${format.documentWidth}px`,
       );
+      // max-width uses "none" for full width; padding needs a numeric length.
+      root.style.setProperty('--editor-document-padding-width', fullWidth ? '100cqi' : `${format.documentWidth}px`);
     }
-  }, [format?.fontFamily, format?.fontSize, format?.lineHeight, format?.firstLineIndent, format?.documentWidth]);
+  }, [format?.fontFamily, format?.fontSize, format?.lineHeight, format?.blockBaseSpacing, format?.firstLineIndent, format?.documentWidth]);
 }

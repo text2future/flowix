@@ -9,7 +9,7 @@ import {
   type FlowixTextColor,
   type FlowixTextMarkAttributes,
   setFlowixTextStyle,
-} from '@features/editor/extensions/flowix-text-mark';
+} from '@features/editor/extensions/flowix-text-mark/flowix-text-mark';
 
 import { FlowixBackgroundPalette } from './flowix-background-palette';
 import { flowixColorLabelKeys } from './flowix-color-palette';
@@ -56,7 +56,7 @@ export function FlowixHighlightPalette({
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => apply({ fg: currentFg === color ? null : color })}
-              style={{ '--flowix-swatch-color': `var(--flowix-text-${color})` } as CSSProperties}
+              style={{ '--editor-swatch-foreground': `var(--editor-mark-${color}-foreground)` } as CSSProperties}
               aria-pressed={currentFg === color}
               aria-label={t(flowixColorLabelKeys[color])}
               title={t(flowixColorLabelKeys[color])}

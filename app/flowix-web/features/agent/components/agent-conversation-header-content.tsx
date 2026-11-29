@@ -68,12 +68,12 @@ export function AgentConversationHeaderContent({ instanceId, columnId, beforeMor
           </button>
         ) : (
           <span
-            className="agent-thread-card__no-source"
+            className="agent-conversation-header__no-source"
             role="img"
             aria-label={t('document.agent.noSourceNote')}
             title={t('document.agent.noSourceNote')}
           >
-            <LinkBreakIcon className="agent-thread-card__fullscreen-icon" aria-hidden="true" />
+            <LinkBreakIcon className="h-4 w-4" aria-hidden="true" />
           </span>
         )}
 

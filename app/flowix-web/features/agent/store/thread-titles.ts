@@ -15,7 +15,7 @@ function isExternalAgentType(_type: AgentTypeKey): boolean {
   return true;
 }
 
-// Keep runtime/session fallback titles separate from the thread-card title.
+// Keep runtime/session fallback titles separate from the conversation title.
 // The exhaustive Record makes adding a new agent type fail here until its
 // title has been reviewed and localized.
 const AGENT_SESSION_TITLE_KEYS: Record<AgentTypeKey, I18nKey> = {
@@ -27,7 +27,7 @@ const AGENT_SESSION_TITLE_KEYS: Record<AgentTypeKey, I18nKey> = {
   dsh: "agent.deepseekHarnessSession.title",
 };
 
-const AGENT_THREAD_CARD_TITLE_KEYS: Record<AgentTypeKey, I18nKey> = {
+const AGENT_CONVERSATION_TITLE_KEYS: Record<AgentTypeKey, I18nKey> = {
   ...AGENT_SESSION_TITLE_KEYS,
   dsh: "agent.deepseekHarnessChat.title",
 };
@@ -44,7 +44,7 @@ function defaultExternalThreadTitle(type: AgentTypeKey): string {
 }
 
 function defaultThreadTitle(type: AgentTypeKey): string {
-  return translateAgentTitle(type, AGENT_THREAD_CARD_TITLE_KEYS);
+  return translateAgentTitle(type, AGENT_CONVERSATION_TITLE_KEYS);
 }
 
 /**
@@ -140,8 +140,8 @@ function extractTitleText(markdown: string): string {
  * 空则回退 `fallback`。首条 user 消息是跨 agent (flowix / claude / codex /
  * hermes / opencode) 唯一共有的标题信号, 故标题恢复统一走这条路径。
  *
- * `thread-card` 的 card 视图与 title-edit-controller 共用此实现, 避免截断
- * 长度 / 清洗规则漂移。
+ * Conversation submission and title reconciliation share this implementation
+ * so truncation and cleanup rules stay consistent.
  */
 export function deriveThreadTitleFromPrompt(
   prompt: string,
@@ -169,7 +169,7 @@ function canPersistThreadTitle(_type: AgentTypeKey): boolean {
  * 2. product threadId 对应的 currentThreadTitles 标题
  * 3. runtime 的 default title / "新会话" i18n 文本
  *
- * reconcileRunningRunsFromSnapshot 走这条路径生成 thread card 标题。
+ * reconcileRunningRunsFromSnapshot uses this path to produce conversation titles.
  */
 function getConversationTitleForThread(
   state: {

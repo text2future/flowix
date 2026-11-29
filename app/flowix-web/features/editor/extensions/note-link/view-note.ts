@@ -185,8 +185,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
           link = noteReferenceMarkdownNode({ ...attrs, linkStyle: 'flowix', linkTarget: null,
             originalPath: actual.path, notebookId: actual.notebookId ?? null, relativePath: null }, context) ?? link;
         }
-        if (actual?.isDirectory === true
-          || (actual?.isDirectory === false && !/\.(md|markdown)$/i.test(actual.path))) {
+        if (actual?.isDirectory === true || (actual?.isDirectory === false && actual.path !== notePath)) {
           const href = formatDocumentPathReference({ path: actual.path, anchor: attrs.heading,
             ...(actual.isDirectory ? { isDirectory: true } : {}) }, context.documentPath, context.notebooks);
           link = { type: 'text', text: attrs.title || attrs.linkTarget,
@@ -218,7 +217,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
       || Boolean(heading && !notebookId && !relativePath);
     const effectiveStale = stale || !hasTarget;
 
-    // 外层 wrapper: 与 .editor-file-attachment 同结构 (display:inline),
+    // 外层 wrapper 使用 display:inline,
     // 内部 __card 是真正的"卡片" — 拿 hover/selected 高亮
     // draggable="true": 与 Node 定义里的 `draggable: true` 配套, 显式标到
     // DOM 上后 ProseMirror 才会把这个 NodeView 当作可拖动源 (PM 内部
@@ -433,7 +432,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
   }
 
   private refreshCard(): void {
-    // 与 fileAttachment 保持同一策略: attrs 更新时只替换内部 card,
+    // attrs 更新时只替换内部 card,
     // 保留外层 wrapper、caret spacer 和 ProseMirror 对 NodeView DOM 的引用。
     const newCard = this.createCard().querySelector('.note-reference__card') as HTMLElement | null;
     if (!newCard) return;

@@ -27,27 +27,30 @@ import { useNoteStore } from '@features/memo/store/note-store';
 import { acquireThreadInterest } from '@features/agent/store/thread-interest';
 import { isAgentThreadWorking, type ThreadState } from '@features/agent/store/thread-runtime-state';
 import {
-  AgentThreadCardMessagesController,
-  createThreadCacheSkeleton,
-} from '@features/agent/thread-card/messages';
-import { loadAgentThreadCardCache } from '@features/agent/thread-card/agent-thread-card-cache';
-import { isMissingAgentSessionError } from '@features/agent/services/history-error';
-import {
+  AgentConversationMessagesController,
+  AgentConversationSurfaceController,
+  CloudAccessNotice,
   ComposerController,
   ComposerSubmissionController,
-  getComposerRuntimeState,
   ComposerDraftController,
   ComposerAttachmentController,
   ComposerAttachmentDocument,
   ComposerAddMenuController,
-  getCurrentNotebookComposerFolders,
+  createHistoryLoadingSkeleton,
   createAgentComposerDom,
   disposeAgentComposerDom,
-  getAgentThreadCardUserHistoryMessagesFromMessages,
-} from '@features/agent/thread-card/composer';
-import { NotePickerController } from '@features/agent/thread-card/note/note-picker-controller';
-import { ExternalAgentSettingsController } from '@features/agent/thread-card/settings/external-agent-settings-controller';
-import { AgentConversationSurfaceController } from '@features/agent/thread-card/surface/agent-conversation-surface-controller';
+  ExternalAgentSettingsController,
+  getAgentConversationUserHistoryMessagesFromMessages,
+  getComposerRuntimeState,
+  getCurrentNotebookComposerFolders,
+  isAgentImageAttachment,
+  isCodexGoalCommand,
+  NotePickerController,
+  agentFileScopePathForRuntime,
+  handleAgentLinkClick,
+} from '@features/agent/conversation';
+import { loadAgentConversationHistory } from '@features/agent/runtime/conversation-history-loader';
+import { isMissingAgentSessionError } from '@features/agent/services/history-error';
 import { createExternalAgentRuntimeHandle } from '@features/agent/services/external-agent-runtime-service';
 import { ensureAgentConversationDetailThread, needsAgentConversationInitialization } from '@features/agent/components/agent-conversation-detail-submit';
 import { ensureConversationWorkspaceSnapshot, markConversationWorkspaceStarted } from '@features/agent/runtime/workspace-snapshot';
@@ -58,34 +61,28 @@ import { defaultThreadTitle } from '@features/agent/store/thread-titles';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';
 import {
-  agentFileScopePathForRuntime,
-  handleAgentLinkClick,
-} from '@features/agent/thread-card/link-navigation';
-import {
   listDshSkills,
 } from '@features/agent/services/dsh-command-service';
 import {
   listCodexSkills,
 } from '@features/agent/services/codex-slash-command-service';
 import { listPiSkills } from '@features/agent/services/pi-slash-command-service';
-import { isCodexGoalCommand } from '@features/agent/thread-card/agent-thread-card-selectors';
 import { acceptComposerSubmission, type ComposerConversationBinding } from '@features/agent/services/composer-submission-service';
 import { WorkspaceEmptyState } from '@shared/ui/workspace-empty-state';
 import { Button } from '@shared/ui/button';
 import { createRunId } from '@features/agent/events/agent-event-mapper';
 import { completedRunUserMessageId } from '@features/agent/events/message-identity';
 import { createAgentMessageAttachments, prepareUserMessage } from '@features/agent/store/user-message';
-import { isAgentThreadCardImageAttachment } from '@features/agent/thread-card/composer/composer-attachment-types';
 import {
   getAgentMessageTypographyCssVars,
   useAgentMessageFontStore,
 } from '@features/agent/store/agent-message-font-store';
 import { ensureDownloadedFontRegistered } from '@features/preferences/public/font-api';
 import { getTypographyFontId } from '@/lib/typography-font-mode';
-import { CloudAccessNotice } from '@features/agent/thread-card/cloud-access';
 import { deriveCloudAccess } from '@features/agent/config/cloud-access';
 import { useAgentCloudAccessStore } from '@features/agent/store/agent-cloud-access-store';
 import { useAgentDataStore } from '@features/agent/store/agent-data-store';
+import { AgentConversationSettingsSubscriptionsController } from '@features/agent/runtime/agent-conversation-settings-subscriptions';
 
 const BOTTOM_FOLLOW_THRESHOLD_PX = 96;
 const TOP_HISTORY_LOAD_THRESHOLD_PX = 48;
@@ -122,11 +119,8 @@ function persistDetailDraft(instanceId: string, draft: string | null): void {
 /**
  * A document-independent host for an existing agent thread.
  *
- * Unlike the first implementation, this surface now uses the exact same
- * message viewport and composer controllers as the note-embedded Thread Card.
- * ProseMirror-only concerns (node attrs, collapse and delete) deliberately
- * remain in AgentThreadCardView; this host keeps the shared conversation
- * chrome, including title editing, above its message viewport.
+ * This document-independent surface hosts an existing conversation instance
+ * with the shared message viewport and composer controllers.
  */
 export function AgentConversationDetail({
   instanceId,
@@ -228,17 +222,14 @@ function AgentConversationDetailContent({
   );
   const showHistoryError = initialHistoryStatus === 'error' && messages.length === 0;
   const showHistoryWarning = initialHistoryStatus === 'error' && messages.length > 0;
-  const domRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const composerMountRef = useRef<HTMLDivElement>(null);
   const loadingIndicatorRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLDivElement>(null);
-  const messagesControllerRef = useRef<AgentThreadCardMessagesController | null>(null);
+  const messagesControllerRef = useRef<AgentConversationMessagesController | null>(null);
   const composerControllerRef = useRef<ComposerController | null>(null);
   const composerAttachmentsControllerRef = useRef<ComposerAttachmentController | null>(null);
   const externalSettingsRef = useRef<ExternalAgentSettingsController | null>(null);
   const addMenuRef = useRef<ComposerAddMenuController | null>(null);
-  const surfaceRef = useRef<AgentConversationSurfaceController | null>(null);
   const draftRef = useRef<string | null>(null);
   const destroyedRef = useRef(false);
   const renderThreadIdRef = useRef<string | null>(renderThreadId);
@@ -434,7 +425,7 @@ function AgentConversationDetailContent({
             agentType: currentInstance.agentType,
             isFirstMessage: true,
             attachments: createAgentMessageAttachments(
-              snapshot.attachments.filter(isAgentThreadCardImageAttachment),
+              snapshot.attachments.filter(isAgentImageAttachment),
             ),
           });
           userMessage.id = completedRunUserMessageId(currentInstance.agentType, runId);
@@ -472,13 +463,15 @@ function AgentConversationDetailContent({
     });
     if (!isDisposed()) composer.focus();
   }, [composerRuntimeState, renderCurrentMessages]);
-  submitRef.current = submit;
+  submitRef.current = () => {
+    void submit();
+  };
 
   useEffect(() => {
     if (!threadId) return;
     const store = useAgentSessionStore.getState();
     const release = acquireThreadInterest(threadId);
-    void loadAgentThreadCardCache({ threadId, typeKey: instance.agentType }).catch((error) => {
+    void loadAgentConversationHistory({ threadId, typeKey: instance.agentType }).catch((error) => {
       logger.warn('Failed to load conversation history', { threadId, error: String(error) });
     });
     if (instance.agentType === "codex") void store.hydrateCodexFollowUps(threadId);
@@ -490,11 +483,10 @@ function AgentConversationDetailContent({
   }, [instanceId]);
 
   useLayoutEffect(() => {
-    const dom = domRef.current;
     const body = bodyRef.current;
     const composerMount = composerMountRef.current;
     const loadingIndicator = loadingIndicatorRef.current;
-    if (!dom || !body || !composerMount || !loadingIndicator) return;
+    if (!body || !composerMount || !loadingIndicator) return;
 
     const restoredDraft = readDetailDraft(instanceId);
     draftRef.current = restoredDraft || null;
@@ -519,8 +511,6 @@ function AgentConversationDetailContent({
       composerAddPopover: addPopover,
       sendButtonMount,
     } = composerParts;
-    inputRef.current = input;
-
     const handleMessageLinkClick = (event: MouseEvent): void => {
       handleAgentLinkClick(event, instanceRef.current?.runtimeConfig, (error, rawHref) => {
         logger.error('Failed to open conversation link', { error, rawHref });
@@ -536,7 +526,6 @@ function AgentConversationDetailContent({
       getInstanceId: () => instanceRef.current?.instanceId,
       getLanguage: () => languageRef.current,
       // 独立对话只有一个形态: 展开态空状态 (欢迎卡 / 技能 / 常用笔记)。
-      getEmptyStatePresentation: () => "expanded",
       t: (key, params) => tRef.current(key, params),
       isDestroyed: () => destroyedRef.current,
       isRunning: () => isLoadingRef.current || isDshCommandRunningRef.current || isCodexCommandRunningRef.current || submissionRef.current.isSubmitting,
@@ -586,12 +575,10 @@ function AgentConversationDetailContent({
       onStateChange: () => composerControllerRef.current?.setSendButtonState(),
       onError: (message) => toast.error(message),
       onLimitExceeded: (kind) => toast.warning(tRef.current(
-        kind === 'size' ? 'editor.threadCard.imageSizeLimit' : 'editor.threadCard.imageCountLimit',
+        kind === 'size' ? 'agent.chat.conversation.imageSizeLimit' : 'agent.chat.conversation.imageCountLimit',
       )),
     });
-    let messageController: AgentThreadCardMessagesController;
     const surface = new AgentConversationSurfaceController({
-      dom,
       body,
       loadingIndicator,
       composer,
@@ -605,10 +592,6 @@ function AgentConversationDetailContent({
         onAtBottomChange: (atBottom) => {
           composerParts.scrollToLatestButton.hidden = atBottom || messagesRef.current.length === 0;
         },
-        isDestroyed: () => destroyedRef.current,
-        isCollapsed: () => false,
-        isFullscreen: () => true,
-        getThreadId: () => threadIdRef.current,
         getRuntimeThreadId: () => renderThreadIdRef.current,
         getConversationMessageState: () => {
           const id = renderThreadIdRef.current;
@@ -623,17 +606,8 @@ function AgentConversationDetailContent({
           filePath,
           instanceRef.current?.runtimeConfig,
         ),
-        getMessageCount: () => messagesRef.current.length,
-        shouldLoadThreadMessages: () => false,
-        renderThreadState: renderCurrentMessages,
-        applyResolvedSession: (localThreadId, sessionId, typeKey) => {
-          useAgentSessionStore.getState().applySessionResolved({
-            kind: 'session_resolved', agentType: typeKey, threadId: localThreadId,
-            sessionId, runId: sessionId, timestamp: Date.now(),
-          });
-        },
-      t: (key) => tRef.current(key),
-        createThreadCacheSkeleton: () => createThreadCacheSkeleton(tRef.current('editor.threadCard.loadingThreadCache')),
+        t: (key) => tRef.current(key),
+        createHistoryLoadingSkeleton: () => createHistoryLoadingSkeleton(tRef.current('status.agent.loadingConversations')),
         createExternalAgentEmptySettings: () =>
           externalSettings.createEmptySettings(),
         onForkMessage: forkFromMessage,
@@ -642,8 +616,8 @@ function AgentConversationDetailContent({
         draft: composerDraft,
         inputDraftMaxChars: INPUT_DRAFT_MAX_CHARS,
         getCurrentInputDraft: () => draftRef.current ?? '',
-        getUserHistoryMessages: () => getAgentThreadCardUserHistoryMessagesFromMessages(messagesRef.current),
-        getSendLabel: (label) => tRef.current(`editor.threadCard.${label}`),
+        getUserHistoryMessages: () => getAgentConversationUserHistoryMessagesFromMessages(messagesRef.current),
+        getSendLabel: (label) => tRef.current(`agent.chat.conversation.${label}`),
         getRuntimeState: composerRuntimeState,
         getHasAttachments: () => composerAttachmentsController.hasAttachments,
         getHasPendingAttachments: () => composerAttachmentsController.hasPending,
@@ -711,7 +685,6 @@ function AgentConversationDetailContent({
         },
       },
     });
-    messageController = surface.messages;
     const composerController = surface.composer;
     composerAttachmentsController.connectDocument(
       new ComposerAttachmentDocument(composerController.editorInstance),
@@ -735,9 +708,8 @@ function AgentConversationDetailContent({
       t: (key) => tRef.current(key),
       isDestroyed: () => destroyedRef.current,
     });
-    messagesControllerRef.current = messageController;
+    messagesControllerRef.current = surface.messages;
     composerControllerRef.current = composerController;
-    surfaceRef.current = surface;
     composerAttachmentsControllerRef.current = composerAttachmentsController;
     addMenuRef.current = addMenu;
     composerController.updateMultiLineState();
@@ -773,15 +745,20 @@ function AgentConversationDetailContent({
       externalSettings.dispose();
       externalSettingsRef.current = null;
       disposeAgentComposerDom(composerParts);
-      inputRef.current = null;
       messagesControllerRef.current = null;
       composerControllerRef.current = null;
-      surfaceRef.current = null;
       composerAttachmentsControllerRef.current = null;
       addMenuRef.current = null;
       pendingFirstMessageRef.current = null;
     };
-  }, [instanceId, renderCurrentMessages]);
+  }, [
+    clearComposerAfterSettingsCommand,
+    composerRuntimeState,
+    ensureDshCommandConversation,
+    forkFromMessage,
+    instanceId,
+    renderCurrentMessages,
+  ]);
 
   useEffect(() => {
     renderCurrentMessages();
@@ -801,6 +778,17 @@ function AgentConversationDetailContent({
     externalSettingsRef.current?.refreshEmptySettings();
   }, [instance?.threadId, isLoading, isCommandRunning]);
 
+  useEffect(() => {
+    const subscriptions = new AgentConversationSettingsSubscriptionsController({
+      getTypeKey: () => typeKeyRef.current,
+      refreshSettings: () => externalSettingsRef.current?.refreshEmptySettings(),
+      isSettingsOpen: () => externalSettingsRef.current?.isOpen ?? false,
+      renderSettingsPopover: () => externalSettingsRef.current?.renderPopover(),
+    });
+    subscriptions.subscribe();
+    return () => subscriptions.dispose();
+  }, [instanceId]);
+
   const handleBodyScroll: UIEventHandler<HTMLDivElement> = (event) => {
     const target = event.currentTarget;
     setShowScrollTopHint(target.scrollTop > SCROLL_DELTA_EPSILON_PX);
@@ -810,13 +798,13 @@ function AgentConversationDetailContent({
     messagesControllerRef.current?.handleUserScrollIntent(event.deltaY);
   };
   const loadingIndicator = (
-    <div ref={loadingIndicatorRef} className="agent-thread-card__loading-indicator" role="status" aria-live="polite">
-      <span className="agent-thread-card__loading-cells" aria-hidden="true">
+    <div ref={loadingIndicatorRef} className="agent-conversation__loading-indicator" role="status" aria-live="polite">
+      <span className="agent-conversation__loading-cells" aria-hidden="true">
         {[0, 1, 2, 3].map((step) => (
-          <span key={step} className="agent-thread-card__loading-cell" style={{ '--cell-step': String(step) } as CSSProperties} />
+          <span key={step} className="agent-conversation__loading-cell" style={{ '--cell-step': String(step) } as CSSProperties} />
         ))}
       </span>
-      <span className="agent-thread-card__loading-text" />
+      <span className="agent-conversation__loading-text" />
     </div>
   );
 
@@ -825,7 +813,7 @@ function AgentConversationDetailContent({
       className="agent-conversation-detail agent-conversation-surface flex h-full min-h-0 flex-col"
       style={getAgentMessageTypographyCssVars(messageFontMode, messageSizeMode) as CSSProperties}
     >
-      <div ref={domRef} className="agent-thread-card agent-conversation-detail__card flex min-h-0 flex-1 flex-col">
+      <div className="agent-conversation-detail__panel flex min-h-0 flex-1 flex-col">
         <WorkspaceColumnContextMenu
           columnId={host}
           isWindows={isWindowsPlatform()}
@@ -834,14 +822,14 @@ function AgentConversationDetailContent({
             // Message links need the browser/WebView's native actions (open,
             // copy link, etc.); the broader conversation menu remains active
             // everywhere else in the message surface.
-            return !(target instanceof Element && target.closest('.agent-thread-card__message-content a[href]'));
+            return !(target instanceof Element && target.closest('.agent-conversation__message-content a[href]'));
           }}
         >
           <div className="agent-conversation-detail__body-shell" data-no-context-menu-scroll>
             {document.documentElement.dataset.platform === 'mac' ? (
               <OverlayScrollbar
                 className="agent-conversation-detail__body-frame h-full"
-                scrollerClassName="agent-thread-card__body h-full"
+                scrollerClassName="agent-conversation__body h-full"
                 observeContent
                 scrollerRef={bodyRef}
                 onScroll={handleBodyScroll}
@@ -852,7 +840,7 @@ function AgentConversationDetailContent({
             ) : (
               <div
                 ref={bodyRef}
-                className="agent-thread-card__body"
+                className="agent-conversation__body"
                 onScroll={handleBodyScroll}
                 onWheel={handleBodyWheel}
               >

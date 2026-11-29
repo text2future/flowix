@@ -16,7 +16,7 @@ function instance(
     agentType: 'codex',
     title: 'Agent',
     threadId: null,
-    source: { kind: 'thread-card' },
+    source: { kind: 'dedicated' },
     createdAt: 0,
     updatedAt: 0,
     ...input,

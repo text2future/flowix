@@ -8,7 +8,7 @@ import {
   ensureConversationWorkspaceSnapshot,
   markConversationWorkspaceStarted,
 } from "@features/agent/runtime/workspace-snapshot";
-import { ensureAgentThreadCardThread } from "@features/agent/thread-card/agent-thread-card-submit";
+import { ensureAgentConversationThread } from "@features/agent/use-cases/ensure-conversation-thread";
 import {
   defaultThreadTitle,
   deriveThreadTitleFromPrompt,
@@ -38,8 +38,8 @@ export function needsAgentConversationInitialization(instance: AgentConversation
  * Initialize an empty conversation on its first send, reusing a recovered
  * local product id when present, then freeze the workspace snapshot.
  *
- * Mirrors the note-embedded thread card's first-send path, but reads the
- * conversation's own source instead of ProseMirror node attrs:
+ * Starts the conversation from its own source metadata instead of editor-node
+ * attributes:
  * an independent conversation carries only its owning notebook, never a memo
  * or external document.
  */
@@ -57,7 +57,7 @@ export async function ensureAgentConversationDetailThread(input: {
     threadId: instance.threadId,
     title: instance.title || deriveThreadTitleFromPrompt(input.prompt, defaultThreadTitle(input.typeKey)),
     typeKey: input.typeKey,
-  } : await ensureAgentThreadCardThread({
+  } : await ensureAgentConversationThread({
     prompt: input.prompt,
     fallbackTitle: defaultThreadTitle(input.typeKey),
     typeKey: input.typeKey,

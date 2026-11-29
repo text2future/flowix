@@ -37,9 +37,9 @@ import {
 } from '@features/editor/components/selection-bubble-menu-state';
 import { computeOverlayFrame } from '@features/editor/overlay/compute-overlay-frame';
 import { useEditorOverlayAnchor } from '@features/editor/overlay/use-editor-overlay-anchor';
-import { applyListType } from '@features/editor/extensions/list-transforms';
-import type { ListTypeName } from '@features/editor/extensions/list-structure';
-import { flowixHighlightBackground } from '@features/editor/extensions/flowix-text-colors';
+import { applyBlockquote, applyListType } from '@features/editor/extensions/lists/list-transforms';
+import type { ListTypeName } from '@features/editor/extensions/lists/list-structure';
+import { flowixHighlightBackground } from '@features/editor/extensions/shared/flowix-text-colors';
 import { Kbd } from '@shared/ui/shortcut-kbd';
 import { useI18n } from '@/lib/i18n';
 import { Tooltip } from '@shared/ui/tooltip';
@@ -342,9 +342,9 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
   // 选区气泡的显示优先级高于链接 hover 气泡 (见 selection-bubble-menu-state
   // 里的可见性广播), 可见性一变就同步出去, 链接气泡据此让位 / 收起。
   useEffect(() => {
-    setSelectionBubbleMenuVisible(visible);
-    return () => setSelectionBubbleMenuVisible(false);
-  }, [visible]);
+    setSelectionBubbleMenuVisible(editor, visible);
+    return () => setSelectionBubbleMenuVisible(editor, false);
+  }, [editor, visible]);
 
   useLayoutEffect(() => {
     if (!visible) return;
@@ -370,7 +370,7 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
     { key: 'orderedList', icon: <ListNumbersIcon size={bubbleDropdownIconSize} weight="bold" aria-hidden="true" />, text: t('editor.block.orderedList'), active: snapshot.orderedList, shortcut: 'Mod+Alt+7', onRun: () => applyListType(editor, 'orderedList' satisfies ListTypeName) },
     { key: 'taskList', icon: <CheckSquareIcon size={bubbleDropdownIconSize} weight="bold" aria-hidden="true" />, text: t('editor.block.taskList'), active: snapshot.taskList, shortcut: 'Mod+Alt+9', onRun: () => applyListType(editor, 'taskList' satisfies ListTypeName) },
     { key: 'divider-quote-code', divider: true },
-    { key: 'blockquote', icon: <QuotesIcon size={bubbleDropdownIconSize} weight="bold" aria-hidden="true" />, text: t('editor.slash.label.quote'), active: snapshot.blockquote, onRun: () => editor.chain().focus().toggleBlockquote().run() },
+    { key: 'blockquote', icon: <QuotesIcon size={bubbleDropdownIconSize} weight="bold" aria-hidden="true" />, text: t('editor.slash.label.quote'), active: snapshot.blockquote, onRun: () => applyBlockquote(editor) },
     { key: 'codeBlock', icon: <CodeIcon size={bubbleDropdownIconSize} weight="bold" aria-hidden="true" />, text: t('editor.slash.label.codeBlock'), active: snapshot.codeBlock, onRun: () => editor.chain().focus().toggleCodeBlock().run() },
   ];
 
@@ -452,10 +452,10 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
                  * 样式): 色块底色回显当前高亮底色, A 回显当前高亮前景色。 */}
                 <span
                   aria-hidden="true"
-                  className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--border)] text-[14px] font-normal leading-none"
+                  className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[4px] border border-[var(--editor-border)] text-[14px] font-normal leading-none"
                   style={{
-                    backgroundColor: snapshot.highlightColor ? flowixHighlightBackground(snapshot.highlightColor) : 'white',
-                    color: snapshot.highlightFg ? `var(--flowix-text-${snapshot.highlightFg})` : undefined,
+                    backgroundColor: snapshot.highlightColor ? flowixHighlightBackground(snapshot.highlightColor) : 'var(--editor-surface)',
+                    color: snapshot.highlightFg ? `var(--editor-mark-${snapshot.highlightFg}-foreground)` : undefined,
                   }}
                 >
                   A

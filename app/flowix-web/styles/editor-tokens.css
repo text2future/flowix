@@ -1,0 +1,134 @@
+/* Editor color contract.
+ * Theme palettes remain the source of truth; editor styles consume these
+ * semantic aliases so editor colors can be adjusted in one place. */
+:root {
+  /* Core surfaces and text */
+  --editor-background: var(--background);
+  --editor-surface: var(--document-bg);
+  --editor-foreground: var(--document-foreground, var(--foreground));
+  --editor-ui-foreground: var(--foreground);
+  --editor-muted-foreground: var(--muted-foreground);
+  --editor-muted-background: var(--muted);
+  --editor-hover-background: var(--hover-bg, var(--muted));
+  --editor-card-background: var(--card);
+  --editor-popover-background: var(--popover);
+  --editor-popover-foreground: var(--popover-foreground, var(--foreground));
+  --editor-border: var(--border);
+  --editor-border-hover: color-mix(in oklch, var(--editor-ui-foreground) 24%, var(--editor-background));
+  --editor-popup-border: var(--border-popup, var(--border));
+  --editor-divider: var(--divider, var(--border));
+
+  /* Focus, actions, and status */
+  --editor-brand: var(--brand);
+  --editor-primary: var(--primary);
+  --editor-primary-foreground: var(--primary-foreground);
+  --editor-accent: var(--accent);
+  --editor-ring: var(--ring, var(--primary));
+  --editor-info: var(--info);
+  --editor-info-foreground: var(--info-foreground);
+  --editor-success: var(--success);
+  --editor-warning: var(--warning);
+  --editor-destructive: var(--destructive);
+  --editor-input-background: var(--input-bg, var(--document-bg));
+  --editor-input-placeholder: var(--input-placeholder, color-mix(in oklch, var(--editor-muted-foreground) 50%, transparent));
+  --editor-input-ring: var(--input-ring, var(--ring, var(--primary)));
+
+  /* Markdown content */
+  --editor-link: var(--document-link, var(--brand));
+  --editor-link-hover: color-mix(in oklch, var(--editor-link), white 20%);
+  --editor-tag-background: var(--muted);
+  --editor-tag-foreground: var(--document-tag-foreground, var(--foreground));
+  --editor-tag-palette-background: var(--muted);
+  --editor-code-block-background: var(--editor-block-bg);
+  --editor-code-block-foreground: var(--editor-foreground);
+  --editor-code-block-border: var(--editor-border);
+  --editor-code-inline-background: transparent;
+  --editor-code-inline-foreground: var(--text-hint);
+  --editor-code-inline-border: color-mix(in oklch, var(--border) 90%, transparent);
+  --editor-code-theme: var(--shiki-theme);
+  --editor-code-shiki-foreground: var(--editor-foreground);
+  --editor-code-keyword: var(--editor-brand);
+  --editor-code-string: var(--editor-success);
+  --editor-code-variable: var(--editor-link);
+  --editor-code-comment: var(--editor-muted-foreground);
+  --editor-code-operator: var(--editor-foreground);
+  --editor-code-number: var(--editor-warning);
+  --editor-code-selection-background: color-mix(in oklch, var(--editor-brand) 26%, transparent);
+  --editor-code-focus-outline: color-mix(in oklch, var(--editor-primary) 36%, transparent);
+  --editor-code-search-match-background: var(--editor-search-match-background);
+  --editor-code-search-match-selected-background: var(--editor-search-match-current-background);
+  --editor-code-search-match-selected-outline: var(--editor-search-match-current-outline);
+  --editor-quote-foreground: var(--editor-foreground);
+  --editor-quote-border: var(--editor-border);
+
+  /* Selection and table interaction */
+  --editor-selection-background: color-mix(in oklch, var(--editor-info) 16%, transparent);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: var(--editor-info);
+  --editor-table-drag-background: color-mix(in srgb, var(--editor-info) 10%, transparent);
+  --editor-table-header-background: color-mix(in srgb, var(--editor-muted-background) 32%, var(--editor-background));
+  --editor-table-default-edge: color-mix(in srgb, var(--editor-ui-foreground) 12%, var(--editor-background));
+  --editor-table-reorder-tick: color-mix(in srgb, var(--editor-muted-foreground) 60%, var(--editor-background));
+  --editor-table-reorder-dot: white;
+  --editor-table-presentation-rule: color-mix(in srgb, var(--editor-ui-foreground) 16%, transparent);
+  --editor-table-presentation-soft: color-mix(in srgb, var(--editor-ui-foreground) 4%, var(--editor-background));
+  --editor-table-presentation-tint: light-dark(#edf3fb, #28374b);
+  --editor-table-presentation-accent: light-dark(#28558f, #a5c8f6);
+  --editor-table-business-header-background: #234d82;
+  --editor-table-business-header-foreground: #fff;
+
+  /* Editor-owned elevation effects */
+  --editor-shadow-popup: var(--floating-shadow-popup);
+  --editor-shadow-bubble: var(--floating-shadow-bubble);
+  --editor-shadow-code-tooltip: 0 12px 32px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 6%);
+  --editor-shadow-drag-preview: 0 8px 24px -8px rgb(0 0 0 / 32%);
+  --editor-shadow-strong-popover: 0 0 24px -3px rgb(0 0 0 / 24%);
+  --editor-shadow-soft-popover: 0 0 24px -3px rgb(0 0 0 / 12%);
+  --editor-shadow-menu: 0 8px 24px -8px rgb(0 0 0 / 28%);
+  --editor-shadow-tag-inset: inset 0 0 0 1px rgb(0 0 0 / 10%);
+  --editor-shadow-input-inset: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  --editor-shadow-inline-action: 0 1px 4px rgb(0 0 0 / 4.5%), inset 0 0 0 1px var(--editor-border);
+  --editor-shadow-record-actions: 0 8px 24px rgb(0 0 0 / 18%);
+
+  /* Search results and native media controls */
+  --editor-search-match-background: color-mix(in oklch, var(--editor-mark-yellow-foreground) 34%, transparent);
+  --editor-search-match-current-background: color-mix(in oklch, var(--editor-mark-yellow-foreground) 58%, transparent);
+  --editor-search-match-current-outline: color-mix(in oklch, var(--editor-mark-yellow-foreground) 82%, transparent);
+  --editor-video-controls-background: rgb(96 96 96 / 8%);
+
+  /* Semantic annotation colors. Persisted content stores only the color name. */
+  --editor-mark-red-foreground: var(--memo-color-red);
+  --editor-mark-orange-foreground: var(--memo-color-orange);
+  --editor-mark-yellow-foreground: var(--memo-color-yellow);
+  --editor-mark-green-foreground: var(--memo-color-green);
+  --editor-mark-cyan-foreground: var(--memo-color-cyan);
+  --editor-mark-blue-foreground: var(--memo-color-blue);
+  --editor-mark-purple-foreground: oklch(60% 0.16 300);
+  --editor-mark-pink-foreground: oklch(66% 0.2 350);
+  --editor-mark-gray-foreground: var(--memo-color-gray);
+  --editor-mark-red-background: color-mix(in oklch, var(--editor-mark-red-foreground) 20%, transparent);
+  --editor-mark-orange-background: color-mix(in oklch, var(--editor-mark-orange-foreground) 20%, transparent);
+  --editor-mark-yellow-background: color-mix(in oklch, var(--editor-mark-yellow-foreground) 20%, transparent);
+  --editor-mark-green-background: color-mix(in oklch, var(--editor-mark-green-foreground) 20%, transparent);
+  --editor-mark-cyan-background: color-mix(in oklch, var(--editor-mark-cyan-foreground) 20%, transparent);
+  --editor-mark-blue-background: color-mix(in oklch, var(--editor-mark-blue-foreground) 20%, transparent);
+  --editor-mark-purple-background: color-mix(in oklch, var(--editor-mark-purple-foreground) 20%, transparent);
+  --editor-mark-pink-background: color-mix(in oklch, var(--editor-mark-pink-foreground) 20%, transparent);
+  --editor-mark-gray-background: color-mix(in oklch, var(--editor-mark-gray-foreground) 20%, transparent);
+  --editor-mark-default-background: var(--editor-mark-red-background);
+  --editor-mark-current-background: var(--editor-mark-default-background);
+  --editor-mark-current-foreground: inherit;
+
+  /* Small derived roles used by frontmatter and source-mode controls */
+  --editor-frontmatter-list-foreground: color-mix(in oklch, var(--editor-foreground) 90%, transparent);
+  --editor-frontmatter-list-muted-foreground: color-mix(in oklch, var(--editor-muted-foreground) 90%, transparent);
+  --editor-source-active-surface-background: color-mix(in oklch, var(--editor-muted-background) 58%, transparent);
+  --editor-swatch-foreground: var(--editor-brand);
+  --editor-swatch-background: transparent;
+}
+
+:is([data-theme="dark"], [data-theme="mist"]) {
+  --editor-mark-purple-foreground: oklch(70% 0.18 300);
+  --editor-mark-pink-foreground: oklch(74% 0.18 350);
+}

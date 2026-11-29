@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Node as TiptapNode, mergeAttributes, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -15,8 +15,6 @@ import { useCollectionReference } from '@features/collection/use-collection-refe
 import { toast } from '@/lib/toast';
 import { Button } from '@shared/ui/button';
 import { NotebookTreeResourceIcon } from '@features/memo/components/file-type-icon';
-import { TableDocumentView } from './table-document-view';
-import { openTableReferencePicker } from './table-reference-picker';
 import {
   TABLE_REFERENCE_MARKER,
   TABLE_REFERENCE_VERSION,
@@ -24,6 +22,15 @@ import {
   tableReferenceMarkdownSpec,
   type TableReferenceAttrs,
 } from './table-reference-markdown';
+
+/**
+ * The reference node is part of the editor schema, so it is always in the
+ * editor bundle. Its table renderer is not: a note without table references
+ * should never download the table document view, its field headers, or the
+ * dataset menus.
+ */
+const TableDocumentView = lazy(() =>
+  import('./table-document-view').then(module => ({ default: module.TableDocumentView })));
 
 const EDITOR_EDITABILITY_CHANGE_EVENT = 'flowix:editor-editability-change';
 
@@ -168,7 +175,12 @@ class TableReferenceNodeView implements ProseMirrorNodeView {
     if (pos === undefined) return;
     const node = this.view.state.doc.nodeAt(pos);
     if (!node || node.type.name !== 'tableReference') return;
-    openTableReferencePicker(this.editor, { from: pos, to: pos + node.nodeSize }, { kind: 'button', element: anchor, align: 'right' });
+    const range = { from: pos, to: pos + node.nodeSize };
+    // The picker is a separate feature surface; load it on demand.
+    void import('./table-reference-picker').then(({ openTableReferencePicker }) => {
+      if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
+      openTableReferencePicker(this.editor, range, { kind: 'button', element: anchor, align: 'right' });
+    });
   }
 
   update(node: ProseMirrorNode): boolean {
@@ -291,38 +303,40 @@ function TableReferenceSurface({ attrs, currentNotebookId, editable, onViewChang
               <div className={reference.error ? 'py-8 text-center text-sm text-[var(--muted-foreground)]' : 'table-reference-node__message'}>{reference.error ? <TableReferenceErrorMessage error={reference.error} /> : '正在定位多维表格…'}</div>
             </>
             : <div className="table-reference-node__content">
-              <TableDocumentView
-                key={attrs.collectionId}
-                filePath={filePath}
-                fileIdentity={fileIdentity}
-                notebookPath={notebook.path}
-                notebookId={notebook.id}
-                embeddedInEditor
-                expectedCollectionId={attrs.collectionId}
-                initialViewId={attrs.viewId}
-                editable={editable}
-                onRemoveReference={onRemove}
-                canCreateFields
-                canCreateRecords={false}
-                showAssociateNoteAction
-                onActiveViewChange={onViewChange}
-                onFilePathChange={handleFilePathChange}
-                trailingActions={(datasetAction) =>
-                  <div className="multidimensional-table__view-nav-actions">
-                    {datasetAction}
-                    <span role="separator" aria-orientation="vertical" className="multidimensional-table__view-nav-actions-separator" />
-                    <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开多维表格" title="打开" disabled={!filePath || !notebook} onClick={openOriginal}>
-                      <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="更换多维表格" title="更换" disabled={!editable} onClick={(event) => onReplace(event.currentTarget)}>
-                      <ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" />
-                    </Button>
-                    <button type="button" className="table-reference-node__remove" aria-label="移除多维表格引用" title="移除引用" disabled={!editable} onClick={onRemove}>
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                }
-              />
+              <Suspense fallback={<div className="table-reference-node__message">正在加载多维表格…</div>}>
+                <TableDocumentView
+                  key={attrs.collectionId}
+                  filePath={filePath}
+                  fileIdentity={fileIdentity}
+                  notebookPath={notebook.path}
+                  notebookId={notebook.id}
+                  embeddedInEditor
+                  expectedCollectionId={attrs.collectionId}
+                  initialViewId={attrs.viewId}
+                  editable={editable}
+                  onRemoveReference={onRemove}
+                  canCreateFields
+                  canCreateRecords={false}
+                  showAssociateNoteAction
+                  onActiveViewChange={onViewChange}
+                  onFilePathChange={handleFilePathChange}
+                  trailingActions={(datasetAction) =>
+                    <div className="multidimensional-table__view-nav-actions">
+                      {datasetAction}
+                      <span role="separator" aria-orientation="vertical" className="multidimensional-table__view-nav-actions-separator" />
+                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开多维表格" title="打开" disabled={!filePath || !notebook} onClick={openOriginal}>
+                        <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
+                      </Button>
+                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="更换多维表格" title="更换" disabled={!editable} onClick={(event) => onReplace(event.currentTarget)}>
+                        <ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" />
+                      </Button>
+                      <button type="button" className="table-reference-node__remove" aria-label="移除多维表格引用" title="移除引用" disabled={!editable} onClick={onRemove}>
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  }
+                />
+              </Suspense>
             </div>}
     </section>
   </I18nProvider>;

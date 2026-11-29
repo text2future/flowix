@@ -210,6 +210,7 @@ export interface CodexApprovalRequest {
 }
 
 export type AgentConversationSource = {
+  /** `thread-card` is retained only for legacy persisted conversations. */
   kind: 'thread-card' | 'dedicated';
   documentPath?: string | null;
   relativePath?: string | null;

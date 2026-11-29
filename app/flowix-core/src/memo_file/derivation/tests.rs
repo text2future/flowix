@@ -79,10 +79,9 @@ Use C# and # heading marker
     assert_eq!(p, "Real title");
 }
 
-/// `::agent-thread-card{...}` 作为单行节点出现在 body 顶部时, 不应
-/// 占用第一条有效正文行 (title / preview)。
+/// 历史 `::agent-thread-card{...}` 单行标记不应占用第一条正文行。
 #[test]
-fn agent_thread_card_single_line_is_skipped_for_title_and_preview() {
+fn legacy_embedded_conversation_single_line_is_skipped_for_title_and_preview() {
     let md = "\
 ::agent-thread-card{threadId=\"abc\" title=\"AI 对话\" agentType=\"deepseek-harness\" collapsed=\"false\"}
 # Real title
@@ -94,7 +93,7 @@ real preview line
 }
 
 #[test]
-fn agent_thread_card_refs_are_extracted_from_body() {
+fn legacy_embedded_conversation_refs_are_extracted_from_body() {
     let md = "\
 ::agent-thread-card{threadId=\"abc\" title=\"AI &amp; Helper\" agentType=\"deepseek-harness\" collapsed=\"false\"}
 ::agent-thread-card{threadId=\"abc\" title=\"Duplicate\" agentType=\"deepseek-harness\" collapsed=\"true\"}
@@ -107,10 +106,10 @@ fn agent_thread_card_refs_are_extracted_from_body() {
     assert_eq!(agents[0].agent_type, "deepseek-harness");
 }
 
-/// 围栏形态 `:::agent-thread-card ... :::` 同样要在 title / preview 之前
+/// 历史围栏 `:::agent-thread-card ... :::` 同样要在 title / preview 之前
 /// 整段剥离 ── 围栏里夹的多行文本不能作为第一条有效正文行。
 #[test]
-fn agent_thread_card_fenced_block_is_skipped_for_title_and_preview() {
+fn legacy_embedded_conversation_fenced_block_is_skipped_for_title_and_preview() {
     let md = "\
 :::agent-thread-card
 some internal line
@@ -126,7 +125,7 @@ real preview line
 /// 围栏允许行首缩进 (A 项: 防御 list / blockquote 嵌套场景) ──
 /// 开闭 marker 前置 [ \t]* 必须命中。
 #[test]
-fn fenced_agent_thread_card_with_leading_indent_is_stripped() {
+fn fenced_legacy_embedded_conversation_with_leading_indent_is_stripped() {
     let md = "\
     :::agent-thread-card
     internal line
@@ -141,7 +140,7 @@ real preview line
 
 /// 多段围栏紧邻出现时也都要剥离 ── 不能只剥第一段。
 #[test]
-fn adjacent_fenced_agent_thread_cards_are_all_stripped() {
+fn adjacent_fenced_legacy_embedded_conversations_are_all_stripped() {
     let md = "\
 :::agent-thread-card
 foo
@@ -160,7 +159,7 @@ real preview
 /// 缩进的单行节点 (复制粘贴常见) ── 行级剔除应基于 trim 后整行,
 /// 不应被前置空白漏掉。
 #[test]
-fn indented_single_line_agent_thread_card_is_stripped() {
+fn indented_single_line_legacy_embedded_conversation_is_stripped() {
     let md = "\
     ::agent-thread-card{threadId=\"x\" title=\"t\" agentType=\"deepseek-harness\" collapsed=\"false\"}
 # Real title
@@ -173,7 +172,7 @@ real preview
 
 /// 多张节点堆叠时也都要剥离 ── 不能只剥第一张。
 #[test]
-fn stacked_agent_thread_cards_are_all_stripped() {
+fn stacked_legacy_embedded_conversations_are_all_stripped() {
     let md = "\
 ::agent-thread-card{threadId=\"a\" title=\"A\" agentType=\"deepseek-harness\" collapsed=\"false\"}
 ::agent-thread-card{threadId=\"b\" title=\"B\" agentType=\"deepseek-harness\" collapsed=\"false\"}
@@ -802,12 +801,12 @@ fn todos_decode_entities_in_content() {
     assert_eq!(v[1].content, "A < B");
 }
 
-/// agent thread card 的 `title="..."` 属性应解全部实体 (此前 `decode_markdown_attr`
+/// legacy embedded conversation marker 的 `title="..."` 属性应解全部实体 (此前 `decode_markdown_attr`
 /// 只解 `&amp;` / `&quot;`, 现委托 `decode_html_entities` 后覆盖全部)。
-/// 注: `&nbsp;` 解码后保留为字面 NBSP ── agent thread title 不走 `strip_markdown`
+/// 注: `&nbsp;` 解码后保留为字面 NBSP ── legacy conversation title 不走 `strip_markdown`
 /// 的空白折叠流水线, 这是与 title/preview 的有意差别 (前者保留原文结构)。
 #[test]
-fn agent_thread_card_attr_decodes_all_supported_entities() {
+fn legacy_embedded_conversation_attr_decodes_all_supported_entities() {
     let md = "::agent-thread-card{threadId=\"x\" title=\"&lt;AI&gt; &amp; Helper &nbsp; v2\" agentType=\"r\" collapsed=\"false\"}\n";
     let agents = extract_agent_threads_from_body(md);
     assert_eq!(agents.len(), 1);

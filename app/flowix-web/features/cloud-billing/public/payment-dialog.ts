@@ -7,7 +7,7 @@ export type { BillingTab };
  * Mount the shared payment dialog on demand.
  *
  * The dialog is a React tree on `document.body` so it can be opened from either
- * imperative surfaces (Thread Card cards) or React screens without duplicating
+ * imperative conversation surfaces or React screens without duplicating
  * markup. It is loaded lazily: nothing here is part of the startup bundle.
  */
 interface MountedPaymentDialog {

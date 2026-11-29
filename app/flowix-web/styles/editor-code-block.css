@@ -7,10 +7,10 @@
   padding: 0.4rem 0.8rem 1.2rem;
   padding-top: 0.4rem;
   padding-bottom: 0.5rem;
-  background: var(--editor-block-bg);
-  border: 1px solid var(--border);
+  background: var(--editor-code-block-background);
+  border: 1px solid var(--editor-code-block-border);
   border-radius: 0.5rem;
-  color: var(--code-block-shiki-fg, var(--document-foreground));
+  color: var(--editor-code-shiki-foreground, var(--editor-code-block-foreground));
   font-family: var(--code-font-family);
   font-size: var(--code-font-size);
   font-weight: 400;
@@ -106,13 +106,13 @@
   border-radius: 0.5rem;
   cursor: pointer;
   font-size: 0.75rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   position: relative;
   z-index: 1;
 }
 
 .code-block-language-selector:hover {
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
 }
 
 .code-block-copy-btn {
@@ -125,11 +125,11 @@
   background: transparent;
   border-radius: 0.38rem;
   cursor: pointer;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
 }
 
 .code-block-copy-btn:hover {
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
 }
 
 .code-block-mode-tabs {
@@ -139,7 +139,7 @@
   height: 28px;
   padding: 2px;
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 0.375rem;
 }
 
@@ -154,19 +154,19 @@
   border: 0;
   border-radius: 0.25rem;
   cursor: pointer;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   line-height: 1;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .code-block-mode-tab:hover {
-  background: color-mix(in oklch, var(--muted) 60%, transparent);
-  color: var(--foreground);
+  background: color-mix(in oklch, var(--editor-muted-background) 60%, transparent);
+  color: var(--editor-ui-foreground);
 }
 
 .code-block-mode-tab.active {
-  background: color-mix(in oklch, var(--muted) 80%, transparent);
-  color: var(--foreground);
+  background: color-mix(in oklch, var(--editor-muted-background) 80%, transparent);
+  color: var(--editor-ui-foreground);
 }
 
 .code-block-mode-icon {
@@ -189,11 +189,11 @@
   max-width: calc(100vw - 16px);
   max-height: 248px;
   overflow: hidden;
-  background: var(--popover);
-  border: 1px solid var(--border-popup);
+  background: var(--editor-popover-background);
+  border: 1px solid var(--editor-popup-border);
   border-radius: 0.75rem !important;
-  color: var(--popover-foreground);
-  box-shadow: var(--floating-shadow-popup, 0 4px 24px -3px rgb(0 0 0 / 24%));
+  color: var(--editor-popover-foreground);
+  box-shadow: var(--editor-shadow-popup);
   padding: 0.25rem;
 }
 
@@ -204,9 +204,9 @@
   margin: 0.25rem;
   padding: 0 0.625rem;
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--editor-border);
   border-radius: 0.375rem;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
   font-size: 0.8rem;
   line-height: 32px;
   outline: none;
@@ -218,12 +218,12 @@
 }
 
 .code-block-language-search::placeholder {
-  color: var(--input-placeholder);
+  color: var(--editor-input-placeholder);
 }
 
 .code-block-language-search:focus-visible {
-  border-color: var(--input-ring);
-  outline: 1px solid var(--input-ring);
+  border-color: var(--editor-input-ring);
+  outline: 1px solid var(--editor-input-ring);
   outline-offset: 0;
 }
 
@@ -236,7 +236,7 @@
 
 .code-block-language-status {
   padding: 0.5rem 0.75rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 0.8rem;
   line-height: 1.25;
 }
@@ -252,7 +252,7 @@
   border: none;
   text-align: left;
   font-size: 0.8rem;
-  color: var(--popover-foreground);
+  color: var(--editor-popover-foreground);
   cursor: pointer;
   white-space: nowrap;
   border-radius: 0.5rem !important;
@@ -261,20 +261,20 @@
 
 .code-block-language-dropdown-item:hover,
 .code-block-language-dropdown-item:focus-visible {
-  background: var(--brand);
-  color: var(--primary-foreground);
+  background: var(--editor-brand);
+  color: var(--editor-primary-foreground);
   outline: none;
 }
 
 .code-block-language-dropdown-item.active {
-  background: var(--brand);
-  color: var(--primary-foreground);
+  background: var(--editor-brand);
+  color: var(--editor-primary-foreground);
   font-weight: 500;
 }
 
 .code-block-copy-btn.copied {
-  color: var(--muted-foreground);
-  border-color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
+  border-color: var(--editor-muted-foreground);
 }
 
 .code-block-mermaid-preview {
@@ -323,15 +323,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   background: transparent;
 }
 
 .code-block-mermaid-error {
   white-space: pre-wrap;
-  color: var(--destructive);
-  background: color-mix(in oklch, var(--destructive) 10%, var(--background));
-  border: 1px solid color-mix(in oklch, var(--destructive) 32%, var(--border));
+  color: var(--editor-destructive);
+  background: color-mix(in oklch, var(--editor-destructive) 10%, var(--editor-background));
+  border: 1px solid color-mix(in oklch, var(--editor-destructive) 32%, var(--editor-border));
 }
 
 .code-block-mermaid-parse-error {
@@ -340,7 +340,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   background: transparent;
   border: 0;
 }
@@ -348,7 +348,7 @@
 /* ── Mermaid 全屏入口按钮 ────────────────────────────────────────
  *
  * 与 modeTabs / copy 视觉同源 (28×28 方形, 14×14 图标, hover
- * var(--muted)), 但不写进 .code-block-mode-tabs 容器内 ──
+ * var(--editor-muted-background)), 但不写进 .code-block-mode-tabs 容器内 ──
  * 入口按钮只在 mermaid 预览态下出现, 而 modeTabs 容器在非
  * mermaid 块上是 hidden; 拆开避免互相干扰。hidden 属性是
  * 渲染层完全从盒模型移除 ── 与 display: none 行为一致,
@@ -363,15 +363,15 @@
   padding: 0;
   border: 0;
   border-radius: 0.38rem;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   background: transparent;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .code-block-fullscreen-btn:hover {
-  background: color-mix(in oklch, var(--muted) 60%, transparent);
-  color: var(--foreground);
+  background: color-mix(in oklch, var(--editor-muted-background) 60%, transparent);
+  color: var(--editor-ui-foreground);
 }
 
 .code-block-fullscreen-icon {
@@ -389,8 +389,7 @@
  * 阻拦用户点在 overlay 边缘外 48px 内仍触发底层元素 (e.g. 状态栏
  * 按钮 / 笔记列表 hover 区 / 文档内容 caret 落点)。
  *
- * 几何 ── 与 overlay 同一坐标系 (与 .agent-thread-card--fullscreen
- * 的 --atc-fullscreen-* 同源, 由 NodeView 写入 --ccb-fullscreen-*):
+ * 几何 ── 与 overlay 同一坐标系, 由 NodeView 写入 --ccb-fullscreen-*:
  *   - top:    var(--ccb-fullscreen-top) - 48px    ← 整体上移 48px
  *   - left:   var(--ccb-fullscreen-left)           ← 与 overlay 对齐
  *   - width:  var(--ccb-fullscreen-width)          ← 100% 宽 (等同 overlay)
@@ -400,8 +399,8 @@
  * (注: 如果未来需要底部也加点击吸收带, 改 height 为 +96px 即可,
  *  不动 top。)
  *
- * 背景色 ── var(--background) ── 与 .tiptap / body 的背景色同源
- * (index.css 的 .tiptap 走 var(--background), body 也走 var(--background)),
+ * 背景色 ── var(--editor-background) ── 与 .tiptap / body 的背景色同源
+ * (index.css 的 .tiptap 走 var(--editor-background), body 也走 var(--editor-background)),
  * 让 backdrop 视觉融入编辑器背景, 用户感知不到 backdrop 自身 ──
  * 只感知到"全屏 overlay 的点击区域比看起来更大"。
  *
@@ -418,7 +417,7 @@
   width: var(--ccb-fullscreen-width, 100vw);
   height: var(--ccb-fullscreen-height, 100vh);
   z-index: 799;
-  background: var(--document-bg);
+  background: var(--editor-surface);
   pointer-events: auto;
 }
 
@@ -448,8 +447,8 @@
  * 位置 / 圆角 / 边框 / 背景:
  *   - width/height: calc(100% - 1.2rem)  (相对 backdrop 减去 margin)
  *   - border-radius: 8px                        ← 8px
- *   - border: 1px solid var(--border)           ← 1px border (base 继承)
- *   - background: var(--card)                   ← var(--card) (base 继承)
+ *   - border: 1px solid var(--editor-border)           ← 1px border (base 继承)
+ *   - background: var(--editor-card-background)                   ← var(--editor-card-background) (base 继承)
  *   - margin: 0.6rem                            ← backdrop 内 0.6rem 边距
  *   - z-index: 800                             ← 800 (在 backdrop 799 之上)
  *   - overflow: hidden                          ← hidden (base 继承)
@@ -526,7 +525,7 @@
  * 用户立刻点全屏的 transient 状态, overlay 内克隆不到 SVG。
  * 之后用户退出再进会重新 clone 最新 SVG, 这里只是兜底。 */
 .code-block-fullscreen-placeholder {
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   font-size: 14px;
   line-height: 1.4;
   text-align: center;
@@ -548,7 +547,7 @@
  * 视觉共享 ──
  *   - 28×28 方形 / 14×14 icon / 透明底 / 0.38rem 圆角
  *   - 0 边框 / 0 阴影 (与入口一致, 不在 overlay 上额外加视觉重量)
- *   - 默认色 var(--muted-foreground), hover var(--muted) 60% + foreground
+ *   - 默认色 var(--editor-muted-foreground), hover var(--editor-muted-background) 60% + foreground
  *
  * 定位独立 ──
  *   - 由父级 .code-block-fullscreen-actions 容器定位, 本按钮退化为
@@ -556,7 +555,7 @@
  *   - z-index 由父级容器统一提 (z-index: 2)
  *
  * 视觉 ── 不写任何 border / background / 圆角, 完全靠 .code-block-fullscreen-btn
- * 提供的 28×28 透明按钮样式 (无边框, hover var(--muted)) ── 跟工具条
+ * 提供的 28×28 透明按钮样式 (无边框, hover var(--editor-muted-background)) ── 跟工具条
  * 胶囊的"带边框"形成"缩放组 vs 操作组"的视觉区分, 退出按钮作为
  * "离开当前视图"的操作按钮, 不应该跟"调整视图内部"的缩放工具
  * 共用同一个胶囊边框。
@@ -596,7 +595,7 @@
  * 监听都跟编辑器选区 / 光标打架, 故把 pan/zoom 限定在 detached overlay
  * 才是 mermaid "看大图" 的唯一入口, 范围最干净。
  *
- * 视觉 ── 自带边框胶囊 (var(--card) 底 + var(--border) 边 + 0.625rem
+ * 视觉 ── 自带边框胶囊 (var(--editor-card-background) 底 + var(--editor-border) 边 + 0.625rem
  * 圆角) 把 3 个按钮框成一组, 跟外侧退出按钮 (无边框单按钮) 视觉
  * 区分开 ── "缩放组" vs "操作组"语义清晰。 */
 .code-block-fullscreen-toolbar {
@@ -604,14 +603,14 @@
   align-items: center;
   gap: 2px;
   padding: 2px;
-  background: var(--card);
-  border: 1px solid var(--border);
+  background: var(--editor-card-background);
+  border: 1px solid var(--editor-border);
   border-radius: 0.625rem;
 }
 
 /* 中间"百分比 / 还原"按钮 ── 比两侧 +/- 按钮宽, 留给百分比文本足够
  * 水平空间。视觉仍走 .code-block-fullscreen-btn 同源 (28×28 / 0.38rem
- * 圆角 / muted-foreground / hover var(--muted)), 区别仅在 width 拉长 ── 改其它
+ * 圆角 / muted-foreground / hover var(--editor-muted-background)), 区别仅在 width 拉长 ── 改其它
  * 视觉 token 会自动跟随, 不会"看起来不一样"。
  *
  * 纯文本显示 ── 之前内嵌 fit 图标 + 百分比双段内容, 现在去掉左侧
@@ -628,6 +627,6 @@
   font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
+  color: var(--editor-muted-foreground);
   line-height: 1;
 }

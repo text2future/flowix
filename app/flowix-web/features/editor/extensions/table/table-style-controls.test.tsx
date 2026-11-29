@@ -390,25 +390,26 @@ describe('table style toolbar menus', () => {
 it('sets and clears independent row/column backgrounds through the shared highlight palette', async () => {
   await renderControls();
   const swatch = () => trigger('颜色').querySelector<HTMLElement>('span[aria-hidden]')!;
-  expect(swatch().style.backgroundColor).toBe('white');
+  // No explicit background renders as the theme surface, not a hardcoded white.
+  expect(swatch().style.backgroundColor).toBe('var(--editor-surface)');
   await act(async () => trigger('颜色').click());
   expect(document.querySelector('.table-style-menu .editor-highlight-palette__heading')).toBeNull();
   const rowSection = [...document.querySelectorAll<HTMLElement>('.table-style-menu-section')]
     .find(section => section.querySelector('.table-style-menu-heading')?.textContent === '行背景')!;
   await act(async () => rowSection.querySelector<HTMLButtonElement>('button[aria-label="黄色"]')!.click());
   expect(editor.state.doc.firstChild!.child(1).attrs.rowBackground).toBe('yellow');
-  expect(swatch().style.backgroundColor).toBe('var(--flowix-highlight-background-yellow)');
+  expect(swatch().style.backgroundColor).toBe('var(--editor-mark-yellow-background)');
   expect(editor.state.doc.firstChild!.child(0).attrs.rowBackground).toBeNull();
   const columnSection = [...document.querySelectorAll<HTMLElement>('.table-style-menu-section')]
     .find(section => section.querySelector('.table-style-menu-heading')?.textContent === '列背景')!;
   await act(async () => columnSection.querySelector<HTMLButtonElement>('button[aria-label="蓝色"]')!.click());
   editor.state.doc.firstChild!.forEach(row => expect(row.child(1).attrs.columnBackground).toBe('blue'));
-  expect(swatch().style.backgroundColor).toBe('var(--flowix-highlight-background-yellow)');
+  expect(swatch().style.backgroundColor).toBe('var(--editor-mark-yellow-background)');
   expect(rowSection.querySelector('button[aria-label="黄色"]')?.getAttribute('aria-pressed')).toBe('true');
   await act(async () => rowSection.querySelector<HTMLButtonElement>('button[aria-label="默认背景"]')!.click());
   expect(editor.state.doc.firstChild!.child(1).attrs.rowBackground).toBeNull();
   editor.state.doc.firstChild!.forEach(row => expect(row.child(1).attrs.columnBackground).toBe('blue'));
-  expect(swatch().style.backgroundColor).toBe('var(--flowix-highlight-background-blue)');
+  expect(swatch().style.backgroundColor).toBe('var(--editor-mark-blue-background)');
   await act(async () => columnSection.querySelector<HTMLButtonElement>('button[aria-label="默认背景"]')!.click());
-  expect(swatch().style.backgroundColor).toBe('white');
+  expect(swatch().style.backgroundColor).toBe('var(--editor-surface)');
 });

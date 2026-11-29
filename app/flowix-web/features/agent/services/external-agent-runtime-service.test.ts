@@ -66,18 +66,16 @@ describe('external agent runtime service', () => {
 
   it('creates a stable local thread id per runtime handle', async () => {
     const {
-      beginExternalAgentThreadCardRun,
+      beginExternalAgentConversationRun,
       createExternalAgentRuntimeHandle,
-      getExternalAgentRuntimeThreadId,
     } = await import('./external-agent-runtime-service');
     const handleId = createExternalAgentRuntimeHandle();
 
-    const firstThreadId = beginExternalAgentThreadCardRun(handleId, 'codex', null, 'inst-1');
-    const secondThreadId = beginExternalAgentThreadCardRun(handleId, 'codex', null, 'inst-1');
+    const firstThreadId = beginExternalAgentConversationRun(handleId, 'codex', null, 'inst-1');
+    const secondThreadId = beginExternalAgentConversationRun(handleId, 'codex', null, 'inst-1');
 
     expect(firstThreadId).toBe('codex-local-inst-1');
     expect(secondThreadId).toBe(firstThreadId);
-    expect(getExternalAgentRuntimeThreadId(handleId, null)).toBe(firstThreadId);
     // Phase 4 (2026-08-02): 真源切到 session-store.sessionMeta.activeThreadIds.
     expect(sessionStoreMock.state.setSessionMeta).toHaveBeenCalled();
   });
@@ -85,12 +83,11 @@ describe('external agent runtime service', () => {
   it('binds the provider session to the product thread', async () => {
     const {
       applyResolvedExternalSession,
-      beginExternalAgentThreadCardRun,
+      beginExternalAgentConversationRun,
       createExternalAgentRuntimeHandle,
-      getExternalAgentRuntimeThreadId,
     } = await import('./external-agent-runtime-service');
     const handleId = createExternalAgentRuntimeHandle();
-    const localThreadId = beginExternalAgentThreadCardRun(handleId, 'codex', null, 'inst-1');
+    const localThreadId = beginExternalAgentConversationRun(handleId, 'codex', null, 'inst-1');
 
     const didApply = applyResolvedExternalSession(
       handleId,
@@ -105,7 +102,6 @@ describe('external agent runtime service', () => {
       'codex-real-session',
       'codex'
     );
-    expect(getExternalAgentRuntimeThreadId(handleId, null)).toBeNull();
   });
 
   it('resolves local Codex and Claude ids through their runtime adapters', async () => {
@@ -135,23 +131,6 @@ describe('external agent runtime service', () => {
     expect(agent.getCodexSessionId).toHaveBeenCalledTimes(1);
   });
 
-  it('stops the active run for the current runtime thread id', async () => {
-    const {
-      beginExternalAgentThreadCardRun,
-      createExternalAgentRuntimeHandle,
-      stopExternalAgentThreadCardRun,
-    } = await import('./external-agent-runtime-service');
-    const handleId = createExternalAgentRuntimeHandle();
-    const localThreadId = beginExternalAgentThreadCardRun(handleId, 'codex', null, 'inst-1');
-    // Phase 4 (2026-08-02): activeRunId 真源是 session-store.threadProjections.
-    sessionStoreMock.state.threadProjections[localThreadId] = {
-      runs: { activeRunId: "run-1" },
-    };
-
-    await stopExternalAgentThreadCardRun(handleId, null);
-
-    expect(sessionStoreMock.state.stopThreadRun).toHaveBeenCalledWith(localThreadId, "run-1");
-  });
 });
 
 

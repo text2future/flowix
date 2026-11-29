@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
 
@@ -10,6 +10,10 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
+      "@tiptap/core/jsx-runtime": ["app/flowix-web/features/editor/core/jsx-runtime.ts"],
+      "@tiptap/core/jsx-dev-runtime": ["app/flowix-web/features/editor/core/jsx-runtime.ts"],
+      "@tiptap/core": ["app/flowix-web/features/editor/core/index.ts"],
+      "@tiptap/markdown": ["app/flowix-web/features/editor/extensions/markdown/index.ts"],
       "@/*": ["app/flowix-web/*"],
       "@app/*": ["app/flowix-web/app/*"],
       "@features/*": ["app/flowix-web/features/*"],

@@ -3,7 +3,7 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, Package } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
-import { ResourceFolderIcon } from '@features/surface/public/resource-icon-api';
+import { ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 import { useI18n } from '@/lib/i18n';
 import { FolderFileTree } from './folder-file-tree';
 import { useFolderTree } from './use-folder-tree';

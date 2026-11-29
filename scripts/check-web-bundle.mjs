@@ -82,7 +82,7 @@ for (const key of startupManifestKeys) {
 //
 // 回到 340 KB 需要拆掉三处静态泄漏（估算可回收 ~290 KB gzip）：
 //   1. `features/document/public/shell-api.ts` 首页导出了
-//      `agent-thread-card-titlebar`，把 agent-session-store 拖进启动图；
+//      `agent-conversation-titlebar`，把 agent-session-store 拖进启动图；
 //   2. `features/memo/components/notebook-tree-row.tsx` 静态引用
 //      `property-icons` 全量图标表（234 KB raw）；
 //   3. `features/document/store/index.ts` 静态引用 `document-metrics-store`

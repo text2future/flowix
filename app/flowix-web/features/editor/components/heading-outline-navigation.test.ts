@@ -19,10 +19,9 @@ describe('extractHeadings', () => {
     ])
   })
 
-  it('ignores headings inside embedded editor nodes', () => {
+  it('ignores headings inside frontmatter property nodes', () => {
     const root = document.createElement('div')
     root.innerHTML = `
-      <div class="agent-thread-card"><h2>Agent heading</h2></div>
       <div class="frontmatter-property-node"><h3>Property heading</h3></div>
       <h2>Document heading</h2>
     `

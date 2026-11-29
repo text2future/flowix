@@ -55,6 +55,16 @@ describe('editing cell marker', () => {
     expect(editor.view.dom.querySelector('.table-editing-cell')).toBeNull();
   });
 
+  it('keeps the editing marker on the caret cell after adding a link', () => {
+    const editor = createEditor();
+    const first = cellPosition(editor, 1, 0) + 2;
+    editor.chain().setTextSelection({ from: first, to: first + 5 }).setLink({ href: 'https://example.com' }).run();
+    editor.commands.setTextSelection(cellPosition(editor, 1, 1) + 2);
+    expect(editor.view.dom.querySelector('.table-editing-cell')?.textContent).toBe('Beta');
+    editor.commands.setTextSelection(first + 1);
+    expect(editor.view.dom.querySelector('.table-editing-cell')?.textContent).toBe('Alpha');
+  });
+
   it('does not add another highlight to a rectangular cell selection', () => {
     const editor = createEditor();
     editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(

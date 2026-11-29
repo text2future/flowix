@@ -49,7 +49,7 @@ export function ensureConversationInstanceForSession(
     agentType: type,
     title,
     threadId,
-    source: { kind: "thread-card" },
+    source: { kind: "dedicated" },
     runtimeConfig: buildInitialInstanceRuntimeConfig(type),
   });
 }

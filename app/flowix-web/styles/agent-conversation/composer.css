@@ -18,7 +18,7 @@
   /* Width must match the horizontal margin below (0.8rem each side = 1.6rem).
    * The old `calc(100% - 24px)` left 24px of space for a 25.6px margin pair, so
    * the capsule overflowed its track by 1.6px and was clipped on the right:
-   * measured 13.8px left gap vs 10.2px right gap in the inline card. */
+   * measured 13.8px left gap vs 10.2px right gap in the conversation surface. */
   width: calc(100% - 1.6rem);
   /* Allow the composer to shrink within its grid track, even when the input
    * contains a long unbroken string. */
@@ -638,7 +638,7 @@
 }
 
 /* 发送按钮 ── 32×32 圆形, 内嵌 15×15 Phosphor 图标。
- * 尺寸取自 --atc-send-size, 与输入区 min-height 公式联动。 */
+ * 尺寸取自 --agent-composer-send-size, 与输入区 min-height 公式联动。 */
 
 /* Shared input, inline token and caret rules for Agent conversation composer. */
 
@@ -655,7 +655,7 @@
   min-width: 0;
   max-width: 100%;
   min-height: var(--agent-composer-input-min-height, 1.6em);
-  max-height: calc(var(--atc-composer-max-h) - 8px - var(--atc-bottom-pad));
+  max-height: calc(var(--agent-composer-max-height) - 8px - var(--agent-composer-bottom-padding));
   height: auto;
   flex: 1 1 0;
   overflow-x: hidden;
@@ -750,7 +750,7 @@
   display: none;
 }
 
-/* Composer-specific appearance for inline cards and input tokens. */
+/* Composer-specific appearance for input tokens. */
 
 .agent-conversation-surface .agent-composer {
   --agent-composer-inline-card-max-width: 16rem;
@@ -1316,8 +1316,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--atc-send-size);
-  height: var(--atc-send-size);
+  width: var(--agent-composer-send-size);
+  height: var(--agent-composer-send-size);
   flex: 0 0 auto;
   border: 0;
   border-radius: 9999px;

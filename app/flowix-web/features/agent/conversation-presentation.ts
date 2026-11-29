@@ -1,6 +1,6 @@
 import type { AgentConversationInstance, AgentConversationSource } from '@features/agent/store/agent-conversation-types';
 
-/** Shared display data for the embedded card and standalone conversation detail. */
+/** Shared display data for Agent conversation surfaces. */
 export interface AgentConversationPresentation {
   title: string;
   source: AgentConversationSource | null;

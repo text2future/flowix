@@ -599,7 +599,6 @@ export function DocumentContainer({
           <LazyDocumentEditor
             ownerPath={documentIdentity.path}
             getAttachmentContext={getAttachmentContext}
-            workspaceHost={hostId}
             propertyTargetId={propertyTargetId}
             onPropertyAreaHoverChange={handlePropertyAreaHoverChange}
             onViewSourceMode={handleToggleEditorMode}

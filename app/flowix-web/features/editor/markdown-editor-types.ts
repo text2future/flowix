@@ -4,14 +4,11 @@ import type { Editor } from '@tiptap/core';
 import type { ReactNode } from 'react';
 import type { EditorLinkContext } from '@features/editor/editor-link-resolution';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
-import type { WorkspaceColumnId } from '@features/workspace/public/host-api';
 import type { SearchPanelControlProps } from './use-search-panel-state';
 
 export type MarkdownEditorProps = SearchPanelControlProps & {
   /** Absolute or notebook-relative path of the note owning editor uploads. */
   ownerPath?: string;
-  /** Workspace surface hosting this editor, passed to surface-aware NodeViews. */
-  workspaceHost?: WorkspaceColumnId;
   /** Read the current path when an upload starts, including after a rename. */
   getAttachmentContext?: () => DocumentResourceContext;
   propertyTargetId?: string;
@@ -62,4 +59,3 @@ export interface MarkdownEditorHandle {
   moveTitleToBody?: (trailingContent: string) => void;
   pasteToBody?: (snapshot: ClipboardSnapshot) => boolean;
 }
-

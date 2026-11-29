@@ -52,7 +52,7 @@ function basenameCommandName(command: string): string {
 }
 
 /**
- * 公开的 basename 提取 ── 给前端渲染用 (例: thread card 展示命令名)。
+ * 公开的 basename 提取 ── 给前端渲染用 (例: 独立对话展示命令名)。
  * 把 Windows / POSIX 路径末尾的文件名/可执行名取出, 非路径输入保持原样。
  *
  *   basenameCommandNameForDisplay("C:\\Windows\\...\\powershell.exe")

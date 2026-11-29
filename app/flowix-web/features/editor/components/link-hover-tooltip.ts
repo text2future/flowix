@@ -1,6 +1,5 @@
-import { openUrl } from '@platform/tauri/opener';
 import type { Editor } from '@tiptap/core';
-import { normalizePlainLinkHref } from '@features/editor/extensions/markdown-link';
+import { normalizePlainLinkHref } from '@features/editor/extensions/markdown-link/markdown-link';
 import { decodeEditorHref, editorLinkInputValue, isRelativePathHref, resolveEditorLocalHref, type EditorLinkContext, type ResolvedEditorLocalLink } from '@features/editor/editor-link-resolution';
 import {
   isLinkInlineEditorOpen,
@@ -11,7 +10,7 @@ import {
   isSelectionBubbleMenuVisible,
   subscribeSelectionBubbleMenuVisibility,
 } from '@features/editor/components/selection-bubble-menu-state';
-import { navigateToHeadingAnchor } from '@features/editor/components/heading-anchor-navigation';
+import { openEditorLink } from '@features/editor/components/link-click-navigation';
 import { translate } from '@/lib/i18n';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { toast } from '@/lib/toast';
@@ -46,7 +45,6 @@ const HIDE_DELAY_MS = 140;
 const HIDE_ANIMATION_MS = 120;
 /** 安全区在矩形四周各放宽几像素, 容纳亚像素取整与斜向移动。 */
 const SAFE_AREA_PADDING = 6;
-const IGNORE_LINK_TOOLTIP_SELECTOR = '.agent-thread-card';
 // 复制 / 移除链接 / 复制成功都用 Lucide (描边) 图标: 与项目里其他 copy /
 // unlink 入口视觉一致; 描边图标靠 stroke=currentColor 上色, 不使用填充。
 const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
@@ -73,17 +71,6 @@ function createActionButton(
   button.setAttribute('aria-label', label);
   button.addEventListener('click', onClick);
   return button;
-}
-
-/**
- * Report a link that resolves to neither a local file nor a web host.
- *
- * Its authored form is a sibling path, so there is no honest URL to hand to the
- * OS opener: an unresolved `skills/a.md` is not the host `skills`. Keep the user
- * in the app and say so instead of opening a made-up page.
- */
-function notifyUnresolvedPathLink(): void {
-  toast.error(translate(getCurrentAppLanguage(), 'errors.friendly.linkOpen'));
 }
 
 /**
@@ -135,6 +122,7 @@ export function attachLinkHoverTooltip(
   let removeTimer: ReturnType<typeof setTimeout> | null = null;
   let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
   let safeArea: LinkHoverSafeArea | null = null;
+  let pointer = { x: 0, y: 0 };
 
   /** 指针是否仍落在「链接 / 中间留白 / 气泡」这条走廊里。 */
   const isPointerInSafeArea = (x: number, y: number): boolean => {
@@ -164,6 +152,12 @@ export function attachLinkHoverTooltip(
     return resolveEditorLocalHref(rawHref, context.documentPath);
   };
 
+  const hrefFor = (link: HTMLAnchorElement): string => {
+    const raw = link.getAttribute('href');
+    return localTargetFor(raw) || isRelativePathHref(raw)
+      ? decodeEditorHref(raw ?? '') : normalizePlainLinkHref(raw);
+  };
+
   const getEventElement = (event: Event): Element | null => {
     const target = event.target;
     if (target instanceof Element) return target;
@@ -173,7 +167,7 @@ export function attachLinkHoverTooltip(
 
   const getEventLink = (event: Event): HTMLAnchorElement | null => {
     const link = getEventElement(event)?.closest('a') as HTMLAnchorElement | null;
-    if (!link || link.closest(IGNORE_LINK_TOOLTIP_SELECTOR)) return null;
+    if (!link) return null;
     // Video embeds provide their own hover action; clicks still use the system opener.
     if (event.type !== 'click' && link.closest('[data-video-embed]')) return null;
     return link;
@@ -239,7 +233,8 @@ export function attachLinkHoverTooltip(
   };
 
   const getLinkRange = (link: HTMLAnchorElement): LinkRange | null => {
-    if (editor.view.isDestroyed || !link.isConnected) {
+    if (editor.view.isDestroyed || !link.isConnected || !root.contains(link)
+        || hrefFor(link) !== tooltipEl?.dataset.href) {
       hide(true);
       return null;
     }
@@ -418,6 +413,10 @@ export function attachLinkHoverTooltip(
     const copyButton = createActionButton('copy', copyLabel, (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (!activeLink?.isConnected || hrefFor(activeLink) !== href) {
+        hide(true);
+        return;
+      }
       void copyHref(copyButton, href);
     });
     copyButton.innerHTML = COPY_ICON;
@@ -457,7 +456,7 @@ export function attachLinkHoverTooltip(
       return;
     }
     // 选区气泡优先: 拖动/选中文字时指针可能仍压在链接上, 这时不顶出链接气泡。
-    if (isSelectionBubbleMenuVisible()) {
+    if (isSelectionBubbleMenuVisible(editor)) {
       hide(true);
       return;
     }
@@ -486,7 +485,7 @@ export function attachLinkHoverTooltip(
       hide(true);
       return;
     }
-    if (isLinkOverlayOpen() || isSelectionBubbleMenuVisible()) {
+    if (isLinkOverlayOpen() || isSelectionBubbleMenuVisible(editor)) {
       hide(true);
       return;
     }
@@ -501,7 +500,13 @@ export function attachLinkHoverTooltip(
     cancelShow();
     showTimer = setTimeout(() => {
       showTimer = null;
-      showNow(link, href);
+      // ProseMirror may replace the DOM node while the pointer is stationary.
+      // Resolve the current target at the last pointer position, not a stale node.
+      const hit = typeof document.elementFromPoint === 'function'
+        ? document.elementFromPoint(pointer.x, pointer.y)?.closest('a') : link;
+      if (!(hit instanceof HTMLAnchorElement) || !root.contains(hit)
+          || hit.closest('[data-video-embed]') || hrefFor(hit) !== href) return;
+      showNow(hit, href);
     }, SHOW_DELAY_MS);
   };
 
@@ -512,6 +517,14 @@ export function attachLinkHoverTooltip(
       return;
     }
     positionTooltip(activeLink);
+  };
+
+  const handleTransaction = () => {
+    if (activeLink && (!activeLink.isConnected || hrefFor(activeLink) !== tooltipEl?.dataset.href)) {
+      hide(true);
+    } else if (activeLink) {
+      updatePosition();
+    }
   };
 
   const handleEvent = (event: Event) => {
@@ -534,59 +547,20 @@ export function attachLinkHoverTooltip(
 
     if (!link) return;
 
-    const rawHref = link.getAttribute('href');
-    const resolvedPath = localTargetFor(rawHref);
-    // A sibling-path href is never a web URL, even when it fails to resolve:
-    // `skills/RESOLVER.md` addresses a file, not the host `skills`.
-    const pathShaped = isRelativePathHref(rawHref);
-    const href = resolvedPath || pathShaped
-      ? decodeEditorHref(rawHref ?? '')
-      : normalizePlainLinkHref(rawHref);
-
-    if (event.type === 'click' && href.startsWith('#')) {
-      event.preventDefault();
-      hide();
-      toast.info(translate(getCurrentAppLanguage(), 'editor.link.currentDocument'));
-      navigateToHeadingAnchor(editor.view.dom, href);
-      return;
+    if (event instanceof MouseEvent && event.type !== 'click') {
+      pointer = { x: event.clientX, y: event.clientY };
     }
+    const rawHref = link.getAttribute('href');
+    const href = hrefFor(link);
 
     if (event.type === 'click' && href) {
       event.preventDefault();
       hide();
-      if (resolvedPath) {
-        const context = getLinkContext?.();
-        if (context?.openLocalPath) {
-          void Promise.resolve(context.openLocalPath(resolvedPath)).catch((error) => {
-            console.error('Failed to open local document link:', error);
-            toast.error(translate(getCurrentAppLanguage(), 'errors.friendly.linkOpen'));
-          });
-          return;
-        }
-        // No navigation callback wired: keep the historic web-opener
-        // semantics instead of turning the click into a dead end — but a path
-        // still has no web form to open.
-        if (pathShaped) {
-          notifyUnresolvedPathLink();
-          return;
-        }
-        void openUrl(normalizePlainLinkHref(rawHref)).catch((error) => {
-          console.error('Failed to open external link:', error);
-        });
-        return;
-      }
-      if (pathShaped) {
-        notifyUnresolvedPathLink();
-        return;
-      }
-      void openUrl(href).catch((error) => {
-        console.error('Failed to open external link:', error);
-      });
+      void openEditorLink(rawHref, href, editor.view.dom, getLinkContext?.());
       return;
     }
 
     if (event.type === 'mouseover') {
-      link.setAttribute('data-link-tooltip', href);
       scheduleShow(link, href);
       return;
     }
@@ -626,6 +600,7 @@ export function attachLinkHoverTooltip(
    * mouseout/mouseleave may already have been ignored inside the corridor.
    */
   const handlePointerMove = (event: MouseEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
     if (!activeLink || !tooltipEl || tooltipEl.classList.contains('is-hiding')) return;
     if (isPointerInSafeArea(event.clientX, event.clientY)) {
       cancelHide();
@@ -641,8 +616,9 @@ export function attachLinkHoverTooltip(
   document.addEventListener('mousemove', handlePointerMove, true);
   document.addEventListener('scroll', updatePosition, true);
   window.addEventListener('resize', updatePosition);
+  editor.on('transaction', handleTransaction);
   // 选区气泡一旦出现, 正在显示的链接气泡立刻让位 (优先次序: 选区 > 链接)。
-  const unsubscribeSelectionBubble = subscribeSelectionBubbleMenuVisibility((visible) => {
+  const unsubscribeSelectionBubble = subscribeSelectionBubbleMenuVisibility(editor, (visible) => {
     if (visible) hide(true);
   });
 
@@ -654,6 +630,7 @@ export function attachLinkHoverTooltip(
     document.removeEventListener('mousemove', handlePointerMove, true);
     document.removeEventListener('scroll', updatePosition, true);
     window.removeEventListener('resize', updatePosition);
+    editor.off('transaction', handleTransaction);
     unsubscribeSelectionBubble();
     hide(true);
   };

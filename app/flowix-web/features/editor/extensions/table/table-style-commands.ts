@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import type { FlowixTextColor } from '../flowix-text-colors';
+import type { FlowixTextColor } from '../shared/flowix-text-colors';
 import { TextSelection } from '@tiptap/pm/state';
 import { DEFAULT_APP_LANGUAGE, type AppLanguage } from '@/lib/i18n/locales';
 import { createTableTemplate, TABLE_TEMPLATE_OPTIONS } from './table-templates';

@@ -12,14 +12,12 @@ const schema = new Schema({
     doc: { content: 'block+' },
     paragraph: { group: 'block', content: 'text*' },
     frontmatter: { group: 'block', content: '', atom: true },
-    agentThreadCard: { group: 'block', content: '', atom: true },
     text: {},
   },
 });
 
 const paragraph = () => schema.nodes.paragraph.create(null, schema.text('Body'));
 const frontmatter = () => schema.nodes.frontmatter.create();
-const card = () => schema.nodes.agentThreadCard.create();
 
 describe('findFirstBlock', () => {
   it('returns the range and index of the first block it does not skip', () => {
@@ -32,11 +30,9 @@ describe('findFirstBlock', () => {
   });
 
   it('honours the caller skip set', () => {
-    const doc = schema.nodes.doc.create(null, [card(), paragraph()]);
+    const doc = schema.nodes.doc.create(null, [frontmatter(), paragraph()]);
 
-    expect(findFirstBlock(doc, new Set(['frontmatter']))?.node.type.name).toBe('agentThreadCard');
-    expect(findFirstBlock(doc, new Set(['frontmatter', 'agentThreadCard']))?.node.type.name)
-      .toBe('paragraph');
+    expect(findFirstBlock(doc, new Set(['frontmatter']))?.node.type.name).toBe('paragraph');
   });
 
   it('returns null when every block is skipped', () => {

@@ -139,15 +139,14 @@ export function buildShikiDecorationSet(
 }
 
 /**
- * Read the Shiki theme id currently selected by the app theme system. Mirrors
- * the `--shiki-theme` contract consumed by the Tiptap code-block path: the value
- * is one of the two preloaded themes (github-light / github-dark) and is rewritten
+ * Read the Shiki theme id selected by the editor token contract: the value is
+ * one of the two preloaded themes (github-light / github-dark) and is rewritten
  * before 'app-theme-changed' is dispatched.
  */
 function readShikiTheme(): string {
   if (typeof document === 'undefined') return '';
   return getComputedStyle(document.documentElement)
-    .getPropertyValue('--shiki-theme')
+    .getPropertyValue('--editor-code-theme')
     .trim();
 }
 

@@ -116,8 +116,6 @@ export function useBlockMenuActions(
       },
     ]
 
-    return blockTypeName === 'agentThreadCard'
-      ? actions.filter((action) => action.id === 'delete')
-      : actions
+    return actions
   }, [blockTypeName, onMenuItem, onDelete, onImageAlign, t])
 }

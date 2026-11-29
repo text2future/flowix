@@ -3,7 +3,7 @@
  *
  * The default grid is defined once below. Themes use three selector scopes:
  *
- * 1. Variable assignment (`--flowix-table-*`):
+ * 1. Variable assignment (`--editor-table-*`):
  *    `.markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="…"]`.
  *    Only attaches values to the table root. Low specificity is deliberate: it
  *    keeps an explicit cell border (scope 3) able to win.
@@ -28,12 +28,11 @@
 /* Default grid: square table and fills, with each shared border drawn once.
  * Themes below only supply their own borders, typography and fill variables. */
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  /* Opaque blend on purpose: WebKit composites shared collapsed edges twice and
-   * header fills extend under borders (background-clip: border-box), so a
-   * transparent mix would render darker on both. */
-  --flowix-default-table-edge: color-mix(in srgb, var(--foreground) 12%, var(--background));
-  --flowix-row-background: initial;
-  --flowix-column-background: initial;
+  /* Opaque blend is centralized as --editor-table-default-edge in
+   * editor-tokens.css because WebKit composites shared collapsed edges twice. */
+  --editor-table-row-background: initial;
+  --editor-table-column-background: initial;
+  --editor-table-cell-padding: 6px 8px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -44,11 +43,11 @@
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border: 1px solid var(--flowix-default-table-edge);
+  border: 1px solid var(--editor-table-default-edge);
   border-top: none;
   border-left: none;
   border-radius: 0;
-  padding: 0.5rem;
+  padding: var(--editor-table-cell-padding);
   min-width: 5rem;
   max-width: 600px;
   width: auto;
@@ -56,45 +55,60 @@
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) th:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--table-header-fill);
+  background: var(--editor-table-header-background);
   font-weight: 600;
   text-align: left;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr > :is(td, th):first-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-left: 1px solid var(--flowix-default-table-edge);
+  border-left: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr:first-child > :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-top: 1px solid var(--flowix-default-table-edge);
+  border-top: 1px solid var(--editor-table-default-edge);
 }
 
 /* Themed structures override the base grid above without corner exceptions. */
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-rule: color-mix(in srgb, var(--foreground) 16%, transparent);
-  --flowix-table-soft: color-mix(in srgb, var(--foreground) 4%, var(--background));
-  --flowix-table-tint: light-dark(#edf3fb, #28374b);
-  --flowix-table-accent: light-dark(#28558f, #a5c8f6);
+  --editor-table-rule: var(--editor-table-presentation-rule);
+  --editor-table-soft: var(--editor-table-presentation-soft);
+  --editor-table-tint: var(--editor-table-presentation-tint);
+  --editor-table-accent: var(--editor-table-presentation-accent);
   border-collapse: collapse;
   border: 0;
-  color: var(--foreground);
+  color: var(--editor-ui-foreground);
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style] :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border: var(--flowix-table-grid, 0);
-  border-top: var(--flowix-table-row-top, var(--flowix-table-grid, 0));
-  border-bottom: var(--flowix-table-row-bottom, var(--flowix-table-grid, 0));
-  background: var(--flowix-table-cell-fill, transparent);
-  color: var(--flowix-table-cell-ink, inherit);
-  padding: var(--flowix-table-cell-padding, 0.5rem 0.75rem);
+  border: var(--editor-table-grid, 0);
+  border-top: var(--editor-table-row-top, var(--editor-table-grid, 0));
+  border-bottom: var(--editor-table-row-bottom, var(--editor-table-grid, 0));
+  background: var(--editor-table-cell-fill, transparent);
+  color: var(--editor-table-cell-ink, inherit);
+  padding: var(--editor-table-cell-padding);
   vertical-align: top;
 }
 
+/* A single paragraph fills the entire cell, including height inherited from a
+ * taller neighbour. Put spacing on the editable paragraph so blank space is
+ * part of the text hit target instead of the table cell's padding. The resize
+ * plugin adds a transient sibling; it must not change this layout. */
+.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):has(> p:only-child, > p:first-child + .column-resize-handle:last-child):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  height: 1px;
+  padding: 0;
+}
+
+.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):has(> p:only-child, > p:first-child + .column-resize-handle:last-child) > p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--editor-table-cell-padding);
+}
+
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style] tr:first-child:not(:has(> td)) > th:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--flowix-table-head-fill, transparent);
-  color: var(--flowix-table-head-ink, inherit);
-  border-top: var(--flowix-table-head-top, var(--flowix-table-grid, 0));
-  border-bottom: var(--flowix-table-head-bottom, var(--flowix-table-grid, 0));
+  background: var(--editor-table-head-fill, transparent);
+  color: var(--editor-table-head-ink, inherit);
+  border-top: var(--editor-table-head-top, var(--editor-table-grid, 0));
+  border-bottom: var(--editor-table-head-bottom, var(--editor-table-grid, 0));
   font-weight: 600;
 }
 
@@ -117,7 +131,6 @@
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style] tr[data-flowix-row-role="group"] > :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  padding-top: 1rem;
   font-weight: 600;
 }
 
@@ -151,69 +164,68 @@
 
 /* Presentation variables keep template rules below explicit cell borders. */
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="business-blue"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-head-fill: #234d82;
-  --flowix-table-head-ink: #fff;
-  --flowix-table-row-bottom: 1px solid var(--flowix-default-table-edge);
+  --editor-table-head-fill: var(--editor-table-business-header-background);
+  --editor-table-head-ink: var(--editor-table-business-header-foreground);
+  --editor-table-row-bottom: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="business-blue"] tr[data-flowix-row-role="total"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-fill: var(--flowix-table-tint);
-  --flowix-table-cell-ink: var(--flowix-table-accent);
+  --editor-table-cell-fill: var(--editor-table-tint);
+  --editor-table-cell-ink: var(--editor-table-accent);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="striped"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-head-fill: color-mix(in srgb, var(--foreground) 8%, var(--background));
-  --flowix-table-head-bottom: 1px solid var(--flowix-default-table-edge);
+  --editor-table-head-fill: color-mix(in srgb, var(--editor-ui-foreground) 8%, var(--editor-background));
+  --editor-table-head-bottom: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style="striped"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   border-collapse: separate;
-  border: 1px solid var(--flowix-default-table-edge);
+  border: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style="striped"] tr > :is(td, th):not(:last-child):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-right: 1px solid var(--flowix-default-table-edge);
+  border-right: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="striped"] tr:nth-child(odd):not(:first-child):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-fill: color-mix(in srgb, var(--foreground) 2%, var(--background));
+  --editor-table-cell-fill: color-mix(in srgb, var(--editor-ui-foreground) 2%, var(--editor-background));
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="striped"] tr[data-flowix-row-role="total"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 1px solid var(--flowix-default-table-edge);
+  --editor-table-row-top: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="comparison"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-bottom: 1px solid var(--flowix-default-table-edge);
-  --flowix-table-head-top: 1px solid var(--flowix-default-table-edge);
-  --flowix-table-head-bottom: 1px solid var(--flowix-default-table-edge);
+  --editor-table-row-bottom: 1px solid var(--editor-table-default-edge);
+  --editor-table-head-top: 1px solid var(--editor-table-default-edge);
+  --editor-table-head-bottom: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="comparison"] tr:first-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 1px solid var(--flowix-default-table-edge);
+  --editor-table-row-top: 1px solid var(--editor-table-default-edge);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="comparison"] [data-flowix-comparison-column]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-fill: var(--flowix-table-tint);
-  --flowix-table-cell-ink: var(--flowix-table-accent);
-  --flowix-table-head-fill: var(--flowix-table-tint);
-  --flowix-table-head-ink: var(--flowix-table-accent);
+  --editor-table-cell-fill: var(--editor-table-tint);
+  --editor-table-cell-ink: var(--editor-table-accent);
+  --editor-table-head-fill: var(--editor-table-tint);
+  --editor-table-head-ink: var(--editor-table-accent);
   font-weight: 600;
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="comparison"] [data-flowix-comparison-first]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 3px solid var(--flowix-table-accent);
-  --flowix-table-head-top: 3px solid var(--flowix-table-accent);
+  --editor-table-row-top: 3px solid var(--editor-table-accent);
+  --editor-table-head-top: 3px solid var(--editor-table-accent);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="comparison"] [data-flowix-comparison-last]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-bottom: 3px solid var(--flowix-table-accent);
+  --editor-table-row-bottom: 3px solid var(--editor-table-accent);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="financial-brief"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-head-top: 1px solid currentColor;
-  --flowix-table-head-bottom: 1px solid currentColor;
-  --flowix-table-cell-padding: 0.4rem 0.75rem;
+  --editor-table-head-top: 1px solid currentColor;
+  --editor-table-head-bottom: 1px solid currentColor;
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style="financial-brief"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -221,28 +233,26 @@
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="financial-brief"] tr:not([data-flowix-row-role]) > td:first-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-padding: 0.4rem 0.75rem 0.4rem 1.5rem;
-  --flowix-table-cell-ink: var(--foreground);
+  --editor-table-cell-ink: var(--editor-ui-foreground);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="financial-brief"] tr[data-flowix-row-role="subtotal"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 1px solid var(--flowix-table-rule);
+  --editor-table-row-top: 1px solid var(--editor-table-rule);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="financial-brief"] tr[data-flowix-row-role="total"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 1px solid currentColor;
-  --flowix-table-row-bottom: 3px double currentColor;
+  --editor-table-row-top: 1px solid currentColor;
+  --editor-table-row-bottom: 3px double currentColor;
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="grouped"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-head-top: 2px solid currentColor;
-  --flowix-table-head-bottom: 1px solid currentColor;
-  --flowix-table-cell-padding: 0.4rem 0.75rem;
+  --editor-table-head-top: 2px solid currentColor;
+  --editor-table-head-bottom: 1px solid currentColor;
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="grouped"] tr[data-flowix-row-role="group"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-fill: var(--flowix-table-soft);
-  --flowix-table-row-top: 1px solid var(--flowix-table-rule);
+  --editor-table-cell-fill: var(--editor-table-soft);
+  --editor-table-row-top: 1px solid var(--editor-table-rule);
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style="grouped"] tr[data-flowix-row-role="group"] > :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -250,46 +260,44 @@
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="grouped"] tr:last-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-bottom: 1px solid currentColor;
+  --editor-table-row-bottom: 1px solid currentColor;
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="minimal"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-custom-edge-color: var(--flowix-table-rule);
-  --flowix-table-head-ink: var(--foreground);
-  --flowix-table-head-top: 1px solid var(--flowix-table-rule);
-  --flowix-table-head-bottom: 1px solid var(--flowix-table-rule);
-  --flowix-table-cell-padding: 0.85rem 0.75rem;
+  --editor-table-custom-edge-color: var(--editor-table-rule);
+  --editor-table-head-ink: var(--editor-ui-foreground);
+  --editor-table-head-top: 1px solid var(--editor-table-rule);
+  --editor-table-head-bottom: 1px solid var(--editor-table-rule);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="minimal"] tr:first-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-top: 1px solid var(--flowix-table-rule);
+  --editor-table-row-top: 1px solid var(--editor-table-rule);
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="minimal"] tr:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-row-bottom: 1px solid var(--flowix-table-rule);
+  --editor-table-row-bottom: 1px solid var(--editor-table-rule);
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style="minimal"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-top: 1px solid var(--flowix-table-rule);
-  border-bottom: 1px solid var(--flowix-table-rule);
+  border-top: 1px solid var(--editor-table-rule);
+  border-bottom: 1px solid var(--editor-table-rule);
 }
 
 /* WebKit can composite shared collapsed edges twice. These fine-line templates
  * use one opaque theme blend so outer and inner edges have the same depth. */
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table):is([data-flowix-table-style="minimal"], [data-flowix-table-style="literature"]):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-rule: color-mix(in srgb, var(--foreground) 30%, var(--background));
+  --editor-table-rule: color-mix(in srgb, var(--editor-ui-foreground) 30%, var(--editor-background));
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="literature"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-grid: 1px solid var(--flowix-table-rule);
-  --flowix-table-head-fill: var(--flowix-table-soft);
-  --flowix-table-cell-padding: 0.3rem 0.6rem;
+  --editor-table-grid: 1px solid var(--editor-table-rule);
+  --editor-table-head-fill: var(--editor-table-soft);
   font-size: 0.875em;
   line-height: 1.4;
 }
 
 .markdown-editor table:not(.multidimensional-table)[data-flowix-table-style="literature"] tr > th:first-child:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-table-cell-fill: var(--flowix-table-soft);
+  --editor-table-cell-fill: var(--editor-table-soft);
   font-weight: 500;
 }
 
@@ -298,62 +306,62 @@
  * restores theme fill. Shared highlight tokens keep palettes and cells aligned.
  * Explicit fill images must survive theme header background shorthands. */
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="red"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-red);
+  --editor-table-row-background: var(--editor-mark-red-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="red"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-red);
+  --editor-table-column-background: var(--editor-mark-red-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="orange"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-orange);
+  --editor-table-row-background: var(--editor-mark-orange-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="orange"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-orange);
+  --editor-table-column-background: var(--editor-mark-orange-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="yellow"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-yellow);
+  --editor-table-row-background: var(--editor-mark-yellow-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="yellow"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-yellow);
+  --editor-table-column-background: var(--editor-mark-yellow-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="green"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-green);
+  --editor-table-row-background: var(--editor-mark-green-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="green"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-green);
+  --editor-table-column-background: var(--editor-mark-green-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="cyan"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-cyan);
+  --editor-table-row-background: var(--editor-mark-cyan-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="cyan"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-cyan);
+  --editor-table-column-background: var(--editor-mark-cyan-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="blue"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-blue);
+  --editor-table-row-background: var(--editor-mark-blue-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="blue"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-blue);
+  --editor-table-column-background: var(--editor-mark-blue-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="purple"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-purple);
+  --editor-table-row-background: var(--editor-mark-purple-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="purple"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-purple);
+  --editor-table-column-background: var(--editor-mark-purple-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="pink"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-pink);
+  --editor-table-row-background: var(--editor-mark-pink-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="pink"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-pink);
+  --editor-table-column-background: var(--editor-mark-pink-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background="gray"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-row-background: var(--flowix-highlight-background-gray);
+  --editor-table-row-background: var(--editor-mark-gray-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background="gray"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  --flowix-column-background: var(--flowix-highlight-background-gray);
+  --editor-table-column-background: var(--editor-mark-gray-background);
 }
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) tr[data-flowix-row-background] > :is(td, th):where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th)[data-flowix-column-background]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background-image: linear-gradient(var(--flowix-row-background, var(--flowix-column-background)), var(--flowix-row-background, var(--flowix-column-background))) !important;
+  background-image: linear-gradient(var(--editor-table-row-background, var(--editor-table-column-background)), var(--editor-table-row-background, var(--editor-table-column-background))) !important;
 }
 
 /* Custom edges share one line in grid tables too. */
@@ -363,11 +371,11 @@
 
 /* Explicit cell borders take priority over all template/row rules. Hidden also suppresses a neighbor's automatic rule. */
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-top="single"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-top: 1px solid var(--flowix-table-custom-edge-color, currentColor) !important;
+  border-top: 1px solid var(--editor-table-custom-edge-color, currentColor) !important;
 }
 
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-top="double"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-top: 3px double var(--flowix-table-custom-edge-color, currentColor) !important;
+  border-top: 3px double var(--editor-table-custom-edge-color, currentColor) !important;
 }
 
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-top="none"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -375,11 +383,11 @@
 }
 
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-bottom="single"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-bottom: 1px solid var(--flowix-table-custom-edge-color, currentColor) !important;
+  border-bottom: 1px solid var(--editor-table-custom-edge-color, currentColor) !important;
 }
 
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-bottom="double"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  border-bottom: 3px double var(--flowix-table-custom-edge-color, currentColor) !important;
+  border-bottom: 3px double var(--editor-table-custom-edge-color, currentColor) !important;
 }
 
 .markdown-editor .tiptap table:not(.multidimensional-table) :is(td, th)[data-flowix-border-bottom="none"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -451,7 +459,7 @@
   width: 1px;
   height: 18px;
   margin: 0 2px;
-  background: var(--divider, var(--border));
+  background: var(--editor-divider, var(--editor-border));
   pointer-events: none;
 }
 
@@ -477,6 +485,6 @@
 }
 
 .table-style-controls .toolbar-button:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--editor-ring);
   outline-offset: 1px;
 }

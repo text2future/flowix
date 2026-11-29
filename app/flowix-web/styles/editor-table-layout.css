@@ -12,6 +12,13 @@
   max-width: 100%;
 }
 
+/* The column reorder grip straddles the table's top border. Let that control
+ * extend above the frame while keeping every horizontal overflow clipped. */
+html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  overflow: visible;
+  clip-path: inset(-14px 0 0);
+}
+
 /* The shared component owns overflow; tables configure axis chaining through
  * its supported variables instead of competing with platform selectors. */
 .markdown-editor .markdown-table-scrollbar > .tableWrapper.overlay-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -24,8 +31,8 @@
   --overlay-scrollbar-horizontal-end: 0px;
 }
 
-/* 14px above/left hosts the row/column drag grips; 28px below hosts the
- * square insert controls (24px button + 4px gap) and the horizontal
+/* The top edge is flush; 14px left hosts the row drag grip. 28px below hosts
+ * the square insert controls (24px button + 4px gap) and the horizontal
  * scrollbar; 60px right = the same 28px plus 32px breathing space past the
  * column button's outer edge. The bottom also carries the horizontal
  * scrollbar, whose top is offset to stay 6px below the final row. */
@@ -34,7 +41,7 @@
   box-sizing: border-box;
   width: max-content;
   min-width: 100%;
-  padding: 14px 60px 28px 14px;
+  padding: 0 60px 28px 14px;
 }
 
 /* 28px bottom padding - 22px = 6px between the final table border and the
@@ -103,7 +110,7 @@
   position: absolute;
   z-index: 10;
   width: 2px;
-  background: var(--info);
+  background: var(--editor-info);
   opacity: 0.8;
   pointer-events: none;
 }

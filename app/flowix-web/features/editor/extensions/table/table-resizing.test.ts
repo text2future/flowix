@@ -17,7 +17,11 @@ function createEditor(editable = true, styleId: TableStyleId = 'default') {
   const element = document.createElement('div');
   document.body.append(element);
   const editor = new Editor({
-    element, editable, extensions: [StarterKit, createTablePlugin()],
+    element, editable,
+    // Production disables StarterKit's trailing node (markdown-editor-extensions),
+    // so keep the fixture identical: otherwise the read-only focus transaction
+    // appends a paragraph and looks like a resize side effect.
+    extensions: [StarterKit.configure({ trailingNode: false }), createTablePlugin()],
     content: { type: 'doc', content: [{ type: 'table', attrs: { styleId }, content: [0, 1].map(row => ({
       type: 'tableRow', content: [0, 1].map(column => ({
         type: row === 0 ? 'tableHeader' : 'tableCell',

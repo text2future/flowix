@@ -140,22 +140,28 @@ class ReorderView {
     else this.target = target;
     const { table, row, column } = target;
     const rail = table.parentElement!;
+    const frame = rail.closest<HTMLElement>('.markdown-table-scrollbar') ?? rail;
     const columnCell = table.rows[0].cells[column];
     const rowCell = table.rows[row].cells[0];
     const buttons = pinned ? this.pinnedButtons : this.buttons;
-    if (buttons[0].parentElement !== rail) rail.append(...buttons);
+    // The column grip straddles the table's top edge. Mount it in the outer
+    // frame, whose clip extends above the horizontal scroller, so it remains
+    // visible without adding top padding to the table rail.
+    if (buttons[0].parentElement !== frame) frame.append(buttons[0]);
+    if (buttons[1].parentElement !== rail) rail.append(buttons[1]);
     if (!pinned && this.marker.parentElement !== rail) rail.append(this.marker);
-    const columnBox = localBox(columnCell, rail);
+    const columnBox = localBox(columnCell, frame);
     const rowBox = localBox(rowCell, rail);
-    const tableBox = localBox(table, rail);
+    const tableFrameBox = localBox(table, frame);
+    const tableRailBox = localBox(table, rail);
     const [col, line] = pinned ? this.pinnedButtons : this.buttons;
     col.hidden = selectedAxis === 'row';
     line.hidden = selectedAxis === 'column';
     col.toggleAttribute('data-selected', selectedAxis === 'column');
     line.toggleAttribute('data-selected', selectedAxis === 'row');
     col.style.left = `${Math.round(columnBox.left + columnBox.width / 2 - col.offsetWidth / 2)}px`;
-    col.style.top = `${Math.round(tableBox.top - col.offsetHeight / 2)}px`;
-    line.style.left = `${Math.round(tableBox.left - line.offsetWidth / 2)}px`;
+    col.style.top = `${Math.round(tableFrameBox.top - col.offsetHeight / 2)}px`;
+    line.style.left = `${Math.round(tableRailBox.left - line.offsetWidth / 2)}px`;
     line.style.top = `${Math.round(rowBox.top + rowBox.height / 2 - line.offsetHeight / 2)}px`;
   }
 

@@ -8,7 +8,7 @@ import {
   parseWikiNoteLinkAtStart,
   splitObsidianTarget,
 } from './view-note';
-import { MarkdownLink } from '../markdown-link';
+import { MarkdownLink } from '../markdown-link/markdown-link';
 
 const notebooks = [
   { id: 'work', name: 'Work', path: '/work' },

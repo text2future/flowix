@@ -254,7 +254,7 @@ export interface ConversationSlice {
     instanceId: string,
     patch: { threadId?: string | null; agentType?: AgentTypeKey; title?: string },
   ): AgentConversationInstance | null;
-  recoverThreadCardAfterMissingSession(
+  recoverLegacyEmbeddedConversationAfterMissingSession(
     threadId: string,
   ): Promise<AgentConversationInstance | null>;
   initializeThread(
@@ -404,7 +404,7 @@ export function createConversationSlice(
           patch.runtimeConfig !== undefined
             ? patch.runtimeConfig
             : existing?.runtimeConfig ?? null,
-        source: patch.source ?? existing?.source ?? { kind: "thread-card" },
+        source: patch.source ?? existing?.source ?? { kind: "dedicated" },
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       };
@@ -464,13 +464,13 @@ export function createConversationSlice(
       persistConversationInstance(nextInstance);
       return nextInstance;
     },
-    recoverThreadCardAfterMissingSession: async (threadId) => {
+    recoverLegacyEmbeddedConversationAfterMissingSession: async (threadId) => {
       const stale = get().findByThreadId(threadId);
       if (!stale || stale.source.kind !== "thread-card" || stale.threadId !== threadId) {
         return null;
       }
 
-      // Keep the card's instance identity so any already-open detail surface
+      // Keep the legacy embedded conversation identity so any already-open detail surface
       // follows the reset. External sessions need a fresh local product id;
       // the default id is derived from instanceId and would resolve to the
       // same deleted provider session after a reset.

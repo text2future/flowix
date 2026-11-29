@@ -158,7 +158,7 @@ export interface AgentRuntimeConfig {
 
 // ─────────────────────────────────────────────────────────────────────────
 // Runtime config snapshot ── stored on `agent_conversation_instances`.
-// Used by Agent Thread Card instances to lock model / permission / files
+// Used by Agent Conversation instances to lock model / permission / files
 // configuration without polluting other cards.
 //
 // 字段语义对齐后端 `app/flowix-desktop/src/threads.rs::RuntimeConfig`。
@@ -228,7 +228,7 @@ export interface RuntimeConfig {
   reasoningEffort?: AgentCodexReasoningEffort;
   /** Codex service tier, sent with each App Server turn when explicitly set. */
   serviceTier?: AgentCodexServiceTier;
-  /** DeepSeek Harness Agent preset, locked per thread card. */
+  /** DeepSeek Harness Agent preset, locked per conversation. */
   deepseekHarness?: Pick<DeepSeekHarnessRuntimeConfig, "mode">;
   /** Legacy Pi snapshot, read only for compatibility. New conversations omit it. */
   pi?: Pick<PiRuntimeConfig, "codeMode">;

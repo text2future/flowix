@@ -181,6 +181,7 @@ export function MemoListCardsContent({
       loading={state.loading}
       skipInitialLoading={state.skipInitialLoading}
       loadingMore={state.loadingMore}
+      hasMore={state.hasMore}
       revealKey={revealKey}
       onRevealed={onRevealed}
       renderRow={(memo: NoteListItem, onKeepAliveChange: MemoRowKeepAliveChange) => {

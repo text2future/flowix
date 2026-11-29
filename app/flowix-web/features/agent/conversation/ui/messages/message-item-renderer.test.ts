@@ -1,0 +1,678 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@/types";
+import type { MessageDisplayBudgetRole } from "@features/agent/message/display-limits";
+import {
+  createAgentConversationMessageElement,
+  renderAgentConversationBudgetedMarkdown,
+  type AgentConversationMessageDisplayContext,
+} from "@features/agent/conversation/ui/messages/message-item-renderer";
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => undefined),
+}));
+
+function makeDisplayContext(): AgentConversationMessageDisplayContext {
+  // 用例不测展开/折叠, expanded 恒 false 即可。
+  return {
+    language: "zh-CN",
+    getDisplayExpanded: () => false,
+    setDisplayExpanded: () => undefined,
+  };
+}
+
+type TextRole = "assistant" | "reasoning" | "user";
+
+interface RenderSetup {
+  content: HTMLDivElement;
+  toggleParent: HTMLDivElement;
+  message: ChatMessage;
+}
+
+function setup(role: TextRole, content: string, isCompleted = false): RenderSetup {
+  const contentEl = document.createElement("div");
+  const toggleParent = document.createElement("div");
+  toggleParent.append(contentEl);
+  const message: ChatMessage = {
+    id: "m1",
+    role,
+    content,
+    timestamp: new Date().toISOString(),
+    isCompleted,
+  };
+  return { content: contentEl, toggleParent, message };
+}
+
+function render(
+  s: RenderSetup,
+  role: MessageDisplayBudgetRole,
+  visibleContent: string,
+  options: { isCompleted?: boolean; isStreaming?: boolean } = {},
+): void {
+  renderAgentConversationBudgetedMarkdown({
+    message: {
+      ...s.message,
+      content: visibleContent,
+      isCompleted: options.isCompleted,
+    },
+    role,
+    visibleContent,
+    content: s.content,
+    toggleParent: s.toggleParent,
+    context: makeDisplayContext(),
+    isStreaming: options.isStreaming,
+  });
+}
+
+describe("renderAgentConversationBudgetedMarkdown incremental DOM injection", () => {
+  it("persists finalized block DOM nodes across streaming patches", () => {
+    const s = setup("assistant", "para 1\n\n");
+    render(s, "assistant", "para 1\n\n", { isStreaming: true });
+    const firstP = s.content.querySelector("p");
+    expect(firstP?.textContent).toBe("para 1");
+
+    // 追加 para 2, 前缀稳定: 已 finalize 的 <p>para 1</p> 节点引用不变
+    render(s, "assistant", "para 1\n\npara 2", { isStreaming: true });
+    expect(s.content.querySelector("p")).toBe(firstP);
+    expect(s.content.textContent).toContain("para 2");
+  });
+
+  it("resets and rebuilds when the finalized prefix changes", () => {
+    const s = setup("assistant", "para 1\n\n");
+    render(s, "assistant", "para 1\n\n", { isStreaming: true });
+    expect(s.content.textContent).toContain("para 1");
+
+    // 前缀变化 (编辑/回退): "para 2\n\n" 不以 "para 1\n\n" 开头 -> 清空重建
+    render(s, "assistant", "para 2\n\n", { isStreaming: true });
+    expect(s.content.textContent).toContain("para 2");
+    expect(s.content.textContent).not.toContain("para 1");
+  });
+
+  it("keeps finalized KaTeX nodes mounted across streaming patches", async () => {
+    const s = setup("assistant", "\\[x^2\\]\n\n");
+    render(s, "assistant", "\\[x^2\\]\n\n", { isStreaming: true });
+    await vi.waitFor(() => {
+      const math = s.content.querySelector<HTMLElement>(
+        ".agent-conversation__math",
+      );
+      expect(math?.dataset.katexRendered).toBe("true");
+    });
+    const mathNode = s.content.querySelector<HTMLElement>(
+      ".agent-conversation__math",
+    );
+
+    // 追加文本: finalized math 节点持久 (引用不变, 仍已渲染, 不重跑 katex.render)
+    render(s, "assistant", "\\[x^2\\]\n\nmore text", { isStreaming: true });
+    expect(s.content.querySelector(".agent-conversation__math")).toBe(mathNode);
+    expect(mathNode?.dataset.katexRendered).toBe("true");
+    expect(s.content.textContent).toContain("more text");
+  });
+
+  it("canonicalizes a loose list into a single list on completion", () => {
+    const s = setup("reasoning", "- item 1\n\n", false);
+    // 流式中: "- item 1\n\n" finalize 为单项 tight list
+    render(s, "reasoning", "- item 1\n\n", { isStreaming: true });
+    expect(s.content.querySelectorAll("ul")).toHaveLength(1);
+
+    // 追加 "- item 2" (仍流式): 块切分把两项拆成两个 tight list
+    render(s, "reasoning", "- item 1\n\n- item 2", { isStreaming: true });
+    expect(s.content.querySelectorAll("ul")).toHaveLength(2);
+
+    // 完成 (isCompleted=true -> forceFinalize): 全量 re-parse 修正为一个 loose list
+    render(s, "reasoning", "- item 1\n\n- item 2", { isCompleted: true });
+    const uls = s.content.querySelectorAll("ul");
+    expect(uls).toHaveLength(1);
+    expect(uls[0].querySelectorAll("li")).toHaveLength(2);
+    // loose list 条目被 <p> 包裹 (tight list 不会)
+    expect(uls[0].querySelector("li p")).not.toBeNull();
+  });
+
+  it("canonicalizes an assistant message on run completion (isStreaming=false)", () => {
+    const s = setup("assistant", "- item 1\n\n", false);
+    // 流式中: 拆成两个 tight list
+    render(s, "assistant", "- item 1\n\n- item 2", { isStreaming: true });
+    expect(s.content.querySelectorAll("ul")).toHaveLength(2);
+
+    // run 结束 -> controller 传 isStreaming=false -> 全量 re-parse 修正
+    // (assistant 无 isCompleted, 靠 isStreaming 下降沿触发)
+    render(s, "assistant", "- item 1\n\n- item 2", { isStreaming: false });
+    const uls = s.content.querySelectorAll("ul");
+    expect(uls).toHaveLength(1);
+    expect(uls[0].querySelectorAll("li")).toHaveLength(2);
+    expect(uls[0].querySelector("li p")).not.toBeNull();
+  });
+
+  it("does not re-parse on repeated completion with unchanged text", () => {
+    const s = setup("reasoning", "final answer\n\n", false);
+    render(s, "reasoning", "final answer\n\n", { isCompleted: true });
+    const pAfterFirst = s.content.querySelector("p");
+    expect(pAfterFirst?.textContent).toBe("final answer");
+
+    // 同一 text 再次完成: 不应重建 (节点引用不变)
+    render(s, "reasoning", "final answer\n\n", { isCompleted: true });
+    expect(s.content.querySelector("p")).toBe(pAfterFirst);
+  });
+});
+
+describe("agent user and assistant Markdown rendering", () => {
+  function renderMessage(role: "user" | "assistant"): HTMLElement {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: `${role}-code-block`,
+        role,
+        content: "说明\n\n```ts\nconst answer = 42;\n```",
+        timestamp: new Date().toISOString(),
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+    if (!result) throw new Error(`Expected ${role} message to render`);
+    return result.element;
+  }
+
+  it("renders a user fenced code block with the same Markdown path as assistant", () => {
+    const userPre = renderMessage("user").querySelector("pre");
+    const assistantPre = renderMessage("assistant").querySelector("pre");
+
+    expect(userPre).not.toBeNull();
+    expect(assistantPre).not.toBeNull();
+    expect(userPre?.outerHTML).toBe(assistantPre?.outerHTML);
+    expect(userPre?.classList.contains("agent-conversation__message-code-block")).toBe(
+      true,
+    );
+  });
+
+  it("keeps message code blocks out of the parent editor pre rule", () => {
+    const host = document.createElement("div");
+    host.className = "markdown-editor";
+    const editor = document.createElement("div");
+    editor.className = "tiptap";
+    const message = renderMessage("user");
+    const documentPre = document.createElement("pre");
+    editor.append(message, documentPre);
+    host.append(editor);
+    document.body.append(host);
+
+    const editorPreSelector =
+      ".markdown-editor .tiptap:not(.agent-composer__input-content) " +
+      "pre:where(:not(.agent-conversation__message, .agent-conversation__message *)):not(.agent-conversation__message-code-block)";
+
+    expect(message.querySelector("pre")?.matches(editorPreSelector)).toBe(false);
+    expect(documentPre.matches(editorPreSelector)).toBe(true);
+  });
+
+});
+
+describe("context compaction message rendering", () => {
+  it("renders plain italic text without an icon or card wrapper", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "compaction-1",
+        role: "system",
+        messageType: "context-compaction",
+        content: "",
+        timestamp: new Date().toISOString(),
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    expect(result?.element.classList.contains(
+      "agent-conversation__message--context-compaction",
+    )).toBe(true);
+    const content = result?.element.querySelector(
+      ".agent-conversation__message-context-compaction",
+    );
+    expect(content?.textContent).toBe("上下文已自动压缩");
+    expect(content?.querySelector("svg")).toBeNull();
+    expect(content?.classList.contains("agent-conversation__message-content")).toBe(false);
+  });
+
+  it("renders the DSH completion result without exposing the compacted summary", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "dsh-checkpoint-1",
+        role: "system",
+        messageType: "context-compaction",
+        content: "Compacted 36 history items (~11479 tokens).",
+        timestamp: new Date().toISOString(),
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    expect(result?.element.textContent).toBe(
+      "上下文已自动压缩 / Compacted 36 history items (~11479 tokens).",
+    );
+    expect(result?.element.textContent).not.toContain("Current Work");
+  });
+});
+
+describe("DSH command input rendering", () => {
+  it("uses the same user-command class and DSH badge for compact, goal, and plan", () => {
+    const commands = [
+      { name: "compact", content: "/compact", isLoading: true },
+      { name: "goal", content: "/goal ship it", isLoading: false },
+      { name: "plan", content: "/plan inspect it", isLoading: false },
+    ];
+
+    const elements = commands.map(({ name, content, isLoading }) => {
+      const result = createAgentConversationMessageElement({
+        message: {
+          id: `dsh-${name}`,
+          role: "user",
+          messageType: "dsh-command",
+          content,
+          timestamp: new Date().toISOString(),
+          isLoading,
+        },
+        language: "zh-CN",
+        getReasoningCollapsed: () => true,
+        setReasoningCollapsed: () => undefined,
+        getDisplayExpanded: () => false,
+        setDisplayExpanded: () => undefined,
+      });
+      if (!result) throw new Error(`Expected ${name} command to render`);
+      return result.element;
+    });
+
+    expect(elements.map((element) => element.className)).toEqual([
+      "agent-conversation__message agent-conversation__message--user agent-conversation__message--dsh-command agent-conversation__message--dsh-command-loading",
+      "agent-conversation__message agent-conversation__message--user agent-conversation__message--dsh-command",
+      "agent-conversation__message agent-conversation__message--user agent-conversation__message--dsh-command",
+    ]);
+    expect(elements.map((element) => element.querySelector(
+      ".agent-conversation__message-dsh-badge",
+    )?.textContent ?? null)).toEqual(["DSH", null, null]);
+    expect(elements.map((element) => element.querySelector(
+      ".agent-conversation__message-mode-tag",
+    )?.textContent ?? null)).toEqual([null, "Goal 模式", "Plan 模式"]);
+    expect(elements[1].querySelector(".agent-conversation__message-user-bubble")?.contains(
+      elements[1].querySelector(".agent-conversation__message-mode-tag"),
+    )).toBe(false);
+    expect(elements.map((element) => element.textContent?.includes("/"))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+});
+
+describe("DSH goal control message rendering", () => {
+  it("renders the compact system row instead of a user bubble", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "goal-round-1",
+        role: "system",
+        messageType: "goal-round",
+        content: "目标执行中：在吗（第 1/256 轮）",
+        timestamp: new Date().toISOString(),
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    expect(result?.element.classList.contains(
+      "agent-conversation__message--user",
+    )).toBe(false);
+    expect(result?.element.classList.contains(
+      "agent-conversation__message--goal-round",
+    )).toBe(true);
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-goal-control",
+    )?.textContent).toBe("目标执行中：在吗（第 1/256 轮）");
+  });
+});
+
+describe("Codex command rendering", () => {
+  it("shows native compact and goal commands on the user side", () => {
+    const elements = ["/compact", "/goal set ship it"].map((command) => {
+      const result = createAgentConversationMessageElement({
+        message: {
+          id: `codex-${command}`,
+          role: "user",
+          messageType: "codex-command",
+          content: command,
+          timestamp: new Date().toISOString(),
+          isLoading: command === "/compact",
+        },
+        language: "zh-CN",
+        getReasoningCollapsed: () => true,
+        setReasoningCollapsed: () => undefined,
+        getDisplayExpanded: () => false,
+        setDisplayExpanded: () => undefined,
+      });
+      if (!result) throw new Error(`Expected ${command} to render`);
+      return result.element;
+    });
+
+    expect(elements.map((element) => element.className)).toEqual([
+      "agent-conversation__message agent-conversation__message--user agent-conversation__message--codex-command agent-conversation__message--codex-command-loading",
+      "agent-conversation__message agent-conversation__message--user agent-conversation__message--codex-command",
+    ]);
+    expect(elements.map((element) => element.querySelector(
+      ".agent-conversation__message-codex-badge",
+    )?.textContent ?? null)).toEqual(["Codex", null]);
+    expect(elements.map((element) => element.querySelector(
+      ".agent-conversation__message-mode-tag",
+    )?.textContent ?? null)).toEqual([null, "Goal 模式"]);
+    expect(elements.map((element) => element.textContent?.includes("/"))).toEqual([
+      true,
+      true,
+    ]);
+  });
+});
+
+describe("unified tool message rendering", () => {
+  it("keeps a structured command preview and expands to the complete command list", async () => {
+    let expanded = false;
+    const setDisplayExpanded = vi.fn((_messageId: string, value: boolean) => {
+      expanded = value;
+    });
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "tool-1",
+        role: "tool",
+        content: "",
+        timestamp: new Date().toISOString(),
+        toolName: "shell",
+        toolInput: { command: "npm run build && npm test" },
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => expanded,
+      setDisplayExpanded,
+    });
+
+    const element = result?.element;
+    if (element) document.body.append(element);
+    expect(element?.classList.contains("agent-conversation__message--tool"))
+      .toBe(true);
+    const preview = element?.querySelector<HTMLSpanElement>(
+      ".agent-conversation__command-preview",
+    );
+    expect(preview).not.toBeNull();
+    expect(preview?.textContent).toBe("npm run build && npm test");
+    expect(preview?.title).toBe(preview?.textContent);
+    expect(element?.querySelector(
+      ".agent-conversation__command-list--details",
+    )).not.toBeNull();
+    const iconWrap = element?.querySelector<HTMLSpanElement>(
+      ".agent-conversation__message-tool-icon-wrap",
+    );
+    expect(element?.firstElementChild).toBe(iconWrap);
+    expect(iconWrap?.tagName).toBe("SPAN");
+    expect(iconWrap?.firstElementChild?.tagName).toBe("svg");
+    expect(iconWrap?.firstElementChild?.classList.contains(
+      "agent-conversation__message-tool-icon",
+    )).toBe(true);
+    const content = element?.querySelector<HTMLDivElement>(
+      ".agent-conversation__message-tool-content",
+    );
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const toggle = element?.querySelector<HTMLButtonElement>(
+      ".agent-conversation__message-tool-toggle",
+    );
+
+    expect(element?.querySelectorAll(
+      ".agent-conversation__command-list--details .agent-conversation__command-line",
+    )).toHaveLength(2);
+    expect(content?.classList.contains(
+      "agent-conversation__message-tool-content--expanded",
+    )).toBe(false);
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+
+    toggle?.click();
+    expect(setDisplayExpanded).toHaveBeenCalledWith("tool:tool-1", true);
+    expect(content?.classList.contains(
+      "agent-conversation__message-tool-content--expanded",
+    )).toBe(true);
+    expect(element?.querySelector(
+      ".agent-conversation__command-list--details",
+    )).not.toBeNull();
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+
+    toggle?.click();
+    expect(setDisplayExpanded).toHaveBeenLastCalledWith("tool:tool-1", false);
+    expect(content?.classList.contains(
+      "agent-conversation__message-tool-content--expanded",
+    )).toBe(false);
+  });
+
+  it("keeps short non-command tools as a compact row without a toggle", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "tool-2",
+        role: "tool",
+        content: "",
+        timestamp: new Date().toISOString(),
+        toolName: "read",
+        toolInput: { path: "/tmp/example.txt" },
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-tool-summary",
+    )?.textContent).toBe("example.txt");
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-tool-toggle",
+    )).toBeNull();
+  });
+
+  it("makes file tool summaries open their source file", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "tool-file-link",
+        role: "tool",
+        content: "",
+        timestamp: new Date().toISOString(),
+        toolName: "edit",
+        toolDisplay: {
+          kind: "file",
+          summary: "Change index.tsx (+1)",
+          title: "/workspace/index.tsx",
+          targetPath: "/workspace/index.tsx",
+        },
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    const link = result?.element.querySelector<HTMLAnchorElement>(
+      ".agent-conversation__message-tool-summary--link",
+    );
+    expect(link?.textContent).toBe("Change index.tsx (+1)");
+    expect(link?.getAttribute("href")).toBe("/workspace/index.tsx");
+  });
+
+  it("uses the same expansion control for overflowing non-command tools", async () => {
+    const fullSummary = `first line\nsecond line\n${"x".repeat(1200)}`;
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "tool-3",
+        role: "tool",
+        content: "",
+        timestamp: new Date().toISOString(),
+        toolName: "read",
+        toolDisplay: { kind: "file", summary: fullSummary },
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+    if (result?.element) document.body.append(result.element);
+
+    const summary = result?.element.querySelector<HTMLElement>(
+      ".agent-conversation__message-tool-summary",
+    );
+    expect(summary?.textContent).toBe(fullSummary);
+    if (summary) {
+      Object.defineProperty(summary, "clientWidth", { value: 100 });
+      Object.defineProperty(summary, "scrollWidth", { value: 180 });
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-tool-toggle",
+    )).not.toBeNull();
+    result?.element.querySelector<HTMLButtonElement>(
+      ".agent-conversation__message-tool-toggle",
+    )?.click();
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-tool-summary",
+    )?.textContent).toBe(fullSummary);
+  });
+
+  it("does not show a toggle when a short non-command summary fits on one line", async () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "tool-4",
+        role: "tool",
+        content: "",
+        timestamp: new Date().toISOString(),
+        toolName: "read",
+        toolDisplay: { kind: "file", summary: "example.txt" },
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+    if (result?.element) document.body.append(result.element);
+    const summary = result?.element.querySelector<HTMLElement>(
+      ".agent-conversation__message-tool-summary",
+    );
+    if (summary) {
+      Object.defineProperty(summary, "clientWidth", { value: 100 });
+      Object.defineProperty(summary, "scrollWidth", { value: 30 });
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    expect(result?.element.querySelector(
+      ".agent-conversation__message-tool-toggle",
+    )).toBeNull();
+  });
+
+  it("renders absolute-path folder links as compact cards in user messages", () => {
+    const path = "/Users/rop/Desktop/vibe/flowix-main";
+    const markdown = `[@flowix-main](file://${path})`;
+    const s = setup("user", markdown, true);
+    render(s, "user", markdown, { isCompleted: true });
+
+    const card = s.content.querySelector<HTMLElement>(
+      ".agent-conversation__message-folder-reference",
+    );
+    expect(card?.querySelector(".agent-conversation__message-folder-reference-label")?.textContent)
+      .toBe("flowix-main");
+    expect(card?.classList.contains("agent-conversation__message-reference-card")).toBe(true);
+    expect(card?.title).toBe(path);
+    expect(s.content.querySelector('a[href^="file:"]')).toBeNull();
+  });
+
+  it("renders @note Markdown links as cards sharing the inline image style", () => {
+    const path = "/notes/reference.md";
+    const markdown = `[@Reference](file://${path})`;
+    const s = setup("user", markdown, true);
+    render(s, "user", markdown, { isCompleted: true });
+
+    const card = s.content.querySelector<HTMLElement>(
+      ".agent-conversation__message-folder-reference",
+    );
+    expect(card?.classList.contains("agent-conversation__message-reference-card")).toBe(true);
+    expect(card?.querySelector(".agent-conversation__message-folder-reference-label")?.textContent)
+      .toBe("Reference");
+    expect(card?.title).toBe(path);
+    expect(card?.querySelector("svg")).not.toBeNull();
+    expect(s.content.querySelector('a[href^="file:"]')).toBeNull();
+  });
+
+  it("uses an inline image link's Markdown label as the image card title", () => {
+    const path = "/tmp/photo.png";
+    const markdown = `[my photo](flowix://agent-image-attachment?path=${encodeURIComponent(path)})`;
+    const s = setup("user", markdown, true);
+    s.message.attachments = [{
+      type: "input_image",
+      path,
+      name: "photo.png",
+      mimeType: "image/png",
+    }];
+    render(s, "user", markdown, { isCompleted: true });
+
+    const card = s.content.querySelector<HTMLButtonElement>(
+      ".agent-conversation__message-image-reference",
+    );
+    expect(card?.classList.contains("agent-conversation__message-reference-card")).toBe(true);
+    expect(card?.textContent).toBe("my photo");
+    expect(card?.title).toBe("my photo");
+  });
+
+  it("renders one image-style attachment chip per user-message image inside the bubble", () => {
+    const result = createAgentConversationMessageElement({
+      message: {
+        id: "user-images",
+        role: "user",
+        content: "Inspect these images",
+        timestamp: new Date().toISOString(),
+        attachments: [
+          {
+            type: "input_image",
+            path: "/tmp/first.png",
+            name: "first.png",
+            mimeType: "image/png",
+            detail: "high",
+          },
+          {
+            type: "input_image",
+            path: "/tmp/second.jpg",
+            name: "second.jpg",
+            mimeType: "image/jpeg",
+            detail: "high",
+          },
+        ],
+      },
+      language: "zh-CN",
+      getReasoningCollapsed: () => true,
+      setReasoningCollapsed: () => undefined,
+      getDisplayExpanded: () => false,
+      setDisplayExpanded: () => undefined,
+    });
+
+    const element = result?.element;
+    const bubble = element?.querySelector(".agent-conversation__message-user-bubble");
+    const attachments = element?.querySelector(".agent-conversation__message-attachments");
+    expect(bubble?.textContent).toContain("Inspect these images");
+    // 参照图片消息：附件是气泡内容的一部分（缩略图随气泡走）；
+    // 文件名不进 DOM，只保留在 title / aria-label 上。
+    expect(bubble?.contains(attachments ?? null)).toBe(true);
+    expect(attachments?.children).toHaveLength(2);
+    expect(attachments?.textContent).not.toContain("图片 1");
+    expect(attachments?.textContent).toBe("");
+    expect(attachments?.children[0].querySelector("img")).toBeNull();
+    expect(attachments?.children[0].getAttribute("aria-label")).toContain(
+      "/tmp/first.png",
+    );
+  });
+});

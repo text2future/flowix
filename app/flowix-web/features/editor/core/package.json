@@ -1,0 +1,14 @@
+{
+  "name": "flowix-editor-core",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./jsx-runtime": "./jsx-runtime.ts",
+    "./jsx-dev-runtime": "./jsx-runtime.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/pm": "3.35.0"
+  }
+}

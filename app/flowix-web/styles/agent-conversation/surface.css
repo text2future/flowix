@@ -1,17 +1,13 @@
-/* Root contract shared by standalone conversations and embedded Thread Cards.
- * Product/theme tokens are shared intentionally; document typography is not. */
+/* Root contract for standalone Agent conversations. Product/theme tokens are
+ * shared intentionally; document typography is not. */
 .agent-conversation-surface {
   --agent-content-max-width: 780px;
   --agent-content-inline-inset: 1.5rem;
-  /* Composer geometry belongs to the surface root, not to .agent-thread-card:
-   * every Agent surface (standalone, fullscreen, inline card) carries this
-   * class, so a composer never depends on having a Thread Card ancestor.
-   * Card-only tokens (--atc-min-height / --atc-max-height / --atc-header-h)
-   * stay in chrome.css. */
+  /* Composer geometry belongs to the surface root rather than its React host. */
   --agent-composer-control-size: 32px;
-  --atc-send-size: var(--agent-composer-control-size);
-  --atc-bottom-pad: 10px;
-  --atc-composer-max-h: 200px;
+  --agent-composer-send-size: var(--agent-composer-control-size);
+  --agent-composer-bottom-padding: 10px;
+  --agent-composer-max-height: 200px;
   font-family: var(--font-sans);
   font-size: var(--font-size, 15px);
   line-height: var(--font-line-height, 1.6);

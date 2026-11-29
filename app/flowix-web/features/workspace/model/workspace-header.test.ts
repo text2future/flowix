@@ -14,7 +14,6 @@ describe('shared header policy', () => {
     { identity: { title: '', icon: null } },
     { identity: { title: 'Provisional session', ready: false } },
     { identity: { title: 'Collection' }, collection: true },
-    { identity: { title: 'Underlying document' }, fullscreen: true },
   ])('hides absent, unhydrated or replaced identity: %j', (input) => {
     expect(resolveWorkspaceHeaderModel(input)).toMatchObject({ identity: null, showIdentity: false });
   });
@@ -28,14 +27,6 @@ describe('shared header policy', () => {
     expect(preview.documentControls).toEqual({ memoColors: false, versionHistory: false, exportContent: false, copyFullText: false, saveAsTemplate: false });
     expect(preview.showEditorFontSwitcher).toBe(false);
     expect(preview.showEditorModeToggle).toBe(true);
-  });
-
-  it('lets fullscreen replace identity and surface actions without inheriting a local page or collection background', () => {
-    const header = resolveWorkspaceHeaderModel({ contentKind: 'file-html', backgroundColor: 'rgb(1, 2, 3)',
-      collection: true, collectionScrolled: true, fullscreen: true, capabilities: ['web-navigation', 'memo-colors'] });
-    expect(header).toMatchObject({ chrome: 'agent', backgroundColor: 'var(--agent-bg, var(--document-bg))',
-      gradient: true, showIdentity: false, showSurfaceActions: false, showWebAddressBar: false });
-    expect(header.documentControls.memoColors).toBe(false);
   });
 
   it('preserves the explicit file media versus media surface appearance policy', () => {

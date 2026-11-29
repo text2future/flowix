@@ -15,7 +15,7 @@ vi.mock('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 let root: Root;
 let node: HTMLDivElement;
 beforeEach(() => {
-  io.instance = { instanceId: 'agent', agentType: 'codex', title: 'Conversation', source: { kind: 'thread-card', notebookId: 'book', relativePath: 'note.md' } } as AgentConversationInstance;
+  io.instance = { instanceId: 'agent', agentType: 'codex', title: 'Conversation', source: { kind: 'dedicated', notebookId: 'book', relativePath: 'note.md' } } as AgentConversationInstance;
   io.notebook.mockResolvedValue(null); io.physical.mockResolvedValue(undefined);
   node = document.createElement('div'); root = createRoot(node);
 });
@@ -30,7 +30,7 @@ it('leaves the identity empty during hydration and shares the no-source marker a
   io.instance = null;
   await act(async () => root.render(<AgentConversationHeaderContent columnId="column-2" instanceId="agent" />));
   expect(node.textContent).toBe('');
-  io.instance = { instanceId: 'agent', agentType: 'codex', title: '', source: { kind: 'thread-card' } } as AgentConversationInstance;
+  io.instance = { instanceId: 'agent', agentType: 'codex', title: '', source: { kind: 'dedicated' } } as AgentConversationInstance;
   await act(async () => root.render(<AgentConversationHeaderContent columnId="column-2" instanceId="agent" />));
   expect(node.textContent).toContain('common.untitled');
   expect(node.querySelector('[aria-label="document.agent.noSourceNote"]')).not.toBeNull();

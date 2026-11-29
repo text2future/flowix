@@ -11,7 +11,7 @@
 	display: flex !important;
 	flex-direction: column;
 	box-sizing: border-box;
-	color: var(--document-foreground, var(--foreground, #1f2937));
+	color: var(--editor-foreground);
 	background: transparent;
 	font-size: var(--code-editor-font-size, var(--code-font-size, 14px));
 	/* Keep source operators visually identical to their stored text. */
@@ -47,7 +47,6 @@
 	--code-editor-font-family: var(--code-font-family, ui-monospace, monospace);
 	--code-editor-font-size: var(--code-font-size);
 	--code-editor-line-height: var(--code-line-height);
-	--code-editor-active-surface-bg: color-mix(in oklch, var(--muted, #f3f4f6) 58%, transparent);
 	--code-editor-source-header-height: 54px;
 	--code-editor-line-padding-left: 10px;
 	--code-editor-line-padding-right: 20px;
@@ -66,7 +65,7 @@
 	font-family: var(--code-editor-font-family, var(--code-font-family));
 	font-size: var(--code-editor-font-size, var(--code-font-size, 14px));
 	line-height: var(--code-editor-line-height, var(--code-line-height, 1.8));
-	color: var(--document-foreground, var(--foreground, #1f2937));
+	color: var(--editor-foreground);
 	white-space: normal;
 }
 
@@ -78,13 +77,13 @@
 
 /* Keep focus highlighting on the title row; the date has its own row above. */
 .code-editor[data-source-header-focused] .source-document-title-row {
-	background-color: var(--code-editor-active-surface-bg);
+	background-color: var(--editor-source-active-surface-background);
 	border-radius: 4px;
 }
 
 .code-editor .source-document-date-row {
 	width: 100%;
-	max-width: var(--editor-document-width, 680px);
+	max-width: var(--editor-document-width, 800px);
 	box-sizing: border-box;
 	margin: 0 auto;
 	padding: 0;
@@ -103,7 +102,7 @@
 .code-editor .source-document-title-row .memo-document-header {
 	/* Keep a centered content column while the outer CodeMirror header stays
 	 * full-width for its active surface. */
-	max-width: var(--editor-document-width, 680px);
+	max-width: var(--editor-document-width, 800px);
 	padding: 0;
 }
 
@@ -136,8 +135,8 @@
 	white-space: pre;
 	word-wrap: normal;
 	outline: none;
-	color: var(--document-foreground, var(--foreground, #1f2937));
-	caret-color: var(--foreground, #1f2937);
+	color: var(--editor-foreground);
+	caret-color: var(--editor-ui-foreground);
 }
 
 /* Mirror EditorView.lineWrapping with enough specificity to win over the
@@ -170,7 +169,7 @@
 	display: block;
 	max-width: 100%;
 	padding: 0 var(--code-editor-line-padding-right, 20px) 0 var(--code-editor-line-padding-left, 10px);
-	color: var(--document-foreground, var(--foreground, #1f2937));
+	color: var(--editor-foreground);
 }
 
 .code-editor .cm-gutters {
@@ -179,8 +178,8 @@
 	box-sizing: border-box;
 	border: 0;
 	position: relative;
-	color: var(--muted-foreground, #6b7280);
-	background: var(--document-bg, #fff);
+	color: var(--editor-muted-foreground);
+	background: var(--editor-surface);
 }
 
 .code-editor .cm-gutter {
@@ -203,7 +202,7 @@
 	padding: 0 3px 0 13px;
 	text-align: right;
 	white-space: nowrap;
-	color: color-mix(in oklch, var(--muted-foreground, #6b7280) 40%, transparent);
+	color: color-mix(in oklch, var(--editor-muted-foreground) 40%, transparent);
 }
 
 /* The title is filled by a React portal after CodeMirror creates its gutter.
@@ -225,7 +224,7 @@
 
 .code-editor .cm-cursor,
 .code-editor .cm-dropCursor {
-	border-left-color: var(--foreground, #1f2937);
+	border-left-color: var(--editor-ui-foreground);
 }
 
 /* Editing affordances (active line / selection / search panel / tooltip)
@@ -236,7 +235,7 @@
  * them visible in the installed app. */
 .code-editor .cm-activeLine,
 .code-editor .cm-activeLineGutter {
-	background-color: var(--code-editor-active-surface-bg);
+	background-color: var(--editor-source-active-surface-background);
 }
 
 /* A title focus or a non-empty CodeMirror range already has its own visual
@@ -262,7 +261,7 @@
 	top: var(--code-editor-source-header-top, var(--code-editor-content-padding-top, 0px));
 	height: var(--code-editor-source-header-height, 54px);
 	border-radius: 4px 0 0 4px;
-	background-color: var(--code-editor-active-surface-bg);
+	background-color: var(--editor-source-active-surface-background);
 	pointer-events: none;
 	z-index: 0;
 }
@@ -280,7 +279,7 @@
 	padding: 0 15px 0 3px;
 	border: 0;
 	border-radius: 4px;
-	color: color-mix(in oklch, var(--muted-foreground, #6b7280) 72%, transparent);
+	color: color-mix(in oklch, var(--editor-muted-foreground) 72%, transparent);
 	background: transparent;
 	font-family: var(--code-editor-font-family, var(--code-font-family));
 	font-size: 10px;
@@ -300,7 +299,7 @@
 
 .code-editor .cm-source-mode-toggle:hover,
 .code-editor .cm-source-mode-toggle:focus-visible {
-	color: var(--foreground, #1f2937);
+	color: var(--editor-ui-foreground);
 	outline: none;
 }
 
@@ -311,7 +310,7 @@
 .code-editor .cm-selectionBackground,
 .code-editor .cm-editor.cm-focused .cm-selectionBackground,
 .code-editor ::selection {
-	background-color: color-mix(in oklch, var(--brand, var(--primary, #7c3aed)) 26%, transparent);
+	background-color: var(--editor-code-selection-background);
 	color: inherit;
 }
 
@@ -319,7 +318,7 @@
  * broad fallback above. Match its selection-layer path so the focused state
  * keeps the same themed background as the unfocused state. */
 .code-editor > .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
-	background-color: color-mix(in oklch, var(--brand, var(--primary, #7c3aed)) 26%, transparent);
+	background-color: var(--editor-code-selection-background);
 }
 
 .code-editor > .cm-editor > .cm-panels.cm-panels-top:has(> .cm-code-search-panel) {
@@ -340,11 +339,11 @@
 	box-sizing: border-box;
 	width: 100%;
 	padding: 8px;
-	border: 1px solid var(--border, #e5e7eb);
+	border: 1px solid var(--editor-border);
 	border-radius: 12px;
-	color: var(--foreground, #1f2937);
-	background-color: var(--card, #ffffff);
-	box-shadow: 0 12px 32px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 6%);
+	color: var(--editor-ui-foreground);
+	background-color: var(--editor-card-background);
+	box-shadow: var(--editor-shadow-code-tooltip);
 	font: inherit;
 	pointer-events: auto;
 	animation: code-search-panel-in 180ms ease-out both;
@@ -390,23 +389,23 @@
 	min-width: 0;
 	margin: 0;
 	padding: 0 8px;
-	border: 1px solid var(--border, #e5e7eb);
+	border: 1px solid var(--editor-border);
 	border-radius: 6px;
 	font: inherit;
 	font-size: 14px;
-	color: var(--foreground, #1f2937);
-	background-color: var(--background, #ffffff);
+	color: var(--editor-ui-foreground);
+	background-color: var(--editor-background);
 	outline: none;
 }
 
 .code-editor .cm-code-search-input:focus {
-  border-color: var(--input-ring, var(--primary, #7c3aed));
-  outline: 1px solid var(--input-ring, color-mix(in oklch, var(--primary, #7c3aed) 50%, transparent));
+  border-color: var(--editor-input-ring);
+  outline: 1px solid var(--editor-input-ring);
 	outline-offset: 0;
 }
 
 .code-editor .cm-code-search-input::placeholder {
-  color: var(--input-placeholder, color-mix(in oklch, var(--muted-foreground, #6b7280) 50%, transparent));
+  color: var(--editor-input-placeholder);
 	opacity: 1;
 }
 
@@ -419,7 +418,7 @@
 	top: 50%;
 	right: 9px;
 	transform: translateY(-50%);
-	color: var(--muted-foreground, #6b7280);
+	color: var(--editor-muted-foreground);
 	font-size: 10px;
 	line-height: 1;
 	pointer-events: none;
@@ -436,19 +435,19 @@
 	padding: 0;
 	border: 1px solid transparent;
 	border-radius: 6px;
-	color: var(--muted-foreground, #6b7280);
+	color: var(--editor-muted-foreground);
 	background: transparent;
 	cursor: pointer;
 }
 
 .code-editor .cm-code-search-icon-button:hover:not(:disabled) {
-	border-color: var(--border, #e5e7eb);
-	color: var(--foreground, #1f2937);
-	background: var(--hover-bg, var(--muted, #f3f4f6));
+	border-color: var(--editor-border);
+	color: var(--editor-ui-foreground);
+	background: var(--editor-hover-background);
 }
 
 .code-editor .cm-code-search-icon-button:focus-visible {
-	outline: 2px solid color-mix(in oklch, var(--primary, #7c3aed) 36%, transparent);
+	outline: 2px solid var(--editor-code-focus-outline);
 	outline-offset: 1px;
 }
 
@@ -459,11 +458,11 @@
 
 .code-editor .cm-code-search-icon-button.cm-code-search-disclosure,
 .code-editor .cm-code-search-icon-button.cm-code-search-settings-toggle {
-	color: var(--muted-foreground, #6b7280);
+	color: var(--editor-muted-foreground);
 }
 
 .code-editor .cm-code-search-icon-button.cm-code-search-close:hover:not(:disabled) {
-	color: var(--destructive, #dc2626);
+	color: var(--editor-destructive);
 	background: transparent;
 }
 
@@ -483,7 +482,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	color: var(--muted-foreground, #6b7280);
+	color: var(--editor-muted-foreground);
 	font-size: 11px;
 	line-height: 1.25;
 	white-space: nowrap;
@@ -494,7 +493,7 @@
 	width: 13px;
 	height: 13px;
 	margin: 0;
-	accent-color: var(--primary, #7c3aed);
+	accent-color: var(--editor-primary);
 }
 
 .code-editor .cm-code-search-select-matches {
@@ -508,57 +507,57 @@
 
 .code-editor > .cm-editor .cm-content .cm-searchMatch {
 	border-radius: 2px;
-	background-color: rgb(255 213 79 / 40%);
+	background-color: var(--editor-code-search-match-background);
 }
 
 .code-editor > .cm-editor .cm-content .cm-searchMatch-selected {
-	background-color: rgb(255 193 7 / 60%);
-	outline: 1px solid rgb(255 152 0 / 80%);
+	background-color: var(--editor-code-search-match-selected-background);
+	outline: 1px solid var(--editor-code-search-match-selected-outline);
 }
 
 .code-editor .cm-tooltip {
-	border: 1px solid var(--border, #e5e7eb);
-	color: var(--foreground, #1f2937);
-	background-color: var(--popover, #ffffff);
+	border: 1px solid var(--editor-border);
+	color: var(--editor-ui-foreground);
+	background-color: var(--editor-popover-background);
 }
 
 .code-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
-	color: var(--foreground, #1f2937);
-	background-color: var(--muted, #f3f4f6);
+	color: var(--editor-ui-foreground);
+	background-color: var(--editor-muted-background);
 }
 
 /* Syntax highlighting uses stable classes from codeHighlighter. Keeping
  * these declarations in the compiled stylesheet makes highlighting work in
  * packaged WebViews without CodeMirror's runtime-generated style sheet. */
 .code-editor .cm-code-comment {
-	color: var(--muted-foreground, #6b7280);
+	color: var(--editor-muted-foreground);
 	font-style: italic;
 }
 
 .code-editor .cm-code-keyword {
-	color: var(--primary, #7c3aed);
+	color: var(--editor-primary);
 }
 
 .code-editor .cm-code-string {
-	color: var(--success, #16803c);
+	color: var(--editor-success);
 }
 
 .code-editor .cm-code-constant {
-	color: var(--warning, #b45309);
+	color: var(--editor-warning);
 }
 
 .code-editor .cm-code-function {
-	color: var(--document-link, #2563eb);
+	color: var(--editor-link);
 }
 
 .code-editor .cm-code-type {
-	color: var(--brand, #7c3aed);
+	color: var(--editor-brand);
 }
 
 .code-editor .cm-code-regexp {
-	color: var(--memo-color-orange, #c2410c);
+  color: var(--editor-mark-orange-foreground);
 }
 
 .code-editor .cm-code-invalid {
-	color: var(--destructive, #dc2626);
+	color: var(--editor-destructive);
 }

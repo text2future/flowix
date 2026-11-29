@@ -8,6 +8,9 @@ const frontendRoot = resolve(__dirname, 'app/flowix-web');
 export default defineConfig({
   resolve: {
     alias: [
+      { find: /^@tiptap\/core\/jsx(?:-dev)?-runtime$/, replacement: resolve(frontendRoot, 'features/editor/core/jsx-runtime.ts') },
+      { find: /^@tiptap\/core$/, replacement: resolve(frontendRoot, 'features/editor/core/index.ts') },
+      { find: /^@tiptap\/markdown$/, replacement: resolve(frontendRoot, 'features/editor/extensions/markdown/index.ts') },
       // 属性图标真模块会 eager 收集 1300+ 个 svg; vitest 里逐个转模块会让每个
       // 相关测试文件多花 ~100s 导入并拖垮 worker。测试改用小样本替身
       // (property-icons.vitest-stub.ts), 形状与真模块一致。
@@ -27,6 +30,7 @@ export default defineConfig({
     ],
   },
   test: {
+    server: { deps: { inline: [/@tiptap\//] } },
     environment: 'jsdom',
     include: ['app/flowix-web/**/*.test.{ts,tsx}'],
     setupFiles: ['app/flowix-web/vitest.setup.ts'],

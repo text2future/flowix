@@ -1,5 +1,5 @@
 import { isRelativePathHref } from '@features/editor/code-file';
-import { normalizePlainLinkHref } from '@features/editor/extensions/markdown-link-markdown';
+import { normalizePlainLinkHref } from '@features/editor/extensions/markdown-link/markdown-link-markdown';
 import {
   decodeDocumentHref,
   resolveDocumentRelativeHref,
@@ -20,6 +20,25 @@ export function bareNotebookNoteName(rawHref: string | null | undefined): string
   const name = decodeDocumentHref(href.split(/[?#]/, 1)[0]);
   return name && !/[.\\/:]/.test(name)
     && !Array.from(name).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) ? name : null;
+}
+
+/** Recognize the common hostnames accepted by the link editor. */
+function isCommonWebHostname(value: string): boolean {
+  return /^(?:[a-z0-9-]+\.)+(?:com|org|net|edu|gov|cn|io|dev|app|ai|co)(?=[:/?#]|$)/i.test(value);
+}
+
+/** Normalize a link entered in the editor while preserving explicit paths. */
+export function normalizeEditorLinkDraft(raw: string): string {
+  const value = raw.trim();
+  return isCommonWebHostname(value) || !isRelativePathHref(value)
+    ? normalizePlainLinkHref(value) : value;
+}
+
+/** Old editor versions sometimes saved a bare hostname with a ./ prefix. */
+export function legacyWebHref(rawHref: string | null): string | null {
+  if (!rawHref?.startsWith('./')) return null;
+  const candidate = rawHref.slice(2);
+  return isCommonWebHostname(candidate) ? normalizePlainLinkHref(candidate) : null;
 }
 
 export interface EditorLinkContext {

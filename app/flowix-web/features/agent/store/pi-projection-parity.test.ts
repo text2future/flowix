@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@/types";
 import type { AgentEvent } from "@/types/agent";
 import { createAgentMessageViewModel } from "@features/agent/message";
-import { getRenderedAgentItems } from "@features/agent/thread-card/messages/message-list-renderer";
+import { getRenderedAgentItems } from "@features/agent/conversation/ui/messages/message-list-renderer";
 import { parsePiHistoryMessages } from "@features/agent/runtime/pi-history";
 import { emptyProjection, reduceProjection } from "@features/agent/store/session-reducer";
 import { replaceCompletedRunWithHistory } from "@features/agent/store/thread-history";

@@ -6,7 +6,7 @@
 //
 // Why this script exists: `tools.tsx` stores tool icons as inline SVG
 // path strings (256×256 viewBox) so both the React panel and the
-// Tiptap-NodeView agent-thread-card can render them without pulling
+// Agent conversation UI can render them without pulling
 // in a React component. Manually copying paths from the Phosphor
 // source is error-prone; this script automates it.
 //

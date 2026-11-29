@@ -524,4 +524,24 @@ describe('note store list loading', () => {
     expect(useNoteStore.getState().memoListRefreshTrigger).toBe(revision + 1);
   });
 
+  it('yields after bounded sparse scans and continues from the last cursor', async () => {
+    useNoteStore.setState({
+      selectedNotebook: { id: 'notebook-1', name: 'Book', path: '/book', createdAt: 0, updatedAt: 0, isDefault: false },
+      activeFilter: 'all',
+    });
+    useNoteStore.getState().setDataCondition('notebook-1', {
+      match: 'all', property_conditions: [{ field_id: 'status', operator: 'equals', value: 'ready' }],
+    });
+    for (let i = 0; i < 5; i += 1) mocks.listByPath.mockResolvedValueOnce({ notes: [entry(i)], nextCursor: `page-${i + 1}`, hasMore: true });
+    mocks.listByPath.mockResolvedValueOnce({ notes: [{ ...entry(6), properties: { status: 'ready' } }], nextCursor: null, hasMore: false });
+    await useNoteStore.getState().loadNotes();
+    expect(mocks.listByPath).toHaveBeenCalledTimes(5);
+    expect(useNoteStore.getState().memoListNextCursor).toBe('page-5');
+    expect(useNoteStore.getState().memoListHasMore).toBe(true);
+    await useNoteStore.getState().loadMoreMemos();
+    expect(mocks.listByPath).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'page-5', limit: 50 }));
+    expect(useNoteStore.getState().notes.map((note) => note.relativePath)).toEqual(['note-6.md']);
+    expect(useNoteStore.getState().memoListHasMore).toBe(false);
+  });
+
 });

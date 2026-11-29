@@ -1,0 +1,20 @@
+{
+  "name": "@tiptap/extension-list",
+  "version": "3.35.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bullet-list": "./src/bullet-list/index.ts",
+    "./item": "./src/item/index.ts",
+    "./keymap": "./src/keymap/index.ts",
+    "./kit": "./src/kit/index.ts",
+    "./ordered-list": "./src/ordered-list/index.ts",
+    "./task-item": "./src/task-item/index.ts",
+    "./task-list": "./src/task-list/index.ts"
+  },
+  "peerDependencies": {
+    "@tiptap/core": "3.35.0",
+    "@tiptap/pm": "3.35.0"
+  }
+}

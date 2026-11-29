@@ -1,6 +1,6 @@
 import { CloudAccessBlockedError } from "@features/agent/config/cloud-access";
 import { openCloudLoginDialog } from "@features/preferences/public/cloud-login-dialog";
-import { openCloudCreditsDialog } from "@features/agent/thread-card/cloud-access/cloud-credits-dialog";
+import { openCloudCreditsDialog } from "@features/agent/conversation/ui/cloud-access/cloud-credits-dialog";
 import type { AgentTypeKey, RuntimeConfig } from "@/types/agent";
 import { createLogger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
@@ -8,9 +8,9 @@ import { dialogs } from "@platform/tauri/client/desktop";
 import { useAgentSessionStore } from "@features/agent/store/agent-session-store";
 import { createAgentMessageAttachments } from "@features/agent/store/user-message";
 import { markConversationWorkspaceStarted } from "@features/agent/runtime/workspace-snapshot";
-import type { ComposerSubmissionSnapshot } from "@features/agent/thread-card/composer/composer-submission-controller";
-import { isAgentThreadCardImageAttachment } from "@features/agent/thread-card/composer/composer-attachment-types";
-import type { ComposerSubmissionKind } from "@features/agent/thread-card/composer/composer-submission-state";
+import type { ComposerSubmissionSnapshot } from "@features/agent/conversation/ui/composer/composer-submission-controller";
+import { isAgentImageAttachment } from "@features/agent/conversation/ui/composer/composer-attachment-types";
+import type { ComposerSubmissionKind } from "@features/agent/conversation/ui/composer/composer-submission-state";
 import { runDshCommand } from "./dsh-command-service";
 import {
   beginCodexSlashCommand, createCodexCommandLifecycle,
@@ -36,7 +36,7 @@ export async function acceptComposerSubmission(
   kind: ComposerSubmissionKind,
   documentContext?: string,
 ): Promise<void> {
-  const imageAttachments = snapshot.attachments.filter(isAgentThreadCardImageAttachment);
+  const imageAttachments = snapshot.attachments.filter(isAgentImageAttachment);
   const imagePaths = imageAttachments.map((image) => image.path);
   if (kind === "message") {
     try {

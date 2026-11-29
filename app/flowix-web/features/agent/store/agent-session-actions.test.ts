@@ -173,7 +173,7 @@ async function flushAnimationFrame(): Promise<void> {
   });
 }
 
-describe("chat-store Agent Thread Card streaming flow", () => {
+describe("chat-store conversation streaming flow", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -266,7 +266,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     });
     try {
       await store.persistInstanceAndWait(instance.instanceId);
-      const recovered = await store.recoverThreadCardAfterMissingSession(instance.threadId!);
+      const recovered = await store.recoverLegacyEmbeddedConversationAfterMissingSession(instance.threadId!);
       expect(recovered).not.toBeNull();
       expect(recovered!.threadId).not.toBe(instance.threadId);
       expect(needsAgentConversationInitialization(recovered!)).toBe(true);
@@ -309,7 +309,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "dsh",
       title: "First title",
       threadId: null,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
     useAgentSessionStore.getState().renameInstance(instance.instanceId, "Latest title");
 
@@ -462,13 +462,13 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(loadMessages).toHaveBeenCalledWith("dsh", threadId);
   });
 
-  it("routes streamed assistant text into the same thread state consumed by Thread Card", async () => {
+  it("routes streamed assistant text into the state rendered by the conversation surface", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const { useAgentConversationStore } = await import(
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-flowix";
+    const threadId = "conversation-flowix";
 
     store.bindThreadType(threadId, "dsh");
     store.dispatchAgentChunk({ kind: "stream_start", thread_id: threadId, run_id: "run-flowix" });
@@ -536,7 +536,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/thread-render-messages"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-optimistic-user";
+    const threadId = "conversation-optimistic-user";
 
     await store.sendMessageToThread(threadId, "Hello from user", "dsh");
 
@@ -659,17 +659,17 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(useAgentSessionStore.getState().threadProjections["thread-rejected-dispatch"].runs.isLoading).toBe(false);
   });
 
-  it("does not let a non-active thread-card send overwrite the active title", async () => {
+  it("does not let a non-active conversation send overwrite the active title", async () => {
     const { useChatStore, useAgentConversationStore } = await import(
       "@features/agent/store/agent-session-test-facade"
     );
-    const activeThreadId = "thread-card-active-title";
-    const cardThreadId = "thread-card-secondary-title";
-    const cardInstance = useAgentConversationStore.getState().createInstance({
+    const activeThreadId = "conversation-active-title";
+    const secondaryThreadId = "conversation-secondary-title";
+    const conversationInstance = useAgentConversationStore.getState().createInstance({
       agentType: "dsh",
       title: "B title",
-      threadId: cardThreadId,
-      source: { kind: "thread-card" },
+      threadId: secondaryThreadId,
+      source: { kind: "dedicated" },
     });
 
     useChatStore.setState({
@@ -678,11 +678,11 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     });
 
     await useChatStore.getState().sendMessageToThread(
-      cardThreadId,
+      secondaryThreadId,
       "message from B",
       "dsh",
       {
-        instanceId: cardInstance.instanceId,
+        instanceId: conversationInstance.instanceId,
         conversationTitle: "B title",
         isFirstMessage: true,
       },
@@ -693,7 +693,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(
       useAgentConversationStore
         .getState()
-        .getInstance(cardInstance.instanceId)?.title,
+        .getInstance(conversationInstance.instanceId)?.title,
     ).toBe("B title");
   });
 
@@ -1110,7 +1110,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-missed-start";
+    const threadId = "conversation-missed-start";
 
     store.bindThreadType(threadId, "dsh");
     store.dispatchAgentChunk({
@@ -1136,7 +1136,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-snapshot-running";
+    const threadId = "conversation-snapshot-running";
 
     store.bindThreadType(threadId, "codex");
     store.reconcileRunningRunsFromSnapshot({
@@ -1239,7 +1239,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "dsh",
       title: "Snapshot restored title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
     expect(useChatStore.getState().threadStates[threadId].runs[
       "run-snapshot-instance-running"
@@ -1258,9 +1258,9 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     const threadId = "codex-session-title-preserved";
     const instance = useAgentConversationStore.getState().createInstance({
       agentType: "codex",
-      title: "Analyze agent thread card title",
+      title: "Analyze conversation title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
 
     useChatStore.getState().bindThreadType(threadId, "codex");
@@ -1276,7 +1276,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(
       useAgentConversationStore.getState().getInstance(instance.instanceId)
         ?.title,
-    ).toBe("Analyze agent thread card title");
+    ).toBe("Analyze conversation title");
   });
 
   it("syncs usage totals into Agent conversation run when usage arrives", async () => {
@@ -1291,7 +1291,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "codex",
       title: "Usage sync",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
 
     useChatStore.getState().bindThreadType(threadId, "codex");
@@ -1340,7 +1340,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-stale-running";
+    const threadId = "conversation-stale-running";
 
     store.bindThreadType(threadId, "dsh");
     store.dispatchAgentChunk({
@@ -1441,7 +1441,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-optimistic-run";
+    const threadId = "conversation-optimistic-run";
 
     store.bindThreadType(threadId, "dsh");
     await store.sendMessageToThread(threadId, "hello optimistic", "dsh");
@@ -1632,7 +1632,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("clears running state when stream_end matches the active run id", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-run-id-match";
+    const threadId = "conversation-codex-run-id-match";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({
@@ -1659,7 +1659,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       "@features/agent/store/agent-session-test-facade"
     );
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-late-tool";
+    const threadId = "conversation-codex-late-tool";
     const runId = "run-late-tool";
 
     store.bindThreadType(threadId, "codex");
@@ -1713,7 +1713,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("ignores stale stream_end after a newer run has started", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-stale-end";
+    const threadId = "conversation-codex-stale-end";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({
@@ -1756,8 +1756,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       title: "Local Codex",
       threadId: localThreadId,
       source: {
-        kind: "thread-card",
-        documentPath: "/tmp/running-session.md",
+        kind: "dedicated",
       },
       runtimeConfig: {
         files: {
@@ -1811,8 +1810,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(resolvedInstance).toMatchObject({
       threadId: localThreadId,
       source: {
-        kind: "thread-card",
-        documentPath: "/tmp/running-session.md",
+        kind: "dedicated",
       },
     });
     expect(resolvedInstance?.source).not.toHaveProperty("memoId");
@@ -1888,7 +1886,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "codex",
       title: "Atomic binding",
       threadId: localThreadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
     useAgentSessionStore.getState().dispatch({
       kind: "stream_start",
@@ -2092,11 +2090,11 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     expect(messageState.pendingAssistantId).toBe("assistant-cache-resolved");
   });
 
-  it("keeps parallel Thread Card streams isolated by thread id", async () => {
+  it("keeps parallel conversation streams isolated by thread id", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const firstThreadId = "thread-card-codex";
-    const secondThreadId = "thread-card-flowix";
+    const firstThreadId = "conversation-codex";
+    const secondThreadId = "conversation-flowix";
 
     store.bindThreadType(firstThreadId, "codex");
     store.bindThreadType(secondThreadId, "dsh");
@@ -2419,7 +2417,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("treats Codex text chunks as a final message instead of streaming deltas", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-final";
+    const threadId = "conversation-codex-final";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({ kind: "stream_start", thread_id: threadId, run_id: "run-codex" });
@@ -2441,7 +2439,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("renders tool-call lifecycle in the target thread without rebuilding other threads", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-tool";
+    const threadId = "conversation-tool";
 
     store.bindThreadType(threadId, "dsh");
     store.dispatchAgentChunk({ kind: "stream_start", thread_id: threadId, run_id: "run-tool" });
@@ -2478,7 +2476,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("normalizes Codex command tool input when arguments arrive as JSON text", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-command-json";
+    const threadId = "conversation-codex-command-json";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({ kind: "stream_start", thread_id: threadId, run_id: "run-command-json" });
@@ -2512,7 +2510,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("summarizes Codex command execution results without full output", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-command-result";
+    const threadId = "conversation-codex-command-result";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({
@@ -2562,7 +2560,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("keeps tool result rendering safe for non-serializable command output", async () => {
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-codex-command-circular-result";
+    const threadId = "conversation-codex-command-circular-result";
     const result: Record<string, unknown> = {};
     result.self = result;
 
@@ -2598,7 +2596,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const store = useChatStore.getState();
-    const threadId = "thread-card-stop-codex";
+    const threadId = "conversation-stop-codex";
 
     store.bindThreadType(threadId, "codex");
     store.dispatchAgentChunk({
@@ -2835,7 +2833,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("sends Codex model and permission through runtime config", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
-    const threadId = "thread-card-runtime-config-codex";
+    const threadId = "conversation-runtime-config-codex";
 
     useChatStore.setState({
       agentPermissionMode: "workspace-write",
@@ -2851,7 +2849,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     const payload = calls[calls.length - 1]?.[1];
     expect(payload).toMatchObject({
       agentType: "codex",
-      runId: expect.stringMatching(/^run-thread-card-runtime-config-codex-/),
+      runId: expect.stringMatching(/^run-conversation-runtime-config-codex-/),
       runtimeConfig: {
         codex: {
           permissionMode: "workspace-write",
@@ -2878,7 +2876,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("derives Codex cwd and workspacePaths from notebook folder defaults + current notebook", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
-    const threadId = "thread-card-runtime-config-codex-workspaces";
+    const threadId = "conversation-runtime-config-codex-workspaces";
     memoStateMock.selectedNotebook = {
       id: "nb-current",
       path: "D:\\projects\\flowix",
@@ -2927,7 +2925,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("uses first folder as cwd when no workspace is set, includes current notebook", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
-    const threadId = "thread-card-runtime-config-first-folder";
+    const threadId = "conversation-runtime-config-first-folder";
     memoStateMock.selectedNotebook = {
       id: "nb-current",
       path: "D:\\projects\\flowix",
@@ -2972,7 +2970,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("uses the notebook workspace snapshot as cwd before backend freezing", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
-    const threadId = "thread-card-frozen-workspace";
+    const threadId = "conversation-frozen-workspace";
     memoStateMock.selectedNotebook = {
       id: "nb-changed",
       path: "D:\\notes\\changed",
@@ -3038,7 +3036,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
   it("renames local agent threads through the standard action", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
-    const threadId = "thread-card-rename-codex";
+    const threadId = "conversation-rename-codex";
     vi.mocked(agent.listLocalAgentThreads).mockResolvedValueOnce([
       { threadId, title: "New title", createdAt: 1, updatedAt: 2 },
     ]);
@@ -3071,7 +3069,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     const { useAgentConversationStore } = await import(
       "@features/agent/store/agent-session-test-facade"
     );
-    const threadId = "thread-card-rename-conversation";
+    const threadId = "conversation-rename-conversation";
     vi.mocked(agent.listLocalAgentThreads).mockResolvedValueOnce([
       {
         threadId,
@@ -3084,7 +3082,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
       agentType: "codex",
       title: "Old conversation title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
 
     useChatStore.setState((state) => ({
@@ -3121,7 +3119,7 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     );
   });
 
-  it("persists Codex titles and synchronizes every card bound to the thread", async () => {
+  it("persists Codex titles and synchronizes every conversation bound to the thread", async () => {
     const { agent } = await import("@platform/tauri/client");
     const { useChatStore } = await import("@features/agent/store/agent-session-test-facade");
     const { useAgentConversationStore } = await import(
@@ -3133,15 +3131,15 @@ describe("chat-store Agent Thread Card streaming flow", () => {
     ]);
     const first = useAgentConversationStore.getState().createInstance({
       agentType: "codex",
-      title: "First card title",
+      title: "First conversation title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
     const second = useAgentConversationStore.getState().createInstance({
       agentType: "codex",
-      title: "Second card title",
+      title: "Second conversation title",
       threadId,
-      source: { kind: "thread-card" },
+      source: { kind: "dedicated" },
     });
 
     await useChatStore.getState().renameAgentConversation({
@@ -3178,19 +3176,19 @@ describe("chat-store Agent Thread Card streaming flow", () => {
         agentType: "codex",
         title: "Original",
         threadId: sourceThreadId,
-        source: { kind: "thread-card" },
+        source: { kind: "dedicated" },
       }),
       useAgentConversationStore.getState().createInstance({
         agentType: "codex",
         title: "Original (fork 1)",
         threadId: firstForkThreadId,
-        source: { kind: "thread-card" },
+        source: { kind: "dedicated" },
       }),
       useAgentConversationStore.getState().createInstance({
         agentType: "codex",
         title: "Original (fork 2)",
         threadId: secondForkThreadId,
-        source: { kind: "thread-card" },
+        source: { kind: "dedicated" },
       }),
     ];
     useChatStore.setState({

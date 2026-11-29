@@ -37,7 +37,7 @@ function loadHistorySync(): Promise<HistorySyncModule> {
 }
 
 type HistoryContext = ThreadHistorySlice & ProjectionSlice &
-  Partial<Pick<ConversationSlice, "recoverThreadCardAfterMissingSession">> &
+  Partial<Pick<ConversationSlice, "recoverLegacyEmbeddedConversationAfterMissingSession">> &
   { sessionMeta: AgentSessionMeta; reconcileRunningRuns?: () => Promise<unknown> };
 type SessionGet = () => HistoryContext;
 
@@ -263,10 +263,10 @@ export function createThreadHistorySlice(
         }
         if (isMissingAgentSessionError(error)) {
           try {
-            const recovered = await get().recoverThreadCardAfterMissingSession?.(threadId);
+            const recovered = await get().recoverLegacyEmbeddedConversationAfterMissingSession?.(threadId);
             if (recovered) return "ready";
           } catch (recoveryError) {
-            logger.error("Failed to reset missing Thread Card session", {
+            logger.error("Failed to recover legacy embedded conversation", {
               threadId,
               error: String(recoveryError),
             });
@@ -445,7 +445,7 @@ export function createThreadHistorySlice(
             ...projection,
             // History adapters allocate fresh objects. Preserve the existing
             // array when the persisted view is already identical, avoiding a
-            // needless NodeView/conversation render after every run.
+            // needless message-surface render after every run.
             messages: messagesUnchanged
               ? projection.messages
               : messages,

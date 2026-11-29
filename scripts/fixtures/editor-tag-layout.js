@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { Tag } from '../../app/flowix-web/features/editor/extensions/tag';
+import { Tag } from '../../app/flowix-web/features/editor/extensions/tag/tag';
 import { propertyValueTypography } from '../../app/flowix-web/features/document/properties/value-typography';
 import '../../app/flowix-web/styles/fonts.css';
 import '../../app/flowix-web/styles/editor.css';

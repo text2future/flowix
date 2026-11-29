@@ -2,6 +2,7 @@
 @import './checkbox.css';
 @import './floating-tokens.css';
 @import './popup-list.css';
+@import './editor-tokens.css';
 
 /* Tiptap 编辑器相关样式集中收口:
  *   - editor.css            容器/排版基础 (ProseMirror 排版 / 基础 markdown 节点)

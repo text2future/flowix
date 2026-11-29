@@ -1,4 +1,3 @@
-import { reportWorkspaceHeaderFullscreen, clearWorkspaceHeaderFullscreen } from '@features/workspace/public/header-api';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +30,7 @@ vi.mock('./use-document-titlebar-actions', () => ({
   }),
 }));
 vi.mock('@features/collection/public/folder-api', () => ({ FolderCollectionSwitchConfirmDialog: () => null }));
-// Agent identity/menu rendering is covered separately; retain the real host-scoped fullscreen hooks here.
+// Agent identity/menu rendering is covered separately.
 vi.mock('@features/agent/components/agent-conversation-identity', () => ({ AgentConversationIdentity: () => <span>agent identity</span> }));
 vi.mock('@features/agent/components/agent-conversation-more-menu', () => ({ AgentConversationMoreMenu: () => <button>agent menu</button> }));
 
@@ -140,25 +139,6 @@ for (const [platform, Titlebar] of [['mac', DocumentTitlebarMac], ['windows', Do
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="document.titlebar.moreTooltip"]')!.click());
       expect([...document.querySelectorAll<HTMLElement>('button')]
         .some((item) => item.textContent?.includes('document.action.sourceMode'))).toBe(true);
-    });
-
-    it('hides document controls during Agent fullscreen and restores them on exit', async () => {
-      await act(async () => root.render(<Titlebar {...props} />));
-      const color = () => container.querySelector('[aria-label="document.color.button"]');
-      expect(color()).not.toBeNull();
-      const card = document.createElement('div');
-      card.className = 'agent-thread-card--fullscreen';
-      card.dataset.agentType = 'codex';
-      card.dataset.instanceId = 'agent-instance';
-      host.append(card);
-      await act(async () => reportWorkspaceHeaderFullscreen('column-1', card, { title: 'agent title', typeKey: 'codex', instanceId: 'agent-instance', threadId: null }));
-      expect(color()).toBeNull();
-      expect(container.querySelector('[aria-label="document.titlebar.moreTooltip"]')).toBeNull();
-      expect(container.textContent).not.toContain('note A');
-      card.remove();
-      await act(async () => clearWorkspaceHeaderFullscreen('column-1', card));
-      expect(color()).not.toBeNull();
-      expect(container.textContent).toContain('note A');
     });
 
     it('renders the collection display menu with title/cover toggles', async () => {
