@@ -464,6 +464,7 @@ button.multidimensional-table__primary-title--placeholder {
 .multidimensional-table__field-options-popover {
   overflow: hidden;
   border-radius: 0.5rem !important;
+  padding: 0 !important;
   box-shadow: var(--editor-shadow-soft-popover) !important;
 }
 
@@ -501,8 +502,7 @@ button.multidimensional-table__primary-title--placeholder {
 }
 
 .multidimensional-table__primary-title-input:focus-visible {
-  outline: 1px solid var(--editor-input-ring);
-  outline-offset: 1px;
+  outline: none;
 }
 
 .calendar-note-create-popover .multidimensional-table__primary-title-input {

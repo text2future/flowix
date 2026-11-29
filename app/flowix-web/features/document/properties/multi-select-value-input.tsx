@@ -109,11 +109,11 @@ export function MultiSelectValueInput({
         <DropdownMenuContent scrollerClassName="space-y-0.5"
           align="start"
           style={typography}
-          className={cn('min-w-[200px] border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]', variant === 'table' ? 'multidimensional-table__field-options-popover !z-[170]' : 'rounded-xl')}
+          className={cn('min-w-[200px] border-[var(--border-popup)] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]', variant === 'table' ? 'multidimensional-table__field-options-popover !z-[170] p-0' : 'rounded-xl p-1')}
           matchAnchorWidth={variant === 'table' ? 2 : false}
           autoFocusInput={variant === 'table'}
         >
-          {variant === 'table' && <div className="-mx-1 -mt-1 flex min-w-0 flex-wrap items-center gap-1 border-b border-[var(--border)] px-1 py-1" style={{ backgroundColor: 'color-mix(in srgb, var(--muted) 50%, transparent)' }}>
+          {variant === 'table' && <div className="flex min-w-0 flex-wrap items-center gap-1 border-b border-[var(--border)] px-2 py-1" style={{ backgroundColor: 'color-mix(in srgb, var(--muted) 50%, transparent)' }}>
             {tags.map((tag) => {
               const label = normalizedOptions.find((option) => option.value === tag)?.label ?? tag;
               return <span key={tag} className="multidimensional-table__option-chip inline-flex max-w-full items-center gap-1" title={label} style={{ ...typography, '--multidimensional-table-option-hue': stableTextHue(label) } as React.CSSProperties}>
@@ -151,7 +151,7 @@ export function MultiSelectValueInput({
             />
           </div>}
           {normalizedOptions.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+            <div className="px-4 py-2 text-xs text-[var(--muted-foreground)]">
               {t('document.properties.select.empty')}
             </div>
           ) : normalizedOptions.map((option) => {
@@ -164,7 +164,7 @@ export function MultiSelectValueInput({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => toggleOption(option.value)}
                 className={cn(
-                  'flex h-8 w-full items-center justify-between gap-2 rounded-lg px-1 text-left text-sm',
+                  'flex h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-sm',
                   'hover:bg-[var(--hover-bg)] focus-visible:bg-[var(--hover-bg)] focus-visible:outline-none',
                 )}
               >

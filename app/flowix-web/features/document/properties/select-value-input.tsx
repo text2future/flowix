@@ -79,12 +79,12 @@ export function SelectValueInput({
         align="start"
         style={typography}
         keepParentMenuOpen={keepParentMenuOpen}
-        className={cn('min-w-[160px] space-y-0.5 border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]', variant === 'table' ? 'multidimensional-table__field-options-popover !z-[170]' : 'rounded-xl')}
+        className={cn('min-w-[160px] space-y-0.5 border-[var(--border-popup)] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]', variant === 'table' ? 'multidimensional-table__field-options-popover !z-[170] p-0' : 'rounded-xl p-1')}
         matchAnchorWidth={variant === 'table' ? 2 : false}
         autoFocusInput={variant === 'table'}
         closeOnEnter={variant === 'table'}
       >
-        {variant === 'table' && <div className="-mx-1 -mt-1 flex min-w-0 items-center gap-1 border-b border-[var(--border)] px-1 py-1" style={{ backgroundColor: 'color-mix(in srgb, var(--muted) 50%, transparent)' }}>
+        {variant === 'table' && <div className="flex min-w-0 items-center gap-1 border-b border-[var(--border)] px-2 py-1" style={{ backgroundColor: 'color-mix(in srgb, var(--muted) 50%, transparent)' }}>
           {selectedLabel && <span
             className="multidimensional-table__option-chip inline-flex max-w-full shrink-0 items-center gap-1 truncate"
             title={selectedLabel}
@@ -129,7 +129,7 @@ export function SelectValueInput({
           />
         </div>}
         {normalizedOptions.length === 0 ? (
-          <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+          <div className="px-4 py-2 text-xs text-[var(--muted-foreground)]">
             {t('document.properties.select.empty')}
           </div>
         ) : (
@@ -137,7 +137,7 @@ export function SelectValueInput({
             <SelectItem
               key={option.value}
               value={option.value}
-              className="h-8 !min-h-8 rounded-lg px-1 py-0 text-left hover:bg-[var(--hover-bg)]"
+              className="h-8 !min-h-8 rounded-lg px-2 py-0 text-left hover:bg-[var(--hover-bg)]"
             >
               <span
                 className="multidimensional-table__option-chip max-w-full truncate"
