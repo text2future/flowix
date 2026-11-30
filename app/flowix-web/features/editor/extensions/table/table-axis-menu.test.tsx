@@ -66,7 +66,7 @@ describe('table axis action menu', () => {
     await open(axis, row, column);
     let toggle = button(label, document.querySelector('.table-axis-menu')!);
     expect(document.querySelector('.table-axis-menu button')).toBe(toggle);
-    expect(document.activeElement).toBe(toggle);
+    expect(document.activeElement).toBe(document.querySelector('.table-axis-menu'));
     expect(toggle.getAttribute('role')).toBe('switch');
     expect(toggle.getAttribute('aria-checked')).toBe(initial);
     await act(async () => toggle.click());

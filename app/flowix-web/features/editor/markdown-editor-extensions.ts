@@ -36,7 +36,7 @@ import { AsteriskOnlyBold } from '@features/editor/extensions/asterisk-only-bold
 import { LiteralUnderscoreStrong } from '@features/editor/extensions/literal-underscore-markdown/literal-underscore-markdown';
 import { MathBlock } from '@features/editor/extensions/math-block/math-block';
 import { WebCard } from '@features/editor/extensions/web-card/web-card';
-import { TableReference } from '@features/multidimensional-table/table-reference-node';
+import { TableReference } from '@features/multidimensional-table/public/reference-node-api';
 import { MediaLibraryReference } from '@features/media-library/media-library-reference-node';
 import { WorkDocumentsReference } from '@features/work-documents/public/reference-api';
 import { SearchAndReplace } from '@features/editor/extensions/search-replace/search-replace';

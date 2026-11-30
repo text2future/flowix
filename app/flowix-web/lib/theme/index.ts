@@ -5,7 +5,7 @@
  * React 绑定 (ThemeProvider, 订阅 user-settings-store) 留在 features/theme。
  */
 export type { ThemeId, ResolvedThemeId } from './types';
-export { THEME_IDS, DEFAULT_THEME_ID } from './palette';
+export { THEME_IDS, MEMBER_THEME_IDS, DEFAULT_THEME_ID, isMemberTheme } from './palette';
 export { sanitizeTheme, resolveSystemTheme } from './sanitize';
 export { applyTheme, type ApplyOptions } from './apply';
 export { THEME_OPTIONS, type ThemeOption } from './options';

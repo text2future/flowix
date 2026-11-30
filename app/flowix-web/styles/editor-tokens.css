@@ -35,6 +35,17 @@
 
   /* Markdown content */
   --editor-link: var(--document-link, var(--brand));
+  --editor-link-foreground: inherit;
+  --editor-heading-1-foreground: inherit;
+  --editor-heading-2-foreground: inherit;
+  --editor-heading-3-foreground: inherit;
+  --editor-heading-4-foreground: inherit;
+  --editor-heading-5-foreground: inherit;
+  --editor-heading-6-foreground: inherit;
+  --editor-strong-foreground: inherit;
+  --editor-emphasis-foreground: inherit;
+  --editor-list-marker-foreground: var(--editor-brand);
+  --editor-horizontal-rule: var(--editor-border);
   --editor-tag-background: var(--muted);
   --editor-tag-foreground: var(--document-tag-foreground, var(--foreground));
   --editor-tag-palette-background: var(--muted);
@@ -44,6 +55,7 @@
   --editor-code-inline-background: transparent;
   --editor-code-inline-foreground: var(--text-hint);
   --editor-code-inline-border: color-mix(in oklch, var(--border) 90%, transparent);
+  --shiki-theme: github-light;
   --editor-code-theme: var(--shiki-theme);
   --editor-code-shiki-foreground: var(--editor-foreground);
   --editor-code-keyword: var(--editor-brand);
@@ -66,7 +78,8 @@
   --editor-divider-selection-background: var(--editor-selection-background);
   --editor-table-selection-frame: var(--editor-info);
   --editor-table-drag-background: color-mix(in srgb, var(--editor-info) 10%, transparent);
-  --editor-table-header-background: color-mix(in srgb, var(--editor-muted-background) 32%, var(--editor-background));
+  --editor-table-header-background: var(--editor-muted-background);
+  --editor-table-header-fill-opacity: 32%;
   --editor-table-default-edge: color-mix(in srgb, var(--editor-ui-foreground) 12%, var(--editor-background));
   --editor-table-reorder-tick: color-mix(in srgb, var(--editor-muted-foreground) 60%, var(--editor-background));
   --editor-table-reorder-dot: white;
@@ -127,7 +140,219 @@
   --editor-swatch-background: transparent;
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) {
+  --shiki-theme: github-dark;
   --editor-mark-purple-foreground: oklch(70% 0.18 300);
   --editor-mark-pink-foreground: oklch(74% 0.18 350);
+}
+
+[data-theme="everforest"] {
+  /* MarkText Everforest editor colors: colored heading levels, inline
+   * emphasis, warm paper, olive selection, and the original syntax palette. */
+  --editor-link-foreground: #3a94c5;
+  --editor-heading-1-foreground: #f85552;
+  --editor-heading-2-foreground: #dfa000;
+  --editor-heading-3-foreground: #8da101;
+  --editor-heading-4-foreground: #35a77c;
+  --editor-heading-5-foreground: #df69ba;
+  --editor-heading-6-foreground: #3a94c5;
+  --editor-strong-foreground: #5c6a72;
+  --editor-emphasis-foreground: #dfa000;
+  --editor-list-marker-foreground: #8da101;
+  --editor-horizontal-rule: #e2ddc5;
+  --editor-code-inline-background: #f4f0d9;
+  --editor-code-inline-foreground: #5c6a72;
+  --editor-code-inline-border: #e2ddc5;
+  --editor-code-shiki-foreground: #5c6a72;
+  --editor-code-keyword: #f57d26;
+  --editor-code-string: #8da101;
+  --editor-code-variable: #3a94c5;
+  --editor-code-comment: #939f91;
+  --editor-code-operator: #35a77c;
+  --editor-code-number: #df69ba;
+  --editor-code-selection-background: rgb(141 161 1 / 30%);
+  --editor-code-focus-outline: rgb(141 161 1 / 45%);
+  --editor-quote-foreground: rgb(92 106 114 / 60%);
+  --editor-quote-border: #939f91;
+  --editor-selection-background: rgb(230 226 204 / 80%);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: #8da101;
+  --editor-table-drag-background: rgb(141 161 1 / 10%);
+  --editor-table-header-background: #f4f0d9;
+  --editor-table-default-edge: #e2ddc5;
+  --editor-table-reorder-tick: #939f91;
+  --editor-table-reorder-dot: #5c6a72;
+  --editor-table-presentation-tint: #f4f0d9;
+  --editor-table-presentation-accent: #8da101;
+  --editor-table-business-header-background: #5c6a72;
+  --editor-table-business-header-foreground: #fdf6e3;
+}
+
+[data-theme="ayu-mirage"] {
+  /* MarkText Ayu Mirage Markdown and Prism colors, mapped to editor roles. */
+  --editor-link-foreground: #73d0ff;
+  --editor-heading-1-foreground: #ffcc66;
+  --editor-heading-2-foreground: #73d0ff;
+  --editor-heading-3-foreground: #bae67e;
+  --editor-heading-4-foreground: #5ccfe6;
+  --editor-heading-5-foreground: #ffd580;
+  --editor-heading-6-foreground: #f28779;
+  --editor-strong-foreground: #cccac2;
+  --editor-emphasis-foreground: #ffd580;
+  --editor-list-marker-foreground: #ffcc66;
+  --editor-horizontal-rule: #323a48;
+  --editor-code-inline-background: #272d38;
+  --editor-code-inline-foreground: #cbccc6;
+  --editor-code-inline-border: #323a48;
+  --editor-code-shiki-foreground: #cbccc6;
+  --editor-code-keyword: #ffcc66;
+  --editor-code-string: #bae67e;
+  --editor-code-variable: #73d0ff;
+  --editor-code-comment: #5c6773;
+  --editor-code-operator: #95e6cb;
+  --editor-code-number: #ffad66;
+  --editor-code-selection-background: rgb(52 68 88 / 80%);
+  --editor-code-focus-outline: rgb(255 204 102 / 45%);
+  --editor-quote-foreground: rgb(203 204 198 / 60%);
+  --editor-quote-border: #5c6773;
+  --editor-selection-background: rgb(52 68 88 / 80%);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: #ffcc66;
+  --editor-table-drag-background: rgb(255 204 102 / 10%);
+  --editor-table-header-background: #272d38;
+  --editor-table-default-edge: #323a48;
+  --editor-table-reorder-tick: #5c6773;
+  --editor-table-reorder-dot: #cbccc6;
+  --editor-table-presentation-tint: #272d38;
+  --editor-table-presentation-accent: #ffcc66;
+  --editor-table-business-header-background: #272d38;
+  --editor-table-business-header-foreground: #cbccc6;
+}
+
+[data-theme="rose-pine-dawn"] {
+  /* Rose Pine Dawn palette mapped to editor Markdown and inline-code roles. */
+  --editor-link-foreground: #907aa9;
+  --editor-heading-1-foreground: #b4637a;
+  --editor-heading-2-foreground: #286983;
+  --editor-heading-3-foreground: #907aa9;
+  --editor-heading-4-foreground: #56949f;
+  --editor-heading-5-foreground: #a76b1f;
+  --editor-heading-6-foreground: #b4637a;
+  --editor-strong-foreground: #575279;
+  --editor-emphasis-foreground: #575279;
+  --editor-list-marker-foreground: #b4637a;
+  --editor-horizontal-rule: #dfdad9;
+  --editor-code-inline-background: #fffaf3;
+  --editor-code-inline-foreground: #575279;
+  --editor-code-inline-border: #dfdad9;
+  --editor-code-shiki-foreground: #575279;
+  --editor-code-keyword: #286983;
+  --editor-code-string: #ea9d34;
+  --editor-code-variable: #d7827e;
+  --editor-code-comment: #9893a5;
+  --editor-code-operator: #797593;
+  --editor-code-number: #d7827e;
+  --editor-code-selection-background: rgb(110 106 134 / 8%);
+  --editor-code-focus-outline: rgb(215 130 126 / 45%);
+  --editor-quote-foreground: #797593;
+  --editor-quote-border: #dfdad9;
+  --editor-selection-background: rgb(110 106 134 / 8%);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: #d7827e;
+  --editor-table-drag-background: rgb(215 130 126 / 10%);
+  --editor-table-header-background: #f2e9e1;
+  --editor-table-default-edge: #dfdad9;
+  --editor-table-reorder-tick: #9893a5;
+  --editor-table-reorder-dot: #575279;
+  --editor-table-presentation-tint: #f2e9e1;
+  --editor-table-presentation-accent: #d7827e;
+  --editor-table-business-header-background: #575279;
+  --editor-table-business-header-foreground: #faf4ed;
+}
+
+[data-theme="ulysses"] {
+  /* Ulysses Light Markdown accents mapped from its restrained blue and coral palette. */
+  --editor-link-foreground: #1170dc;
+  --editor-heading-1-foreground: #ef5d5d;
+  --editor-heading-2-foreground: #1170dc;
+  --editor-heading-3-foreground: #2e3338;
+  --editor-heading-4-foreground: #5b5b5b;
+  --editor-heading-5-foreground: #888888;
+  --editor-heading-6-foreground: #999999;
+  --editor-strong-foreground: #2e3338;
+  --editor-emphasis-foreground: #ef5d5d;
+  --editor-list-marker-foreground: #1170dc;
+  --editor-horizontal-rule: #dddddd;
+  --editor-code-inline-background: #f5f6f8;
+  --editor-code-inline-foreground: #2e3338;
+  --editor-code-inline-border: #dddddd;
+  --editor-code-shiki-foreground: #2e3338;
+  --editor-code-keyword: #1170dc;
+  --editor-code-string: #3d8a65;
+  --editor-code-variable: #2c8b9b;
+  --editor-code-comment: #888888;
+  --editor-code-operator: #2e3338;
+  --editor-code-number: #c58a26;
+  --editor-code-selection-background: rgb(204 230 255 / 72%);
+  --editor-code-focus-outline: rgb(17 112 220 / 40%);
+  --editor-quote-foreground: #888888;
+  --editor-quote-border: #1170dc;
+  --editor-selection-background: rgb(204 230 255 / 72%);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: #1170dc;
+  --editor-table-drag-background: rgb(17 112 220 / 10%);
+  --editor-table-header-background: #f5f6f8;
+  --editor-table-default-edge: #dddddd;
+  --editor-table-reorder-tick: #999999;
+  --editor-table-reorder-dot: #2e3338;
+  --editor-table-presentation-tint: #eef6ff;
+  --editor-table-presentation-accent: #1170dc;
+  --editor-table-business-header-background: #1170dc;
+  --editor-table-business-header-foreground: #ffffff;
+}
+
+[data-theme="tokyo"] {
+  /* Tokyo Night Light Markdown colors mapped from its official TextMate palette. */
+  --editor-link-foreground: #33635c;
+  --editor-heading-1-foreground: #363c4d;
+  --editor-heading-2-foreground: #0f4b6e;
+  --editor-heading-3-foreground: #2959aa;
+  --editor-heading-4-foreground: #395b96;
+  --editor-heading-5-foreground: #40434f;
+  --editor-heading-6-foreground: #747ca1;
+  --editor-strong-foreground: #343b58;
+  --editor-emphasis-foreground: #343b58;
+  --editor-list-marker-foreground: #484c61;
+  --editor-horizontal-rule: #868891;
+  --editor-code-inline-background: #dcdee3;
+  --editor-code-inline-foreground: #65359d;
+  --editor-code-inline-border: #c1c2c7;
+  --editor-code-shiki-foreground: #343b59;
+  --editor-code-keyword: #65359d;
+  --editor-code-string: #385f0d;
+  --editor-code-variable: #2959aa;
+  --editor-code-comment: #888b94;
+  --editor-code-operator: #006c86;
+  --editor-code-number: #965027;
+  --editor-code-selection-background: rgb(172 176 191 / 25%);
+  --editor-code-focus-outline: rgb(41 89 170 / 38%);
+  --editor-quote-foreground: #4e5579;
+  --editor-quote-border: #9da0ab;
+  --editor-selection-background: rgb(172 176 191 / 25%);
+  --editor-block-selection-background: var(--editor-selection-background);
+  --editor-divider-selection-background: var(--editor-selection-background);
+  --editor-table-selection-frame: #2959aa;
+  --editor-table-drag-background: rgb(41 89 170 / 10%);
+  --editor-table-header-background: #d6d8df;
+  --editor-table-default-edge: #c1c2c7;
+  --editor-table-reorder-tick: #9da0ab;
+  --editor-table-reorder-dot: #363c4d;
+  --editor-table-presentation-tint: #dcdee3;
+  --editor-table-presentation-accent: #2959aa;
+  --editor-table-business-header-background: #2959aa;
+  --editor-table-business-header-foreground: #ffffff;
 }

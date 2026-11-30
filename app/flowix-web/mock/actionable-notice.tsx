@@ -315,7 +315,7 @@ function MockPanel() {
       </Row>
 
       <Row label="主题">
-        {["light", "dark", "rock", "ember"].map((value) => (
+        {["light", "dark", "rock", "everforest", "ember"].map((value) => (
           <PanelButton key={value} active={theme === value} onClick={() => setTheme(value)}>
             {value}
           </PanelButton>

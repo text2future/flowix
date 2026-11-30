@@ -36,7 +36,7 @@ pub(crate) fn cmd_catalog(json: bool) -> Result<(), CliError> {
         "version": FORMAT_VERSION,
         "storage": "<notebook>/.flowix/editor-components/<id>.html",
         "source": "A static HTML fragment with its CSS in a <style> element or style attributes.",
-        "preview": "Rendered in a sandboxed iframe; scripts are disabled. An optional data-flowix-preview-height attribute on the root element sets the preview height in pixels (clamped to 160–960).",
+        "preview": "Rendered in a sandboxed iframe with scripts disabled. Height fits normal-flow content automatically, up to 4096px with scrolling beyond that. An optional data-flowix-preview-height attribute on the root element sets a fixed height in pixels (clamped to 160–960).",
         "limits": { "maxSourceBytes": MAX_SOURCE_BYTES },
         "sourceFile": "Pass a plain UTF-8 HTML fragment; the CLI adds the Flowix metadata header.",
         "commands": [
@@ -47,7 +47,7 @@ pub(crate) fn cmd_catalog(json: bool) -> Result<(), CliError> {
         "rules": [
             "Use a stable id containing only ASCII letters, digits, hyphens, or underscores.",
             "Keep all visual styles inside the component's HTML; do not rely on the editor's page CSS.",
-            "Set data-flowix-preview-height on the root element when the component needs more or less than the default preview height.",
+            "Automatic height fits normal-flow content; set data-flowix-preview-height on the root element for a fixed height, such as for viewport-dependent or absolutely positioned layouts.",
             "Markdown stores the readable HTML/CSS snapshot inside a <flowix-component-block> HTML block (not a Base64 comment).",
             "Use static HTML and CSS. JavaScript, script elements, inline event handlers, and javascript: URLs are rejected.",
             "The editor stores a source snapshot when a component is inserted; later library edits do not change existing notes.",
@@ -66,7 +66,7 @@ pub(crate) fn cmd_catalog(json: bool) -> Result<(), CliError> {
         println!("Storage: <notebook>/.flowix/editor-components/<id>.html");
         println!("Source:  static HTML fragment; keep styles in <style> or style attributes.");
         println!("Preview: sandboxed iframe; scripts and event handlers are not supported.");
-        println!("Height:  optional root data-flowix-preview-height=\"560\" (160–960 px).");
+        println!("Height:  automatic (up to 4096 px, then scroll); optional fixed root data-flowix-preview-height=\"560\" (160–960 px).");
         println!(
             "Markdown: readable HTML/CSS snapshot inside a <flowix-component-block> HTML block."
         );

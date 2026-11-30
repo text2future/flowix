@@ -162,7 +162,7 @@
   mask-size: contain;
 }
 
-:is([data-theme="dark"], [data-theme="mist"])
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"])
   :is(
     .payment-dialog__model-icon--chatgpt,
     .payment-dialog__model-icon--gemini
@@ -170,7 +170,7 @@
   display: none;
 }
 
-:is([data-theme="dark"], [data-theme="mist"])
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"])
   :is(
     .payment-dialog__model-icon--chatgpt,
     .payment-dialog__model-icon--gemini

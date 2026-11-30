@@ -3,9 +3,18 @@ import { createLogger } from '@/lib/logger';
 import { createPropertyId } from '@/lib/property-identity';
 import { externalDocuments, collections, notebooks, notes } from '@platform/tauri/client';
 import { usePropertyPresetStore, persistPropertyRegistry, savePropertyPreset } from './property-preset-store';
-import { parseTableDocument, type MultidimensionalTableDocument, type TableField } from '@features/multidimensional-table/model';
-import { bindTableField, comparablePropertyKey, presetFromTableField, samePresetDefinition, tableFieldFromPreset, hydrateTablePresets } from '@features/multidimensional-table/table-preset-bindings';
-import { builtinPresetTableField } from '@features/multidimensional-table/builtin-fields';
+import {
+  bindTableField,
+  builtinPresetTableField,
+  comparablePropertyKey,
+  hydrateTablePresets,
+  parseTableDocument,
+  presetFromTableField,
+  samePresetDefinition,
+  tableFieldFromPreset,
+  type MultidimensionalTableDocument,
+  type TableField,
+} from '@features/multidimensional-table/public/preset-api';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { canonicalizePropertyKey } from './property-key';
 import { compareAndPatchDocumentProperties, removeDocumentProperty } from '@features/document/public/path-properties';

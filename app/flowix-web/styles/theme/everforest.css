@@ -1,0 +1,76 @@
+/*
+ * Everforest Light palette adapted from MarkText's theme:
+ * https://github.com/marktext/marktext/blob/develop/packages/desktop/src/renderer/src/assets/themes/everforest-light.theme.css
+ * Markdown editor accents adapt MarkText's Everforest Prism theme and
+ * https://github.com/sainnhe/everforest. Shiki highlighting uses the shared
+ * light palette.
+ */
+[data-theme="everforest"] {
+	--neutral-hue: 92;
+	--brand-hue: 92;
+	--brand-chroma: 0.145;
+
+	/* Everforest's leaf green anchors the controls and content accents. */
+	--primary: #8da101;
+	--primary-foreground: #263000;
+	--brand: #8da101;
+	--text-hint: #718800;
+
+	/* Paper, sidebar, card and popup layers use MarkText's warm cream colors. */
+	--background: #fdf6e3;
+	--frame-bg: #f8f3de;
+	--foreground: #5c6a72;
+	--card: #fffbef;
+	--list-bg: #f8f3de;
+	--popover: #f4f0d9;
+	--popover-foreground: var(--foreground);
+	--input-bg: #f8f4dd;
+	--secondary: #f8f3de;
+	--secondary-foreground: var(--foreground);
+	--muted: #ebe7cf;
+	--hover-bg: color-mix(in srgb, var(--foreground) 5%, transparent);
+	--muted-foreground: #7e8b8e;
+	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+	--accent: #f4f0d9;
+
+	--border: #e2ddc5;
+	--border-popup: #d0c9ab;
+	--input: var(--border);
+	--divider: #e2ddc5;
+	--ring: var(--primary);
+	--input-ring: color-mix(in srgb, var(--primary) 50%, transparent);
+
+	--agent-bg: #f8f3de;
+	--agent-status-surface: #f4f0d9;
+	--agent-foreground: color-mix(in oklch, var(--foreground) 70%, transparent);
+	--bg-titlebar: #f8f3de;
+
+	--document-bg: #fdf6e3;
+	--document-foreground: var(--foreground);
+	--document-link: #3a94c5;
+	--document-tag-bg: #ebe7cf;
+	--document-tag-foreground: var(--foreground);
+
+	/* Everforest semantic hues from the MarkText light palette. */
+	--memo-color-red: #f85552;
+	--memo-color-orange: #f57d26;
+	--memo-color-yellow: #dfa000;
+	--memo-color-green: #8da101;
+	--memo-color-cyan: #35a77c;
+	--memo-color-blue: #3a94c5;
+	--memo-color-gray: #939f91;
+
+	--editor-block-bg: #f4f0d9;
+	--floating-bg: oklch(0.32 0.012 var(--neutral-hue));
+	--floating-foreground: oklch(0.95 0 0);
+	--inverse-background: #5c6a72;
+	--inverse-foreground: #fdf6e3;
+
+	--success: #718800;
+	--destructive: #f85552;
+	--warning: #dfa000;
+	--info: #0078cf;
+	--info-foreground: oklch(1 0 0);
+
+	color-scheme: light;
+}

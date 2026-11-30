@@ -70,7 +70,7 @@ export function ImageValueInput({ path, src, disabled, uploading, emptyLabel, on
       type="button"
       disabled={disabled || uploading}
       onClick={onSelect}
-      className="frontmatter-property__date-picker-trigger flex h-8 min-w-0 flex-1 items-center rounded-lg border-0 bg-transparent px-0 text-left text-sm text-[var(--muted-foreground)] opacity-80 hover:bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="frontmatter-property__date-picker-trigger multidimensional-table__image-empty flex h-8 min-w-0 flex-1 items-center rounded-lg border-0 bg-transparent px-0 text-left text-sm text-[var(--muted-foreground)] opacity-80 hover:bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
     >{uploading ? t('document.properties.selectingImage') : selectImageLabel}</button>}
   </div>;
 }

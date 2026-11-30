@@ -531,9 +531,9 @@ pub fn run() {
                 crate::window_responsiveness::start(&window);
                 // �?��即�?齐主题背�?��, 消除冷启动白�?(尤其深色主�?)�?
                 let saved_theme = app.state::<AppState>().user_config.get_preference().theme;
-                // Mist is account-gated. Keep native chrome on Rock until the
-                // frontend has confirmed the signed-in account entitlement.
-                let theme = if saved_theme == crate::config::Theme::Mist {
+                // Member themes are gated. Keep native chrome on Rock until
+                // the frontend has confirmed the signed-in account entitlement.
+                let theme = if saved_theme.requires_cloud_membership() {
                     crate::config::Theme::Rock
                 } else {
                     saved_theme

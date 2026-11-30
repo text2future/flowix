@@ -13,7 +13,7 @@ import {
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { translate } from '@/lib/i18n';
 import { applyListType } from '../lists/list-transforms';
-import type { TableViewType } from '@features/multidimensional-table/model';
+import type { TableViewType } from '@features/multidimensional-table/public/create-api';
 import { insertTableTemplate } from '../table/table-templates';
 
 /** 插件状态 = 上一次事务刚插入 `/` 之后的位置；null 表示没有。 */
@@ -557,7 +557,7 @@ async function openReferencePicker(
     openWorkDocumentsReferencePicker(editor, replaceRange, anchor);
     return;
   }
-  const { openTableReferencePicker } = await import('@features/multidimensional-table/table-reference-picker');
+  const { openTableReferencePicker } = await import('@features/multidimensional-table/public/reference-picker-api');
   openTableReferencePicker(editor, replaceRange, anchor, preferredViewType);
 }
 

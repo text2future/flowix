@@ -42,10 +42,29 @@ function buildSelectionFrame(doc: ProseMirrorNode, selection: Selection): Decora
   const rect = map.rectBetween($anchorCell.pos - start, $headCell.pos - start);
 
   const decorations: Decoration[] = [];
-  for (const offset of map.cellsInRect(rect)) {
+  const selected = map.cellsInRect(rect);
+  const selectedOffsets = new Set(selected);
+  const boundsByOffset = new Map<number, Rect>();
+  // TableMap.findCell scans from the start for every cell. Build all selected
+  // bounds in one pass, including merged cells that extend outside the rect.
+  for (let index = 0; index < map.map.length; index++) {
+    const offset = map.map[index];
+    if (!selectedOffsets.has(offset)) continue;
+    const left = index % map.width;
+    const top = Math.floor(index / map.width);
+    const bounds = boundsByOffset.get(offset);
+    if (bounds) {
+      bounds.right = Math.max(bounds.right, left + 1);
+      bounds.bottom = Math.max(bounds.bottom, top + 1);
+    } else {
+      boundsByOffset.set(offset, { left, right: left + 1, top, bottom: top + 1 });
+    }
+  }
+  for (const offset of selected) {
     const cell = table.nodeAt(offset);
-    if (!cell) continue;
-    const sides = outlineSides(map.findCell(offset), rect);
+    const bounds = boundsByOffset.get(offset);
+    if (!cell || !bounds) continue;
+    const sides = outlineSides(bounds, rect);
     // An interior cell of a wide rectangle has no side on the outline; leaving
     // it undecorated is what keeps the inner grid free of edges.
     if (!sides) continue;

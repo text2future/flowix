@@ -2,10 +2,9 @@
 
 import { useRef, useState, useEffect, type ReactNode } from 'react';
 import { ChevronRight, Plus, X } from 'lucide-react';
-import type { PropertyPreset } from '@features/document/properties/presets';
-import { PropertyPresetMenu as TablePresetMenu } from '@features/document/components/property-preset-menu';
-export { PropertyPresetMenu as TablePresetMenu } from '@features/document/components/property-preset-menu';
-import { createPropertySvgIcon } from '@features/document/properties/property-type-icon';
+import { PropertyPresetMenu as TablePresetMenu, type PropertyPreset } from '@features/document/public/property-presets-api';
+export { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-presets-api';
+import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import type { I18nKey } from '@/lib/i18n';
 import type { PropertyIconKind, PropertyKind } from '@/lib/property-types';
@@ -342,9 +341,9 @@ export function TableFieldHeader({
     skipSaveOnCloseRef.current = false;
     if (!skipSave) {
       if (field.type === 'primary' || readOnly) return;
-      saveDraft();
+      disappearRef.current.saveDraft();
     }
-  }, [field, label, onSaveEdits, open, optionsDraft, pendingOption, propertyKeyDraft, readOnly]);
+  }, [field, label, open, optionsDraft, pendingOption, propertyKeyDraft, readOnly]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     // The dataset menu can unmount this editor in the same outside-click event.
@@ -425,10 +424,10 @@ export function TableFieldHeader({
         name={propertyKeyDraft}
         onNameChange={setPropertyKeyDraft}
         nameDisabled={field.type === 'primary' || readOnly || systemPreset}
-        onNameSubmit={submitName}
+        onNameSubmit={() => { void submitName(); }}
         type={field.type}
         typeChoices={typeChoices}
-        onTypeChange={changeType}
+        onTypeChange={(type) => { void changeType(type); }}
         typeDisabled={field.type === 'primary' || readOnly || systemPreset}
         typeMenuOpen={typeMenuOpen}
         onTypeMenuOpenChange={(nextOpen) => {
@@ -453,7 +452,7 @@ export function TableFieldHeader({
         isPresetAdded={isPresetAdded}
         onSelectPreset={(preset) => void selectPreset(preset)}
         onRemovePreset={onRemovePreset}
-        onManagePresets={managePresets}
+        onManagePresets={() => { void managePresets(); }}
         onHide={onHide ? () => { void hideField(); } : undefined}
         onDelete={onDelete && field.type !== 'primary' && (!readOnly || trailingLabel === '预设') ? () => void deleteField() : undefined}
         disabled={saving}

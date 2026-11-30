@@ -231,7 +231,13 @@ pub fn get_notebook_view_preferences(
     if !is_registered_notebook_root(root, &state) {
         return Err("NOTEBOOK_NOT_REGISTERED".to_string());
     }
-    Ok(read_notebook_view_preferences(root))
+    let mut preferences = read_notebook_view_preferences(root);
+    // Expose the effective location while retaining the stored preference for
+    // folder move/rebase handling and for a folder that may reappear later.
+    if let Ok(folder) = default_create_folder_for_notebook(root) {
+        preferences.default_create_folder = folder;
+    }
+    Ok(preferences)
 }
 
 #[tauri::command]

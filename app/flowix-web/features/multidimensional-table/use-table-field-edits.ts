@@ -17,7 +17,7 @@ import type { PropertyFieldConfig } from '@/lib/constants';
 import {
   resolvePropertyPreset,
   type PropertyPreset,
-} from '@features/document/properties/presets';
+} from '@features/document/public/property-presets-api';
 import { useI18n } from '@/lib/i18n';
 import {
   createUuidV7,
@@ -42,7 +42,7 @@ import {
 import type { useTableSession } from './use-table-session';
 import type { NoteEntry } from '@platform/tauri/client';
 import type { usePropertyPresets } from '@features/properties/public-api';
-import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/properties/property-type-metadata';
+import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/public/property-values-api';
 import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/rule-filter';
 import { reviseCollection } from '@features/collection/model';
 

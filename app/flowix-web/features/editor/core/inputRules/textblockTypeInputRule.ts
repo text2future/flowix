@@ -28,6 +28,14 @@ export function textblockTypeInputRule(config: {
       const $start = state.doc.resolve(range.from)
       const attributes = callOrReturn(config.getAttributes, undefined, match) || {}
 
+      // List items accept arbitrary blocks in the document at large. A list
+      // nested in a table cell must still treat block markers as literal text.
+      for (let depth = $start.depth; depth > 0; depth -= 1) {
+        if (['tableCell', 'tableHeader'].includes($start.node(depth).type.name)) {
+          return null
+        }
+      }
+
       if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), config.type)) {
         return null
       }

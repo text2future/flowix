@@ -96,9 +96,14 @@ pub(crate) fn open_preferences_window_inner(
         Theme::System => None,
         Theme::Light => Some("light"),
         Theme::Dark => Some("dark"),
+        Theme::AyuMirage => Some("ayu-mirage"),
         Theme::Mist => Some("rock"),
         Theme::Rock => Some("rock"),
+        Theme::Everforest => Some("everforest"),
+        Theme::RosePineDawn => Some("rose-pine-dawn"),
         Theme::Ember => Some("ember"),
+        Theme::Ulysses => Some("ulysses"),
+        Theme::Tokyo => Some("tokyo"),
     };
     let base = match boot_theme {
         Some(theme) => format!("index.html?bootTheme={theme}"),
@@ -142,7 +147,7 @@ pub(crate) fn open_preferences_window_inner(
     crate::commands::window_shutdown::install_window(&window);
     // 新窗口即刻对齐主题背景色 (与主窗口一致, 避免冷启动白闪)
     let mut theme = state.user_config.get_preference().theme;
-    if theme == Theme::Mist {
+    if theme.requires_cloud_membership() {
         theme = Theme::Rock;
     }
     crate::window_chrome::apply_window_chrome_theme(&window, theme);
@@ -162,7 +167,7 @@ pub async fn apply_window_theme(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, AppState>,
 ) -> Result<&'static str, String> {
-    let theme = if theme == Theme::Mist {
+    let theme = if theme.requires_cloud_membership() {
         let cloud = state
             .cloud_sync
             .account()
@@ -178,7 +183,7 @@ pub async fn apply_window_theme(
                 .as_ref()
                 .is_some_and(|membership| membership.is_active_at(now_ms));
         if has_membership {
-            Theme::Mist
+            theme
         } else {
             Theme::Rock
         }

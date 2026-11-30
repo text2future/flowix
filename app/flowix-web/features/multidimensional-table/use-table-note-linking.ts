@@ -5,7 +5,7 @@ import { joinNotebookMemoPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
 import { displayTitleFromFilename } from '@/lib/utils';
 import { setDocumentProperties } from '@features/document/public/path-properties';
-import { renameMarkdownTitle } from '@features/document/use-cases/local-document-operations';
+import { renameMarkdownTitle } from '@features/document/public/file-operations-api';
 import { replaceExternalDocumentPath } from '@features/workspace/public/note-navigation-api';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
 import { tableNoteDirectory } from './table-note-directory';
@@ -18,7 +18,7 @@ import { createUuidV7, type MultidimensionalTableDocument, type TableField, type
 import { builtinPresetTableField } from './builtin-fields';
 import { noteMatchesCollectionFilter } from './record-filter';
 import { upsertTableRecord } from './table-view-helpers';
-import { selectPropertyImage, propertyImagePaths } from '@features/document/properties/image-value-input';
+import { selectPropertyImage, propertyImagePaths } from '@features/document/public/table-property-input-api';
 import { notePropertyEditorValue } from './table-note-properties';
 import type { useTableSession } from './use-table-session';
 
@@ -103,7 +103,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [document, editable, isCurrentSession, loadSequenceRef, noteField, save, saving, setSaving, reportSaveFailure, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId]);
+  }, [document, editable, isCurrentSession, loadSequenceRef, noteField, save, saving, setSaving, reportSaveFailure, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId, t]);
 
   const applyCalendarDateToNote = useCallback(async (note: NoteEntry, calendarDate: { fieldId: string; date: string } | null): Promise<NoteEntry> => {
     if (!calendarDate) return note;
@@ -161,7 +161,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [activeViewLayout, applyCalendarDateToNote, availableNotes, document, editable, isCurrentSession, loadSequenceRef, noteField, notePickerCalendarDate, notePickerRecordId, save, saving, setNotes, setSaving, visibleRecords, reportSaveFailure, setPendingTablePageRecordId]);
+  }, [activeViewLayout, applyCalendarDateToNote, availableNotes, document, editable, isCurrentSession, loadSequenceRef, noteField, notePickerCalendarDate, notePickerRecordId, save, saving, setNotes, setSaving, visibleRecords, reportSaveFailure, setPendingTablePageRecordId, t]);
 
   const replaceLinkedNote = useCallback((recordId: string, noteKey: string) => {
     if (!document || !noteField || saving) return;
@@ -200,7 +200,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId]);
+  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId, t]);
 
   const createAndLinkNote = useCallback(async () => {
     const title = newNoteTitle.trim();
@@ -231,7 +231,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [activeViewLayout, applyCalendarDateToNote, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, newNoteTitle, noteField, notePickerCalendarDate, notePickerRecordId, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId]);
+  }, [activeViewLayout, applyCalendarDateToNote, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, newNoteTitle, noteField, notePickerCalendarDate, notePickerRecordId, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId, t]);
 
   const renameLinkedNote = useCallback(async (_recordId: string, note: NoteEntry, title: string): Promise<NoteEntry | null> => {
     if (!editable || !notebookPath || saving) return null;
@@ -268,7 +268,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [editable, isCurrentSession, loadSequenceRef, notebookPath, saving, setNotes, reportSaveFailure, setSaving, notebookId]);
+  }, [editable, isCurrentSession, loadSequenceRef, notebookId, notebookPath, saving, setNotes, reportSaveFailure, setSaving, t]);
 
   const requestDeleteLinkedNote = useCallback((note: NoteEntry) => {
     const targetNotebookId = resolvedNotebookId ?? notebookId;
@@ -408,7 +408,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, save, saving, setNotes, setSaving, setTablePage]);
+  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, save, saving, setNotes, setSaving, setTablePage, t]);
 
 
 

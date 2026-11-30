@@ -55,7 +55,7 @@
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) th:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--editor-table-header-background);
+  background: color-mix(in srgb, var(--editor-table-header-background) var(--editor-table-header-fill-opacity), transparent);
   font-weight: 600;
   text-align: left;
 }
@@ -89,6 +89,11 @@
   vertical-align: top;
 }
 
+/* Header cells keep their theme color while blending with the surface below. */
+.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style] th:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  background: color-mix(in srgb, var(--editor-table-cell-fill, var(--editor-table-head-fill, var(--editor-table-header-background))) var(--editor-table-header-fill-opacity), transparent);
+}
+
 /* A single paragraph fills the entire cell, including height inherited from a
  * taller neighbour. Put spacing on the editable paragraph so blank space is
  * part of the text hit target instead of the table cell's padding. The resize
@@ -105,7 +110,7 @@
 }
 
 .markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table)[data-flowix-table-style] tr:first-child:not(:has(> td)) > th:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  background: var(--editor-table-head-fill, transparent);
+  background: color-mix(in srgb, var(--editor-table-head-fill, var(--editor-table-header-background)) var(--editor-table-header-fill-opacity), transparent);
   color: var(--editor-table-head-ink, inherit);
   border-top: var(--editor-table-head-top, var(--editor-table-grid, 0));
   border-bottom: var(--editor-table-head-bottom, var(--editor-table-grid, 0));

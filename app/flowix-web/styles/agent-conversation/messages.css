@@ -132,17 +132,17 @@
   background: transparent !important;
 }
 
-html:not([data-theme="dark"]):not([data-theme="mist"])
+html:not([data-theme="dark"]):not([data-theme="mist"]):not([data-theme="ayu-mirage"])
   .agent-conversation-surface
   .agent-conversation__message--user
   .agent-conversation__message-content
   pre,
-html:not([data-theme="dark"]):not([data-theme="mist"])
+html:not([data-theme="dark"]):not([data-theme="mist"]):not([data-theme="ayu-mirage"])
   .agent-conversation-surface
   .agent-conversation__message--user
   .agent-conversation__message-content
   th,
-html:not([data-theme="dark"]):not([data-theme="mist"])
+html:not([data-theme="dark"]):not([data-theme="mist"]):not([data-theme="ayu-mirage"])
   .agent-conversation-surface
   .agent-conversation__message--user
   .agent-conversation__message-content
@@ -267,8 +267,8 @@ html:not([data-theme="dark"]):not([data-theme="mist"])
   color: var(--foreground);
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .agent-conversation-surface .agent-conversation__message--assistant,
-:is([data-theme="dark"], [data-theme="mist"]) .agent-conversation-surface .agent-conversation__message--assistant .agent-conversation__message-content {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .agent-conversation-surface .agent-conversation__message--assistant,
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .agent-conversation-surface .agent-conversation__message--assistant .agent-conversation__message-content {
   color: var(--foreground);
 }
 

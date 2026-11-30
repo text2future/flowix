@@ -199,20 +199,42 @@ impl Default for ProductUpdatesConfig {
 }
 
 /// Serde enum for persisted themes. Missing or invalid preference files fall
-/// back to `PreferenceFile::default()`, whose default theme is Rock. Mist
-/// remains a separate theme so it can opt into native backdrop styling.
+/// back to `PreferenceFile::default()`, whose default theme is Rock. Member
+/// themes are entitlement-gated; Mist also opts into native backdrop styling.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
     System,
     Light,
     Dark,
+    #[serde(rename = "ayu-mirage")]
+    AyuMirage,
     Mist,
     #[default]
     Rock,
     /// 暖米纸面 + 珊瑚橙焦�?(主色 #FB6A42), �?rock 占据同一"克制�?
     /// �?+ 单色�?槽位但走暖色�?���?前�? css/theme/ember.css 提供色板�?
     Ember,
+    /// Everforest Light palette adapted from MarkText.
+    Everforest,
+    #[serde(rename = "rose-pine-dawn")]
+    RosePineDawn,
+    Ulysses,
+    Tokyo,
+}
+
+impl Theme {
+    pub fn requires_cloud_membership(self) -> bool {
+        matches!(
+            self,
+            Self::Mist
+                | Self::Everforest
+                | Self::RosePineDawn
+                | Self::AyuMirage
+                | Self::Ulysses
+                | Self::Tokyo
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

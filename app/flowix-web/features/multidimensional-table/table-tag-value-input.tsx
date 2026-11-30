@@ -1,1 +1,1 @@
-export { TagValueInput as TableTagValueInput } from '@features/document/properties/tag-value-input';
+export { TagValueInput as TableTagValueInput } from '@features/document/public/table-property-input-api';

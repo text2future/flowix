@@ -23,9 +23,15 @@ const LIGHT_BORDER_COLOR: u32 = 0x00BCBCBC; // COLORREF for #BCBCBC
 #[cfg(target_os = "windows")]
 fn border_color_for_theme(theme: Theme, system: Option<tauri::Theme>) -> u32 {
     let is_dark = match theme {
-        Theme::Dark | Theme::Mist => true,
+        Theme::Dark | Theme::AyuMirage | Theme::Mist => true,
         Theme::System => system == Some(tauri::Theme::Dark),
-        Theme::Light | Theme::Rock | Theme::Ember => false,
+        Theme::Light
+        | Theme::Rock
+        | Theme::Everforest
+        | Theme::RosePineDawn
+        | Theme::Ember
+        | Theme::Ulysses
+        | Theme::Tokyo => false,
     };
     if is_dark {
         DARK_BORDER_COLOR
@@ -81,9 +87,19 @@ pub fn theme_background_color(
         Theme::Light => tauri::utils::config::Color(0xF8, 0xFB, 0xFF, A),
         // dark   oklch(0.173 0.009 265) -> #0E1014
         Theme::Dark => tauri::utils::config::Color(0x0E, 0x10, 0x14, A),
+        // Ayu Mirage --background #1f2430
+        Theme::AyuMirage => tauri::utils::config::Color(0x1F, 0x24, 0x30, A),
         // rock   oklch(0.988 0.006 92)  -> #FCFBF7
         Theme::Mist => tauri::utils::config::Color(0xFC, 0xFB, 0xF7, A),
         Theme::Rock => tauri::utils::config::Color(0xFC, 0xFB, 0xF7, A),
+        // everforest --frame-bg #f8f3de
+        Theme::Everforest => tauri::utils::config::Color(0xF8, 0xF3, 0xDE, A),
+        // Rose Pine Dawn --frame-bg #faf4ed
+        Theme::RosePineDawn => tauri::utils::config::Color(0xFA, 0xF4, 0xED, A),
+        // Ulysses Light --background-primary-alt #f5f6f8
+        Theme::Ulysses => tauri::utils::config::Color(0xF5, 0xF6, 0xF8, A),
+        // Tokyo Night Light sidebar surface #d6d8df
+        Theme::Tokyo => tauri::utils::config::Color(0xD6, 0xD8, 0xDF, A),
         // ember  oklch(0.985 0.005 50)  -> #FDF9F7
         Theme::Ember => tauri::utils::config::Color(0xFD, 0xF9, 0xF7, A),
         Theme::System => match system {
@@ -99,14 +115,20 @@ pub fn theme_background_color(
 /// 顶部画浅色分隔线 (表现为深色模式下顶部白线)�?///
 /// 分类 (按各主�? `--background` 明暗, �?`theme_background_color`):
 /// - `Dark` -> `Dark`
-/// - `Light` / `Rock` / `Ember` -> `Light` (鍧囦负娴呭簳涓婚)
+/// - `Light` / `Rock` / other light palettes -> `Light`
 /// - `System` -> `None` (璺熼殢 OS 澶栬, 淇濈暀 `ThemeChanged` 瀹炴椂璺熼殢)
 ///
 /// 注意: macOS �?`set_theme` �?app-wide (非单窗口), 任一窗口设置即全局生效�?
 pub fn os_theme_for(theme: Theme) -> Option<tauri::Theme> {
     match theme {
-        Theme::Dark | Theme::Mist => Some(tauri::Theme::Dark),
-        Theme::Light | Theme::Rock | Theme::Ember => Some(tauri::Theme::Light),
+        Theme::Dark | Theme::AyuMirage | Theme::Mist => Some(tauri::Theme::Dark),
+        Theme::Light
+        | Theme::Rock
+        | Theme::Everforest
+        | Theme::RosePineDawn
+        | Theme::Ember
+        | Theme::Ulysses
+        | Theme::Tokyo => Some(tauri::Theme::Light),
         Theme::System => None,
     }
 }

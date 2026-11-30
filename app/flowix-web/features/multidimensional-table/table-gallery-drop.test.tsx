@@ -10,6 +10,7 @@ import { installLayoutStub } from '../../test-support/layout-stub';
 
 it('shows a same-size translucent card at the sorted destination even when the pointer is over another position', async () => {
   const documentModel = createTableDocument('gallery');
+  documentModel.views.items[0].sort = [{ field: 'modified_at', direction: 'desc' }];
   const incoming: NoteEntry = {
     relativePath: 'incoming.md', title: 'incoming.md', preview: '', thumbnail: null,
     tags: [], todos: [], agents: [], createdAt: 0, updatedAt: 20,

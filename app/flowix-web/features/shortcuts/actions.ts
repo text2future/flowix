@@ -6,7 +6,7 @@ import { getThemePreference, setThemePreference } from '@features/preferences/pu
 import { navigateBrowserColumnHistory } from '@features/workspace/public/browser-column-api';
 import { useWorkspaceFocusStore } from '@features/workspace/store/workspace-focus-store';
 import { navigateDocumentHistory } from '@features/document/use-cases/document-navigation';
-import { resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@features/theme';
+import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@features/theme';
 
 /**
  * 集中声明所有 action 的地方。
@@ -60,19 +60,20 @@ import { resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@feature
 // ── 模块常量 ──────────────────────────────────────────────
 
 /** theme.toggle 的循环顺序 — 与 lib/theme/options.ts 的 THEME_OPTIONS 同序。 */
-const THEME_CYCLE: readonly ThemeId[] = ['system', 'light', 'dark', 'mist', 'rock', 'ember'];
+const THEME_CYCLE: readonly ThemeId[] = ['system', 'light', 'dark', 'mist', 'rock', 'everforest', 'ayu-mirage', 'rose-pine-dawn', 'ember', 'ulysses', 'tokyo'];
 
 function resolveThemeId(theme: ThemeId, prefersDark: boolean): ResolvedThemeId {
   return theme === 'system' ? resolveSystemTheme(prefersDark) : theme;
 }
 
-function nextVisibleTheme(current: ThemeId, prefersDark: boolean): ThemeId {
+function nextVisibleTheme(current: ThemeId, prefersDark: boolean, skipMemberThemes = false): ThemeId {
   const currentResolved = resolveThemeId(current, prefersDark);
   const startIndex = THEME_CYCLE.indexOf(current);
   const start = startIndex < 0 ? 0 : startIndex;
 
   for (let offset = 1; offset <= THEME_CYCLE.length; offset += 1) {
     const candidate = THEME_CYCLE[(start + offset) % THEME_CYCLE.length];
+    if (skipMemberThemes && isMemberTheme(candidate)) continue;
     if (resolveThemeId(candidate, prefersDark) !== currentResolved) {
       return candidate;
     }
@@ -405,7 +406,7 @@ defineAction({
 // ── 视图 ──────────────────────────────────────────────────
 
 /**
- * 循环切换主题: system → light → dark → mist → rock → ember → system。
+ * 循环切换主题: system → light → dark → mist → rock → everforest → ayu-mirage → rose-pine-dawn → ember → ulysses → tokyo → system。
  *
  * scope: 'window' — 任意位置都生效, 包括 Tiptap 编辑器内部。 这是"切主题"
  * 操作的天然诉求: 用户在编辑 memo 时也想切。`⌘⌥T` / `Ctrl+Alt+T` 是双修饰
@@ -463,10 +464,10 @@ defineAction({
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const next = nextVisibleTheme(current, prefersDark);
     void setThemePreference(next).then((applied) => {
-      // A locked Mist theme should not stall the cycle. Skip to the next
-      // selectable theme after the membership check fails.
-      if (!applied && next === 'mist') {
-        void setThemePreference(nextVisibleTheme(next, prefersDark));
+      // A locked member theme should not stall the cycle. Skip the rest of the
+      // member-only group after the membership check fails.
+      if (!applied && isMemberTheme(next)) {
+        void setThemePreference(nextVisibleTheme(next, prefersDark, true));
       }
     });
   },

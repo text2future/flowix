@@ -1,0 +1,73 @@
+[data-theme="ayu-mirage"] {
+	/* Ayu Mirage palette adapted from MarkText:
+	 * https://github.com/marktext/marktext/blob/develop/packages/desktop/src/renderer/src/assets/themes/ayu-mirage.theme.css */
+	--neutral-hue: 222;
+	--brand-hue: 42;
+	--brand-chroma: 0.14;
+
+	/* Warm yellow is the source theme's primary accent. */
+	--primary: #ffcc66;
+	--primary-foreground: #1f2430;
+	--brand: #ffcc66;
+	--text-hint: #bae67e;
+
+	--background: #1f2430;
+	--frame-bg: var(--background);
+	--foreground: #cbccc6;
+	--card: #272d38;
+	--list-bg: #232a35;
+
+	/* Reuse MarkText's code surface for popovers and editor blocks. */
+	--popover: #272d38;
+	--popover-foreground: var(--foreground);
+	--input-bg: #171b24;
+
+	--secondary: #272d38;
+	--secondary-foreground: #cbccc6;
+	--muted: #323a48;
+	--hover-bg: color-mix(in srgb, #cbccc6 5%, transparent);
+	--muted-foreground: color-mix(in srgb, #cbccc6 56%, transparent);
+	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+	--accent: #323a48;
+
+	--border: #323a48;
+	--border-popup: #3d4654;
+	--input: var(--border);
+	--divider: #323a48;
+	--ring: var(--primary);
+	--input-ring: color-mix(in oklch, var(--primary) 50%, transparent);
+
+	--agent-bg: #1b1f2a;
+	--agent-status-surface: #272d38;
+	--agent-foreground: color-mix(in oklch, var(--foreground) 66%, transparent);
+
+	--bg-titlebar: #1f2430;
+	--document-bg: #1f2430;
+	--document-foreground: var(--foreground);
+	--document-link: #73d0ff;
+	--document-tag-bg: #272d38;
+	--document-tag-foreground: var(--foreground);
+	--memo-color-red: #f28779;
+	--memo-color-orange: #ffad66;
+	--memo-color-yellow: #ffcc66;
+	--memo-color-green: #bae67e;
+	--memo-color-cyan: #95e6cb;
+	--memo-color-blue: #73d0ff;
+	--memo-color-gray: #5c6773;
+
+	--editor-block-bg: #272d38;
+
+	--floating-bg: #272d38;
+	--floating-foreground: color-mix(in srgb, #cbccc6 70%, transparent);
+
+	--inverse-background: #cbccc6;
+	--inverse-foreground: #1f2430;
+
+	--success: #bae67e;
+	--destructive: #f28779;
+	--warning: #ffad66;
+	--info: #0078cf;
+	--info-foreground: oklch(1 0 0);
+
+	color-scheme: dark;
+}

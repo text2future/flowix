@@ -4,7 +4,8 @@ import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableView } from '@tiptap/extension-table';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMParser as ProseMirrorDOMParser, Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 
 import { createTableEdgeInsertPlugin, type TableEdgeInsertLabels } from '@features/editor/extensions/table/table-edge-insert-plugin';
 import { createTableColumnDecorationsPlugin } from '@features/editor/extensions/table/table-column-decorations';
@@ -21,6 +22,82 @@ import { createTableBreakoutPlugin } from './table-breakout';
 import { createTableFixedWidthsPlugin, TABLE_CELL_MIN_WIDTH } from './table-fixed-widths';
 
 const TABLE_RESIZE_HANDLE_WIDTH = 8;
+
+// Normalize legacy HTML before schema parsing, so unsupported blocks keep their
+// text when the cell schema becomes more restrictive.
+function cellExtensions() {
+  const extendCell = (base: typeof TableCell, tag: 'td' | 'th') => base.extend({
+    content: '(paragraph | list)+',
+    parseHTML() {
+      return [{
+        tag,
+        getContent: (element, schema) => {
+          const copy = (element as HTMLElement).cloneNode(true) as HTMLElement;
+          copy.querySelectorAll('h1,h2,h3,h4,h5,h6,pre').forEach(block => {
+            const paragraph = copy.ownerDocument.createElement('p');
+            if (block.tagName === 'PRE') {
+              const lines = (block.textContent ?? '').split('\n');
+              lines.forEach((line, index) => {
+                if (index) paragraph.appendChild(copy.ownerDocument.createElement('br'));
+                paragraph.appendChild(copy.ownerDocument.createTextNode(line));
+              });
+            } else {
+              while (block.firstChild) paragraph.appendChild(block.firstChild);
+            }
+            block.replaceWith(paragraph);
+          });
+          copy.querySelectorAll('blockquote').forEach(block => {
+            const wrapper = copy.ownerDocument.createElement('div');
+            while (block.firstChild) wrapper.appendChild(block.firstChild);
+            block.replaceWith(wrapper);
+          });
+          const cellType = schema.nodes[tag === 'td' ? 'tableCell' : 'tableHeader'];
+          return ProseMirrorDOMParser.fromSchema(schema).parse(copy, {
+            topNode: cellType.createAndFill()!,
+          }).content;
+        },
+      }];
+    },
+  });
+  return [extendCell(TableHeader, 'th'), extendCell(TableCell, 'td')];
+}
+
+// List items have a shared, permissive schema outside tables. Normalize any
+// unsupported blocks introduced inside a cell without changing other lists.
+function restrictCellListBlocks() {
+  return new Plugin({
+    key: new PluginKey('restrictCellListBlocks'),
+    appendTransaction(transactions, _oldState, state) {
+      if (!transactions.some(transaction => transaction.docChanged)) return null;
+      const replacements: { pos: number; node: ProseMirrorNode }[] = [];
+      state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'tableCell' && node.type.name !== 'tableHeader') return true;
+        node.descendants((child, offset, parent) => {
+          if (child.isInline || !parent || !['listItem', 'taskItem'].includes(parent.type.name)) return true;
+          if (child.type.name === 'paragraph' || child.type.spec.group?.split(' ').includes('list')) return true;
+          replacements.push({ pos: pos + 1 + offset, node: child });
+          return false;
+        });
+        return false;
+      });
+      if (!replacements.length) return null;
+      const tr = state.tr;
+      for (const { pos, node } of replacements.reverse()) {
+        const paragraph = state.schema.nodes.paragraph;
+        const lines = node.textContent.split('\n');
+        const text = lines.flatMap((line, index) => [
+          ...(index && state.schema.nodes.hardBreak ? [state.schema.nodes.hardBreak.create()] : []),
+          ...(line ? [state.schema.text(line)] : []),
+        ]);
+        const content = paragraph.validContent(node.content)
+          ? node.content
+          : Fragment.fromArray(text);
+        tr.replaceWith(pos, pos + node.nodeSize, paragraph.create(null, content));
+      }
+      return tr;
+    },
+  });
+}
 
 /** TableView builds its own DOM instead of using the table's renderHTML attrs. */
 class FlowixTableView extends TableView {
@@ -86,12 +163,13 @@ export function createTablePlugin({ labels }: TablePluginOptions = {}) {
     name: 'tablePlugin',
 
     addExtensions() {
-      return [table, TableRow, TableHeader, TableCell, TablePresentation];
+      return [table, TableRow, ...cellExtensions(), TablePresentation];
     },
 
     addProseMirrorPlugins() {
       return [
         createTableFixedWidthsPlugin(),
+        restrictCellListBlocks(),
         createTableBreakoutPlugin(),
         createTableCompositionPlugin(),
         createTableEdgeInsertPlugin(this.editor, labels),

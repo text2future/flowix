@@ -155,7 +155,4 @@
 	--info-foreground: oklch(1 0 0);
 
 	color-scheme: light;
-
-	/* 代码高亮: github-light 干净低饱和, 与近白主题一致 */
-	--shiki-theme: github-light;
 }

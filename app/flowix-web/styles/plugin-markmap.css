@@ -73,7 +73,7 @@
 /* markmap-view injects its own global defaults into the SVG. Keep dark-palette
  * text explicit at the foreignObject boundary so HTML labels do not fall back
  * to the library's light-mode #333 when theme inheritance crosses SVG/HTML. */
-:is([data-theme="dark"], [data-theme="mist"]) .plugin-markmap-canvas__svg {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .plugin-markmap-canvas__svg {
   --markmap-text-color: var(--document-foreground);
   --markmap-a-color: var(--document-link);
   --markmap-a-hover-color: color-mix(in oklch, var(--document-link) 78%, white);
@@ -81,13 +81,13 @@
   color: var(--document-foreground);
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .plugin-markmap-canvas__svg .markmap-foreign,
-:is([data-theme="dark"], [data-theme="mist"]) .plugin-markmap-canvas__svg .markmap-foreign > div,
-:is([data-theme="dark"], [data-theme="mist"]) .plugin-markmap-canvas__svg .markmap-foreign > div > div {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .plugin-markmap-canvas__svg .markmap-foreign,
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .plugin-markmap-canvas__svg .markmap-foreign > div,
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .plugin-markmap-canvas__svg .markmap-foreign > div > div {
   color: var(--document-foreground);
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .plugin-markmap-canvas__svg .markmap-foreign a {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .plugin-markmap-canvas__svg .markmap-foreign a {
   color: var(--document-link);
 }
 

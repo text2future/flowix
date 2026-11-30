@@ -1,8 +1,8 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import { Monitor } from 'lucide-react';
-import { DEFAULT_THEME_ID, THEME_OPTIONS, sanitizeTheme, type ThemeId } from '@features/theme';
+import { Crown, Monitor } from 'lucide-react';
+import { DEFAULT_THEME_ID, THEME_OPTIONS, isMemberTheme, sanitizeTheme, type ThemeId } from '@features/theme';
 import { cn } from '@/lib/utils';
 import { SectionHeader, FIELD_TITLE_CLASS } from '@features/preferences/sections/primitives';
 import { useI18n } from '@/lib/i18n';
@@ -15,7 +15,7 @@ interface ThemeSectionProps {
   updateSettings: (updates: Partial<{ theme: ThemeId }>) => Promise<void>;
 }
 
-const THEME_DISPLAY_ORDER: readonly ThemeId[] = ['system', 'rock', 'light', 'dark', 'ember', 'mist'];
+const THEME_DISPLAY_ORDER: readonly ThemeId[] = ['system', 'rock', 'dark', 'light', 'ember', 'everforest', 'rose-pine-dawn', 'ulysses', 'tokyo', 'ayu-mirage', 'mist'];
 
 /**
  * 主题预览卡片。点击即应用; 当前激活卡片有强边框 + 右上角对勾。
@@ -65,8 +65,14 @@ function ThemeCard({
       <div
         className="relative flex h-28 w-full overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--theme-preview-background)]"
         style={previewStyle}
-        data-theme-preview-dark={id === 'dark' || id === 'mist' ? 'true' : undefined}
+        data-theme-preview-dark={id === 'dark' || id === 'mist' || id === 'ayu-mirage' ? 'true' : undefined}
       >
+        {memberOnly && (
+          <span className="absolute right-1.5 top-1.5 z-10 inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-500/40 bg-amber-100 px-1 py-px text-xs text-amber-900 dark:border-amber-300/30 dark:bg-amber-950 dark:text-amber-200">
+            <Crown className="size-3" aria-hidden="true" />
+            {t('preferences.theme.member')}
+          </span>
+        )}
         {id === 'system' ? (
           // 「跟随系统」用左浅右深的对角分割图直观示意
           <>
@@ -122,11 +128,6 @@ function ThemeCard({
               {t('preferences.theme.default')}
             </span>
           )}
-          {memberOnly && (
-            <span className="rounded-full border border-[var(--primary)]/25 bg-[color-mix(in_oklch,var(--primary)_10%,transparent)] px-1.5 py-0.5 text-[9px] font-medium leading-none text-[var(--primary)]">
-              {t('preferences.theme.member')}
-            </span>
-          )}
         </div>
       </div>
     </button>
@@ -135,9 +136,9 @@ function ThemeCard({
 
 export function ThemeSection({ settings, updateSettings }: ThemeSectionProps) {
   const { t } = useI18n();
-  const { active: canUseMistTheme } = useMembershipAccess();
+  const { active: canUseMemberThemes } = useMembershipAccess();
   const savedTheme = sanitizeTheme(settings.theme ?? DEFAULT_THEME_ID);
-  const active = savedTheme === 'mist' && !canUseMistTheme ? DEFAULT_THEME_ID : savedTheme;
+  const active = isMemberTheme(savedTheme) && !canUseMemberThemes ? DEFAULT_THEME_ID : savedTheme;
   const options = [...THEME_OPTIONS]
     .sort(
     (left, right) => THEME_DISPLAY_ORDER.indexOf(left.id) - THEME_DISPLAY_ORDER.indexOf(right.id),
@@ -157,17 +158,17 @@ export function ThemeSection({ settings, updateSettings }: ThemeSectionProps) {
                 key={opt.id}
                 option={opt}
                 active={active === opt.id}
-                isDefault={opt.id === DEFAULT_THEME_ID}
-                memberOnly={opt.id === 'mist'}
+                isDefault={opt.id === DEFAULT_THEME_ID && opt.id !== 'rock'}
+                memberOnly={isMemberTheme(opt.id)}
                 onSelect={() => {
-                  if (opt.id !== 'mist') {
+                  if (!isMemberTheme(opt.id)) {
                     void updateSettings({ theme: opt.id });
                     return;
                   }
                   void setThemePreference(opt.id).then(async (applied) => {
                     if (!applied) await windows.openPreferences('cloudSync');
                   }).catch((error) => {
-                    console.warn('Failed to open Mist membership settings', error);
+                    console.warn('Failed to open Cloud membership settings', error);
                   });
                 }}
               />

@@ -3,6 +3,7 @@
 }
 
 .multidimensional-table__surface {
+  --multidimensional-table-leading-gutter: 3rem;
   container-name: multidimensional-table;
   container-type: inline-size;
 }
@@ -29,7 +30,10 @@
  * 这里只管表格自己的 nav 语义（标题让位、操作区 hover 显隐）。 */
 
 .multidimensional-table__table-drop-area {
-  --multidimensional-table-leading-gutter: 3rem;
+  padding-left: var(--multidimensional-table-leading-gutter);
+}
+
+.multidimensional-table__records-footer {
   padding-left: var(--multidimensional-table-leading-gutter);
 }
 
@@ -357,6 +361,19 @@ html[data-platform="mac"] .multidimensional-table__scrollbar--bottom-clearance.o
   padding-inline: var(--multidimensional-table-content-inset);
 }
 
+.multidimensional-table tbody .multidimensional-table__cell-content {
+  font-size: var(--property-value-font-size, calc(var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px))) * var(--document-tag-font-scale, 0.95)));
+  line-height: 1.4;
+}
+
+.multidimensional-table tbody .multidimensional-table__text-value,
+.multidimensional-table__field-editor-popover .multidimensional-table__text-value,
+.multidimensional-table tbody .multidimensional-table__date-value,
+.multidimensional-table tbody .multidimensional-table__image-empty {
+  font-size: var(--property-value-font-size, calc(var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px))) * var(--document-tag-font-scale, 0.95)));
+  line-height: 1.4;
+}
+
 .multidimensional-table__text-value {
   overflow-wrap: anywhere;
 }
@@ -402,7 +419,8 @@ button.multidimensional-table__primary-title {
   padding: 0;
   color: var(--editor-ui-foreground);
   text-align: left;
-  font-size: 0.875rem;
+  font-size: var(--property-value-font-size, calc(var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px))) * var(--document-tag-font-scale, 0.95)));
+  line-height: 1.4;
   cursor: text;
 }
 
@@ -476,6 +494,8 @@ button.multidimensional-table__primary-title--placeholder {
 .multidimensional-table__cell-editor-popover .multidimensional-table__primary-title-input {
   min-height: 0;
   padding-block: 0;
+  font-size: var(--property-value-font-size, calc(var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px))) * var(--document-tag-font-scale, 0.95)));
+  line-height: 1.4;
 }
 
 .multidimensional-table__primary-title-input {
@@ -678,11 +698,17 @@ button.multidimensional-table__primary-title--placeholder {
   background: oklch(var(--multidimensional-table-option-lightness) var(--multidimensional-table-option-chroma) var(--multidimensional-table-option-hue) / 0.1);
   padding: 0.125rem 0.375rem;
   color: color-mix(in srgb, var(--multidimensional-table-option-text-color) 90%, transparent);
-  font-size: var(--property-value-font-size, 0.875rem);
+  font-size: var(
+    --property-value-font-size,
+    calc(
+      var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px)))
+      * var(--document-tag-font-scale, 0.95)
+    )
+  );
   line-height: var(--document-tag-line-height, 1.2);
 }
 
-:is([data-theme='dark'], [data-theme='mist']) .multidimensional-table__option-chip {
+:is([data-theme='dark'], [data-theme='mist'], [data-theme='ayu-mirage']) .multidimensional-table__option-chip {
   --multidimensional-table-option-lightness: 0.76;
   --multidimensional-table-option-text-lightness: 0.82;
 }

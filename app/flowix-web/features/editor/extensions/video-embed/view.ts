@@ -11,7 +11,7 @@ function wrapperAttributes(video: VideoInfo | null): Record<string, string> {
     ...(video ? { 'data-source-url': video.sourceUrl } : {}),
     ...(video ? videoHtmlMetadata(video) : {}),
     contenteditable: 'false',
-    style: 'width:100%;max-width:960px;margin:16px 0;',
+    style: 'width:100%;max-width:960px;margin:0 0 16px;',
   };
 }
 

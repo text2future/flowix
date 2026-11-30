@@ -14,8 +14,8 @@ import { createPropertyId, createPropertyOptionId } from '@/lib/property-identit
 import { Popover, PopoverContent } from '@shared/ui/popover';
 import { useComposingValue } from '@shared/hooks/use-composing-value';
 import { useMemoTitleSession, type RenameDocumentTitle } from './memo-title-session';
-import { TableFieldEditorForm } from '@features/multidimensional-table/table-field-header';
-import type { TableFieldOption, TableFieldType } from '@features/multidimensional-table/model';
+import { TableFieldEditorForm } from '@features/multidimensional-table/public/field-editor-api';
+import type { TableFieldOption, TableFieldType } from '@features/multidimensional-table/public/field-editor-api';
 import { useSettingsStore } from '@/lib/store/settings-store';
 import { windows } from '@platform/tauri/client';
 import { readClipboardSnapshot, type ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
@@ -146,7 +146,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     setOccupiedPropertyKeys(new Set(keys));
     setPropertyPickerAnchorRect(anchorRect);
     setPropertyPickerOpen(true);
-  }, [displayId]);
+  }, [propertyTargetId]);
 
   const openAddPropertyForm = useCallback((anchorRect: DOMRect) => {
     setAddPropertyAnchorRect(anchorRect);

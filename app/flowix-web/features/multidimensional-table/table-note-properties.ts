@@ -1,8 +1,7 @@
 import type { NoteEntry } from '@platform/tauri/client';
 import type { PropertyFieldConfig } from '@/lib/constants';
-import { PROPERTY_URL_RE } from '@features/document/properties/property-type';
-import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/properties/property-type-metadata';
-import { resolvePropertyPreset } from '@features/document/properties/presets';
+import { PROPERTY_TYPES_KEY, PROPERTY_URL_RE, readPropertyTypes } from '@features/document/public/property-values-api';
+import { resolvePropertyPreset } from '@features/document/public/property-presets-api';
 import type { TableField, TableFieldType, TableFieldOption } from './model';
 import { NOTE_CREATED_AT_FIELD_ID, NOTE_UPDATED_AT_FIELD_ID } from './builtin-fields';
 import { migratedOptionValue } from './table-field-migration';

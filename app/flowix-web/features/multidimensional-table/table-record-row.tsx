@@ -18,6 +18,7 @@ import {
   ImageValueInput,
   MultiSelectValueInput,
   SelectValueInput,
+  usePropertyValueTypography,
 } from '@features/document/public/table-property-input-api';
 import { TableTagValueInput } from './table-tag-value-input';
 import { TableTextValueInput } from './table-text-value-input';
@@ -101,6 +102,7 @@ export function TableNumberInput({
   placeholder: string;
   onChange: (value: number | null) => void;
 }) {
+  const typography = usePropertyValueTypography();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(initialValue == null || initialValue === '' ? '' : String(initialValue));
   const currentValue = initialValue == null || initialValue === '' ? null : Number(initialValue);
@@ -132,6 +134,7 @@ export function TableNumberInput({
         type="button"
         disabled={disabled}
         aria-label={placeholder || '编辑数值'}
+        style={typography}
         className="multidimensional-table__text-value min-h-8 w-full min-w-0 border-0 bg-transparent px-0 py-1 text-left text-sm disabled:cursor-not-allowed"
       >
         {currentValue == null ? <span className="text-[var(--input-placeholder)]">{placeholder}</span> : String(currentValue)}
@@ -144,7 +147,7 @@ export function TableNumberInput({
       className="multidimensional-table__field-editor-popover !z-[170]"
       matchAnchorWidth={1.02}
       matchAnchorHeight={1.08}
-      style={{ maxWidth: 'calc(100vw - 8px)' }}
+      style={{ ...typography, maxWidth: 'calc(100vw - 8px)' }}
     >
       <div className="flex min-w-0 items-center gap-1">
         <button type="button" disabled={disabled} aria-label="减少数值" title="减少数值" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-40" onMouseDown={(event) => event.preventDefault()} onClick={() => step('down')}>
@@ -157,6 +160,7 @@ export function TableNumberInput({
           disabled={disabled}
           aria-label={placeholder || '数值'}
           onChange={(event) => setDraft(event.target.value)}
+          style={typography}
           className="multidimensional-table__text-value multidimensional-table__number-input block h-8 min-w-0 flex-1 rounded-lg border-0 bg-transparent px-1.5 py-1 text-center text-sm outline-none focus:border-0"
         />
         <button type="button" disabled={disabled} aria-label="增加数值" title="增加数值" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-40" onMouseDown={(event) => event.preventDefault()} onClick={() => step('up')}>
@@ -249,6 +253,7 @@ export const TableRecordRow = memo(function TableRecordRow({
   onRowActionOpenChange,
 }: TableRecordRowProps) {
   const { t } = useI18n();
+  const valueTypography = usePropertyValueTypography();
   const [editingPrimary, setEditingPrimary] = useState(false);
   const [primaryTitleDraft, setPrimaryTitleDraft] = useState('');
   const [renamingPrimary, setRenamingPrimary] = useState(false);
@@ -363,7 +368,7 @@ export const TableRecordRow = memo(function TableRecordRow({
     })].map((field) => {
       if (!note && builtinPresetTableField(field.id)) return <td key={field.id} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`} />;
       const value = builtinPresetTableField(field.id) ? builtinPresetValue(field.id, note) : notePropertyEditorValue(note, field);
-      const inputClass = 'h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
+      const inputClass = 'multidimensional-table__text-value h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
       const isWrappingContent = field.type === 'primary' || field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect';
       const cellStatus = cellStatuses.get(field.id);
       const cellDisabled = saving || Boolean(cellStatus?.saving) || noteStatus !== 'linked';
@@ -417,7 +422,7 @@ export const TableRecordRow = memo(function TableRecordRow({
                     </button>
                     : <button type="button" disabled={saving} aria-label="创建笔记" className="multidimensional-table__primary-title multidimensional-table__primary-title--placeholder !py-1" />}
                 </PopoverTrigger>
-                <PopoverContent scrollable={false} align="start" side="bottom" sideOffset={4} fitViewport matchAnchorWidth={1.02} matchAnchorHeight={1.08} className="multidimensional-table__cell-editor-popover max-w-[calc(100vw-1rem)] rounded-lg px-2 py-0 shadow-[0_0px_24px_-3px_rgb(0_0_0_/_0.12)]">
+                <PopoverContent scrollable={false} align="start" side="bottom" sideOffset={4} fitViewport matchAnchorWidth={1.02} matchAnchorHeight={1.08} className="multidimensional-table__cell-editor-popover max-w-[calc(100vw-1rem)] rounded-lg px-2 py-0 shadow-[0_0px_24px_-3px_rgb(0_0_0_/_0.12)]" style={valueTypography}>
                   <NoteCreatePicker
                     value={primaryTitleDraft}
                     onChange={setPrimaryTitleDraft}

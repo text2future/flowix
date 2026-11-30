@@ -91,7 +91,7 @@ function verifyPropertyFontScaling() {
       wrapper.style.setProperty('--editor-font-size', `${size}px`);
       for (const element of wrapper.querySelectorAll('[data-font-probe]')) {
         const actual = parseFloat(getComputedStyle(element).fontSize);
-        check(Math.abs(actual - size * 0.875) < 0.01,
+        check(Math.abs(actual - size * 0.95) < 0.01,
           `Property font did not follow ${size}px editor font: ${element.className}, got ${actual}px`);
       }
     }
@@ -107,7 +107,10 @@ function verifyTableFontScaling() {
   const fixtures = [];
   try {
     for (const embedded of [false, true]) {
-      const typography = propertyValueTypography(embedded ? 'var(--editor-font-size, 16px)' : 'var(--font-size, 16px)');
+      const typography = propertyValueTypography(
+        embedded ? 'var(--editor-font-size, 16px)' : 'var(--font-size, 16px)',
+        embedded,
+      );
       const table = document.createElement('div');
       table.className = 'multidimensional-table__surface';
       table.style.fontSize = '14px'; // Table text-sm must not shrink tags a second time.
@@ -128,7 +131,7 @@ function verifyTableFontScaling() {
       root.style.setProperty('--font-size', `${defaultSize}px`);
       root.style.setProperty('--editor-font-size', `${editorSize}px`);
       for (const { element, embedded } of fixtures) {
-        const expected = (embedded ? editorSize : defaultSize) * 0.875;
+        const expected = embedded ? editorSize * 0.95 : defaultSize;
         for (const chip of element.querySelectorAll('[data-font-probe]')) {
           const actual = parseFloat(getComputedStyle(chip).fontSize);
           check(Math.abs(actual - expected) < 0.01,

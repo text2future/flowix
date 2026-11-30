@@ -22,7 +22,6 @@ export interface UseTableNoteDropInput {
   noteField: TableField | undefined;
   editable: boolean;
   notebookPath: string | null;
-  currentFilePath: string;
   activeView: TableView | null;
   conditionRecords: TableRecord[];
   collectionFilterFields: Parameters<typeof planTableNoteDrop>[0]['fields'];
@@ -51,7 +50,7 @@ export interface UseTableNoteDropInput {
  */
 export function useTableNoteDrop(input: UseTableNoteDropInput) {
   const {
-    session, editable, notebookPath, currentFilePath, activeView, conditionRecords,
+    session, editable, notebookPath, activeView, conditionRecords,
     collectionFilterFields, noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField,
     datasetRecords, embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
     nextTableRecordId, recordsScrollerRef, tableDropAreaRef, tableDropTargetId, setTablePage, setGalleryPage,
@@ -93,7 +92,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
       noteForRecord,
       isInSource: () => true,
     });
-  }, [activeView, collectionFilterFields, conditionRecords, currentFilePath, document, noteForRecord, notes, notebookPath, resolvedNotebookId]);
+  }, [activeView, collectionFilterFields, conditionRecords, document, noteForRecord, notes, notebookPath, resolvedNotebookId]);
 
   const previewExternalGalleryDrop = useCallback((
     draggedNotes: NotebookNoteDragResource[], beforeRecordId: string | null,
@@ -150,7 +149,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
       const index = plan.records.findIndex((record) => plan.draggedPaths.includes(record.note_path.replace(/\\/g, '/')));
       const pageSize = layout === 'gallery' ? galleryPageSize : tablePageSize;
       const setPage = layout === 'gallery' ? setGalleryPage : setTablePage;
-      setPage((page) => embeddedInEditor
+      setPage((page) => embeddedInEditor && layout === 'gallery'
         ? Math.floor(index / pageSize)
         : Math.max(page, Math.floor(index / pageSize)));
     } catch (error) {
@@ -170,14 +169,12 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     const plan = planExternalNoteDrop(draggedNotes, beforeRecordId);
     if ('reason' in plan) return plan;
     const index = plan.records.findIndex((record) => plan.draggedPaths.includes(record.note_path.replace(/\\/g, '/')));
-    const page = embeddedInEditor
-      ? Math.floor(index / tablePageSize)
-      : Math.max(currentPage, Math.floor(index / tablePageSize));
+    const page = Math.max(currentPage, Math.floor(index / tablePageSize));
     return {
-      records: plan.records.slice(embeddedInEditor ? page * tablePageSize : 0, (page + 1) * tablePageSize),
+      records: plan.records.slice(0, (page + 1) * tablePageSize),
       draggedPaths: plan.draggedPaths,
     };
-  }, [currentPage, embeddedInEditor, planExternalNoteDrop, tablePageSize]);
+  }, [currentPage, planExternalNoteDrop, tablePageSize]);
 
   const addExternalNotesToTable = useCallback((draggedNotes: NotebookNoteDragResource[], beforeRecordId: string | null) => (
     persistExternalNotesToTableView(draggedNotes, beforeRecordId, 'table')
@@ -295,7 +292,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [applyCalendarDateToNote, calendarDateFieldId, calendarField, currentFilePath, datasetRecords, document, editable, isCurrentSession, loadSequenceRef, noteField, notes, notebookPath, resolvedNotebookId, save, saving, setNotes, setSaving, t]);
+  }, [applyCalendarDateToNote, calendarDateFieldId, calendarField, datasetRecords, document, editable, isCurrentSession, loadSequenceRef, noteField, notes, notebookPath, resolvedNotebookId, save, saving, setNotes, setSaving, t]);
 
   return {
     tableDropPreview,

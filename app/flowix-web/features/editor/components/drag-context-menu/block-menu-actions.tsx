@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
-import { TrashSimpleIcon } from '@phosphor-icons/react'
+import { CheckIcon, TrashSimpleIcon } from '@phosphor-icons/react'
+import type { Editor } from '@tiptap/core'
 import {
   headingMenuItems,
   listMenuItems,
@@ -9,6 +10,9 @@ import {
 } from '@features/editor/components/drag-context-menu/items'
 import type { ImageAlignment } from '@features/editor/components/drag-context-menu/items'
 import { useI18n } from '@/lib/i18n'
+import { getTablePresentationSelection, setTableStyle } from '@features/editor/extensions/table/table-style-commands'
+import { TABLE_TEMPLATE_OPTIONS } from '@features/editor/extensions/table/table-templates'
+import { TableStyleIcon } from '@features/editor/extensions/table/table-style-icon'
 
 export type BlockMenuActionGroup = 'heading' | 'list' | 'block' | 'image' | 'table' | 'mode' | 'danger'
 
@@ -19,6 +23,7 @@ export interface BlockMenuAction {
   label: string
   trailingIcon?: ReactNode
   checked?: boolean
+  switch?: boolean
   shortcut?: string
   /** Renders the row inert: skipped by keyboard navigation and not activatable. */
   disabled?: boolean
@@ -43,8 +48,11 @@ export function useBlockMenuActions(
   onDelete: () => void,
   blockTypeName?: string,
   onImageAlign?: (alignment: ImageAlignment) => void,
+  editor?: Editor,
+  onTableAction?: (action: () => void, keepOpen?: boolean) => void,
+  tableSelection?: ReturnType<typeof getTablePresentationSelection>,
 ): BlockMenuAction[] {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   return useMemo(() => {
     if (blockTypeName === 'image' || blockTypeName === 'videoAttachment') {
       return [
@@ -66,11 +74,38 @@ export function useBlockMenuActions(
     }
 
     if (blockTypeName === 'table') {
+      const selected = tableSelection
       return [
+        {
+          id: 'theme', group: 'table',
+          icon: null,
+          label: t('editor.table.theme'),
+          onSelect: () => {},
+          children: TABLE_TEMPLATE_OPTIONS.map(({ styleId, labelKey, menuGroup }) => ({
+            id: `theme-${styleId}`, group: menuGroup as BlockMenuActionGroup,
+            icon: <TableStyleIcon styleId={styleId} />,
+            label: t(labelKey), checked: selected?.style === styleId,
+            trailingIcon: <CheckIcon size={16} weight="bold" />,
+            onSelect: () => onTableAction?.(() => { if (editor) setTableStyle(editor, styleId, language) }),
+          })),
+        },
+        {
+          id: 'header-row', group: 'table', icon: null, switch: true,
+          label: t('editor.table.headerRow'), checked: selected?.rowHeader ?? false,
+          disabled: !selected?.canToggleHeaderRow,
+          disabledReason: selected?.headerRowLocked ? t('editor.table.headerRowRequired') : undefined,
+          onSelect: () => onTableAction?.(() => { editor?.chain().focus(null, { scrollIntoView: false }).toggleHeaderRow().run() }, true),
+        },
+        {
+          id: 'header-column', group: 'table', icon: null, switch: true,
+          label: t('editor.table.headerColumn'), checked: selected?.columnHeader ?? false,
+          disabled: !selected?.canToggleHeaderColumn,
+          onSelect: () => onTableAction?.(() => { editor?.chain().focus(null, { scrollIntoView: false }).toggleHeaderColumn().run() }, true),
+        },
         {
           id: 'delete',
           group: 'danger',
-          icon: <TrashSimpleIcon size={16} weight="bold" />,
+          icon: null,
           label: t('editor.block.delete'),
           onSelect: onDelete,
         },
@@ -117,5 +152,5 @@ export function useBlockMenuActions(
     ]
 
     return actions
-  }, [blockTypeName, onMenuItem, onDelete, onImageAlign, t])
+  }, [blockTypeName, onMenuItem, onDelete, onImageAlign, editor, onTableAction, tableSelection, t, language])
 }

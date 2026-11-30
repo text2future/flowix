@@ -1,6 +1,9 @@
+import { mergeTableNotes } from './table-note-sync';
+import { normalizeTableSessionDocument, writeTableSessionDocument } from './table-session-document';
 import { useI18n } from '@/lib/i18n';
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { createSaveBarrier } from '@/lib/save-barrier';
+import { createLogger } from '@/lib/logger';
 import { hydrateTablePresets } from './table-preset-bindings';
 import { subscribePropertyPresets } from '@features/properties/public-api';
 import { collectionSessionKey } from '@/lib/collection-session-key';
@@ -13,10 +16,12 @@ import { subscribeNotebookChanges, type NotebookChange } from '@platform/tauri/n
 import { toast } from '@/lib/toast';
 import { findFileDisplayPath, type FileDisplayIdentity } from '@/lib/file-display-registry';
 import { parseTableDocumentAsync } from './parse-table-document';
-import { serializeTableDocument, parseTableDocument, validateTableDocument, type MultidimensionalTableDocument } from './model';
-import { isLegacyCollectionSource, collectionSourceDomain, collectionWriteContent, type CollectionDomain } from '@features/collection/model';
+import { serializeTableDocument, parseTableDocument, type MultidimensionalTableDocument } from './model';
+import { isLegacyCollectionSource, collectionSourceDomain, type CollectionDomain } from '@features/collection/model';
 import { isSameCollectionFile, publishCollectionContent, subscribeCollectionContent } from '@features/collection/public/content-events-api';
 import { bindTablePresetsFromSnapshot } from '@features/properties/property-preset-service';
+
+const logger = createLogger('table-session');
 
 interface TableSessionOptions {
   editable?: boolean;
@@ -25,17 +30,6 @@ interface TableSessionOptions {
   fileIdentity?: FileDisplayIdentity;
   notebookPath: string | null;
   notebookId: string | null;
-}
-
-/** Apply the same path/default normalization to loads, rename replies and events. */
-function normalizeTableSessionDocument(document: MultidimensionalTableDocument): MultidimensionalTableDocument {
-  return {
-    ...document,
-    dataset: { ...document.dataset, records: { ...document.dataset.records,
-      include: document.dataset.records.include.map((record) => ({ ...record, note_path: record.note_path.replace(/\\/g, '/') })),
-      exclude: document.dataset.records.exclude.map((record) => ({ ...record, note_path: record.note_path.replace(/\\/g, '/') })),
-    } },
-  };
 }
 
 export function useTableSession({ filePath, fileIdentity, notebookPath: rawNotebookPath, notebookId, expectedCollectionId, editable = true }: TableSessionOptions) {
@@ -248,42 +242,8 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         pendingTableSyncRef.current = true;
         return;
       }
-      const mergeEntries = (current: NoteEntry[]) => {
-        const pending = pendingNotePropertiesRef.current;
-        const currentByPath = new Map(current.map((note) => [note.relativePath.replace(/\\/g, '/'), note]));
-        const merge = (note: NoteEntry) => {
-          const path = note.relativePath.replace(/\\/g, '/');
-          const previous = currentByPath.get(path);
-          const pendingKeys = pending.get(path);
-          if (previous && pendingKeys?.size) {
-            const properties = { ...note.properties };
-            for (const propertyKey of pendingKeys) {
-              if (Object.prototype.hasOwnProperty.call(previous.properties, propertyKey)) {
-                properties[propertyKey] = previous.properties[propertyKey];
-              } else {
-                delete properties[propertyKey];
-              }
-            }
-            return { ...note, properties };
-          }
-          return previous && JSON.stringify(previous) === JSON.stringify(note) ? previous : note;
-        };
-        const next = needsTableSync ? entries.map(merge) : (() => {
-          const entry = entries[0];
-          if (!entry) return current;
-          const path = entry.relativePath.replace(/\\/g, '/');
-          const index = current.findIndex((note) => note.relativePath.replace(/\\/g, '/') === path);
-          if (index < 0) return [...current, merge(entry)];
-          const merged = merge(entry);
-          if (merged === current[index]) return current;
-          const updated = [...current];
-          updated[index] = merged;
-          return updated;
-        })();
-        return next.length === current.length && next.every((note, index) => note === current[index]) ? current : next;
-      };
       if (!needsTableSync) {
-        setNotes((current) => mergeEntries(current));
+        setNotes((current) => mergeTableNotes(current, entries, needsTableSync, pendingNotePropertiesRef.current));
         setNotesLoadError(null);
         return;
       }
@@ -308,7 +268,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       }
       const sourceChanged = sourceContentRef.current?.content !== baseline;
       sourceContentRef.current = { sessionKey: key, content: baseline };
-      setNotes((current) => mergeEntries(current));
+      setNotes((current) => mergeTableNotes(current, entries, needsTableSync, pendingNotePropertiesRef.current));
       setNotesLoadError(null);
       if (sourceChanged) setDocument((current) => current ? { ...next,
         dataset: reuseCollectionValue(current.dataset, next.dataset),
@@ -344,11 +304,13 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     if (!isCurrentSession(sequence, key)) return false;
     const lockKey = `${sequence}:${key}`;
     if (writeLocksRef.current.has(lockKey)) {
+      logger.warn('save rejected', { reason: 'write-in-progress' });
       toast.error('表格正在保存，请稍后重试');
       return false;
     }
     const source = sourceContentRef.current;
     if (loadedSessionKeyRef.current !== key || source?.sessionKey !== key) {
+      logger.warn('save rejected', { reason: 'not-loaded' });
       toast.error('表格尚未加载完成');
       return false;
     }
@@ -356,16 +318,9 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     writeLocksRef.current.add(lockKey);
     setSaving(true);
     try {
-      validateTableDocument(next);
-      // hybrid 文档按域合并写回（保留其它数据域）；v1/v2 走原 v2 序列化。
-      const content = collectionWriteContent({
-        source: source.content, domain: sourceDomainRef.current, document: next, serialize: serializeTableDocument,
-      });
-      const result = await externalDocuments.write({
-        filePath: getCurrentFilePath(),
-        content,
-        expectedContent: source.content,
-        scopePath: notebookPath,
+      const result = await writeTableSessionDocument({
+        document: next, source: source.content, domain: sourceDomainRef.current,
+        filePath: getCurrentFilePath(), notebookPath,
       });
       if (result.status === 'saved') {
         if (!isCurrentSession(sequence, key)) {
@@ -382,6 +337,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       if (!isCurrentSession(sequence, key)) return false;
       setSaveFailed(true);
       if (result.status === 'conflict') {
+        logger.warn('save rejected', { reason: 'content-conflict' });
         toast.error('表格文件已被其他操作修改，正在同步最新内容');
         pendingTableSyncRef.current = true;
         return false;
@@ -389,6 +345,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       throw new Error(result.status === 'error' ? result.message : '表格文件已不存在');
     } catch (error) {
       if (!isCurrentSession(sequence, key)) return false;
+      logger.error('save failed', { reason: error instanceof Error ? error.name : 'unknown' });
       setSaveFailed(true);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableSave'));
       pendingTableSyncRef.current = true;
@@ -397,7 +354,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       writeLocksRef.current.delete(lockKey);
       if (!keepSaving && isCurrentSession(sequence, key)) setSaving(false);
     }
-  }, [getCurrentFilePath, isCurrentSession, load, notebookPath, resolvedNotebookId, sessionKey, setSaveFailed, setSaving, syncNotes]);
+  }, [getCurrentFilePath, isCurrentSession, load, notebookPath, sessionKey, setSaveFailed, setSaving, t]);
 
   const acceptContent = useCallback((content: string) => {
     if (currentSessionKeyRef.current !== sessionKey) return false;

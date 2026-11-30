@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { translate, useI18n, type AppLanguage } from '@/lib/i18n';
 import { useAppLanguage } from '@features/preferences/public/runtime-api';
 import { cn } from '@/lib/utils';
+import { usePropertyValueTypography } from '@features/document/properties/value-typography';
 
 function getWeekdayKeys(): Array<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'> {
   return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -73,6 +74,7 @@ export function DateValueInput({
   onChange: (value: string) => void;
 }) {
   const { t, language } = useI18n();
+  const typography = usePropertyValueTypography();
   const settingsLanguage = useAppLanguage();
   // 同步当前 user settings 语言; 跟 i18n provider 同源 ── 即便 Provider
   // 因为 react 批处理有微小延迟, 这里也能拿到最新值。
@@ -84,13 +86,15 @@ export function DateValueInput({
   }, [onOpenChange]);
   useEffect(() => { if (disabled) changeOpen(false); }, [changeOpen, disabled]);
   const selectedDate = parseDateValue(value);
+  const selectedYear = selectedDate?.getFullYear() ?? null;
+  const selectedMonth = selectedDate?.getMonth() ?? null;
   const [viewMonth, setViewMonth] = useState(() => selectedDate ?? new Date());
 
   useEffect(() => {
-    if (selectedDate) {
-      setViewMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+    if (selectedYear !== null && selectedMonth !== null) {
+      setViewMonth(new Date(selectedYear, selectedMonth, 1));
     }
-  }, [selectedDate?.getFullYear(), selectedDate?.getMonth()]);
+  }, [selectedMonth, selectedYear]);
 
   const monthDays = useMemo(() => getMonthDays(viewMonth), [viewMonth]);
 
@@ -122,8 +126,10 @@ export function DateValueInput({
         <button
           type="button"
           disabled={disabled}
+          style={variant === 'table' ? typography : undefined}
           className={cn(
             'frontmatter-property__date-picker-trigger group flex h-8 w-full items-center gap-0 rounded-lg border-0 bg-transparent px-0 text-left text-sm transition-colors',
+            variant === 'table' && 'multidimensional-table__date-value',
             'hover:bg-transparent focus-visible:outline-none focus-visible:ring-0',
             disabled && 'cursor-not-allowed disabled:opacity-50'
           )}
@@ -153,6 +159,7 @@ export function DateValueInput({
         sideOffset={6}
         keepParentMenuOpen={keepParentMenuOpen}
         className={cn('frontmatter-property__date-picker-popover w-[272px] rounded-xl border border-[var(--border-popup)] bg-[var(--card)] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]', variant === 'table' ? '!z-[170] p-1' : 'p-2')}
+        style={variant === 'table' ? typography : undefined}
       >
         <div className="rounded-lg bg-[var(--card)]">
           <div className="mb-2 flex items-center justify-between px-1">

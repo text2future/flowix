@@ -374,12 +374,12 @@
 		opacity: 1;
 		color: var(--tag-icon-hover, color-mix(in oklch, var(--foreground) 55%, white));
 	}
-	/* Dark 和 Mist 深色配色下前景色已经接近白色, 直接用纯白获得清晰的提亮反馈。
+	/* 深色主题配色下前景色已经接近白色, 直接用纯白获得清晰的提亮反馈。
 	   其他主题使用前景色与白色的混合色, 比原本的 muted 图标明显更亮。
 	   用 CSS 变量而非额外
 	   选择器, 避免 lightningcss 把两条 :hover/:focus-visible 选择器
 	   列表错误合并 (它会丢掉 [data-theme="dark"] 前缀)。 */
-	:is([data-theme="dark"], [data-theme="mist"]) {
+	:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) {
 		--tag-icon-hover: oklch(1 0 0);
 	}
 	[data-tag-icon][aria-expanded="true"] .tag-expand-indicator,

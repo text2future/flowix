@@ -9,6 +9,32 @@ const mocks = vi.hoisted(() => ({ pruneMissing: vi.fn(), error: vi.fn() }));
 vi.mock('@platform/tauri/client', () => ({ notes: { pruneMissing: mocks.pruneMissing }, files: {} }));
 vi.mock('@/lib/toast', () => ({ toast: { error: mocks.error } }));
 
+it('appends a new draft to the stored records and opens its primary cell', async () => {
+  const table = createTableDocument();
+  const existing: TableRecord = { id: 'existing', note_path: 'note.md', updated_at: '' };
+  table.dataset.records.include = [existing];
+  const save = vi.fn(async (_next: typeof table) => true);
+  const setPendingTablePageRecordId = vi.fn();
+  const setAutoOpenPrimaryRecordId = vi.fn();
+  const input = {
+    session: { document: table, saving: false, setSaving: vi.fn(), save, loadSequenceRef: { current: 1 }, isCurrentSession: () => true },
+    noteField: table.dataset.schema.fields[0], editable: true,
+    setPendingTablePageRecordId, setAutoOpenPrimaryRecordId,
+  } as unknown as UseTableNoteLinkingInput;
+  let linking!: ReturnType<typeof useTableNoteLinking>;
+  function Probe() { linking = useTableNoteLinking(input); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => linking.addDraftRecordAndOpenNoteSelector());
+    const records = save.mock.calls[0][0].dataset.records.include;
+    expect(records[0]).toEqual(existing);
+    expect(records[1].note_path).toBe('');
+    expect(setAutoOpenPrimaryRecordId).toHaveBeenCalledWith(records[1].id);
+    expect(setPendingTablePageRecordId).toHaveBeenCalledWith(records[1].id);
+  } finally { act(() => root.unmount()); }
+});
+
 it('requests confirmed physical note deletion without excluding or saving the record', async () => {
   const table = createTableDocument();
   const record: TableRecord = { id: 'rec_1', note_path: 'database/test/note.md', updated_at: new Date().toISOString() };

@@ -68,6 +68,18 @@ function insertMarkdownPaste(
   editor: Editor,
   options: { normalizeLooseCodeBlocks?: boolean } = {},
 ): boolean {
+  // Markdown headings and fences are literal inside cells, including inside a
+  // list item. Keep the source markers instead of parsing then discarding them.
+  if ((editor.isActive?.('tableCell') || editor.isActive?.('tableHeader'))
+      && /(^|\n)\s*(?:#{1,6}\s|```|~~~)/.test(markdown)) {
+    return insertPastedContent({
+      type: 'doc',
+      content: markdown.replace(/\r\n/g, '\n').split('\n').map(line => ({
+        type: 'paragraph',
+        ...(line ? { content: [{ type: 'text', text: line }] } : {}),
+      })),
+    }, editor);
+  }
   const parsed = parseMarkdownForPaste(markdown, editor, options);
   if (typeof parsed !== 'string' && parsed.content?.[0]?.type === 'frontmatter') {
     const yaml = String(parsed.content[0].attrs?.yamlContent ?? '');
@@ -257,7 +269,7 @@ export function createManagedPasteRules(options: {
       priority: 750,
       match: ({ text, html, types, editor }) => {
         if (!editor.schema.nodes.table) return false;
-        if (html.trim().length > 0 && HTML_TABLE_RE.test(html)) return false;
+        if (html.trim().length > 0 && (HTML_TABLE_RE.test(html) || hasImportableHtml(html))) return false;
         return types.includes('text/plain') && looksLikeTsvTable(text);
       },
       run: ({ text, editor }) => {

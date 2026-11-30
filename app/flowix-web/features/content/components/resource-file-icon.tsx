@@ -127,6 +127,7 @@ function getSetiThemeVariant(): SetiThemeVariant {
   if (typeof document === 'undefined') return 'light';
   return document.documentElement.dataset.theme === 'dark'
     || document.documentElement.dataset.theme === 'mist'
+    || document.documentElement.dataset.theme === 'ayu-mirage'
     ? 'dark'
     : 'light';
 }

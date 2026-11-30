@@ -1,0 +1,71 @@
+/*
+ * Tokyo Night Light palette adapted from the official Tokyo Night VS Code theme:
+ * https://github.com/tokyo-night/tokyo-night-vscode-theme/blob/master/themes/tokyo-night-light-color-theme.json
+ */
+[data-theme="tokyo"] {
+	--neutral-hue: 240;
+	--brand-hue: 220;
+	--brand-chroma: 0.14;
+
+	--primary: #2959aa;
+	--primary-foreground: #ffffff;
+	--brand: #2959aa;
+	--text-hint: #707280;
+
+	--background: #e6e7ed;
+	--frame-bg: #d6d8df;
+	--foreground: #343b59;
+	--card: #f0f1f5;
+	--list-bg: #d6d8df;
+	--popover: #e6e7ed;
+	--popover-foreground: var(--foreground);
+	--input-bg: #e6e7ed;
+
+	--secondary: #d6d8df;
+	--secondary-foreground: #363c4d;
+	--muted: #d6d8df;
+	--hover-bg: #e1e2e8;
+	--muted-foreground: #707280;
+	--input-placeholder: #4a5272;
+	--accent: #dcdee3;
+
+	--border: #c1c2c7;
+	--border-popup: #b2b3b8;
+	--input: var(--border);
+	--divider: #c1c2c7;
+	--ring: var(--primary);
+	--input-ring: color-mix(in srgb, var(--primary) 40%, transparent);
+
+	--agent-bg: #e6e7ed;
+	--agent-status-surface: #d6d8df;
+	--agent-foreground: color-mix(in oklch, var(--foreground) 70%, transparent);
+	--bg-titlebar: #d6d8df;
+
+	--document-bg: #e6e7ed;
+	--document-foreground: #343b59;
+	--document-link: #33635c;
+	--document-tag-bg: #d6d8df;
+	--document-tag-foreground: #363c4d;
+
+	--memo-color-red: #8c4351;
+	--memo-color-orange: #965027;
+	--memo-color-yellow: #8f5e15;
+	--memo-color-green: #385f0d;
+	--memo-color-cyan: #006c86;
+	--memo-color-blue: #2959aa;
+	--memo-color-gray: #747ca1;
+
+	--editor-block-bg: #dcdee3;
+	--floating-bg: oklch(0.32 0.012 var(--neutral-hue));
+	--floating-foreground: oklch(0.95 0 0);
+	--inverse-background: #363c4d;
+	--inverse-foreground: #e6e7ed;
+
+	--success: #385f0d;
+	--destructive: #942f2f;
+	--warning: #8f5e15;
+	--info: #2959aa;
+	--info-foreground: oklch(1 0 0);
+
+	color-scheme: light;
+}

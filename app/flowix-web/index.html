@@ -7,7 +7,7 @@
     <title>Flowix</title>
     <style>
       /* Critical first-paint frame colors, before the main theme CSS loads.
-       * Keep aligned with styles/theme/{rock,light,dark,ember}.css.
+       * Keep aligned with styles/theme/{rock,light,dark,everforest,ayu-mirage,rose-pine-dawn,ember,ulysses,tokyo}.css.
        * Zero specificity lets the full theme palette take over in any load order. */
       :where(:root) {
         --frame-bg: #F4F3F1;
@@ -18,8 +18,23 @@
       :where([data-theme="dark"]) {
         --frame-bg: oklch(0.173 0.009 265);
       }
+      :where([data-theme="ayu-mirage"]) {
+        --frame-bg: #1f2430;
+      }
+      :where([data-theme="rose-pine-dawn"]) {
+        --frame-bg: #faf4ed;
+      }
       :where([data-theme="ember"]) {
         --frame-bg: oklch(0.985 0.005 50);
+      }
+      :where([data-theme="everforest"]) {
+        --frame-bg: #f8f3de;
+      }
+      :where([data-theme="ulysses"]) {
+        --frame-bg: #f5f6f8;
+      }
+      :where([data-theme="tokyo"]) {
+        --frame-bg: #d6d8df;
       }
       html, body, #root {
         height: 100%;

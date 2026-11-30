@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
+import { isInTable } from '@tiptap/pm/tables'
 import {
   getBlockInfoForInteraction,
   type CurrentBlockInfo,
@@ -22,6 +24,8 @@ import { useDragHandlePosition } from '@features/editor/components/drag-context-
 import { BlockActionMenu } from '@features/editor/components/drag-context-menu/block-action-menu'
 import { useBlockMenuActions } from '@features/editor/components/drag-context-menu/block-menu-actions'
 import { useEditorTypography } from '@features/preferences/public/runtime-api'
+import { getTablePresentationSelection } from '@features/editor/extensions/table/table-style-commands'
+import { useTableEditorState } from '@features/editor/extensions/table/use-table-editor-state'
 
 interface DragContextMenuProps {
   editor: Editor
@@ -106,7 +110,7 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     return () => {
       editor.off('blur', handleBlur)
     }
-  }, [editor, state.refresh])
+  }, [editor, interactionBlockInfoRef, state.refresh])
 
   const updateMenuPosition = useCallback(() => {
     if (!containerRef.current || !menuRef.current) return
@@ -161,6 +165,7 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     const closeOnScroll = (event: Event) => {
       const target = event.target
       if (target instanceof Node && menuRef.current?.contains(target)) return
+      if (target instanceof Element && target.closest('.block-action-submenu')) return
       closeMenu()
     }
 
@@ -233,16 +238,35 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     unpinBlock(editor)
     setMenuTarget(null)
   }, [editor, menuTarget])
+  const onTableAction = useCallback((action: () => void, keepOpen = false) => {
+    action()
+    if (!keepOpen) {
+      closeMenu()
+      editor.view.focus()
+    }
+  }, [closeMenu, editor])
+  const tableSelector = useCallback((current: Editor) =>
+    showMenu && menuTarget?.typeName === 'table' ? getTablePresentationSelection(current) : null,
+  [showMenu, menuTarget?.typeName])
+  const tableSelection = useTableEditorState(editor, tableSelector)
   const menuActions = useBlockMenuActions(
     onMenuItem,
     onDelete,
     menuTarget?.typeName,
     onImageAlign,
+    editor,
+    onTableAction,
+    tableSelection,
   )
 
   const openMenu = useCallback((anchorRect?: DOMRect) => {
     const info = interactionBlockInfoRef.current ?? getBlockInfoForInteraction(editor, state.blockInfo)
     if (!info) return
+
+    if (info.typeName === 'table' && !isInTable(editor.state)) {
+      const selection = TextSelection.near(editor.state.doc.resolve(info.pos + 1), 1)
+      editor.view.dispatch(editor.state.tr.setSelection(selection))
+    }
 
     menuOpenRef.current = true
     menuTargetRef.current = info
@@ -265,13 +289,20 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
 
   const selectCurrentMenuAction = () => {
     const action = menuActions[selectedIndex]
-    if (action) action.onSelect()
+    if (action && !action.disabled) action.onSelect()
   }
 
   const moveSelection = (direction: 1 | -1) => {
     const count = menuActions.length
     if (count === 0) return
-    setSelectedIndex((index) => (index + direction + count) % count)
+    setSelectedIndex((index) => {
+      let next = index
+      for (let i = 0; i < count; i++) {
+        next = (next + direction + count) % count
+        if (!menuActions[next].disabled) return next
+      }
+      return index
+    })
   }
 
   const handleMenuKeyDown = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
@@ -396,6 +427,7 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
           actions={menuActions}
           selectedIndex={selectedIndex}
           mouseHoverEnabled={menuInputMode === 'mouse'}
+          tableMenu={menuTarget?.typeName === 'table'}
           menuRef={(node) => {
             menuRef.current = node
           }}

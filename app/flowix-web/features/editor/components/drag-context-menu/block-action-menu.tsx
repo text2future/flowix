@@ -5,6 +5,9 @@ import { Kbd } from '@shared/ui/shortcut-kbd'
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator'
 import { useSelectedItemScroll } from '@features/editor/extensions/shared/use-selected-item-scroll'
 import type { BlockMenuAction } from '@features/editor/components/drag-context-menu/block-menu-actions'
+import { TableOptionList, TableSwitchIndicator } from '@features/editor/extensions/table/table-style-controls'
+import { DropdownMenu } from '@shared/ui/dropdown-menu'
+import { PopupScrollArea } from '@shared/ui/popup-scroll-area'
 
 interface BlockActionMenuProps {
   actions: BlockMenuAction[]
@@ -16,6 +19,7 @@ interface BlockActionMenuProps {
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
   ariaLabel?: string
   itemHeightClassName?: string
+  tableMenu?: boolean
 }
 
 /**
@@ -37,6 +41,7 @@ export function BlockActionMenu({
   onKeyDown,
   ariaLabel = 'Block actions',
   itemHeightClassName = 'h-7 min-h-7',
+  tableMenu = false,
 }: BlockActionMenuProps) {
   const { scrollerRef, itemRefs } = useSelectedItemScroll({
     items: actions,
@@ -101,6 +106,7 @@ export function BlockActionMenu({
   }
 
   const handleItemClick = (action: BlockMenuAction, hasChildren: boolean, index: number) => {
+    if (action.disabled) return
     // A parent row is both an action and a disclosure. Clicking runs its own
     // `onSelect` (which typically performs the row's default behaviour and
     // closes the menu); the panel itself is revealed by hover / ArrowRight, so
@@ -180,19 +186,24 @@ export function BlockActionMenu({
                   itemRefs.current[index] = node
                 }}
                 type="button"
-                role={action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                role={action.switch ? 'switch' : action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-label={action.switch ? action.label : undefined}
                 aria-checked={action.checked}
                 aria-haspopup={hasChildren ? 'menu' : undefined}
                 aria-expanded={hasChildren ? submenuOpen : undefined}
+                disabled={action.disabled}
+                aria-disabled={action.disabled}
+                title={action.disabledReason}
                 onMouseMove={(event) => handleItemMouseMove(event, index, hasChildren)}
                 onClick={() => handleItemClick(action, hasChildren, index)}
                 // 文案节奏对齐 bubble 块样式下拉 (selection-bubble-dropdown-item):
                 // 13px 字号; 主文案恒为前景色, 快捷键 Kbd 保持次级弱化色。
-                className={`group relative flex ${itemHeightClassName} w-full items-center justify-start gap-3 rounded-lg px-2 py-0 text-left text-[13px] transition-colors${mouseHoverEnabled ? ' hover:bg-[var(--editor-hover-background)]' : ''}${index === selectedIndex ? ' bg-[var(--editor-hover-background)]' : ''}`}
+                className={`group relative flex ${itemHeightClassName} w-full items-center justify-start gap-3 rounded-lg px-2 py-0 text-left ${tableMenu ? 'text-sm leading-5' : 'text-[13px]'} transition-colors${action.disabled ? ' cursor-not-allowed opacity-50' : ''}${mouseHoverEnabled && !action.disabled ? ' hover:bg-[var(--editor-hover-background)]' : ''}${index === selectedIndex ? ' bg-[var(--editor-hover-background)]' : ''}`}
                 style={{ outline: 'none', boxShadow: 'none' }}
               >
                 {action.icon}
                 <span className="min-w-0 flex-1 text-[var(--editor-ui-foreground)]">{action.label}</span>
+                {action.switch && <TableSwitchIndicator checked={!!action.checked} />}
                 {action.shortcut && (
                   <Kbd
                     chord={action.shortcut}
@@ -225,6 +236,8 @@ export function BlockActionMenu({
                   onPointerLeave={scheduleSubmenuClose}
                   ariaLabel={`${action.label} ${ariaLabel}`}
                   groupLabel={action.childrenGroupLabel}
+                  tableTheme={tableMenu && action.id === 'theme'}
+                  themeLabel={action.label}
                 />
               )}
             </Fragment>
@@ -245,6 +258,8 @@ interface SubmenuPanelProps {
   ariaLabel: string
   /** Optional heading rendered above the rows as a non-interactive group title. */
   groupLabel?: string
+  tableTheme?: boolean
+  themeLabel?: string
 }
 
 function SubmenuPanel({
@@ -256,6 +271,8 @@ function SubmenuPanel({
   onPointerLeave,
   ariaLabel,
   groupLabel,
+  tableTheme,
+  themeLabel,
 }: SubmenuPanelProps) {
   const localRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
@@ -301,13 +318,29 @@ function SubmenuPanel({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onMouseDown={(event) => event.stopPropagation()}
-      className="fixed z-[151] rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
+      className={`block-action-submenu fixed z-[151] rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]${tableTheme ? ' table-style-menu' : ' max-h-[min(320px,55vh)] overflow-y-auto'}`}
       style={{
         left: position ? `${position.left}px` : '-9999px',
         top: position ? `${position.top}px` : '-9999px',
-        minWidth: 160,
+        minWidth: tableTheme ? 172 : 160,
       }}
     >
+      {tableTheme ? <>
+        <div className="table-style-menu-heading slash-menu-header"><span>{themeLabel}</span></div>
+        <DropdownMenu>
+          <PopupScrollArea className="table-style-menu-scroll-frame" scrollerClassName="table-style-menu-scroller max-h-[min(320px,55vh)] space-y-0.5">
+            <TableOptionList
+              options={actions.map((action, index) => ({
+                value: action.id, label: action.label, icon: action.icon,
+                separatorBefore: index > 0 && actions[index - 1].group !== action.group,
+              }))}
+              value={actions.find(action => action.checked)?.id ?? ''}
+              withSeparators
+              onSelect={value => actions.find(action => action.id === value)?.onSelect()}
+            />
+          </PopupScrollArea>
+        </DropdownMenu>
+      </> : <>
       {groupLabel && (
         // Mirrors the slash menu's section header (`.slash-menu-header`, e.g.
         // the 智能体 group): same size, weight and colour, plus the 0.35rem
@@ -348,6 +381,7 @@ function SubmenuPanel({
           </button>
         </Fragment>
       ))}
+      </>}
     </div>,
     document.body,
   )

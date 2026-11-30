@@ -556,7 +556,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * re-scans siblings per element for an `of S` nth-child inside `:has()`, which
  * made a 100 KB note with 103 code blocks take 32-39 s inside `Editor.mount()`
  * (0.2 s with the class form). `styles/selector-cost.test.ts` guards this. */
-.markdown-editor .ProseMirror:not(.agent-composer__input-content) > .editor-first-block:not(h1, h2, h3, h4, h5, h6, p, blockquote):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror:not(.agent-composer__input-content) > .editor-first-block:not(h1, h2, h3, h4, h5, h6, p, blockquote, .custom-component-block, .editor-video-embed):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin-top: var(--editor-first-block-offset) !important;
 }
 
@@ -574,12 +574,12 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
  * merged gap and pulling it down by another offset would push it into the block.
  * Text blocks need no compensation. The gap widget and the
  * caret are siblings, so `:has()` with `+` covers both orders. */
-.markdown-editor .editor-block-gap:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .editor-block-gap:has(+ .ProseMirror-gapcursor + .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-block-gap:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote, .custom-component-block, .editor-video-embed)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .editor-block-gap:has(+ .ProseMirror-gapcursor + .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote, .custom-component-block, .editor-video-embed)) .editor-block-gap__hit:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   top: calc(-6px + var(--editor-first-block-offset));
 }
 
-.markdown-editor .ProseMirror-gapcursor:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote)):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
+.markdown-editor .ProseMirror-gapcursor:has(+ .editor-leading-block:not(h1, h2, h3, h4, h5, h6, p, blockquote, .custom-component-block, .editor-video-embed)):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
   top: calc(-5px + var(--editor-first-block-offset));
 }
 
@@ -601,26 +601,38 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   /* Keep heading scaling compatible with older Windows WebView2 runtimes. */
   font-size: calc(var(--editor-font-size, 16px) * 1.8);
   padding-top: 1.2rem;
+  color: var(--editor-heading-1-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h2:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.5);
   padding-top: 0.9rem;
+  color: var(--editor-heading-2-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h3:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.2);
   padding-top: 0.8rem;
+  color: var(--editor-heading-3-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h4:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   font-size: calc(var(--editor-font-size, 16px) * 1.05);
   padding-top: 0.2rem;
+  color: var(--editor-heading-4-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h5:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) h6:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
   padding-top: 0.3rem;
+}
+
+.markdown-editor .tiptap:not(.agent-composer__input-content) h5:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
+  color: var(--editor-heading-5-foreground);
+}
+
+.markdown-editor .tiptap:not(.agent-composer__input-content) h6:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)) {
+  color: var(--editor-heading-6-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) h1:where(:not(.agent-conversation-surface, .agent-conversation-surface *, .table-reference-node, .table-reference-node *)),
@@ -678,10 +690,16 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) strong:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   font-weight: 700;
+  color: var(--editor-strong-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) em:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   font-style: italic;
+  color: var(--editor-emphasis-foreground);
+}
+
+.markdown-editor .tiptap:not(.agent-composer__input-content) a:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  color: var(--editor-link-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) code:not(pre code):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -735,9 +753,10 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) ol:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
-  margin: 0 0 calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
+  margin: 0;
   padding-top: 0;
   padding-right: 0;
+  padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
   padding-left: 1.5rem;
 }
 
@@ -745,6 +764,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 .markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol):has(+ :is(ul, ol)):where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
 .markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol) :is(ul, ol):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin-bottom: 0;
+  padding-bottom: 0;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) li:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -769,6 +789,11 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) li p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin: 0;
+  padding-bottom: 0;
+}
+
+.markdown-editor .tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th) :is(ul, ol):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  margin-bottom: 0;
   padding-bottom: 0;
 }
 
@@ -1060,7 +1085,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::marker {
-  color: var(--editor-brand);
+  color: var(--editor-list-marker-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ul[data-type="taskList"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
@@ -1145,7 +1170,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) ol li:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::marker {
-  color: var(--editor-brand);
+  color: var(--editor-list-marker-foreground);
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) > img:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
@@ -1177,7 +1202,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) hr:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   border: none;
-  border-top: 0.0625rem solid var(--editor-border);
+  border-top: 0.0625rem solid var(--editor-horizontal-rule);
   margin: 0.4rem 0 0.8rem 0;
   padding: 0;
   /* 让 .is-block-selected / .ProseMirror-selectednode 的色带平滑入场,
@@ -1920,7 +1945,7 @@ html.flowix-block-dragging * {
 .markdown-editor .custom-component-block:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   display: block;
   overflow: hidden;
-  margin: 0.75rem 0;
+  margin: 0 0 0.75rem;
   border: 1px solid var(--editor-border);
   border-radius: 8px;
   background: transparent;

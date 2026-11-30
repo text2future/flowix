@@ -39,6 +39,8 @@ const editorTablesZhCN = {
   'editor.table.borderNone': '无边框',
   'editor.table.borderAuto': '默认',
   'editor.table.borderMergedHint': '合并单元格共用整条边框，修改会延伸到相邻单元格。',
+  'editor.table.pasteMergedConflict': '粘贴区域包含合并单元格，请先拆分后重试。',
+  'editor.table.pasteTooLarge': '粘贴区域过大，请分批粘贴。',
   'editor.table.template.metric': '指标',
   'editor.table.template.groupA': '组别 A',
   'editor.table.template.groupB': '组别 B',

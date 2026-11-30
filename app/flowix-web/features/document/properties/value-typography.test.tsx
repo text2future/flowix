@@ -40,7 +40,7 @@ for (const baseFontSize of ['var(--font-size, 16px)', 'var(--editor-font-size, 1
     expect(host.contains(popup)).toBe(false);
     expect(popup?.style.getPropertyValue('--property-value-base-font-size')).toBe(baseFontSize);
     expect(popup?.style.getPropertyValue('--property-value-font-size')).toBe(
-      `calc(${baseFontSize} * var(--document-tag-font-scale, 0.875))`,
+      `calc(${baseFontSize} * var(--document-tag-font-scale, 0.95))`,
     );
   });
 }

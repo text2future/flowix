@@ -2,6 +2,8 @@ import type editorTablesZhCN from './messages.editor-tables.zh-CN';
 
 const editorTablesEnUS: Record<keyof typeof editorTablesZhCN, string> = {
   'editor.table.columnAlignLeft': 'Align left',
+  'editor.table.pasteMergedConflict': 'The paste area contains merged cells. Split them and try again.',
+  'editor.table.pasteTooLarge': 'The paste area is too large. Paste in smaller batches.',
   'editor.table.columnAlignCenter': 'Align center',
   'editor.table.columnAlignRight': 'Align right',
   'editor.table.reorderColumn': 'Drag to reorder column',

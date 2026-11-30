@@ -200,7 +200,42 @@ pub fn default_create_folder_for_notebook(root: &Path) -> Result<Option<String>,
     {
         return Err("INVALID_NOTEBOOK_FOLDER_PREFERENCE".to_string());
     }
+    match std::fs::metadata(root.join(path)) {
+        Ok(metadata) if !metadata.is_dir() => return Ok(None),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("inspect default create folder failed: {error}")),
+        Ok(_) => {}
+    }
     Ok(Some(path.to_string_lossy().replace('\\', "/")))
+}
+
+#[cfg(test)]
+mod default_create_folder_tests {
+    use super::default_create_folder_for_notebook;
+    use std::fs;
+
+    #[test]
+    fn missing_default_folder_falls_back_to_root_without_creating_it() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join(".flowix")).unwrap();
+        fs::write(
+            root.path().join(".flowix/view-preferences.json"),
+            r#"{"defaultCreateFolder":"missing/nested"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            default_create_folder_for_notebook(root.path()).unwrap(),
+            None
+        );
+        assert!(!root.path().join("missing").exists());
+        fs::create_dir_all(root.path().join("missing/nested")).unwrap();
+        assert_eq!(
+            default_create_folder_for_notebook(root.path())
+                .unwrap()
+                .as_deref(),
+            Some("missing/nested")
+        );
+    }
 }
 
 /// Rebase the notebook-relative default create folder after the directory it

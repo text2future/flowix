@@ -70,10 +70,12 @@ export function componentPreviewDocument(html: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;min-height:100%;overflow:hidden;}body{box-sizing:border-box;padding:8px;}</style></head><body>${html}</body></html>`;
 }
 
-export function getComponentPreviewHeight(html: string, fallback = 256): number {
+/** Natural-height document used only for editor previews without a height hint. */
+export function componentAutoHeightDocument(html: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;}html{overflow-x:hidden;overflow-y:auto;}body{display:flow-root;box-sizing:border-box;padding:8px;}</style></head><body><div data-flowix-component-content style="display:flow-root">${html}</div></body></html>`;
+}
+
+export function getComponentPreviewHeight(html: string): number | null {
   const heightHint = /data-flowix-preview-height\s*=\s*["']?(\d{1,4})/i.exec(html);
-  const requestedHeight = heightHint ? Number(heightHint[1]) : fallback;
-  return Number.isFinite(requestedHeight)
-    ? Math.max(160, Math.min(960, requestedHeight))
-    : fallback;
+  return heightHint ? Math.max(160, Math.min(960, Number(heightHint[1]))) : null;
 }

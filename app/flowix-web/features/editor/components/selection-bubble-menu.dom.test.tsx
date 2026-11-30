@@ -194,6 +194,75 @@ describe('Editor bubble menu overlays', () => {
       .toMatch(/标题 1|Heading 1/);
   });
 
+  it('hides the block switcher for table text and restores it for body text', async () => {
+    stubLayout();
+    const { element, getEditor } = renderEditor('| Header |\n| --- |\n| Alpha |\n\nOutside');
+    await act(async () => root.render(element));
+    const editor = getEditor();
+    const selectText = async (value: string) => {
+      let pos = -1;
+      editor.state.doc.descendants((node, offset) => { if (node.isText && node.text === value) pos = offset; });
+      expect(pos).toBeGreaterThanOrEqual(0);
+      await act(async () => {
+        editor.view.focus();
+        editor.commands.setTextSelection({ from: pos, to: pos + value.length });
+      });
+    };
+
+    await selectText('Alpha');
+    expect(document.querySelector('.selection-bubble-menu')).not.toBeNull();
+    expect(document.querySelector('.selection-bubble-dropdown-trigger')).toBeNull();
+    expect(document.querySelector('.selection-bubble-menu .selection-bubble-button')).not.toBeNull();
+
+    await selectText('Outside');
+    expect(document.querySelector('.selection-bubble-dropdown-trigger')).not.toBeNull();
+  });
+
+  it('opens table block actions and applies themes and header toggles', async () => {
+    stubLayout();
+    const { element, getEditor } = renderEditor('| Header | Value |\n| --- | --- |\n| Alpha | Beta |');
+    await act(async () => root.render(element));
+    const editor = getEditor();
+    let pos = -1;
+    editor.state.doc.descendants((node, offset) => { if (node.isText && node.text === 'Alpha') pos = offset; });
+    await act(async () => {
+      editor.view.focus();
+      editor.commands.setTextSelection(pos);
+    });
+    const handle = document.querySelector<HTMLElement>('.drag-context-menu-handle');
+    expect(handle?.style.display).toBe('flex');
+    await act(async () => { handle!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Block actions"]');
+    expect(menu).not.toBeNull();
+    const rows = [...menu!.querySelectorAll<HTMLButtonElement>('button')];
+    expect(rows.map(row => row.textContent)).toEqual(['主题', '标题行', '标题列', '删除']);
+    expect(rows[1].getAttribute('role')).toBe('switch');
+    expect(rows[1].getAttribute('aria-checked')).toBe('true');
+    await act(async () => { rows[1].click(); });
+    expect(editor.state.doc.firstChild!.firstChild!.firstChild!.type.name).toBe('tableCell');
+    expect(rows[1].getAttribute('aria-checked')).toBe('false');
+    const reopened = document.querySelector<HTMLElement>('[role="menu"][aria-label="Block actions"]')!;
+    await act(async () => { [...reopened.querySelectorAll('button')][2].click(); });
+    expect(editor.state.doc.firstChild!.firstChild!.firstChild!.type.name).toBe('tableHeader');
+
+    const theme = document.querySelector<HTMLButtonElement>('[role="menu"][aria-label="Block actions"] button')!;
+    await act(async () => { theme.click(); });
+    const submenu = document.querySelector<HTMLElement>('[role="menu"][aria-label="主题 Block actions"]');
+    expect(submenu).not.toBeNull();
+    expect(submenu?.querySelector('.table-style-menu-heading')?.textContent).toBe('主题');
+    expect(submenu?.querySelector('.table-style-menu-scroller')).not.toBeNull();
+    expect(submenu?.querySelector('button.is-active')).not.toBeNull();
+    await act(async () => { submenu!.querySelector('.table-style-menu-scroller')!.dispatchEvent(new Event('scroll')); });
+    expect(document.querySelector('[aria-label="主题 Block actions"]')).not.toBeNull();
+    await act(async () => { [...submenu!.querySelectorAll('button')][1].click(); });
+    expect(editor.state.doc.firstChild!.attrs.styleId).toBe('striped');
+
+    await act(async () => { handle!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    const deleteMenu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Block actions"]')!;
+    await act(async () => { [...deleteMenu.querySelectorAll('button')].at(-1)!.click(); });
+    expect(editor.state.doc.firstChild?.type.name).not.toBe('table');
+  });
+
   it('opens the link input right below the selection, centered on it', async () => {
     stubLayout();
     // jsdom 不跑布局: 给链接输入气泡一个可测尺寸 (236 宽 / 32 高)。
@@ -251,7 +320,7 @@ describe('Editor bubble menu overlays', () => {
     expect(trigger?.querySelector('svg')?.getAttribute('height')).toBe('15');
   });
 
-  it('renders the table toolbar through the same overlay mechanism', async () => {
+  it('does not show the table toolbar when a table cell is focused', async () => {
     stubLayout();
     const { element, getEditor } = renderEditor('| a | b |\n| --- | --- |\n| c | d |');
     await act(async () => root.render(element));
@@ -273,12 +342,7 @@ describe('Editor bubble menu overlays', () => {
       editor.commands.setTextSelection(cellPos!);
     });
 
-    const panel = document.querySelector<HTMLElement>('.table-bubble-menu-panel');
-    expect(panel).not.toBeNull();
-    // 与选区气泡同一套: body + fixed, 并且垂直被钳在面板内 (表格上沿的气泡
-    // 翻到下方会盖住首行, 所以放不下时贴面板顶)。
-    expect(panel?.parentElement).toBe(document.body);
-    expect(panel?.style.position).toBe('fixed');
-    expect(panel?.style.top).toBe(`${PANEL_BOX.top + 8}px`);
+    expect(document.querySelector('.table-bubble-menu-panel')).toBeNull();
+    expect(document.querySelector<HTMLElement>('.drag-context-menu-handle')?.style.display).toBe('flex');
   });
 });

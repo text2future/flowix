@@ -2,7 +2,9 @@
 export type { ThemeId, ResolvedThemeId } from '@/lib/theme';
 export {
   THEME_IDS,
+  MEMBER_THEME_IDS,
   DEFAULT_THEME_ID,
+  isMemberTheme,
   sanitizeTheme,
   resolveSystemTheme,
   applyTheme,

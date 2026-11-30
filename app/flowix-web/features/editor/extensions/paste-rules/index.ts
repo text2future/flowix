@@ -7,6 +7,7 @@ import { createManagedPasteRules, executeManagedPasteRules } from '@features/edi
 import { hasImportableHtml, isInternalEditorHtml, sanitizeExternalHtml } from '@features/editor/extensions/paste-rules/html-sanitizer';
 import type { PasteContext } from '@features/editor/extensions/paste-rules/types';
 import type { Editor } from '@tiptap/core';
+import { pasteTableCells } from './table-cell-paste';
 
 interface PasteDocumentContext extends DocumentResourceContext {
   linkContext?: LocalLinkContext;
@@ -71,6 +72,11 @@ export const ManagedPasteRules = Extension.create<{
             const clipboardData = event.clipboardData;
             if (!clipboardData) return false;
             const snapshot = readClipboardSnapshot(clipboardData);
+            if (pasteTableCells(this.editor.view, snapshot)) {
+              event.preventDefault();
+              event.stopPropagation();
+              return true;
+            }
             const ownerPath = this.options.getContext?.().ownerPath ?? this.options.ownerPath;
             if (snapshot.html && !hasImportableHtml(snapshot.html) && snapshot.text) {
               event.preventDefault();
@@ -118,6 +124,7 @@ export function pasteClipboardSnapshot(
   // programmatic paste; the title editor may restore its own focus on the
   // next animation frame according to the independent undo-domain policy.
   editor.view.focus();
+  if (pasteTableCells(editor.view, snapshot)) return true;
   const event = createSyntheticPasteEvent();
   const ctx = createPasteContext(editor, snapshot, event, ownerPath);
   const result = executeManagedPasteRules(ctx);

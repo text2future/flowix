@@ -2,14 +2,14 @@ import type { CollectionSource } from '@features/collection/model';
 import { canonicalDirectoryPath, notebookRelativeDirectoryPath, parentDirectoryPath } from '@/lib/path';
 import type { I18nKey } from '@/lib/i18n';
 import { ADDABLE_TABLE_PROPERTY_KINDS, getPropertyTypeDefinition, type PropertyIconKind, type PropertyKind } from '@/lib/property-types';
-import { resolvePropertyDisplayName } from '@features/document/properties/presets';
+import { resolvePropertyDisplayName } from '@features/document/public/property-presets-api';
 import type { usePropertyPresets } from '@features/properties/public-api';
 import type { TableField, TableFieldType, TableRecord } from './model';
 
 export const FIELD_TYPE_CHOICES: TableFieldType[] = ADDABLE_TABLE_PROPERTY_KINDS.filter((kind) => kind !== 'Note');
 
 export const SCROLL_PAGE_SIZE = 50;
-export const EMBEDDED_TABLE_PAGE_SIZE = 10;
+export const EMBEDDED_TABLE_PAGE_SIZE = 20;
 export const EMBEDDED_GALLERY_PAGE_SIZE = 14;
 export const TABLE_ACTION_COLUMN_MIN_WIDTH = 120;
 

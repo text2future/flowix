@@ -57,7 +57,12 @@
 @import './theme/dark.css';
 @import './theme/rock.css';
 @import './theme/mist.css';
+@import './theme/everforest.css';
+@import './theme/ayu-mirage.css';
+@import './theme/rose-pine-dawn.css';
 @import './theme/ember.css';
+@import './theme/ulysses.css';
+@import './theme/tokyo.css';
 @import './window-material.css';
 @import "shadcn/tailwind.css";
 

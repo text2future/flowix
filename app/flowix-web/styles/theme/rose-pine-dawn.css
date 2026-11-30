@@ -1,0 +1,71 @@
+/*
+ * Rose Pine Dawn palette adapted from the official VS Code theme:
+ * https://github.com/rose-pine/vscode/blob/main/themes/rose-pine-dawn-color-theme.json
+ */
+[data-theme="rose-pine-dawn"] {
+	--neutral-hue: 35;
+	--brand-hue: 3;
+	--brand-chroma: 0.10;
+
+	--primary: #d7827e;
+	--primary-foreground: #faf4ed;
+	--brand: #d7827e;
+	--text-hint: #797593;
+
+	--background: #faf4ed;
+	--frame-bg: var(--background);
+	--foreground: #575279;
+	--card: #fffaf3;
+	--list-bg: #faf4ed;
+	--popover: #fffaf3;
+	--popover-foreground: var(--foreground);
+	--input-bg: #f9f2ea;
+
+	--secondary: #fffaf3;
+	--secondary-foreground: var(--foreground);
+	--muted: #f2e9e1;
+	--hover-bg: color-mix(in srgb, #6e6a86 6%, transparent);
+	--muted-foreground: #797593;
+	--input-placeholder: #797593;
+	--accent: #f2e9e1;
+
+	--border: #dfdad9;
+	--border-popup: #cecacd;
+	--input: var(--border);
+	--divider: #dfdad9;
+	--ring: var(--primary);
+	--input-ring: color-mix(in srgb, var(--primary) 40%, transparent);
+
+	--agent-bg: #faf4ed;
+	--agent-status-surface: #f2e9e1;
+	--agent-foreground: color-mix(in oklch, var(--foreground) 66%, transparent);
+	--bg-titlebar: #faf4ed;
+
+	--document-bg: #faf4ed;
+	--document-foreground: var(--foreground);
+	--document-link: #907aa9;
+	--document-tag-bg: #f2e9e1;
+	--document-tag-foreground: var(--foreground);
+
+	--memo-color-red: #b4637a;
+	--memo-color-orange: #d7827e;
+	--memo-color-yellow: #ea9d34;
+	--memo-color-green: #286983;
+	--memo-color-cyan: #56949f;
+	--memo-color-blue: #56949f;
+	--memo-color-gray: #9893a5;
+
+	--editor-block-bg: #fffaf3;
+	--floating-bg: #fffaf3;
+	--floating-foreground: #575279;
+	--inverse-background: #575279;
+	--inverse-foreground: #faf4ed;
+
+	--success: #286983;
+	--destructive: #b4637a;
+	--warning: #ea9d34;
+	--info: #286983;
+	--info-foreground: oklch(1 0 0);
+
+	color-scheme: light;
+}

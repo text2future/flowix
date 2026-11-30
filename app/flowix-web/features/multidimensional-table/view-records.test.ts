@@ -21,6 +21,18 @@ const note = (path: string, updatedAt: number, workflow: string): NoteEntry => (
 });
 
 describe('applyTableView', () => {
+  it('orders new views by creation time, regardless of subsequent edits', () => {
+    const document = createTableDocument();
+    const records = [record('new.md'), record('old.md')];
+    const notes = new Map([
+      ['new.md', { ...note('new.md', 200, ''), createdAt: 200 }],
+      ['old.md', { ...note('old.md', 300, ''), createdAt: 100 }],
+    ]);
+    expect(document.views.items[0].sort).toEqual([{ field: 'created_at', direction: 'asc' }]);
+    expect(applyTableView(records, document.views.items[0], document.dataset.schema.fields, document.dataset.schema.primary_field_id, (item) => notes.get(item.note_path)))
+      .toEqual([records[1], records[0]]);
+  });
+
   it('filters and sorts the shared dataset before layouts consume it', () => {
     const document = createTableDocument();
     const view = {

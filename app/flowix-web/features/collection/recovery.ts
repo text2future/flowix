@@ -17,7 +17,7 @@ import {
   type CollectionProperty,
   type CollectionType,
 } from './model';
-import { createTableDocument, createTableView, parseTableDocument, serializeTableDocument, type MultidimensionalTableDocument } from '@features/multidimensional-table/model';
+import { createTableDocument, createTableView, parseTableDocument, serializeTableDocument, type MultidimensionalTableDocument } from '@features/multidimensional-table/public/document-api';
 import { createMediaLibrary, parseMediaLibrary, serializeMediaLibrary } from '@features/media-library/model';
 import { createWorkDocumentsCollection, parseWorkDocumentsCollection, serializeWorkDocumentsCollection } from './work-documents-model';
 

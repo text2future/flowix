@@ -228,7 +228,7 @@ export function createTableView(document: MultidimensionalTableDocument, type: T
       : type === 'calendar'
         ? { date_field: fieldId ?? NOTE_CREATED_AT_FIELD_ID, title_field: document.dataset.schema.primary_field_id }
         : { group_by: fieldId };
-  return { id: `view_${createUuidV7()}`, name, layout: type, filter: { all: [], any: [] }, sort: [{ field: 'modified_at', direction: 'desc' }], config };
+  return { id: `view_${createUuidV7()}`, name, layout: type, filter: { all: [], any: [] }, sort: [{ field: 'created_at', direction: 'asc' }], config };
 }
 
 export function addTableView(document: MultidimensionalTableDocument, type: TableViewType, fieldId?: string): { document: MultidimensionalTableDocument; view: TableView } {

@@ -33,3 +33,30 @@ it('previews handle dragging and commits on release, keeping the primary field f
     expect(onReorder).toHaveBeenCalledWith(['primary', 'b', 'a']);
   } finally { act(() => root.unmount()); vi.unstubAllGlobals(); }
 });
+
+it('cancels a drag when the field order changes before release', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const onReorder = vi.fn();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const render = (ids: string[]) => <TableFieldList ids={ids} primaryId="primary" disabled={false} label={(id) => id} renderField={(id) => id} onReorder={onReorder} />;
+  const pointer = (target: EventTarget, type: string, y: number) => {
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperties(event, { pointerId: { value: 1 }, button: { value: 0 }, clientX: { value: 10 }, clientY: { value: y } });
+    target.dispatchEvent(event);
+  };
+  try {
+    act(() => root.render(render(['primary', 'a', 'b'])));
+    const list = container.firstElementChild as HTMLElement;
+    list.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 100 }) as DOMRect;
+    for (const row of container.querySelectorAll<HTMLElement>('[data-field-id]')) {
+      row.getBoundingClientRect = () => ({ top: [...list.children].indexOf(row) * 32, height: 32 }) as DOMRect;
+    }
+    act(() => pointer(container.querySelector('[data-field-id="b"] button')!, 'pointerdown', 80));
+    act(() => pointer(window, 'pointermove', 35));
+    act(() => root.render(render(['primary', 'a', 'b', 'new'])));
+    await act(async () => pointer(window, 'pointerup', 35));
+    expect(onReorder).not.toHaveBeenCalled();
+    expect([...list.children].map((row) => (row as HTMLElement).dataset.fieldId)).toEqual(['primary', 'a', 'b', 'new']);
+  } finally { act(() => root.unmount()); vi.unstubAllGlobals(); }
+});

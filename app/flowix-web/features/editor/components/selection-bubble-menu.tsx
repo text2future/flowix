@@ -245,7 +245,7 @@ function blockTriggerContent(
  *
  * 元素由这个组件自己持有: portal 到 `document.body`, 用 `position: fixed` +
  * 视口坐标定位 (见 useEditorOverlayAnchor / computeOverlayFrame) —— 与
- * TableBubbleMenu 同一套锚点机制。固定宽度: 面板/窗口再窄也不压缩内容, 放不下就
+ * 表格行列菜单同一套锚点机制。固定宽度: 面板/窗口再窄也不压缩内容, 放不下就
  * 溢出到面板外, 不让右侧按钮被 overflow: hidden 裁掉。
  *
  * 不要改回 @tiptap/react 的 BubbleMenu —— 它把元素 append 到 document.body 并用
@@ -396,13 +396,16 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
       onMouseDownCapture={() => {
         suppressNextBlurRef.current = true;
       }}
-    >      <BubbleDropdown
-        label={t('editor.bubble.turnInto')}
-        triggerIcon={blockTrigger.icon}
-        triggerLabel={blockTrigger.label}
-        items={blockItems}
-      />
-      <span className="selection-bubble-divider" aria-hidden="true" />
+    >
+      {!snapshot.inTable && <>
+        <BubbleDropdown
+          label={t('editor.bubble.turnInto')}
+          triggerIcon={blockTrigger.icon}
+          triggerLabel={blockTrigger.label}
+          items={blockItems}
+        />
+        <span className="selection-bubble-divider" aria-hidden="true" />
+      </>}
       <FormatButton
         active={snapshot.bold}
         disabled={!snapshot.boldEnabled}

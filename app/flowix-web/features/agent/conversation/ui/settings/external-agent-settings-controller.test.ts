@@ -18,7 +18,7 @@ vi.mock('@features/memo/store/note-store', () => ({ useNoteStore: { getState: ()
   selectedNotebook: mocks.notebook, notebooks: [mocks.notebook],
 }) } }));
 vi.mock('@features/memo/public/note-navigation-api', () => ({ openNoteByNotebookPath: vi.fn() }));
-vi.mock('@features/multidimensional-table/parse-table-document', () => ({ parseTableDocumentAsync: mocks.parseTable }));
+vi.mock('@features/multidimensional-table/public/document-api', () => ({ parseTableDocumentAsync: mocks.parseTable }));
 vi.mock('@/lib/toast', () => ({ toast: { error: mocks.toastError } }));
 import { ExternalAgentSettingsController } from './external-agent-settings-controller';
 import { AgentEmptyStateController } from './agent-empty-state-controller';

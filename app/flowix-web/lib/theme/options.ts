@@ -47,11 +47,36 @@ export const THEME_OPTIONS: ThemeOption[] = [
     preview: { background: '#fbfaf4', surface: '#fffefb', primary: '#55524d', accent: '#f5f3ed' },
   },
   {
+    id: 'everforest',
+    labelKey: 'theme.everforest.label',
+    preview: { background: '#fdf6e3', surface: '#f8f3de', primary: '#8da101', accent: '#ebe7cf' },
+  },
+  {
+    id: 'ayu-mirage',
+    labelKey: 'theme.ayuMirage.label',
+    preview: { background: '#1f2430', surface: '#272d38', primary: '#ffcc66', accent: '#323a48' },
+  },
+  {
+    id: 'rose-pine-dawn',
+    labelKey: 'theme.rosePineDawn.label',
+    preview: { background: '#faf4ed', surface: '#fffaf3', primary: '#d7827e', accent: '#f2e9e1' },
+  },
+  {
     id: 'ember',
     labelKey: 'theme.ember.label',
     /* 预览: 近白暖纸 (#faf5ee) + 几乎纯白卡片 (#fefcf8) + CF432C 主色 +
      * 浅米描边 (#ede5d8) ── 与 ember.css v2 的 OKLCH 值取最接近的 sRGB
      * hex (ΔL<0.005), 让偏好面板小样与真实主题渲染视觉一致。 */
     preview: { background: '#faf5ee', surface: '#fefcf8', primary: '#cf432c', accent: '#ede5d8' },
+  },
+  {
+    id: 'ulysses',
+    labelKey: 'theme.ulysses.label',
+    preview: { background: '#ffffff', surface: '#f7f7f7', primary: '#1170dc', accent: '#eef6ff' },
+  },
+  {
+    id: 'tokyo',
+    labelKey: 'theme.tokyo.label',
+    preview: { background: '#e6e7ed', surface: '#d6d8df', primary: '#2959aa', accent: '#dcdee3' },
   },
 ];

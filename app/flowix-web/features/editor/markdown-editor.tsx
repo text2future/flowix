@@ -7,7 +7,6 @@ import { TextSelection } from '@tiptap/pm/state';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useCallback, type MouseEvent as ReactMouseEvent } from 'react';
 import { useShortcutScope } from '@features/shortcuts';
 import { useEditorShortcutHandlers } from './use-editor-shortcut-handlers';
-import { TableBubbleMenu } from '@features/editor/extensions/table/table-bubble-menu';
 import { TableAxisMenu } from '@features/editor/extensions/table/table-axis-menu';
 import { SelectionBubbleMenu } from '@features/editor/components/selection-bubble-menu';
 import { HeadingOutlineNavigation } from '@features/editor/components/heading-outline-navigation';
@@ -22,6 +21,7 @@ import {
 import type { EditorLinkContext } from '@features/editor/editor-link-resolution';
 import { pasteClipboardSnapshot } from '@features/editor/extensions/paste-rules';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
+import { serializeTableSelection } from '@features/editor/extensions/paste-rules/table-cell-paste';
 import { SearchReplacePanel } from '@features/editor/extensions/search-replace/search-replace-panel';
 import { REPLACE_PROTECTED_COMMENTS_META } from '@features/editor/extensions/protected-comment/protected-comment';
 import { translate, useI18n } from '@/lib/i18n';
@@ -30,6 +30,7 @@ import { toast } from '@/lib/toast';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { markDocumentOpenTrace } from '@/lib/document-open-perf';
 import { perfMark } from '@/lib/perf-probe';
+import { createLogger } from '@/lib/logger';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';
 import { CodeBlockShiki } from '@features/editor/extensions/codeblock-shiki/codeblock-shiki';
 import { createMarkdownEditorExtensions, serializeEditorMarkdown } from './markdown-editor-extensions';
@@ -50,6 +51,8 @@ import { useFirstVisibleFrameTrace } from './use-first-visible-frame-trace';
 
 import type { MarkdownEditorProps, MarkdownEditorHandle, PendingExternalContent } from './markdown-editor-types';
 export type { MarkdownEditorHandle } from './markdown-editor-types';
+
+const editorPerfLogger = createLogger('perf:open-doc');
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor({
   ownerPath,
@@ -172,18 +175,29 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     onDirtyRef,
   });
 
+  const transitionIdRef = useRef(transitionId);
+  transitionIdRef.current = transitionId;
   const logEditorPerf = useCallback((label: string, startedAt: number, meta?: Record<string, unknown>) => {
-    console.info('[perf:open-doc]', label, {
+    editorPerfLogger.info(label, {
       elapsedMs: Math.round((performance.now() - startedAt) * 10) / 10,
       contentChars: contentRef.current.length,
       ...meta,
     });
-    markDocumentOpenTrace(transitionId, `editor:${label}`, {
+    markDocumentOpenTrace(transitionIdRef.current, `editor:${label}`, {
       contentChars: contentRef.current.length,
       stageElapsedMs: Math.round((performance.now() - startedAt) * 10) / 10,
       ...meta,
     });
-  }, [transitionId]);
+  }, []);
+
+  const editorMountInputsRef = useRef({
+    ownerPath, propertyTargetId, onPropertyAreaHoverChange, onViewSourceMode,
+    autoFocus, onBeforeCreate, transitionId,
+  });
+  editorMountInputsRef.current = {
+    ownerPath, propertyTargetId, onPropertyAreaHoverChange, onViewSourceMode,
+    autoFocus, onBeforeCreate, transitionId,
+  };
 
   // 注册 'editor' scope — 挂载期间 editor.undo / editor.redo 生效,
   // 卸载后 pop, 防止在 memo 列表/弹窗里按 ⌘Z 误触发。
@@ -428,9 +442,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     if (!editorMountRef.current) {
       return;
     }
+    const mountInputs = editorMountInputsRef.current;
     const mountStartedAt = performance.now();
     const enterScroll = createEnterScrollController();
-    const initialContent = removeEmbeddedAgentCards(content, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
+    const initialContent = removeEmbeddedAgentCards(contentRef.current, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
     contentRef.current = initialContent;
 
     const constructorStartedAt = performance.now();
@@ -438,15 +453,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     // marked 解析 + ProseMirror doc 构建）。
     const extensionsBuildStartedAt = performance.now();
     const editorExtensions = createMarkdownEditorExtensions({
-      ownerPath,
+      ownerPath: mountInputs.ownerPath,
       getAttachmentContext: getCurrentAttachmentContext,
       getImageContext: () => imageContextRef.current,
       getLinkContext: () => linkContextRef.current,
-      propertyTargetId,
-      onPropertyAreaHoverChange,
-      onViewSourceMode,
+      propertyTargetId: mountInputs.propertyTargetId,
+      onPropertyAreaHoverChange: (hovered) => editorMountInputsRef.current.onPropertyAreaHoverChange?.(hovered),
+      onViewSourceMode: () => editorMountInputsRef.current.onViewSourceMode?.(),
       onOpenComponentPicker: openComponentPicker,
-      transitionId,
+      transitionId: mountInputs.transitionId,
       getPlaceholder: () => resolvedPlaceholderRef.current,
     }, CodeBlockShiki);
     logEditorPerf('MarkdownEditor:extensions-build', extensionsBuildStartedAt, {
@@ -463,14 +478,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         // own one-line threshold and eight-line scroll below.
         scrollThreshold: { top: 0, right: 0, bottom: 0, left: 0 },
         scrollMargin: { top: 5, right: 5, bottom: 5, left: 5 },
-        attributes: editable
+        attributes: editableRef.current
           ? {}
           : {
               tabindex: '0',
               'aria-readonly': 'true',
             },
-        clipboardTextSerializer(content) {
-          return content.content.textBetween(0, content.content.size, '\n', '\n');
+        clipboardTextSerializer(content, view) {
+          return serializeTableSelection(content, view) ?? content.content.textBetween(0, content.content.size, '\n', '\n');
         },
         handleDOMEvents: {
           mousedown: (view, event) => {
@@ -515,8 +530,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       extensions: editorExtensions,
       content: initialContent,
       contentType: 'markdown',
-      editable,
-      autofocus: !recoveryChannelRef.current?.read() && autoFocus ? 'end' : false,
+      editable: editableRef.current,
+      autofocus: !recoveryChannelRef.current?.read() && mountInputs.autoFocus ? 'end' : false,
       onUpdate: ({ transaction }) => {
         if (isApplyingExternalContentRef.current || !transaction.docChanged) return;
         localEditVersionRef.current += 1;
@@ -557,7 +572,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       codeBlockCount,
     });
 
-    onBeforeCreate?.(editor);
+    editorMountInputsRef.current.onBeforeCreate?.(editor);
     editor.getMarkdown = () => serializeEditorMarkdown(editor, getCurrentDocumentPath());
     editorRef.current = editor;
     setEditorInstance(editor);
@@ -635,6 +650,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     pendingSerializeDirtyRef, persistNormalizedContent,
     schedulePendingSerialization,
     serializePendingChanges,
+    getCurrentDocumentPath,
+    logEditorPerf,
   ]);
 
   // Recovery is an adapter to a live editor, not an editor lifecycle input.
@@ -744,7 +761,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
        * 在 body 里留下没有内容的 .selection-bubble-menu 空壳)。 */}
       {editorInstance && (
         <>
-          <TableBubbleMenu editor={editorInstance} />
           <TableAxisMenu editor={editorInstance} />
           <SelectionBubbleMenu editor={editorInstance} />
         </>

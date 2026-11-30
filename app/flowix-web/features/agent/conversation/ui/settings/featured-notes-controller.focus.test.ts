@@ -7,7 +7,7 @@ vi.mock('@platform/tauri/client', () => ({
 }));
 vi.mock('@features/memo/public/note-navigation-api', () => ({ openNoteByNotebookPath: vi.fn() }));
 vi.mock('@features/memo/store/note-store', () => ({ useNoteStore: { getState: () => ({ notebooks: [{ id: 'book' }] }) } }));
-vi.mock('@features/multidimensional-table/parse-table-document', () => ({ parseTableDocumentAsync: vi.fn() }));
+vi.mock('@features/multidimensional-table/public/document-api', () => ({ parseTableDocumentAsync: vi.fn() }));
 vi.mock('./featured-note-cards', () => ({
   FEATURED_NOTE_MOBILE_PAGE_SIZE: 2,
   FEATURED_NOTE_PAGE_SIZE: 4,

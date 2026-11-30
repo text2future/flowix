@@ -1,0 +1,71 @@
+/*
+ * Ulysses Light palette adapted from the community Ulysses-inspired Obsidian theme:
+ * https://github.com/codesign2020/obsidian-ulysses-theme/blob/main/Ulysses.css
+ */
+[data-theme="ulysses"] {
+	--neutral-hue: 220;
+	--brand-hue: 213;
+	--brand-chroma: 0.16;
+
+	--primary: #1170dc;
+	--primary-foreground: #ffffff;
+	--brand: #1170dc;
+	--text-hint: #888888;
+
+	--background: #ffffff;
+	--frame-bg: #f5f6f8;
+	--foreground: #2e3338;
+	--card: #ffffff;
+	--list-bg: #f7f7f7;
+	--popover: #ffffff;
+	--popover-foreground: var(--foreground);
+	--input-bg: #ffffff;
+
+	--secondary: #f5f6f8;
+	--secondary-foreground: var(--foreground);
+	--muted: #e3e5e8;
+	--hover-bg: #e9e9e9;
+	--muted-foreground: #888888;
+	--input-placeholder: #999999;
+	--accent: #eef6ff;
+
+	--border: #dddddd;
+	--border-popup: #ececec;
+	--input: var(--border);
+	--divider: #ececec;
+	--ring: var(--primary);
+	--input-ring: color-mix(in srgb, var(--primary) 40%, transparent);
+
+	--agent-bg: #f5f6f8;
+	--agent-status-surface: #f7f7f7;
+	--agent-foreground: color-mix(in oklch, var(--foreground) 66%, transparent);
+	--bg-titlebar: #f5f6f8;
+
+	--document-bg: #ffffff;
+	--document-foreground: var(--foreground);
+	--document-link: #1170dc;
+	--document-tag-bg: #eef6ff;
+	--document-tag-foreground: var(--foreground);
+
+	--memo-color-red: #ef5d5d;
+	--memo-color-orange: #e66a6a;
+	--memo-color-yellow: #c58a26;
+	--memo-color-green: #3d8a65;
+	--memo-color-cyan: #2c8b9b;
+	--memo-color-blue: #1170dc;
+	--memo-color-gray: #999999;
+
+	--editor-block-bg: #f5f6f8;
+	--floating-bg: oklch(0.32 0.012 var(--neutral-hue));
+	--floating-foreground: oklch(0.95 0 0);
+	--inverse-background: #2e3338;
+	--inverse-foreground: #ffffff;
+
+	--success: #26834a;
+	--destructive: #c53d3d;
+	--warning: #946300;
+	--info: #1170dc;
+	--info-foreground: oklch(1 0 0);
+
+	color-scheme: light;
+}

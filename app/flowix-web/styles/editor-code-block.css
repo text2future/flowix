@@ -46,8 +46,8 @@
   word-break: inherit;
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .markdown-editor .tiptap:not(.agent-composer__input-content) .code-block-wrapper > .code-block-editor > .code-block-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-:is([data-theme="dark"], [data-theme="mist"]) .code-editor .cm-line {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .markdown-editor .tiptap:not(.agent-composer__input-content) .code-block-wrapper > .code-block-editor > .code-block-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .code-editor .cm-line {
   opacity: 0.68;
 }
 

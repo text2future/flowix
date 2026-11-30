@@ -6,7 +6,7 @@ import { notes as notesClient, files, externalDocuments } from '@platform/tauri/
 import { openNoteByNotebookPath } from '@features/memo/public/note-navigation-api';
 import { useNoteStore } from '@features/memo/store/note-store';
 import { joinNotebookMemoPath } from '@/lib/path';
-import { parseTableDocumentAsync } from '@features/multidimensional-table/parse-table-document';
+import { parseTableDocumentAsync } from '@features/multidimensional-table/public/document-api';
 import { toast } from '@/lib/toast';
 import { createPopupScrollAreaDom } from '@shared/ui/popup-scroll-area-dom';
 import { replayEnterAnimation } from '@/lib/replay-enter-animation';

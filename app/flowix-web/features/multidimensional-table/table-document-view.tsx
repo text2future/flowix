@@ -1,25 +1,34 @@
 'use client';
 
+import { TableRecordsFooter } from './table-records-footer';
+
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { createPortal } from 'react-dom';
 import { CollectionNoteFilterSlot } from '@shared/ui/collection-note-filter-slot';
+import { useCollectionScrollRoot } from '@shared/ui/collection-scroll-context';
 
 import { noteViewOptions, calendarDateChoices } from './note-view-options';
 import { CollectionActionsPortal } from '@shared/ui/collection-actions';
 import { resolveTableView } from './view-selection';
+import { hasMoreTableRecords } from './table-visible-records';
+import { useTableRecordWindow } from './use-table-record-window';
 import { useTableViewManagement } from './use-table-view-management';
 import { useTableTitle } from './use-table-title';
 import { notePropertyEditorValue, isCalendarCreateWritableField } from './table-note-properties';
 import { normalizeNoteFilterCondition } from '@features/collection/public/note-filter-api';
 import { subscribeCollectionDatasetFilter } from '@features/collection/public/dataset-filter-api';
 import { collectionConditionRecords, collectionDatasetRecords } from './collection-records';
-import { NotePropertyImageValue, propertyImagePaths as imagePaths } from '@features/document/properties/image-value-input';
-import { DateValueInput } from '@features/document/components/note-properties/date-value-input';
-import { ColorValueInput } from '@features/document/properties/color-value-input';
-import { IconValueInput } from '@features/document/properties/icon-value-input';
-import { MultiSelectValueInput } from '@features/document/properties/multi-select-value-input';
-import { SelectValueInput } from '@features/document/properties/select-value-input';
-import { PropertyValueTypographyContext, propertyValueTypography } from '@features/document/properties/value-typography';
+import {
+  ColorValueInput,
+  DateValueInput,
+  IconValueInput,
+  MultiSelectValueInput,
+  NotePropertyImageValue,
+  PropertyValueTypographyContext,
+  propertyImagePaths as imagePaths,
+  propertyValueTypography,
+  SelectValueInput,
+} from '@features/document/public/table-property-input-api';
 import { DeletePresetDialog } from '@features/properties/delete-preset-dialog';
 import { NoteCreatePicker } from './note-create-picker';
 import { collectionSessionKey } from '@/lib/collection-session-key';
@@ -39,7 +48,7 @@ import type { CollectionAreaMenuItem } from '@shared/ui/collection-area-menu';
 import { useTableAreaNotes } from './use-table-area-notes';
 import { toast } from '@/lib/toast';
 import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { getAllPresets, type PropertyPreset } from '@features/document/properties/presets';
+import { getAllPresets, type PropertyPreset } from '@features/document/public/property-presets-api';
 import { usePropertyPresets } from '@features/properties/public-api';
 import { createFileBrowserTarget } from '@features/workspace/public/browser-column-api';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
@@ -170,9 +179,11 @@ function TableDocumentViewSession({
   collectionAreaMenu = false,
 }: TableDocumentViewProps) {
   const noteFilterSlot = useContext(CollectionNoteFilterSlot);
+  const collectionScrollRoot = useCollectionScrollRoot();
   const tablePageSize = embeddedInEditor ? EMBEDDED_TABLE_PAGE_SIZE : SCROLL_PAGE_SIZE;
   const valueTypography = useMemo(() => propertyValueTypography(
     embeddedInEditor ? 'var(--editor-font-size, 16px)' : 'var(--font-size, 16px)',
+    embeddedInEditor,
   ), [embeddedInEditor]);
   const galleryPageSize = embeddedInEditor ? EMBEDDED_GALLERY_PAGE_SIZE : SCROLL_PAGE_SIZE;
   const [currentFilePath, setCurrentFilePath] = useState(filePath);
@@ -243,7 +254,7 @@ function TableDocumentViewSession({
     commitTableTitle, beginEditTableTitle } = useTableTitle({ session: tableSession, filePath: currentFilePath,
       setFilePath: setCurrentFilePath, notebookPath, editable, onFilePathChange });
   /** 「添加视图」的向导状态机（类型 → 选字段 → 保存），收敛成一个对象。 */
-  const viewWizard = useViewAddWizard({ onClose: closeViewManagement });
+  const viewWizard = useViewAddWizard({ onClose: () => { void closeViewManagement(); } });
   /** 建视图流程只读这三项；改名/打开等动作都走 `viewWizard`。 */
   const { pendingType: pendingViewType, configuringViewId } = viewWizard;
   const [headerMenuFieldId, setHeaderMenuFieldId] = useState<string | null>(null);
@@ -264,13 +275,11 @@ function TableDocumentViewSession({
   useImperativeHandle(panelControlsRef, () => ({ openFieldManager() {
     setHeaderMenuFieldId(null); setFieldPanelHeaderId(null); setDatasetFilterOpen(false); setMatchingOpen(true);
   } }), []);
-  const [tablePage, setTablePage] = useState(0);
   const [galleryPage, setGalleryPage] = useState(0);
   const recordsScrollerRef = useRef<HTMLDivElement | null>(null);
   const tableDropAreaRef = useRef<HTMLDivElement | null>(null);
   const tableDropTargetId = useId();
   const loadMoreRecordsRef = useRef<HTMLDivElement | null>(null);
-  const [pendingTablePageRecordId, setPendingTablePageRecordId] = useState<string | null>(null);
   const [selectedTableRecordIds, setSelectedTableRecordIds] = useState<Set<string>>(() => new Set());
   const { cellStatusesByRecord, updateCell, flush: flushCells } = useTableCellWriter({
     enabled: Boolean(document) && !saving && editable,
@@ -353,7 +362,6 @@ function TableDocumentViewSession({
   const conditionRecordIdsRef = useRef(new Map<string, string>());
 
   useEffect(() => {
-    setTablePage(0);
     setGalleryPage(0);
   }, [loadGeneration]);
 
@@ -426,17 +434,24 @@ function TableDocumentViewSession({
   const visibleRecords = useMemo(() => document
     ? applyTableView(datasetRecords, activeView, collectionFilterFields, document.dataset.schema.primary_field_id, noteForRecord)
     : datasetRecords, [activeView, collectionFilterFields, datasetRecords, document, noteForRecord]);
-  useEffect(() => {
-    if (activeView?.layout !== 'table') return;
-    if (!pendingTablePageRecordId) return;
-    const recordIndex = visibleRecords.findIndex((record) => record.id === pendingTablePageRecordId);
-    if (recordIndex < 0) return;
-    setTablePage((page) => embeddedInEditor
-      ? Math.floor(recordIndex / tablePageSize)
-      : Math.max(page, Math.floor(recordIndex / tablePageSize)));
-    setPendingTablePageRecordId(null);
-  }, [activeView?.layout, embeddedInEditor, pendingTablePageRecordId, tablePageSize, visibleRecords]);
+  const { setPage: setTablePage, setPinnedIds: setPinnedTableRecordIds,
+    setPendingRecordId: setPendingTablePageRecordId, pageCount, currentPage,
+    visibleRecords: visibleTableRecords, nextRecordId: nextTableRecordId, nextPageRecordCount } = useTableRecordWindow({
+    records: visibleRecords, datasetRecords, pageSize: tablePageSize, embedded: embeddedInEditor,
+    layout: activeView?.layout, viewId: activeViewId, loadGeneration,
+  });
   const tableElementRef = useRef<HTMLTableElement | null>(null);
+  const saveFieldOrder = async (ids: string[]) => {
+    const current = latestDocumentRef.current;
+    if (!current || !editable || saving) return;
+    const currentIds = current.dataset.schema.field_order;
+    if (ids.length !== currentIds.length || new Set(ids).size !== currentIds.length || ids.some((id) => !currentIds.includes(id))) {
+      toast.warning('字段已发生变化，请重新调整顺序');
+      return;
+    }
+    await save({ ...current, collection: reviseCollection(current.collection),
+      dataset: { ...current.dataset, schema: { ...current.dataset.schema, field_order: ids } } });
+  };
   const columnDrag = useTableColumnDrag({
     tableRef: tableElementRef,
     scrollerRef: recordsScrollerRef,
@@ -444,19 +459,9 @@ function TableDocumentViewSession({
     primaryId: document?.dataset.schema.primary_field_id,
     disabled: !editable || saving || activeView?.layout !== 'table',
     onStart: () => setHeaderMenuFieldId(null),
-    onReorder: async (ids) => {
-      const current = latestDocumentRef.current;
-      if (!current || !editable || saving) return;
-      await save({ ...current, collection: reviseCollection(current.collection),
-        dataset: { ...current.dataset, schema: { ...current.dataset.schema, field_order: ids } } });
-    },
+    onReorder: saveFieldOrder,
   });
-  const columnSizingRecords = useMemo(() => {
-    const pageCount = Math.max(1, Math.ceil(visibleRecords.length / tablePageSize));
-  
-    const page = Math.min(tablePage, pageCount - 1);
-    return visibleRecords.slice(embeddedInEditor ? page * tablePageSize : 0, (page + 1) * tablePageSize);
-  }, [embeddedInEditor, tablePage, tablePageSize, visibleRecords]);
+  const columnSizingRecords = visibleTableRecords;
   const autoSizedColumns = useMemo<AutoColumnContent[]>(() => computeAutoSizedColumns({
     document,
     activeView,
@@ -487,7 +492,6 @@ function TableDocumentViewSession({
     for (const listener of availableNotesListenersRef.current) listener();
   }, [availableNotes]);
   useEffect(() => {
-    setTablePage(0);
     setGalleryPage(0);
   }, [activeViewId, embeddedInEditor]);
 
@@ -519,20 +523,17 @@ function TableDocumentViewSession({
     noteField,
     editable, notebookPath, notebookId, currentFilePath, availableNotes,
     visibleRecords, collectionFilterFields, activeViewLayout: activeView?.layout,
-    noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId, setTablePage, updateCell,
+    noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId: (id) => {
+      setAutoOpenPrimaryRecordId(id);
+      if (embeddedInEditor && id) setPinnedTableRecordIds((current) => [...current, id]);
+    }, setTablePage, updateCell,
   });
-  const pageCount = Math.max(1, Math.ceil(visibleRecords.length / tablePageSize));
-  const currentPage = Math.min(tablePage, pageCount - 1);
   const galleryPageCount = Math.max(1, Math.ceil(secondaryViewRecords.length / galleryPageSize));
   const galleryCurrentPage = Math.min(galleryPage, galleryPageCount - 1);
-  const visibleTableRecords = useMemo(() => visibleRecords.slice(
-    embeddedInEditor ? currentPage * tablePageSize : 0, (currentPage + 1) * tablePageSize,
-  ), [visibleRecords, embeddedInEditor, currentPage, tablePageSize]);
   const explicitTableRecordIds = useMemo(() => new Set(document?.dataset.records.include.map((record) => record.id) ?? []), [document]);
   const reorderableTableRecordIds = useMemo(() => visibleTableRecords
     .filter((record) => explicitTableRecordIds.has(record.id))
     .map((record) => record.id), [explicitTableRecordIds, visibleTableRecords]);
-  const nextTableRecordId = visibleRecords[(embeddedInEditor ? currentPage * tablePageSize : 0) + visibleTableRecords.length]?.id ?? null;
   const {
     tableDropPreview,
     previewExternalGalleryDrop,
@@ -540,7 +541,7 @@ function TableDocumentViewSession({
     addExternalNotesToCalendar,
   } = useTableNoteDrop({
     session: { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId, notes, setNotes },
-    noteField, editable, notebookPath, currentFilePath, activeView: activeView ?? null, conditionRecords, collectionFilterFields,
+    noteField, editable, notebookPath, activeView: activeView ?? null, conditionRecords, collectionFilterFields,
     noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField, datasetRecords,
     embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
     nextTableRecordId, recordsScrollerRef, tableDropAreaRef, tableDropTargetId,
@@ -598,7 +599,7 @@ function TableDocumentViewSession({
   const loadMoreRecords = useCallback(() => {
     const setPage = activeView?.layout === 'gallery' ? setGalleryPage : setTablePage;
     setPage((page) => Math.min(page + 1, scrollPageCount - 1));
-  }, [activeView?.layout, scrollPageCount]);
+  }, [activeView?.layout, scrollPageCount, setTablePage]);
   useTableScrollLoading({
     enabled: !embeddedInEditor && (activeView?.layout === 'table' || activeView?.layout === 'gallery'),
     viewportRoot: pageScroll,
@@ -692,7 +693,7 @@ function TableDocumentViewSession({
       : null;
     const next = { ...withTableAutoCollect(document, nextAutoCollect), collection: reviseCollection(document.collection) };
     return save(next);
-  }, [document, propertyFields, save, saving, t]);
+  }, [document, save, saving]);
 
   const saveAutoCollectPath = useCallback(async (path: string | null): Promise<boolean> => {
     if (!document || saving) return false;
@@ -736,11 +737,11 @@ function TableDocumentViewSession({
 
   const handleRowActionOpenChange = useCallback((open: boolean, recordId: string) => {
     setRowActionRecordId(open ? recordId : null);
-  }, []);
+  }, [setRowActionRecordId]);
   const handleDeleteRecord = useCallback((recordId: string) => {
     setRowActionRecordId(null);
     void removeTableRow(recordId);
-  }, [removeTableRow]);
+  }, [removeTableRow, setRowActionRecordId]);
 
   const handleRowContextMenu = useCallback((recordId: string) => {
     setSelectedTableRecordIds(new Set([recordId]));
@@ -792,7 +793,7 @@ function TableDocumentViewSession({
       index: 1,
       target: { ...createFileBrowserTarget(path, notebookPath), notebookId: resolvedNotebookId },
     });
-  }, [notebookPath, notebookId, resolvedNotebookId]);
+  }, [notebookPath, resolvedNotebookId]);
   const openLinkedRecord = useCallback((recordId: string) => {
     const record = visibleRecords.find((item) => item.id === recordId);
     const note = record ? noteForRecord(record) : undefined;
@@ -824,7 +825,14 @@ function TableDocumentViewSession({
     setNotePickerRecordId(null);
     setNotePickerCalendarDate(null);
     closeCalendarAddPopover();
-  }, [closeCalendarAddPopover]);
+  }, [closeCalendarAddPopover, setDatasetPresetMenuOpen, setNewFieldAnchor, setNewFieldOpen,
+    setNewFieldPresetMenuOpen, setNewFieldTypeMenuOpen, setNotePickerAnchorRect,
+    setNotePickerCalendarDate, setNotePickerOpen, setNotePickerRecordId]);
+  useEffect(() => {
+    if (!pageScroll || activeView?.layout !== 'table' || !collectionScrollRoot) return;
+    collectionScrollRoot.addEventListener('scroll', handleRecordsScroll, { passive: true });
+    return () => collectionScrollRoot.removeEventListener('scroll', handleRecordsScroll);
+  }, [activeView?.layout, collectionScrollRoot, handleRecordsScroll, pageScroll]);
 
   const groupFieldId = activeView?.layout === 'kanban' && typeof activeView.config.group_by === 'string' ? activeView.config.group_by : null;
   const groupField = groupFieldId ? document?.dataset.schema.fields.find((field) => field.id === groupFieldId) : undefined;
@@ -956,11 +964,6 @@ function TableDocumentViewSession({
     <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" aria-hidden="true" />
   </button>;
   const fieldOrder = document.dataset.schema.field_order;
-  const saveFieldOrder = async (ids: string[]) => {
-    if (!editable || saving) return;
-    await save({ ...document, collection: reviseCollection(document.collection),
-      dataset: { ...document.dataset, schema: { ...document.dataset.schema, field_order: ids } } });
-  };
   const datasetAction = <div className="flex shrink-0 items-center gap-2">
     {(isSaving || hasSaveError || showSavedStatus) && <span role="status" aria-label={isSaving ? '保存中' : hasSaveError ? '未保存' : '已保存'} className="inline-flex items-center whitespace-nowrap text-xs text-[var(--muted-foreground)]">
       {isSaving ? <LoaderCircle className="h-3.5 w-3.5 flowix-spin" aria-hidden="true" /> : hasSaveError ? '未保存' : '已保存'}
@@ -1423,9 +1426,9 @@ function TableDocumentViewSession({
         dropNotebookId={resolvedNotebookId}
         canDropExternal={editable && !saving && Boolean(document && noteField && notebookPath && resolvedNotebookId)}
         onExternalNoteDrop={addExternalNotesToKanban}
-        onReorderLane={reorderKanbanLane}
-        onAddLane={editable ? addKanbanLane : undefined}
-        onAddTask={addKanbanTask}
+        onReorderLane={(sourceId, targetId, insertAfter) => { void reorderKanbanLane(sourceId, targetId, insertAfter); }}
+        onAddLane={editable ? () => { void addKanbanLane(); } : undefined}
+        onAddTask={(groupId) => { void addKanbanTask(groupId); }}
         onOpenRecord={openLinkedRecord}
         onRenameRecord={editable && !saving ? renameKanbanRecord : undefined}
         onDeleteRecord={editable && !saving ? handleDeleteRecord : undefined}
@@ -1530,7 +1533,7 @@ function TableDocumentViewSession({
           else if (notesLoadError) retryNoteLookup();
           else openNotePicker(anchorRect, record.id);
         }}
-        onCreateBlankNote={createBlankGalleryNote}
+        onCreateBlankNote={() => { void createBlankGalleryNote(); }}
         onChooseData={chooseGalleryData}
         recordStatus={noteStatusForRecord}
         noteIcon={(record) => noteForRecord(record)?.icon ?? null}
@@ -1566,41 +1569,13 @@ function TableDocumentViewSession({
       )}
       </OverlayScrollbar>
       </CollectionAreaMenu>
-      {activeView?.layout === 'table' && <div className={`flex w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 py-1.5 ${embeddedInEditor ? '' : 'px-12'}`}>
-        {showAssociateNoteButton && (
-          <button
-            type="button"
-            disabled={!editable || saving || !noteField}
-            onClick={() => void addDraftRecordAndOpenNoteSelector()}
-            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] disabled:opacity-40"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            添加笔记
-          </button>
-        )}
-        <footer className="flex flex-wrap items-center gap-3 text-sm text-[var(--muted-foreground)]" aria-label={embeddedInEditor && pageCount > 1 ? '表格分页' : '记录统计'}>
-          <span>{visibleRecords.length} 条</span>
-          {embeddedInEditor && pageCount > 1 && <>
-            <button
-              type="button"
-              disabled={currentPage === 0}
-              onClick={() => setTablePage(currentPage - 1)}
-              className="p-0 text-inherit hover:text-[var(--foreground)] disabled:opacity-40"
-            >
-              上一页
-            </button>
-            <span>{currentPage + 1} / {pageCount}</span>
-            <button
-              type="button"
-              disabled={currentPage >= pageCount - 1}
-              onClick={() => setTablePage(currentPage + 1)}
-              className="p-0 text-inherit hover:text-[var(--foreground)] disabled:opacity-40"
-            >
-              下一页
-            </button>
-          </>}
-        </footer>
-      </div>}
+      {activeView?.layout === 'table' && <TableRecordsFooter
+        showAdd={showAssociateNoteButton} canAdd={editable && !saving && Boolean(noteField)}
+        onAdd={() => void addDraftRecordAndOpenNoteSelector()}
+        hasMore={hasMoreTableRecords(visibleRecords, visibleTableRecords)}
+        loadMoreCount={nextPageRecordCount}
+        onLoadMore={() => setTablePage((page) => page + 1)} count={visibleRecords.length}
+      />}
     </div>
     <Popover open={newFieldOpen} onOpenChange={(open) => {
       setNewFieldOpen(open);
@@ -1617,7 +1592,7 @@ function TableDocumentViewSession({
           name={newFieldPropertyKey}
           onNameChange={setNewFieldPropertyKey}
           namePlaceholder="填写属性名称"
-          onNameSubmit={() => addField()}
+          onNameSubmit={() => { void addField(); }}
           type={newFieldType}
           typeChoices={FIELD_TYPE_CHOICES}
           onTypeChange={(type) => {

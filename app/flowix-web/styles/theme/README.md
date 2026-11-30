@@ -32,6 +32,11 @@ selectors or import order require checking the compiled CSS cascade.
 When adding or changing a theme, check the CSS palette, `lib/theme/palette.ts`,
 `lib/theme/options.ts` preview, preferences display order, shortcut cycle,
 `public/theme-boot.js`, critical first-paint colors in `index.html`, and desktop
-theme/window colors. The first-paint allowlist intentionally excludes the gated
-Mist theme until entitlement is verified. Run the theme contract test and check
-the main window, editor, dialogs, Agent and tables in light and dark themes.
+theme/window colors. The first-paint allowlist intentionally excludes member-only
+themes until entitlement is verified. Shiki uses the shared `github-light`
+palette for light themes and `github-dark` for dark themes, independent of the
+individual theme. Markdown accents follow each theme's source palette: MarkText
+for Everforest and Ayu Mirage, Rose Pine Dawn's official palette, the community
+Ulysses-inspired Obsidian palette, and Tokyo Night Light. Run the theme contract
+test and check the main window, editor, dialogs, Agent and tables in light and
+dark themes.

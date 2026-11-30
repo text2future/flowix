@@ -206,8 +206,7 @@
   }
 }
 
-/* Selected row/column controls use the info state color, not the brand accent,
- * so they read as a selection alongside the blue selected-cell fill. */
+/* Selected row/column controls share the cell selection frame color. */
 .markdown-editor .table-reorder-handle[data-selected]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   /* The independent hover handle can occupy the same position. Keep its
    * quiet edge tick behind the selected grip. */
@@ -215,8 +214,8 @@
   color: var(--editor-info-foreground);
 }
 .markdown-editor .table-reorder-handle[data-selected]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
-  border-color: var(--editor-info);
-  background: var(--editor-info);
+  border-color: var(--editor-table-selection-frame);
+  background: var(--editor-table-selection-frame);
 }
 
 /* Sorting owns the pointer; resize hover must not resemble a drop indicator. */

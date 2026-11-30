@@ -63,7 +63,7 @@ export function TableAxisMenu({ editor }: { editor: Editor }) {
       left: Math.max(VIEWPORT_MARGIN, Math.min(left, window.innerWidth - width - VIEWPORT_MARGIN)),
       top: Math.max(VIEWPORT_MARGIN, Math.min(anchor.top, window.innerHeight - height - VIEWPORT_MARGIN)),
     });
-    panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    panel.focus({ preventScroll: true });
   }, [menu]);
 
   useEffect(() => {
@@ -107,8 +107,8 @@ export function TableAxisMenu({ editor }: { editor: Editor }) {
   const before = row ? t('editor.table.insertRowBefore') : t('editor.table.insertColumnBefore');
   const after = row ? t('editor.table.insertRowAfter') : t('editor.table.insertColumnAfter');
   return createPortal(
-    <div ref={panelRef} role="menu" aria-label={t(row ? 'editor.table.rowOperations' : 'editor.table.columnOperations')}
-      data-flowix-surface="popover" className="table-axis-menu fixed z-[150] flex min-w-[190px] flex-col gap-0.5 rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-lg"
+    <div ref={panelRef} role="menu" tabIndex={-1} aria-label={t(row ? 'editor.table.rowOperations' : 'editor.table.columnOperations')}
+      data-flowix-surface="popover" className="table-axis-menu fixed z-[150] flex min-w-[190px] flex-col gap-0.5 rounded-xl border border-[var(--editor-popup-border)] bg-[var(--editor-card-background)] p-1 shadow-lg outline-none"
       style={{ left: position.left, top: position.top }}
       onMouseOver={event => {
         if (!event.currentTarget.contains(event.target as Node)) return;

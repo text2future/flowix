@@ -4,6 +4,7 @@ import type { JSONContent, MarkdownToken } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { boundedIndexOf } from '@features/editor/markdown-tokenizer-source';
 import {
+  componentAutoHeightDocument,
   componentPreviewDocument,
   decodeComponentPayload,
   encodeComponentPayload,
@@ -22,6 +23,7 @@ declare module '@tiptap/core' {
 
 function createCustomComponentNodeView({ node: initialNode }: NodeViewRendererProps) {
   let currentNode = initialNode;
+  let cleanupPreview = () => {};
   const dom = document.createElement('div');
   dom.className = 'custom-component-block';
   dom.contentEditable = 'false';
@@ -35,6 +37,8 @@ function createCustomComponentNodeView({ node: initialNode }: NodeViewRendererPr
   preview.referrerPolicy = 'no-referrer';
 
   const render = () => {
+    cleanupPreview();
+    cleanupPreview = () => {};
     const component = normalizeCustomComponent(currentNode.attrs);
     dom.classList.toggle('custom-component-block--invalid', !component);
     if (!component) {
@@ -47,8 +51,85 @@ function createCustomComponentNodeView({ node: initialNode }: NodeViewRendererPr
     dom.dataset.customComponentId = component.id;
     dom.dataset.customComponentVersion = String(component.version);
     preview.title = component.name;
-    preview.style.height = `${getComponentPreviewHeight(component.html)}px`;
-    preview.srcdoc = componentPreviewDocument(component.html);
+    const height = getComponentPreviewHeight(component.html);
+    preview.style.height = `${height ?? 256}px`;
+    preview.style.visibility = height === null ? 'hidden' : '';
+    preview.setAttribute('sandbox', height === null ? 'allow-same-origin' : '');
+    preview.setAttribute('scrolling', height === null ? 'auto' : 'no');
+
+    if (height === null) {
+      let disposed = false;
+      let frameId: number | null = null;
+      let observer: ResizeObserver | null = null;
+      let observedDocument: Document | null = null;
+      let fontsReady = false;
+      const measure = () => {
+        frameId = null;
+        if (disposed || !fontsReady) return;
+        try {
+          const body = preview.contentDocument?.body;
+          const content = body?.querySelector<HTMLElement>(':scope > [data-flowix-component-content]');
+          if (!body || !content || preview.clientWidth === 0) return;
+          // Measure the natural content box, not the iframe viewport, so the
+          // preview can shrink as well as grow. Retain body padding.
+          const style = getComputedStyle(body);
+          const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+          const measured = Math.ceil(Math.max(content.getBoundingClientRect().height, content.scrollHeight) + padding);
+          const nextHeight = `${Math.max(1, Math.min(4096, measured))}px`;
+          if (preview.style.height !== nextHeight) preview.style.height = nextHeight;
+          preview.style.visibility = '';
+        } catch {
+          // A navigated or inaccessible frame keeps the fallback height.
+          preview.style.visibility = '';
+        }
+      };
+      const schedule = () => {
+        if (!disposed && frameId === null) frameId = requestAnimationFrame(measure);
+      };
+      const onLoad = () => {
+        observer?.disconnect();
+        fontsReady = false;
+        observedDocument?.removeEventListener('load', schedule, true);
+        observedDocument?.removeEventListener('error', schedule, true);
+        try {
+          observedDocument = preview.contentDocument;
+          const content = observedDocument?.body?.querySelector<HTMLElement>(':scope > [data-flowix-component-content]');
+          if (!observedDocument || !content) {
+            preview.style.visibility = '';
+            return;
+          }
+          observedDocument.addEventListener('load', schedule, true);
+          observedDocument.addEventListener('error', schedule, true);
+          if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(schedule);
+            observer.observe(content);
+            observer.observe(preview);
+          }
+          const loadedDocument = observedDocument;
+          void (loadedDocument.fonts?.ready ?? Promise.resolve()).then(() => {
+            if (disposed || observedDocument !== loadedDocument) return;
+            fontsReady = true;
+            schedule();
+          }, () => {
+            if (disposed || observedDocument !== loadedDocument) return;
+            fontsReady = true;
+            schedule();
+          });
+        } catch {
+          preview.style.visibility = '';
+        }
+      };
+      preview.addEventListener('load', onLoad);
+      cleanupPreview = () => {
+        disposed = true;
+        preview.removeEventListener('load', onLoad);
+        observedDocument?.removeEventListener('load', schedule, true);
+        observedDocument?.removeEventListener('error', schedule, true);
+        observer?.disconnect();
+        if (frameId !== null) cancelAnimationFrame(frameId);
+      };
+    }
+    preview.srcdoc = height === null ? componentAutoHeightDocument(component.html) : componentPreviewDocument(component.html);
     dom.replaceChildren(preview);
   };
 
@@ -71,6 +152,9 @@ function createCustomComponentNodeView({ node: initialNode }: NodeViewRendererPr
     },
     ignoreMutation() {
       return true;
+    },
+    destroy() {
+      cleanupPreview();
     },
   };
 }

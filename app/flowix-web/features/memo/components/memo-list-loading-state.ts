@@ -1,4 +1,4 @@
-import type { TableAutoCollectCondition } from '@features/multidimensional-table/model';
+import type { TableAutoCollectCondition } from '@features/multidimensional-table/public/document-api';
 import type { ColorFilterValue } from '@features/memo/store';
 import { getNoteQueryKey } from '@features/memo/services/note-query-key';
 

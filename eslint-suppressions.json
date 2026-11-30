@@ -122,7 +122,7 @@
   },
   "app/flowix-web/features/agent/conversation/ui/settings/featured-notes-controller.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/agent/runtime/workspace-snapshot.ts": {
@@ -172,7 +172,7 @@
   },
   "app/flowix-web/features/collection/recovery.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/document/components/csv-preview.tsx": {
@@ -215,7 +215,7 @@
   },
   "app/flowix-web/features/document/components/memo-title-editor.tsx": {
     "no-restricted-imports": {
-      "count": 8
+      "count": 6
     }
   },
   "app/flowix-web/features/document/components/use-document-titlebar-colors.ts": {
@@ -345,12 +345,12 @@
   },
   "app/flowix-web/features/editor/extensions/slash-menu/slash-menu.tsx": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/editor/markdown-editor-extensions.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/editor/markdown-parser.test.ts": {
@@ -389,11 +389,6 @@
     }
   },
   "app/flowix-web/features/memo/components/file-type-icon.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/memo/components/memo-list-loading-state.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -463,22 +458,12 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/memo/services/note-query-key.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/memo/store/note-store.ts": {
     "no-restricted-imports": {
       "count": 3
     }
   },
   "app/flowix-web/features/memo/use-cases/open-memo-session.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/builtin-fields.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -498,7 +483,7 @@
   },
   "app/flowix-web/features/multidimensional-table/table-commands.ts": {
     "no-restricted-imports": {
-      "count": 4
+      "count": 3
     }
   },
   "app/flowix-web/features/multidimensional-table/table-document-view.tsx": {
@@ -506,17 +491,7 @@
       "count": 2
     },
     "no-restricted-imports": {
-      "count": 14
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/table-field-header.tsx": {
-    "no-restricted-imports": {
-      "count": 4
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/table-note-properties.ts": {
-    "no-restricted-imports": {
-      "count": 3
+      "count": 6
     }
   },
   "app/flowix-web/features/multidimensional-table/table-preset-bindings.ts": {
@@ -529,24 +504,9 @@
       "count": 3
     }
   },
-  "app/flowix-web/features/multidimensional-table/table-secondary-views.tsx": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/table-tag-value-input.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/multidimensional-table/table-view-helpers.ts": {
     "no-restricted-imports": {
-      "count": 3
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/use-auto-content-column-widths.ts": {
-    "no-restricted-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "app/flowix-web/features/multidimensional-table/use-calendar-controller.ts": {
@@ -561,7 +521,7 @@
   },
   "app/flowix-web/features/multidimensional-table/use-table-field-edits.ts": {
     "no-restricted-imports": {
-      "count": 8
+      "count": 6
     }
   },
   "app/flowix-web/features/multidimensional-table/use-table-kanban.ts": {
@@ -576,7 +536,7 @@
   },
   "app/flowix-web/features/multidimensional-table/use-table-note-linking.ts": {
     "no-restricted-imports": {
-      "count": 4
+      "count": 2
     }
   },
   "app/flowix-web/features/multidimensional-table/use-table-session.ts": {
@@ -668,11 +628,6 @@
   "app/flowix-web/features/preferences/sections/shortcuts.tsx": {
     "no-restricted-imports": {
       "count": 1
-    }
-  },
-  "app/flowix-web/features/properties/property-preset-service.ts": {
-    "no-restricted-imports": {
-      "count": 3
     }
   },
   "app/flowix-web/features/shell/components/list-column-content.tsx": {

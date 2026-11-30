@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MarkdownEditor } from './markdown-editor'
 import { ShortcutsProvider } from '@features/shortcuts'
 import '@features/shortcuts/actions'
+import { pasteClipboardSnapshot } from './extensions/paste-rules'
 
 let container: HTMLDivElement
 let root: Root
@@ -193,6 +194,64 @@ describe('mixed list Markdown round trips', () => {
 
 
 describe('table list persistence in the production editor', () => {
+  it.each([false, true])('keeps heading and code markers literal in a cell (list: %s)', async inList => {
+    const editor = await mountEditor()
+    for (const marker of ['# ', '``` ']) {
+      const content = inList ? [{ type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] }] : [{ type: 'paragraph' }]
+      act(() => editor.commands.setContent({ type: 'doc', content: [{ type: 'table', content: [{
+        type: 'tableRow', content: [{ type: 'tableCell', content }],
+      }] }] }))
+      let position = -1
+      editor.state.doc.descendants((node, pos) => { if (node.type.name === 'paragraph') position = pos + 1 })
+      act(() => editor.commands.setTextSelection(position))
+      for (const character of marker) {
+        act(() => {
+          const { from, to } = editor.state.selection
+          const handled = editor.view.someProp('handleTextInput', handler =>
+            handler(editor.view, from, to, character, () => editor.state.tr.insertText(character, from, to)))
+          if (!handled) editor.view.dispatch(editor.state.tr.insertText(character, from, to))
+        })
+      }
+      expect(editor.state.doc.textContent).toBe(marker)
+      expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+      act(() => { editor.commands.insertContent('xxx') })
+      const markdown = editor.getMarkdown()
+      act(() => editor.commands.setContent(markdown, { contentType: 'markdown' }))
+      expect(editor.state.doc.textContent).toBe(`${marker}xxx`)
+    }
+  })
+
+  it('normalizes legacy headings and code in HTML cells while retaining their text', async () => {
+    const editor = await mountEditor()
+    act(() => editor.commands.setContent('<table><tr><td><h2>Title</h2><pre><code>first\nsecond</code></pre></td></tr></table>', { contentType: 'markdown' }))
+    const cell = editor.state.doc.firstChild!.firstChild!.firstChild!
+    expect(cell.content.content.map(node => node.type.name)).toEqual(['paragraph', 'paragraph'])
+    expect(cell.textContent).toContain('Title')
+    expect(cell.textContent).toContain('firstsecond')
+  })
+
+  it('keeps pasted Markdown heading markers inside a cell', async () => {
+    const editor = await mountEditor()
+    act(() => editor.commands.setContent('<table><tr><td><p></p></td></tr></table>'))
+    act(() => editor.commands.setTextSelection(3))
+    act(() => { pasteClipboardSnapshot(editor, { text: '# Pasted', html: '', markdown: '', uriList: [], files: [], sourceMime: 'text/plain', types: ['text/plain'] }) })
+    expect(editor.state.doc.firstChild?.textContent).toBe('# Pasted')
+    expect(editor.state.selection.$from.parent.type.name).toBe('paragraph')
+  })
+
+  it('rejects heading commands without removing a list inside a cell', async () => {
+    const editor = await mountEditor()
+    act(() => editor.commands.setContent('<table><tr><td><ul><li><p>item</p></li></ul></td></tr></table>'))
+    let position = -1
+    editor.state.doc.descendants((node, pos) => { if (node.text === 'item') position = pos })
+    act(() => editor.commands.setTextSelection(position))
+    act(() => { editor.commands.toggleHeading({ level: 2 }) })
+    const cell = editor.state.doc.firstChild!.firstChild!.firstChild!
+    expect(cell.firstChild?.type.name).toBe('bulletList')
+    expect(JSON.stringify(cell.toJSON())).not.toContain('heading')
+    expect(cell.textContent).toBe('item')
+  })
+
   it('restores native lists and interactive Todo state after saving', async () => {
     const editor = await mountEditor()
     act(() => editor.commands.setContent({ type: 'doc', content: [{
@@ -305,7 +364,7 @@ describe('complex table serialization regressions', () => {
     expect(editor.getJSON()).toEqual(before)
   })
 
-  it('preserves blank lines in a cell code block and following content', async () => {
+  it('converts a legacy cell code block to text while preserving blank lines and following content', async () => {
     const editor = await mountEditor()
     act(() => editor.commands.setContent({ type: 'doc', content: [{ type: 'table', content: [{
       type: 'tableRow', content: [
@@ -313,12 +372,12 @@ describe('complex table serialization regressions', () => {
         { type: 'tableCell', content: [paragraph('neighbor')] },
       ],
     }] }, paragraph('after table')] }))
-    const before = editor.getJSON()
-    for (let i = 0; i < 2; i++) {
-      const markdown = editor.getMarkdown()
-      expect(markdown).toContain('first&#10;&#10;second')
-      act(() => editor.commands.setContent(markdown, { contentType: 'markdown' }))
-      expect(editor.getJSON()).toEqual(before)
-    }
+    const markdown = editor.getMarkdown()
+    expect(markdown).toContain('first&#10;&#10;second')
+    act(() => editor.commands.setContent(markdown, { contentType: 'markdown' }))
+    const cell = editor.state.doc.firstChild!.firstChild!.firstChild!
+    expect(cell.firstChild?.type.name).toBe('paragraph')
+    expect(cell.firstChild?.textBetween(0, cell.firstChild.content.size, '\n', '\n')).toBe('first\n\nsecond\n<third> & &#10;')
+    expect(editor.state.doc.firstChild!.firstChild!.child(1).textContent).toBe('neighbor')
   })
 })

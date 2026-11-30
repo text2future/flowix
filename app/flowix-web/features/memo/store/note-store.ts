@@ -125,7 +125,7 @@ export interface SelectedNoteIdentity {
 // `NOTE_COLOR_HEX` 集中维护, picker / 列表 dot 共用。
 
 /**
- * 7 色色板 → 返回 `var(--memo-color-<key>)`, 由 css/theme/{light,dark,rock}.css
+ * 7 色色板 → 返回 `var(--memo-color-<key>)`, 由 css/theme/*.css
  * 各主题文件定义实际 OKLCH 色值。这样:
  *   - 各主题能各自微调 L / C / hue, 暗底提一档亮度、浅底降 chroma 让色
  *     块"嵌进"岩灰底。

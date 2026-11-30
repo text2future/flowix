@@ -9,13 +9,13 @@
  *   3. the default Rock theme.
  *
  * Keep VALID_RESOLVED_THEMES aligned with the non-gated resolved themes in
- * app/flowix-web/features/theme/palette.ts. Mist is applied later, after Cloud
- * verifies the current account entitlement.
+ * app/flowix-web/features/theme/palette.ts. Member themes are applied later,
+ * after Cloud verifies the current account entitlement.
  */
 (function () {
   try {
-    // Mist is membership-gated and can only be applied after Cloud confirms
-    // the current account entitlement in the React theme provider.
+    // Member themes are applied after Cloud confirms the current account
+    // entitlement in the React theme provider.
     var VALID_RESOLVED_THEMES = ['dark', 'light', 'rock', 'ember'];
     var params = new URLSearchParams(window.location.search || '');
     var bootTheme = params.get('bootTheme');
@@ -30,7 +30,7 @@
 
     var root = document.documentElement;
     root.setAttribute('data-theme', resolved);
-    root.style.colorScheme = resolved === 'dark' || resolved === 'mist' ? 'dark' : 'light';
+    root.style.colorScheme = resolved === 'dark' || resolved === 'mist' || resolved === 'ayu-mirage' ? 'dark' : 'light';
 
     // Restore the last confirmed native material before CSS paints. React
     // refreshes this value through IPC; browser previews never enable it.

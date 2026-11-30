@@ -1,6 +1,7 @@
 import { useUserSettingsStore } from '@features/preferences/store/user-settings-store';
 import { cloud } from '@platform/tauri/client';
 import { isMembershipActive } from '@/lib/membership';
+import { isMemberTheme } from '@/lib/theme';
 import type { AgentTypeKey } from '@/types/agent';
 import type { UserSettings } from '@/lib/constants';
 
@@ -81,7 +82,7 @@ export function getThemePreference(): UserSettings['theme'] {
 }
 
 export async function setThemePreference(theme: UserSettings['theme']): Promise<boolean> {
-  if (theme === 'mist') {
+  if (isMemberTheme(theme)) {
     try {
       const state = await cloud.getState();
       if (!state.authenticated) return false;

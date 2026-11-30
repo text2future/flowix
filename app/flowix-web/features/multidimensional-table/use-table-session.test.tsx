@@ -17,7 +17,32 @@ vi.mock('./parse-table-document', async () => {
   return { parseTableDocumentAsync: async (source: string) => parseTableDocument(source) };
 });
 import { useTableSession } from './use-table-session';
+import { toast } from '@/lib/toast';
 beforeEach(() => usePropertyPresetStore.setState({ loaded: true, registry: { fields: [] } }));
+
+it('rejects overlapping writes and reports a version conflict without overwriting', async () => {
+  const source = serializeTableDocument(createTableDocument());
+  mocks.read.mockResolvedValue(source);
+  let finish!: (value: { status: 'conflict' }) => void;
+  mocks.write.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  vi.mocked(toast.error).mockClear();
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    let first!: Promise<boolean>;
+    act(() => { first = session.save(session.document!); });
+    await act(async () => { expect(await session.save(session.document!)).toBe(false); });
+    expect(toast.error).toHaveBeenCalledWith('表格正在保存，请稍后重试');
+    await act(async () => { finish({ status: 'conflict' }); expect(await first).toBe(false); });
+    expect(toast.error).toHaveBeenCalledWith('表格文件已被其他操作修改，正在同步最新内容');
+    expect(session.saveFailed).toBe(true);
+  } finally { act(() => root.unmount()); }
+});
 
 it('reports external write failures, clears them for retry, and ignores stale session failures', async () => {
   const source = serializeTableDocument(createTableDocument());
@@ -141,5 +166,34 @@ it('ignores broadcasts for another collection file', async () => {
       });
     });
     expect(session.document).toBe(loaded);
+  } finally { act(() => root.unmount()); }
+});
+
+it('applies a newer external collection update after a pending save completes', async () => {
+  const original = createTableDocument();
+  mocks.read.mockResolvedValue(serializeTableDocument(original));
+  let finish!: (value: { status: 'saved'; content: string }) => void;
+  let writtenContent = '';
+  mocks.write.mockImplementationOnce(({ content }: { content: string }) => {
+    writtenContent = content;
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/collection.index.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    const added = addCalendarDateView(original);
+    let save!: Promise<boolean>;
+    act(() => { save = session.save(original); });
+    await act(async () => {
+      publishCollectionContent({ indexPath: '/notebook/collection.index.yaml', notebookPath: '/notebook', content: serializeTableDocument(added.document) });
+    });
+    expect(session.document?.views.items.some((view) => view.id === added.view.id)).toBe(false);
+    await act(async () => { finish({ status: 'saved', content: writtenContent }); expect(await save).toBe(true); });
+    expect(session.document?.views.items.some((view) => view.id === added.view.id)).toBe(true);
   } finally { act(() => root.unmount()); }
 });

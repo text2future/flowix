@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
+import { usePropertyValueTypography } from '@features/document/public/table-property-input-api';
 
 interface TableTextValueInputProps {
   value: string;
@@ -14,6 +15,7 @@ interface TableTextValueInputProps {
 }
 
 export function TableTextValueInput({ value, disabled = false, placeholder, singleLineDisplay = false, validate, validationMessage = '请输入有效内容', onChange }: TableTextValueInputProps) {
+  const typography = usePropertyValueTypography();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [validationError, setValidationError] = useState(false);
@@ -59,6 +61,7 @@ export function TableTextValueInput({ value, disabled = false, placeholder, sing
         type="button"
         disabled={disabled}
         aria-label={placeholder || '编辑文本'}
+        style={typography}
         className={`multidimensional-table__text-value min-h-8 w-full min-w-0 border-0 bg-transparent px-0 py-1 text-left text-sm disabled:cursor-not-allowed ${singleLineDisplay ? 'multidimensional-table__text-value--single-line' : 'whitespace-pre-wrap'}`}
       >
         {value ? <span className={singleLineDisplay ? 'block truncate' : undefined}>{value}</span> : <span className="text-[var(--input-placeholder)]">{placeholder}</span>}
@@ -71,7 +74,7 @@ export function TableTextValueInput({ value, disabled = false, placeholder, sing
       className="multidimensional-table__field-editor-popover !z-[170]"
       matchAnchorWidth={1.02}
       matchAnchorHeight={1.08}
-      style={{ maxWidth: 'calc(100vw - 8px)', maxHeight: '280px', overflowY: 'auto' }}
+      style={{ ...typography, maxWidth: 'calc(100vw - 8px)', maxHeight: '280px', overflowY: 'auto' }}
     >
       <div className="min-w-0">
         <textarea

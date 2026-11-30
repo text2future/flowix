@@ -114,7 +114,7 @@ function TableMenuShell({
   );
 }
 
-function TableOptionList<T extends string>({
+export function TableOptionList<T extends string>({
   options, value, onSelect, withSeparators = false,
 }: {
   options: TableMenuOption<T>[];
@@ -232,6 +232,14 @@ export function TableBorderMenuSections({ editor, selected }: {
   </>;
 }
 
+export function TableSwitchIndicator({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden="true" className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-[var(--editor-primary)]' : 'bg-[var(--editor-muted-background)]'}`}>
+      <span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-[var(--editor-card-background)] shadow-sm transition-transform ${checked ? 'translate-x-3' : 'translate-x-0'}`} />
+    </span>
+  );
+}
+
 export function TableHeaderToggle({ label, checked, disabled, disabledReason, onToggle }: {
   label: string;
   checked: boolean;
@@ -245,9 +253,7 @@ export function TableHeaderToggle({ label, checked, disabled, disabledReason, on
       className={`${TABLE_MENU_OPTION_CLASS} flex w-full items-center justify-between disabled:cursor-not-allowed disabled:opacity-50`}
       onMouseDown={event => event.preventDefault()} onClick={onToggle}>
       <span>{label}</span>
-      <span aria-hidden="true" className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${checked ? 'bg-[var(--editor-primary)]' : 'bg-[var(--editor-muted-background)]'}`}>
-        <span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-[var(--editor-card-background)] shadow-sm transition-transform ${checked ? 'translate-x-3' : 'translate-x-0'}`} />
-      </span>
+      <TableSwitchIndicator checked={checked} />
     </button>
   );
 }

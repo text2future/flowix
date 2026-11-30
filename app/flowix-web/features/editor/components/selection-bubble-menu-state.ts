@@ -5,6 +5,7 @@ export type BubbleHeadingLevel = 1 | 2 | 3 | 4;
 
 export interface SelectionBubbleMenuSnapshot {
   hasSelection: boolean;
+  inTable: boolean;
   bold: boolean;
   boldEnabled: boolean;
   italic: boolean;
@@ -165,6 +166,7 @@ export function getActiveHeadingLevel(editor: Editor): BubbleHeadingLevel | null
  */
 export const EMPTY_SELECTION_BUBBLE_MENU_SNAPSHOT: SelectionBubbleMenuSnapshot = {
   hasSelection: false,
+  inTable: false,
   bold: false,
   boldEnabled: false,
   italic: false,
@@ -204,6 +206,7 @@ export function getSelectionBubbleMenuSnapshot(editor: Editor): SelectionBubbleM
   const highlightFg = highlightAttrs.flowixFg;
   return {
     hasSelection: hasFormattableTextSelection(editor),
+    inTable: editor.isActive('table'),
     bold: editor.isActive('bold'),
     boldEnabled: canToggle('bold'),
     italic: editor.isActive('italic'),
@@ -232,6 +235,7 @@ export function sameSelectionBubbleMenuSnapshot(
   right: SelectionBubbleMenuSnapshot,
 ): boolean {
   return left.hasSelection === right.hasSelection
+    && left.inTable === right.inTable
     && left.bold === right.bold
     && left.boldEnabled === right.boldEnabled
     && left.italic === right.italic

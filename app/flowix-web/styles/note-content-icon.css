@@ -9,19 +9,19 @@
  * CSS opacity/color 优先于 SVG presentation attribute；层叠关系（纸面 < 折角 < 标志）两套数值都保持。
  */
 
-:is([data-theme="dark"], [data-theme="mist"]) .note-content-icon {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .note-content-icon {
   color: var(--foreground);
   opacity: 1;
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .note-icon__paper {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .note-icon__paper {
   opacity: 0.26;
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .note-icon__fold {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .note-icon__fold {
   opacity: 0.4;
 }
 
-:is([data-theme="dark"], [data-theme="mist"]) .note-icon__mark {
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .note-icon__mark {
   opacity: 0.85;
 }

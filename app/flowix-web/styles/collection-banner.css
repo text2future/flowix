@@ -8,9 +8,10 @@
 	background-color: oklch(0.966 0.024 var(--banner-hue));
 }
 
-/* 深色主题（dark / mist）压到低明度，避免整条浅色带在暗色窗口里发亮。 */
+/* 深色主题（dark / mist / Ayu Mirage）压到低明度，避免整条浅色带在暗色窗口里发亮。 */
 [data-theme="dark"] .collection-banner-placeholder,
-[data-theme="mist"] .collection-banner-placeholder {
+[data-theme="mist"] .collection-banner-placeholder,
+[data-theme="ayu-mirage"] .collection-banner-placeholder {
 	background-color: oklch(0.300 0.024 var(--banner-hue));
 }
 

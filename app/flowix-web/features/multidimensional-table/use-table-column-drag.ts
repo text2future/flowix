@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('table-column-drag');
 
 export function moveTableColumn(ids: readonly string[], source: string, target: string, after: boolean, primaryId?: string): string[] {
   if (source === primaryId || target === primaryId || source === target || !ids.includes(source) || !ids.includes(target)) return [...ids];
@@ -128,7 +131,9 @@ export function useTableColumnDrag({ tableRef, scrollerRef, ids, primaryId, disa
       clear();
       if (commit && next) {
         setPreview(next);
-        void latest.current.onReorder(next).catch(() => undefined).finally(() => setPreview(null));
+        void latest.current.onReorder(next).catch((error: unknown) => {
+          logger.error('column reorder failed', { reason: error instanceof Error ? error.name : 'unknown' });
+        }).finally(() => setPreview(null));
       }
     };
     const cancel = (event: PointerEvent) => { if (session.current?.pointer === event.pointerId) clear(); };

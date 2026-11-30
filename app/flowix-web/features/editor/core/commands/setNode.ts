@@ -23,6 +23,15 @@ export const setNode: RawCommands['setNode'] =
   ({ state, dispatch, chain }) => {
     const type = getNodeType(typeOrName, state.schema)
 
+    // clearNodes() below can otherwise lift a list out of a table cell before
+    // the requested heading or code block is rejected by the cell schema.
+    if (type.name !== 'paragraph') {
+      const { $from } = state.selection
+      for (let depth = $from.depth; depth > 0; depth -= 1) {
+        if (['tableCell', 'tableHeader'].includes($from.node(depth).type.name)) return false
+      }
+    }
+
     let attributesToCopy: Record<string, any> | undefined
 
     if (state.selection.$anchor.sameParent(state.selection.$head)) {

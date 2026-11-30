@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GripVertical } from 'lucide-react';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('table-field-list');
 
 function move(ids: string[], source: string, target: string, after: boolean): string[] {
   if (source === target || !ids.includes(source) || !ids.includes(target)) return ids;
@@ -15,7 +18,7 @@ export function TableFieldList({ ids, primaryId, activeId, disabled, label, rend
   onReorder: (ids: string[]) => void | Promise<void>;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const session = useRef<{ id: string; pointer: number; x: number; y: number; active: boolean } | null>(null);
+  const session = useRef<{ id: string; pointer: number; x: number; y: number; active: boolean; ids: string[] } | null>(null);
   const target = useRef<{ id: string; after: boolean } | null>(null);
   const previousRects = useRef<Map<string, DOMRect> | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export function TableFieldList({ ids, primaryId, activeId, disabled, label, rend
     const onMove = (event: PointerEvent) => {
       const drag = session.current;
       if (!drag || drag.pointer !== event.pointerId || current.current.disabled) return;
+      if (drag.ids.join('\0') !== current.current.ids.join('\0')) { cancel(); return; }
       if (!drag.active) {
         if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
         drag.active = true; setDragged(drag.id);
@@ -63,11 +67,14 @@ export function TableFieldList({ ids, primaryId, activeId, disabled, label, rend
       const drag = session.current;
       if (!drag || drag.pointer !== event.pointerId) return;
       const drop = target.current;
-      const next = drag.active && drop && !current.current.disabled ? move(current.current.ids, drag.id, drop.id, drop.after) : null;
+      const unchanged = drag.ids.join('\0') === current.current.ids.join('\0');
+      const next = drag.active && drop && !current.current.disabled && unchanged ? move(current.current.ids, drag.id, drop.id, drop.after) : null;
       cancel();
       if (next && next.some((id, index) => id !== current.current.ids[index])) {
         setPreview(next);
-        void Promise.resolve(current.current.onReorder(next)).finally(() => setPreview(null));
+        void Promise.resolve().then(() => current.current.onReorder(next)).catch((error: unknown) => {
+          logger.error('field reorder failed', { reason: error instanceof Error ? error.name : 'unknown' });
+        }).finally(() => setPreview(null));
       }
     };
     const onCancel = (event: PointerEvent) => { if (session.current?.pointer === event.pointerId) cancel(); };
@@ -82,7 +89,7 @@ export function TableFieldList({ ids, primaryId, activeId, disabled, label, rend
       onClick={(event) => event.stopPropagation()} onPointerDown={(event) => {
         if (event.button !== 0 || disabled || id === primaryId) return;
         event.preventDefault(); event.stopPropagation();
-        session.current = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+        session.current = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false, ids: [...current.current.ids] };
         try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Window listeners finish the drag. */ }
       }}><GripVertical className="h-4 w-4" aria-hidden="true" /></button>
     <div className="min-w-0 flex-1">{renderField(id)}</div>

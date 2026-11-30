@@ -12,6 +12,7 @@ const note = (path: string, updatedAt: number, workflow = 'keep'): NoteEntry => 
 
 function fixture() {
   const document = createTableDocument('gallery');
+  document.views.items[0].sort = [{ field: 'modified_at', direction: 'desc' }];
   const old = note('old.md', 10);
   const automatic = note('automatic.md', 30);
   const incoming = note('incoming.md', 20);
