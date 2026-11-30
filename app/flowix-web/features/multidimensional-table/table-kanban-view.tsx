@@ -426,7 +426,7 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
           const title = editingTitle.trim();
           if (!editingRecord || !title || !onRenameRecord || savingEdit) return;
           setSavingEdit(true);
-          void onRenameRecord(editingRecord.id, title).then(() => {
+          void Promise.resolve().then(() => onRenameRecord(editingRecord.id, title)).then(() => {
             setEditingRecord(null);
           }).finally(() => {
             setSavingEdit(false);
