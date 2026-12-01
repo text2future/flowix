@@ -209,6 +209,7 @@ export function WorkspaceColumns({
           display: columnIndex === 1 && !browserColumnVisible ? 'none' : undefined,
         }}
         data-workspace-host="column-1"
+        data-scrollbar-thumb-priority={columnIndex === 0 ? '' : undefined}
         data-column-index={columnIndex}
         data-workspace-session={sessionId}
         data-workspace-focused={focusedColumnId === 'column-1' ? '' : undefined}
@@ -263,7 +264,9 @@ export function WorkspaceColumns({
       {columnHasSelection && (
         <ColumnSelectionView paths={accessSpaceSelectedPaths} contentKinds={accessSpaceSelectionContentKinds} label={selectionLabel} />
       )}
-      <div className="relative isolate flex-1 min-w-0 overflow-hidden" hidden={columnHasSelection}
+      {/* Leave this path unisolated so the left column's scrollbar thumb can
+          take priority over the browser-column splitter at the shared edge. */}
+      <div className="relative flex-1 min-w-0 overflow-hidden" hidden={columnHasSelection}
         style={contentHostStyle}>
         {recentExportPath && mainColumnPresentation.header.kind === 'document' && (
           <MainLayoutExportNotice

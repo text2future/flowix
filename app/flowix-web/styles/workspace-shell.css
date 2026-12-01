@@ -716,7 +716,6 @@
 
 .sidebar-content-page--detail[data-page-active="true"] {
   visibility: visible;
-  transform: translateX(0);
   pointer-events: auto;
 }
 

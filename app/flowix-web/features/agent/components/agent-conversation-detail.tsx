@@ -826,27 +826,16 @@ function AgentConversationDetailContent({
           }}
         >
           <div className="agent-conversation-detail__body-shell" data-no-context-menu-scroll>
-            {document.documentElement.dataset.platform === 'mac' ? (
-              <OverlayScrollbar
-                className="agent-conversation-detail__body-frame h-full"
-                scrollerClassName="agent-conversation__body h-full"
-                observeContent
-                scrollerRef={bodyRef}
-                onScroll={handleBodyScroll}
-                onWheel={handleBodyWheel}
-              >
-                {loadingIndicator}
-              </OverlayScrollbar>
-            ) : (
-              <div
-                ref={bodyRef}
-                className="agent-conversation__body"
-                onScroll={handleBodyScroll}
-                onWheel={handleBodyWheel}
-              >
-                {loadingIndicator}
-              </div>
-            )}
+            <OverlayScrollbar
+              className="agent-conversation-detail__body-frame h-full"
+              scrollerClassName="agent-conversation__body h-full"
+              observeContent
+              scrollerRef={bodyRef}
+              onScroll={handleBodyScroll}
+              onWheel={handleBodyWheel}
+            >
+              {loadingIndicator}
+            </OverlayScrollbar>
             <div
               aria-hidden="true"
               className={[

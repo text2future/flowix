@@ -101,17 +101,13 @@ html[data-platform="mac"] .agent-conversation__body-frame > .agent-conversation_
   min-height: 0;
 }
 
-.agent-conversation-detail .agent-conversation__body {
+html[data-platform] .agent-conversation-detail .agent-conversation__body.overlay-scrollbar {
   height: 100%;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: scroll;
-  scrollbar-gutter: stable both-edges;
-  padding-inline: 0;
-}
-
-html[data-platform="mac"] .agent-conversation-detail .agent-conversation__body {
   scrollbar-gutter: auto;
+  padding-inline: 0;
 }
 
 .agent-conversation-detail__composer-stack {

@@ -54,14 +54,16 @@ export function ListColumnContent({
   }, [drawerOpen, hasConversationList]);
 
   return (
-    <div className="sidebar-list-content relative isolate h-full min-h-0 bg-[var(--list-bg)]">
+    // Keep this layer unisolated so the scrollbar thumb can outrank the
+    // adjacent sidebar splitter while the rest of the splitter stays usable.
+    <div className="sidebar-list-content relative h-full min-h-0 bg-[var(--list-bg)]">
       <div className="absolute left-3 top-0 z-20">
         <MemoListViewTabs
           activeTab={activeView === 'conversations' ? 'folders' : activeView}
           onChange={onViewChange}
         />
       </div>
-      <div className="absolute inset-0 z-0 overflow-hidden">
+      <div className="absolute inset-0 overflow-hidden">
         <div
           className="sidebar-content-page--root absolute inset-0"
           data-page-active={activeView !== 'conversations'}
@@ -71,7 +73,7 @@ export function ListColumnContent({
           {children}
         </div>
         {conversationList && (
-          <div data-sidebar-list-drawer-viewport className="sidebar-list-drawer-viewport pointer-events-none absolute inset-x-0 bottom-0 z-10 isolate overflow-hidden">
+          <div data-sidebar-list-drawer-viewport className="sidebar-list-drawer-viewport pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden">
             <div
               ref={drawerRef}
               className="sidebar-content-page sidebar-content-page--detail absolute inset-0"

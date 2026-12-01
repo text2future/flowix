@@ -288,6 +288,13 @@ html[data-platform="mac"] .overlay-scrollbar-frame--custom-mac.collection-page-s
 	z-index: 39;
 }
 
+/* In columns that sit immediately left of a splitter, the draggable thumb
+ * wins hit-testing where its narrow edge overlaps the divider. Keep the track
+ * at its normal layer so it does not consume the full-height resize target. */
+html[data-platform] [data-scrollbar-thumb-priority] .overlay-scrollbar-thumb--vertical {
+	z-index: 71;
+}
+
 /* Popup viewports share the same geometry on every platform. The shell keeps
  * its padding; only this viewport scrolls, without reserving native gutter space. */
 html[data-platform] .popup-scroll-area {

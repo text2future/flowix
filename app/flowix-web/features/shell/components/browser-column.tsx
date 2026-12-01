@@ -114,6 +114,7 @@ export const BrowserColumn = memo(function BrowserColumn({
   return (
     <section
       data-workspace-host="column-2"
+      data-scrollbar-thumb-priority={index === 0 ? '' : undefined}
       data-column-index={index}
         data-workspace-session={sessionId}
       data-workspace-focused={isFocused ? '' : undefined}
