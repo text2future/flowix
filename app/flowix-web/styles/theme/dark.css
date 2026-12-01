@@ -30,7 +30,9 @@
 	--muted: oklch(0.292 0.016 var(--neutral-hue));
 	--hover-bg: oklch(0.380 0.016 var(--neutral-hue));
 	--muted-foreground: oklch(0.716 0.015 var(--neutral-hue) / 0.58);
-	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+	/* muted-foreground 已带 58% alpha；不要再叠加一层半透明，否则
+	 * placeholder 的有效不透明度会降到约 29%，深色背景上难以辨认。 */
+	--input-placeholder: var(--muted-foreground);
 	--accent: oklch(0.310 0.022 var(--neutral-hue));
 
 	--border: oklch(0.300 0.014 var(--neutral-hue));
