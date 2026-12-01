@@ -44,3 +44,19 @@ it('indents document paragraphs without affecting headings, nested blocks, or co
 
   expect(indentedNodes.map((node) => node.id)).toEqual(['body']);
 });
+
+it('uses ProseMirror list spacing marks instead of relational list selectors', () => {
+  const listSpacingRules: Array<{ selector: string; paddingBottom: string | undefined }> = [];
+  parse(editorCss).walkRules((rule) => {
+    if (!rule.selector.includes('[data-editor-list-tail-gap="true"]')) return;
+    let paddingBottom: string | undefined;
+    rule.walkDecls('padding-bottom', declaration => { paddingBottom = declaration.value; });
+    listSpacingRules.push({
+      selector: rule.selector,
+      paddingBottom,
+    });
+  });
+
+  expect(listSpacingRules).toEqual([expect.objectContaining({ paddingBottom: '0' })]);
+  expect(editorCss).not.toMatch(/:is\(ul, ol\):has\(\+ :is\(ul, ol\)\)/);
+});

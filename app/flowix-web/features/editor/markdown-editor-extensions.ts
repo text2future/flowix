@@ -45,6 +45,7 @@ import type { PropertyTargetIdSource } from '@features/editor/extensions/frontma
 import { MenuPinExtension } from '@features/editor/extensions/menu-pin/menu-pin';
 import { BlockDragExtension } from '@features/editor/extensions/block-drag/block-drag';
 import { ListTypeShortcuts } from '@features/editor/extensions/lists/list-transforms';
+import { EditorListSpacing } from '@features/editor/extensions/lists/list-spacing';
 import { SlashMenu } from '@features/editor/extensions/slash-menu/slash-menu';
 import { TabCharacter } from '@features/editor/extensions/tab-character/tab-character';
 import { tableNeedsHtml } from '@features/editor/extensions/table/flowix-table';
@@ -534,6 +535,7 @@ export function createMarkdownEditorExtensions({
     TagMention,
     BlockGapCursor,
     EditorFirstBlockMark,
+    EditorListSpacing,
     HorizontalRuleBackspace,
     StableCaret,
   ];

@@ -760,9 +760,9 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   padding-left: 1.5rem;
 }
 
-/* Only the final, non-nested list in a consecutive list run owns the block gap. */
-.markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol):has(+ :is(ul, ol)):where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol) :is(ul, ol):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+/* The editor marks nested and non-final lists from the ProseMirror document,
+ * keeping the list-run spacing decision in one synchronous update path. */
+.markdown-editor .tiptap:not(.agent-composer__input-content) :is(ul, ol)[data-editor-list-tail-gap="true"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   margin-bottom: 0;
   padding-bottom: 0;
 }
