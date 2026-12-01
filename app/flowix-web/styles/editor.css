@@ -1296,6 +1296,24 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
   border-radius: 0 8px 8px 0;
 }
 
+/* The live /query stays ordinary editable text; this decoration only marks
+ * the active slash search while its command menu is open. */
+.markdown-editor .slash-menu-query-active {
+  padding-inline: 0.18em;
+  border-radius: 0.35em;
+  background: var(--editor-muted-background);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.markdown-editor .slash-menu-query-active.is-empty::after {
+  content: attr(data-placeholder);
+  margin-inline-start: 0.225em;
+  color: var(--editor-placeholder-foreground);
+  pointer-events: none;
+  user-select: none;
+}
+
 .markdown-editor .tag-node-prefix-box > .tag-node-prefix:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   font-size: calc(120% / var(--document-tag-font-scale));
   vertical-align: -1px;
@@ -1548,7 +1566,7 @@ html[data-platform="mac"] .markdown-editor .editor-content:where(:not(.agent-con
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) p.is-empty:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
   content: attr(data-placeholder);
-  color: var(--editor-input-placeholder);
+  color: var(--editor-placeholder-foreground);
   pointer-events: none;
   float: left;
   height: 0;

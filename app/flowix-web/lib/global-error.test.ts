@@ -70,4 +70,30 @@ describe('global error boundary', () => {
     expect(listener.mock.calls[0][0]).toMatchObject({ kind: 'error', message: 'thrown' });
     unsubscribe();
   });
+
+  it('drops resize observer loop warnings that would read as a crash', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeUncaughtErrors(listener);
+    const before = getRecentUncaughtErrors().length;
+
+    // 图墙虚拟滚动时浏览器以 error 事件抛出，error 对象为空、只有 message。
+    window.dispatchEvent(new ErrorEvent('error', {
+      message: 'ResizeObserver loop completed with undelivered notifications.',
+    }));
+    window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop limit exceeded' }));
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(getRecentUncaughtErrors()).toHaveLength(before);
+    unsubscribe();
+  });
+
+  it('still reports real errors whose message merely mentions resize', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeUncaughtErrors(listener);
+
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error('ResizeObserver is not defined'), message: 'ResizeObserver is not defined' }));
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
 });

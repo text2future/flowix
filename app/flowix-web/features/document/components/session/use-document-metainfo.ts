@@ -58,10 +58,43 @@ export function useDocumentMetainfo({ identity, loaded, active, metadata, onMeta
       metrics = textMetrics(buffer);
       publish();
     };
-    measure();
+    // Publish the text right away so commands see content immediately; the
+    // character/token counts are presentation-only and need a full-note scan,
+    // so they are deferred past the current frame instead of competing with the
+    // document paint. The metrics cache makes a repeat scan nearly free.
+    let idleHandle: number | undefined;
+    let idleTimeoutHandle: number | undefined;
+    let disposed = false;
+    const cancelScheduledMeasure = () => {
+      if (idleHandle !== undefined) {
+        cancelIdleCallback(idleHandle);
+        idleHandle = undefined;
+      }
+      if (idleTimeoutHandle !== undefined) {
+        window.clearTimeout(idleTimeoutHandle);
+        idleTimeoutHandle = undefined;
+      }
+    };
+    const runScheduledMeasure = () => {
+      idleHandle = undefined;
+      idleTimeoutHandle = undefined;
+      if (!disposed) measure();
+    };
+    const scheduleMeasure = () => {
+      if (disposed || idleHandle !== undefined || idleTimeoutHandle !== undefined) return;
+      if (typeof requestIdleCallback === 'function') {
+        idleHandle = requestIdleCallback(runScheduledMeasure, { timeout: 400 });
+      } else {
+        idleTimeoutHandle = window.setTimeout(runScheduledMeasure, 0);
+      }
+    };
+    publish();
+    scheduleMeasure();
     const unsubscribe = subscribeDocumentBufferChanges((document, reason) => {
       if (document.displayId !== identity.displayId) return;
-      if (reason === 'loaded' || reason === 'merged') { measure(); return; }
+      // `loaded` is the open path itself: deferring it here is what keeps the
+      // full-note scan out of the first frame.
+      if (reason === 'loaded' || reason === 'merged') { scheduleMeasure(); return; }
       const buffer = getBuffer(identity);
       if (!buffer || last?.content === buffer.content) return;
       publish();
@@ -70,6 +103,8 @@ export function useDocumentMetainfo({ identity, loaded, active, metadata, onMeta
       timer = setTimeout(measure, Math.max(0, Math.min(200, 1000 - (Date.now() - firstAt))));
     });
     return () => {
+      disposed = true;
+      cancelScheduledMeasure();
       unsubscribe(); clearTimeout(timer);
       if (active) useDocumentMetricsStore.getState().clear(key);
     };

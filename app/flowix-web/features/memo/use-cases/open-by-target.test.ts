@@ -143,6 +143,24 @@ describe('note deep links', () => {
     expect(openSurfaceAtPosition).not.toHaveBeenCalled();
   });
 
+  it('classifies a physical path once and hands the answer to the open request', async () => {
+    const location = {
+      path: 'C:/Notes/Projects/Plan.md', notebookId: 'work-id',
+      relativePath: 'Projects/Plan.md', notebookPath: 'C:/Notes', indexable: true,
+    };
+    vi.mocked(notes.resolveLocation).mockClear();
+    vi.mocked(notes.resolveLocation).mockResolvedValueOnce(location);
+    await openNoteByDeepLink('C:/Notes/Projects/Plan.md');
+    // Notebook-relative opening must not repeat the classification its caller
+    // already paid for; the open path otherwise scans every notebook root again.
+    expect(notes.resolveLocation).toHaveBeenCalledTimes(1);
+    expect(openSurfaceAtPosition).toHaveBeenCalledWith({
+      index: 0,
+      target: { kind: 'external', path: 'C:/Notes/Projects/Plan.md', scopePath: 'C:/Notes', transitionId: null },
+      options: { markdownLocation: location },
+    });
+  });
+
   /**
    * A collection card in an HTML page emits exactly this kind of link. Two
    * things made it fail on click, and both are pinned here: `pathStatus` is a

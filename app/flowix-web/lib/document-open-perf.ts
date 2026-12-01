@@ -36,13 +36,18 @@ function writeTrace(
   const timestamp = now();
   const elapsedMs = round(timestamp - trace.startedAt);
   const deltaMs = round(timestamp - trace.lastAt);
-  logger.info('[perf:open-doc-trace]', {
-    transitionId: id,
-    phase,
-    elapsedMs,
-    deltaMs,
-    ...meta,
-  });
+  // `perfMark` below is the always-on channel that `__flowixPerf.dump()` reads.
+  // The console copy is development-only: it costs an object allocation and a
+  // synchronous console bridge on every open phase in packaged builds.
+  if (import.meta.env.DEV) {
+    logger.info('[perf:open-doc-trace]', {
+      transitionId: id,
+      phase,
+      elapsedMs,
+      deltaMs,
+      ...meta,
+    });
+  }
   // The WebView console has no capture channel, so mirror every phase into the
   // always-on probe: `__flowixPerf.dump()` then carries a click-to-first-frame
   // timeline that can be pasted out of a packaged build.
@@ -135,6 +140,32 @@ export function startDocumentOpenTrace(
   const trace = { startedAt: timestamp, lastAt: timestamp };
   retain(key, trace);
   writeTrace(transitionId, 'navigation:start', trace, meta);
+}
+
+/**
+ * Close one open journey: write the terminal phase and emit a single
+ * `open-doc:journey-total` sample carrying the whole `journey:begin → phase`
+ * elapsed time. Per-phase marks only sample their own delta, so without this
+ * the click-to-first-frame total can only be reconstructed by hand from a dump
+ * that has no p50/p95. With it, `__flowixPerf.summary()` answers the question
+ * directly.
+ */
+export function finishDocumentOpenTrace(
+  transitionId: number | null | undefined,
+  phase: string,
+  meta?: Record<string, unknown>,
+): void {
+  if (transitionId === null || transitionId === undefined) return;
+
+  const trace = traces.get(traceKey(transitionId));
+  if (!trace) {
+    markDocumentOpenTrace(transitionId, phase, meta);
+    return;
+  }
+
+  const totalMs = round(now() - trace.startedAt);
+  writeTrace(transitionId, phase, trace, meta);
+  perfMark('open-doc:journey-total', totalMs, { transitionId });
 }
 
 export function markDocumentOpenTrace(

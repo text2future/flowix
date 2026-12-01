@@ -8,9 +8,6 @@ import {
   type ShikiCodeBlockOptions,
 } from './codeblock-shiki-base';
 
-/** Shiki themes preloaded for synchronous theme changes after editor mount. */
-const PRELOADED_SHIKI_THEMES = ['github-light', 'github-dark'] as const;
-
 /** Browser editor behavior layered over the worker-safe document extension. */
 export const CodeBlockShiki = CodeBlockShikiBase.extend<ShikiCodeBlockOptions>({
   addNodeView() {
@@ -52,7 +49,6 @@ export const CodeBlockShiki = CodeBlockShikiBase.extend<ShikiCodeBlockOptions>({
         name: this.name,
         defaultLanguage: SHIKI_DEFAULT_LANGUAGE,
         defaultTheme: SHIKI_DEFAULT_THEME,
-        preloadThemes: [...PRELOADED_SHIKI_THEMES],
         traceId: this.options.traceId,
       }),
     ];

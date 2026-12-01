@@ -1570,6 +1570,7 @@ function TableDocumentViewSession({
       </OverlayScrollbar>
       </CollectionAreaMenu>
       {activeView?.layout === 'table' && <TableRecordsFooter
+        embeddedInEditor={embeddedInEditor}
         showAdd={showAssociateNoteButton} canAdd={editable && !saving && Boolean(noteField)}
         onAdd={() => void addDraftRecordAndOpenNoteSelector()}
         hasMore={hasMoreTableRecords(visibleRecords, visibleTableRecords)}

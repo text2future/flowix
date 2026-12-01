@@ -12,8 +12,14 @@ import type { DocumentResourceContext } from '@/lib/document-resource-context';
 export function useDocumentAttachmentContext(
   ownerPath: string | undefined,
   getAttachmentContext?: () => DocumentResourceContext,
+  /**
+   * 常驻编辑器跨组件实例存活，扩展在构造期捕获的 getter 必须读到一个
+   * 跨实例共享的 ref；不传时退回组件内部的 ref（每次挂载新建）。
+   */
+  sharedRef?: { current: { ownerPath?: string; getAttachmentContext?: () => DocumentResourceContext } },
 ) {
-  const currentRef = useRef({ ownerPath, getAttachmentContext });
+  const localRef = useRef({ ownerPath, getAttachmentContext });
+  const currentRef = sharedRef ?? localRef;
   currentRef.current = { ownerPath, getAttachmentContext };
 
   const getContext = useCallback(() => {

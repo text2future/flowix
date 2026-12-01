@@ -2,6 +2,7 @@ import { forwardRef, lazy, Suspense } from 'react';
 import type { ComponentProps } from 'react';
 import type { MarkdownEditorHandle } from '@features/editor/markdown-editor';
 import { perfMark } from '@/lib/perf-probe';
+import { NoteDocumentLoadingSkeleton } from '@shared/ui/note-document-loading-skeleton';
 
 type DocumentEditorProps = ComponentProps<
   typeof import('@features/editor/markdown-editor').MarkdownEditor
@@ -51,7 +52,9 @@ const LazyMarkdownEditor = lazy(() =>
 
 export const LazyDocumentEditor = forwardRef<MarkdownEditorHandle, DocumentEditorProps>(function LazyDocumentEditor(props, ref) {
   return (
-    <Suspense fallback={null}>
+    // The surface drops its cover as soon as the body is applied, so a pending
+    // chunk must paint the same note skeleton instead of a blank block.
+    <Suspense fallback={<NoteDocumentLoadingSkeleton />}>
       <LazyMarkdownEditor {...props} ref={ref} />
     </Suspense>
   );

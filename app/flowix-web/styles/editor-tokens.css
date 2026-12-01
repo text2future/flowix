@@ -9,6 +9,9 @@
   --editor-ui-foreground: var(--foreground);
   --editor-muted-foreground: var(--muted-foreground);
   --editor-muted-background: var(--muted);
+  /* Editor prompts follow the muted text tone, blended into the document
+   * surface so theme-level placeholder alpha does not compound and wash out. */
+  --editor-placeholder-foreground: color-mix(in oklch, var(--editor-muted-foreground) 50%, var(--editor-surface));
   --editor-hover-background: var(--hover-bg, var(--muted));
   --editor-card-background: var(--card);
   --editor-popover-background: var(--popover);
@@ -142,6 +145,7 @@
 
 :is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) {
   --shiki-theme: github-dark;
+  --editor-placeholder-foreground: color-mix(in oklch, var(--editor-ui-foreground) 56%, var(--editor-surface));
   --editor-mark-purple-foreground: oklch(70% 0.18 300);
   --editor-mark-pink-foreground: oklch(74% 0.18 350);
 }

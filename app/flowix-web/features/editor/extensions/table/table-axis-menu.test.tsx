@@ -189,6 +189,10 @@ describe('table axis action menu', () => {
     await setup();
     await open('row');
     const panel = document.querySelector<HTMLElement>('.table-axis-menu')!;
+    // The panel itself takes focus when it opens, so a stray keystroke cannot
+    // reach the editor. The first ArrowDown then steps into the item list.
+    expect(document.activeElement).toBe(panel);
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     expect(document.activeElement).toBe(button('上方插入行', panel));
     await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
     expect(document.activeElement).toBe(button('下方插入行', panel));

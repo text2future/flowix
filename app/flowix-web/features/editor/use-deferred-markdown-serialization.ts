@@ -19,6 +19,11 @@ export interface DeferredSerializationOptions {
   onChangeRef: MutableRefObject<((markdown: string) => void) | undefined>;
   /** Present when the host persists through its own dirty clock instead. */
   onDirtyRef: MutableRefObject<(() => void) | undefined>;
+  /**
+   * 常驻编辑器跨组件实例存活，脏标记必须跟着编辑器走而不是跟着这次挂载走，
+   * 否则复用实例后的第一次编辑会落在已经卸载的那个实例的标记上。
+   */
+  pendingDirtyRef?: MutableRefObject<boolean>;
 }
 
 export interface DeferredSerialization {
@@ -61,10 +66,12 @@ export function useDeferredMarkdownSerialization({
   isComposingRef,
   onChangeRef,
   onDirtyRef,
+  pendingDirtyRef: sharedPendingDirtyRef,
 }: DeferredSerializationOptions): DeferredSerialization {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleCallbackRef = useRef<number | null>(null);
-  const pendingDirtyRef = useRef(false);
+  const localPendingDirtyRef = useRef(false);
+  const pendingDirtyRef = sharedPendingDirtyRef ?? localPendingDirtyRef;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {

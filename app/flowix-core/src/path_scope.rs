@@ -18,6 +18,13 @@ pub fn canonical_existing_or_parent(path: &Path) -> Option<PathBuf> {
     if !path.is_absolute() {
         return None;
     }
+    // Existing paths resolve in a single call. The component walk below exists
+    // only for write targets whose tail does not exist yet, and it costs two
+    // extra stats plus a canonicalize per component — it is the hot path for
+    // every containment check, so it must not run when a plain resolve works.
+    if let Ok(resolved) = dunce::canonicalize(path) {
+        return Some(resolved);
+    }
     let mut normalized = PathBuf::new();
     for component in path.components() {
         match component {
@@ -57,6 +64,26 @@ pub fn path_is_inside(path: &Path, root: &Path) -> bool {
         return false;
     };
     path.starts_with(root)
+}
+
+/// Containment test against many roots, resolving `path` once.
+///
+/// Authorization scans every registered notebook root; with `path_is_inside`
+/// that re-resolves the *same* path once per root. Callers that walk a root
+/// list must use this instead.
+pub fn path_is_inside_any<P>(path: &Path, roots: impl IntoIterator<Item = P>) -> bool
+where
+    P: AsRef<Path>,
+{
+    let Some(resolved) = canonical_existing_or_parent(path) else {
+        return false;
+    };
+    roots
+        .into_iter()
+        .any(|root| match canonical_existing_or_parent(root.as_ref()) {
+            Some(root) => resolved.starts_with(root),
+            None => false,
+        })
 }
 
 /// Returns true when a path resolves inside a reserved child directory of a
@@ -221,6 +248,25 @@ mod tests {
             assert!(!path_is_inside(&root.join(name), root));
             assert!(!path_is_inside(&root.join(name).join("note.md"), root));
         }
+    }
+
+    #[test]
+    fn inside_any_agrees_with_per_root_checks() {
+        let tmp = scratch("any");
+        let first = tmp.join("a");
+        let second = tmp.join("b");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let file = second.join("note.md");
+        std::fs::write(&file, "x").unwrap();
+        let roots = vec![first, second];
+        assert_eq!(
+            path_is_inside_any(&file, roots.clone()),
+            roots.iter().any(|root| path_is_inside(&file, root))
+        );
+        assert!(path_is_inside_any(&file, roots.clone()));
+        assert!(!path_is_inside_any(&tmp.join("outside.md"), roots));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]

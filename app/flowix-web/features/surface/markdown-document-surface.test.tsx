@@ -3,8 +3,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownDocumentSurface } from './markdown-document-surface';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), flush: vi.fn(), discard: vi.fn() }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), read: vi.fn(), flush: vi.fn(), discard: vi.fn() }));
 vi.mock('@platform/tauri/client', () => ({ notes: { readDocument: mocks.read } }));
+vi.mock('@features/document/use-cases/local-document-operations', () => ({
+  localDocumentOperations: { open: mocks.open },
+}));
 vi.mock('@features/document/components/document-container', () => ({ DocumentContainer: ({ onFlushReady }: {
   onFlushReady: (flush: (() => Promise<boolean>) | null, discard: (() => void) | null) => void;
 }) => {
@@ -26,6 +29,8 @@ const reportPresentation = vi.fn();
 const registerLifecycle = vi.fn();
 beforeEach(async () => {
   vi.clearAllMocks();
+  // The artifact probe joins the editor's open instead of reading again.
+  mocks.open.mockResolvedValue({ content: content('before'), modifiedAtMs: null, recoveryDrafts: [] });
   mocks.read.mockResolvedValue(content('before'));
   mocks.flush.mockResolvedValue(true);
   host = document.createElement('div');
@@ -66,7 +71,8 @@ describe('shared Markdown plugin preview session', () => {
     await act(async () => host.querySelector('button')!.click());
     mocks.flush.mockResolvedValue(false);
     await act(async () => host.querySelector('button')!.click());
-    expect(mocks.read).toHaveBeenCalledOnce();
+    expect(mocks.open).toHaveBeenCalledOnce();
+    expect(mocks.read).not.toHaveBeenCalled();
     expect(host.querySelector('[data-preview]')).toBeNull();
   });
 });

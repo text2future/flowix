@@ -1,4 +1,5 @@
 import { renderFrontmatterPropertyValue } from './frontmatter-property-value';
+import { resolvePropertyTargetId, type PropertyTargetIdSource } from './property-target-id';
 import { FrontmatterPropertyEditor, type ActivePropertyEdit, getPropertyEditKind, getPropertyEditValue, resolveRuntimePropertyPreset } from './frontmatter-property-editor';
 import { PROPERTY_TYPES_KEY } from '@features/document/properties/property-type-metadata';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -58,7 +59,10 @@ function getPropertyDisplayKind(
 export class FrontmatterPropertyNodeView implements NodeView {
   readonly dom: HTMLElement;
   private node: ProseMirrorNode;
-  private readonly propertyTargetId?: string;
+  private readonly propertyTargetIdSource: PropertyTargetIdSource;
+  private get propertyTargetId(): string | undefined {
+    return resolvePropertyTargetId(this.propertyTargetIdSource);
+  }
   private validationError: string | null = null;
   private propertyRows = new Map<string, { signature: string; dom: HTMLElement }>();
   private propertyImageRoots = new Map<HTMLElement, { root: Root; render: () => void }>();
@@ -140,14 +144,14 @@ export class FrontmatterPropertyNodeView implements NodeView {
   constructor(
     node: ProseMirrorNode,
     private readonly view: EditorView,
-    private readonly getPos: () => number | undefined,
-    propertyTargetId?: string,
+    private readonly     getPos: () => number | undefined,
+    propertyTargetId?: PropertyTargetIdSource,
     private readonly onViewSourceMode?: () => void,
     private readonly getAttachmentNotebookId?: () => string | undefined,
     private readonly onPropertyAreaHoverChange?: (hovered: boolean) => void,
   ) {
     this.node = node;
-    this.propertyTargetId = propertyTargetId;
+    this.propertyTargetIdSource = propertyTargetId;
     this.dom = createElement('div', 'frontmatter-property-node');
     this.dom.contentEditable = 'false';
     this.dom.addEventListener('pointerenter', this.handlePropertyAreaPointerEnter);

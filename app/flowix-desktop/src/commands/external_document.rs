@@ -271,6 +271,80 @@ fn document_read_error(path: &Path, error: std::io::Error) -> String {
     format!("{code}failed to read {}: {error}", path.display())
 }
 
+/// Read the file body, honouring the optional byte budget.
+fn read_document_content(path: &Path, max_bytes: Option<u64>) -> Result<String, String> {
+    if let Some(max_bytes) = max_bytes {
+        let file = fs::File::open(path).map_err(|error| document_read_error(path, error))?;
+        let size = file
+            .metadata()
+            .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?
+            .len();
+        if size > max_bytes {
+            return Err(format!(
+                "DOCUMENT_TOO_LARGE: file is {size} bytes; limit is {max_bytes} bytes"
+            ));
+        }
+        let mut bytes = Vec::with_capacity(size as usize);
+        file.take(max_bytes.saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|error| document_read_error(path, error))?;
+        if bytes.len() as u64 > max_bytes {
+            return Err(format!("DOCUMENT_TOO_LARGE: file exceeds {max_bytes} bytes"));
+        }
+        String::from_utf8(bytes)
+            .map_err(|_| format!("external document is not valid UTF-8: {}", path.display()))
+    } else {
+        fs::read_to_string(path).map_err(|error| document_read_error(path, error))
+    }
+}
+
+/// A restored tab must retain the same exact-file access as its original
+/// authorized open. Persist only successfully read external Markdown; notebook
+/// and repository access already belongs to their registered roots.
+fn retain_external_file_access(path: &Path, state: &State<'_, AppState>) -> Result<(), String> {
+    if !is_markdown_document_path(path)
+        || is_registered_notebook_path(path, state)
+        || is_attached_notebook_directory(path, state)
+        || state.document_access.has_retained_file_reference(path)
+    {
+        return Ok(());
+    }
+    state
+        .security_bookmarks
+        .record_file(path)
+        .map_err(|error| format!("failed to retain external document bookmark: {error}"))?;
+    state
+        .document_access
+        .retain_file_reference(path)
+        .map_err(|error| format!("failed to retain external document access: {error}"))?;
+    Ok(())
+}
+
+fn document_modified_at_ms(path: &Path) -> Option<i64> {
+    let modified = fs::metadata(path).ok()?.modified().ok()?;
+    let since_epoch = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(since_epoch.as_millis()).ok()
+}
+
+/// One recovery draft that exists on disk for a candidate key.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryDraftSnapshot {
+    key: String,
+    draft: serde_json::Value,
+}
+
+/// Everything the editor needs to show a note, collected in a single crossing.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedDocument {
+    content: String,
+    /// File mtime in milliseconds; `None` when the platform cannot report it.
+    modified_at_ms: Option<i64>,
+    /// Candidate drafts that exist, in the caller's priority order.
+    recovery_drafts: Vec<RecoveryDraftSnapshot>,
+}
+
 #[tauri::command]
 pub async fn read_external_document(
     window: tauri::WebviewWindow,
@@ -283,49 +357,51 @@ pub async fn read_external_document(
         let state = app.state::<AppState>();
         let path =
             exact_existing_external_path(&file_path, scopePath.as_deref(), window.label(), &state)?;
-        let content = if let Some(max_bytes) = maxBytes {
-            let file = fs::File::open(&path).map_err(|error| document_read_error(&path, error))?;
-            let size = file
-                .metadata()
-                .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?
-                .len();
-            if size > max_bytes {
-                return Err(format!(
-                    "DOCUMENT_TOO_LARGE: file is {size} bytes; limit is {max_bytes} bytes"
-                ));
-            }
-            let mut bytes = Vec::with_capacity(size as usize);
-            file.take(max_bytes.saturating_add(1))
-                .read_to_end(&mut bytes)
-                .map_err(|error| document_read_error(&path, error))?;
-            if bytes.len() as u64 > max_bytes {
-                return Err(format!(
-                    "DOCUMENT_TOO_LARGE: file exceeds {max_bytes} bytes"
-                ));
-            }
-            String::from_utf8(bytes)
-                .map_err(|_| format!("external document is not valid UTF-8: {}", path.display()))
-        } else {
-            fs::read_to_string(&path).map_err(|error| document_read_error(&path, error))
-        }?;
-        // A restored tab must retain the same exact-file access as its original
-        // authorized open. Persist only successfully read external Markdown;
-        // notebook and repository access already belongs to their registered roots.
-        if is_markdown_document_path(&path)
-            && !is_registered_notebook_path(&path, &state)
-            && !is_attached_notebook_directory(&path, &state)
-            && !state.document_access.has_retained_file_reference(&path)
-        {
-            state
-                .security_bookmarks
-                .record_file(&path)
-                .map_err(|error| format!("failed to retain external document bookmark: {error}"))?;
-            state
-                .document_access
-                .retain_file_reference(&path)
-                .map_err(|error| format!("failed to retain external document access: {error}"))?;
-        }
+        let content = read_document_content(&path, maxBytes)?;
+        retain_external_file_access(&path, &state)?;
         Ok(content)
+    })
+    .await?
+}
+
+/**
+ * Open a document in one round trip: body, mtime and the recovery checkpoints
+ * that belong to it.
+ *
+ * The editor used to issue `read_external_document` and then, strictly after it,
+ * `read_recovery_draft` — the second crossing could not start until the first
+ * resolved, and content could not be applied until both finished. They share
+ * the same authorization work, so merging them removes a round trip, a second
+ * scope resolution, and a second IO-slot acquisition from the open path.
+ */
+#[tauri::command]
+pub async fn open_document(
+    window: tauri::WebviewWindow,
+    file_path: String,
+    #[allow(non_snake_case)] scopePath: Option<String>,
+    #[allow(non_snake_case)] maxBytes: Option<u64>,
+    #[allow(non_snake_case)] recoveryKeys: Option<Vec<String>>,
+    app: tauri::AppHandle,
+) -> Result<OpenedDocument, String> {
+    crate::document_io::run("open_document", move || {
+        let state = app.state::<AppState>();
+        let path =
+            exact_existing_external_path(&file_path, scopePath.as_deref(), window.label(), &state)?;
+        let content = read_document_content(&path, maxBytes)?;
+        retain_external_file_access(&path, &state)?;
+        let modified_at_ms = document_modified_at_ms(&path);
+        let recovery_drafts = match recoveryKeys {
+            Some(keys) => crate::commands::recovery::read_drafts_for_keys(&keys)?
+                .into_iter()
+                .map(|(key, draft)| RecoveryDraftSnapshot { key, draft })
+                .collect(),
+            None => Vec::new(),
+        };
+        Ok(OpenedDocument {
+            content,
+            modified_at_ms,
+            recovery_drafts,
+        })
     })
     .await?
 }

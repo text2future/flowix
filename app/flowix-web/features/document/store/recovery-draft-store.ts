@@ -121,6 +121,16 @@ function legacyRecoveryKeys(identity: DocumentLocator): string[] {
   return [legacyExternalRecoveryKey(identity.path)];
 }
 
+/**
+ * Storage keys this address may own, in the priority order every reader uses.
+ * Callers that can fetch several checkpoints at once (the open command) pass
+ * this list so the priority decision stays in one place.
+ */
+export function recoveryDraftKeys(identity: DocumentIdentity): string[] {
+  const locator = documentLocator(identity);
+  return [documentLocatorKey(locator), ...legacyRecoveryKeys(locator)];
+}
+
 async function migrateDraft(
   draft: RecoveryDraft,
   sourceKey: string,
@@ -210,6 +220,54 @@ export function readRecoveryDraft(identity: DocumentIdentity): Promise<RecoveryD
       ...migratedDraft,
     };
   });
+}
+
+/**
+ * Accept checkpoints that arrived together with the body read.
+ *
+ * The open command returns every candidate that exists, so this resolves the
+ * same entry `readDraftForIdentity` would and then runs the identical
+ * normalization, legacy migration and revision bookkeeping — only without a
+ * second crossing.
+ */
+export function adoptPrefetchedRecoveryDraft(
+  identity: DocumentIdentity,
+  snapshots: readonly { key: string; draft: unknown }[],
+): Promise<RecoveryDraft | null> {
+  const recoveryIdentity = documentLocator(identity);
+  const targetKey = documentLocatorKey(recoveryIdentity);
+  const picked = selectPrefetchedDraft(identity, snapshots);
+  if (!picked) return Promise.resolve(null);
+
+  return enqueueRecoveryOperation(identity, async () => {
+    createdAtByKey.set(targetKey, picked.draft.createdAt);
+    const migratedDraft: RecoveryDraft = {
+      ...picked.draft,
+      identity: recoveryIdentity,
+      originalPath: recoveryIdentity.path,
+      schemaVersion: 4,
+    };
+    if (picked.key !== targetKey || picked.needsMigration) {
+      await migrateDraft(migratedDraft, picked.key, targetKey, recoveryIdentity);
+    }
+    return { ...migratedDraft };
+  });
+}
+
+function selectPrefetchedDraft(
+  identity: DocumentIdentity,
+  snapshots: readonly { key: string; draft: unknown }[],
+): { draft: RecoveryDraft; key: string; needsMigration: boolean } | null {
+  for (const key of recoveryDraftKeys(identity)) {
+    const snapshot = snapshots.find((entry) => entry.key === key);
+    if (!snapshot) continue;
+    const stored = snapshot.draft as StoredRecoveryDraft | null | undefined;
+    if (!stored || typeof stored !== 'object') continue;
+    const draft = normalizeRecoveryDraft(stored);
+    if (!draft) continue;
+    return { draft, key, needsMigration: stored.schemaVersion !== 4 };
+  }
+  return null;
 }
 
 export async function clearRecoveryDraftThrough(

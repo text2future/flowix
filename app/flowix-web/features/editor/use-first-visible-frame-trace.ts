@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { markDocumentOpenTrace } from '@/lib/document-open-perf';
+import { finishDocumentOpenTrace, markDocumentOpenTrace } from '@/lib/document-open-perf';
 
 type FrameHandle = { kind: 'raf'; id: number } | { kind: 'timeout'; id: number };
 
@@ -20,9 +20,22 @@ function cancelFrame(handle: FrameHandle): void {
 }
 
 /**
- * Reports the second-paint frame of a freshly mounted document to the
+ * Reports the first painted frame of a freshly mounted document to the
  * open-trace timeline. Kept out of the editor component: it only observes the
  * commit, it never feeds back into editor lifecycle.
+ *
+ * Two rAFs are load-bearing, and the number they produce is an upper bound:
+ * - rAF #1 runs at the start of the frame that paints the committed DOM, i.e.
+ *   *before* that frame's layout/paint → subtracting nothing, it undershoots.
+ * - rAF #2 runs at the start of the following frame → it overshoots by at most
+ *   one frame interval (≈16.7 ms at 60 Hz).
+ * The real paint sits between the two, so the interval between the two
+ * callbacks is recorded as `frameIntervalMs`: the true first-visible-frame is
+ * `journey-total − (0..frameIntervalMs)`.
+ *
+ * `PerformanceObserver('paint')` cannot tighten this: Paint Timing only ever
+ * emits `first-paint` / `first-contentful-paint`, once per document, and never
+ * reports later paints.
  */
 export function useFirstVisibleFrameTrace(
   editor: Editor | null,
@@ -39,9 +52,12 @@ export function useFirstVisibleFrameTrace(
     markDocumentOpenTrace(transitionId, 'editor:react-commit', { domNodes: countDomNodes() });
 
     let secondFrame: FrameHandle | null = null;
-    const firstFrame = scheduleFrame(() => {
-      secondFrame = scheduleFrame(() => {
-        markDocumentOpenTrace(transitionId, 'editor:first-visible-frame', { domNodes: countDomNodes() });
+    const firstFrame = scheduleFrame((firstFrameAt) => {
+      secondFrame = scheduleFrame((secondFrameAt) => {
+        finishDocumentOpenTrace(transitionId, 'editor:first-visible-frame', {
+          domNodes: countDomNodes(),
+          frameIntervalMs: Math.round((secondFrameAt - firstFrameAt) * 10) / 10,
+        });
       });
     });
 

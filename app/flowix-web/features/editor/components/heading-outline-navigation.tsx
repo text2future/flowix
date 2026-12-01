@@ -180,7 +180,21 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
   }, [editor])
 
   useEffect(() => {
-    refreshHeadings()
+    // The first pass queries the whole rendered document for headings. Running
+    // it inside the mount effect puts a full DOM scan in front of the first
+    // visible frame, for an affordance that only fades in after
+    // REVEAL_DELAY_MS — so defer it to the first idle slice instead.
+    let cancelled = false
+    let firstPass: number | undefined
+    const runFirstPass = () => {
+      firstPass = undefined
+      if (!cancelled) refreshHeadings()
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      firstPass = window.requestIdleCallback(runFirstPass, { timeout: 600 })
+    } else {
+      firstPass = window.setTimeout(runFirstPass, 0)
+    }
     let timer: number | undefined
     const scheduleRefresh = () => {
       if (timer !== undefined) window.clearTimeout(timer)
@@ -192,6 +206,11 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
     editor.on('update', scheduleRefresh)
 
     return () => {
+      cancelled = true
+      if (firstPass !== undefined) {
+        if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(firstPass)
+        else window.clearTimeout(firstPass)
+      }
       if (timer !== undefined) window.clearTimeout(timer)
       editor.off('update', scheduleRefresh)
     }

@@ -17,6 +17,29 @@ export interface UncaughtErrorReport {
   timestamp: number;
 }
 
+/**
+ * 浏览器与第三方库会以 `error` 事件抛出一些**不影响功能**的布局告警。
+ *
+ * 它们没有可修复的错误对象，却会经全局兜底被翻译成「发生了意外错误」，
+ * 让用户以为应用坏了。已知两类来源：
+ *
+ * - ResizeObserver：一次投递周期内回调改了布局、又产生新的尺寸通知时触发。
+ *   规范允许，渲染结果正确；图墙虚拟滚动密集测量时会稳定复现。
+ * - tiptap：视图卸载后再取 `hasFocus` 的竞态提示。
+ *
+ * 按前缀匹配而不是全等：Chromium 与 WebKit 的措辞略有差异（loop limit /
+ * loop completed）。
+ */
+const BENIGN_ERROR_PREFIXES = [
+  'ResizeObserver loop completed with undelivered notifications',
+  'ResizeObserver loop limit exceeded',
+  '[tiptap error]: The editor view is not available',
+];
+
+function isBenignError(message: string): boolean {
+  return BENIGN_ERROR_PREFIXES.some((prefix) => message.startsWith(prefix));
+}
+
 const MAX_RECENT = 50;
 const recent: UncaughtErrorReport[] = [];
 const listeners = new Set<(report: UncaughtErrorReport) => void>();
@@ -143,10 +166,13 @@ export function installGlobalErrorHandlers(): void {
     if (!(event instanceof ErrorEvent)) return;
     const input = event.error ?? event.message;
     if (!input) return;
+    // 无害告警直接丢弃：既不弹提示，也不写进 error.log，免得真的崩溃被噪音淹没。
+    if (isBenignError(event.message) || isBenignError(describe(input).message)) return;
     reportUncaughtError(createErrorReport('error', input, event.filename));
   });
 
   window.addEventListener('unhandledrejection', (event) => {
+    if (isBenignError(describe(event.reason).message)) return;
     reportUncaughtError(createErrorReport('rejection', event.reason));
   });
 }

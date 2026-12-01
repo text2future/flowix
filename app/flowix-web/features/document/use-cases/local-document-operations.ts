@@ -4,13 +4,14 @@ import { toast } from '@/lib/toast';
 import { translate } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
-import { externalDocuments } from '@platform/tauri/client';
+import { externalDocuments, type ExternalDocumentRecoverySnapshot, type OpenedExternalDocument } from '@platform/tauri/client';
+import { recoveryDrafts } from '@platform/tauri/client/recovery';
 import { files } from '@platform/tauri/client/desktop';
 import { prepareMovedDocumentForRead, updateNoteLinksAfterMove } from '@features/memo/services/note-link-rewriter';
 import { beginExternalDocumentRename, isExternalDocumentRenameInProgress } from '@features/document/store/external-document-operation';
 import { beginNotebookPathRename } from '@platform/tauri/notebook-change-events';
 
-import type { EditableDocumentOperations } from './editable-document-operations';
+import type { DocumentPathRequest, EditableDocumentOperations } from './editable-document-operations';
 
 const readPerfLogger = createLogger('perf:doc-read');
 
@@ -18,8 +19,78 @@ function roundMs(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** True when the host binary predates the command being called. */
+function isUnknownCommandError(error: unknown): boolean {
+  const reason = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return reason.includes('not found') && reason.includes('command');
+}
+
+export interface OpenLocalDocumentRequest extends DocumentPathRequest {
+  /** Recovery checkpoint keys that should ride along, in priority order. */
+  recoveryKeys?: string[];
+}
+
+/** Reads an editable document plus the state the editor needs beside it. */
+export interface LocalDocumentOperations extends Omit<EditableDocumentOperations, 'rename'> {
+  open: (request: OpenLocalDocumentRequest) => Promise<OpenedExternalDocument>;
+}
+
+/**
+ * Opens already in flight, so a surface that wants the same bytes joins the
+ * editor's request instead of reading the file a second time. A caller may
+ * only join when the pending read already carries everything it asked for —
+ * an open without recovery keys must never satisfy one that needs them.
+ */
+const inFlightOpens = new Map<string, { promise: Promise<OpenedExternalDocument>; recoveryKeys: string[] }>();
+
+function openKey(path: string, scopePath: string | null | undefined): string {
+  return `${scopePath ?? ''}\u0000${path}`;
+}
+
+async function runOpen(
+  path: string,
+  scopePath: string | null | undefined,
+  recoveryKeys: string[],
+): Promise<OpenedExternalDocument> {
+  const prepareStartedAt = performance.now();
+  await prepareMovedDocumentForRead(path);
+  const prepareMs = performance.now() - prepareStartedAt;
+  const ipcStartedAt = performance.now();
+  let opened: OpenedExternalDocument;
+  try {
+    opened = await externalDocuments.open({
+      filePath: path,
+      scopePath,
+      recoveryKeys: recoveryKeys.length ? recoveryKeys : null,
+    });
+  } catch (error) {
+    if (!isUnknownCommandError(error)) throw error;
+    // A frontend hot reload can outrun the Rust rebuild. Degrade to the older
+    // body-then-checkpoint pair rather than failing every document open.
+    readPerfLogger.warn('open_document unavailable, falling back to read', { path });
+    const content = await externalDocuments.read(path, scopePath);
+    const snapshots: ExternalDocumentRecoverySnapshot[] = [];
+    for (const key of recoveryKeys) {
+      const draft = await recoveryDrafts.read<unknown>(key).catch(() => null);
+      if (draft) { snapshots.push({ key, draft }); break; }
+    }
+    opened = { content, modifiedAtMs: null, recoveryDrafts: snapshots };
+  }
+  const ipcMs = performance.now() - ipcStartedAt;
+  if (prepareMs >= 20 || ipcMs >= 20) {
+    readPerfLogger.info('slow open', {
+      path,
+      prepareMs: roundMs(prepareMs),
+      ipcMs: roundMs(ipcMs),
+      bytes: opened.content.length,
+      drafts: opened.recoveryDrafts.length,
+    });
+  }
+  return opened;
+}
+
 /** Persistence boundary for Markdown and other editable local files. */
-export const localDocumentOperations: Omit<EditableDocumentOperations, 'rename'> = {
+export const localDocumentOperations: LocalDocumentOperations = {
   read: async ({ path, scopePath }) => {
     // Split the read so slow opens attribute the cost: the move-catchup gate
     // vs the native IPC round trip (scope validation + canonicalize + read).
@@ -35,6 +106,28 @@ export const localDocumentOperations: Omit<EditableDocumentOperations, 'rename'>
       });
     }
     return content;
+  },
+  /**
+   * One crossing for the whole open path: body, mtime and the recovery
+   * checkpoints. The move-catchup gate still runs first because a pending
+   * rename changes the path this read must target.
+   */
+  open: async ({ path, scopePath, recoveryKeys }) => {
+    const key = openKey(path, scopePath);
+    const wanted = recoveryKeys ?? [];
+    const pending = inFlightOpens.get(key);
+    if (pending && wanted.every((key) => pending.recoveryKeys.includes(key))) {
+      // Another surface is already reading exactly these bytes.
+      return pending.promise;
+    }
+    const promise = runOpen(path, scopePath, wanted);
+    inFlightOpens.set(key, { promise, recoveryKeys: wanted });
+    void promise.then(() => {
+      if (inFlightOpens.get(key)?.promise === promise) inFlightOpens.delete(key);
+    }, () => {
+      if (inFlightOpens.get(key)?.promise === promise) inFlightOpens.delete(key);
+    });
+    return promise;
   },
   write: async ({ path, content, expectedContent, scopePath }) => {
     const result = await externalDocuments.write({

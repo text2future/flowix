@@ -154,14 +154,10 @@ export const Markdown = Extension.create<MarkdownExtensionOptions, MarkdownExten
   },
 
   addStorage() {
-    return {
-      manager: new MarkdownManager({
-        indentation: this.options.indentation,
-        marked: this.options.marked,
-        markedOptions: this.options.markedOptions,
-        extensions: [],
-      }),
-    }
+    // The manager is built once in `onBeforeCreate`, where the editor's
+    // extension set is available. Building a throwaway instance here only to
+    // replace it one lifecycle step later wasted a second registry.
+    return { manager: undefined as unknown as MarkdownManager }
   },
 
   onBeforeCreate() {

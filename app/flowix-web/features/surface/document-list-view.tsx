@@ -27,8 +27,9 @@ import {
   DocumentCard, WorkDocumentListRow, VirtualizedMediaColumn,
   MEDIA_COLUMN_GAP, MEDIA_CARD_MIN_WIDTH,
   WORK_DOCUMENT_CARD_MIN_WIDTH, WORK_DOCUMENT_CARD_HEIGHT, WORK_DOCUMENT_GRID_GAP,
-  matchesMediaRuleFilter, matchesAssetRuleFilter, mediaItemRelativePath,
+  matchesAssetRuleFilter,
 } from './document-list-cards';
+import { mergeMediaVisibleItems, type MediaVisibleState } from './media-visible-items';
 import { DocumentListHeader, type DocumentListMode } from './document-list-header';
 import { useDatasetFilter } from './use-dataset-filter';
 
@@ -263,21 +264,26 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
     () => new Set(mediaLibraryExcludedPaths.map((path) => path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLocaleLowerCase())),
     [mediaLibraryExcludedPaths],
   );
-  // Derived once per data/filter change. Previously this ran on every render,
-  // including each scroll frame, so the whole list was re-filtered and de-duped
-  // dozens of times per second while scrolling.
-  const visibleItems = useMemo(() => (mediaLibrary
-    ? [...new Map([
-      ...linkedItems.filter((item) => !excludedMediaPathSet.has(mediaItemRelativePath(item.fullPath, listContext.notebookPath).toLocaleLowerCase())
-        && matchesMediaRuleFilter(item, listContext.notebookPath, mediaLibraryViewFilter)),
-      ...(hasMediaDataset ? items.filter((item) => (
-        (item.resourceKind === 'image' || item.resourceKind === 'video')
-        && !excludedMediaPathSet.has(mediaItemRelativePath(item.fullPath, listContext.notebookPath).toLocaleLowerCase())
-        && matchesMediaRuleFilter(item, listContext.notebookPath, mediaLibraryDatasetFilter)
-        && matchesMediaRuleFilter(item, listContext.notebookPath, mediaLibraryViewFilter)
-      )) : []),
-    ].map((item) => [canonicalPath(item.fullPath), item])).values()]
-    : [...folders, ...items].filter((item) => !workDocuments || matchesAssetRuleFilter(item, listContext.notebookPath, assetViewFilter))), [
+  // 图墙的两条来源（索引记录 / 数据集分页）都是纯追加流，交给增量合并：
+  // 追一页只判定这 30 条，不再全量重跑过滤 + 去重。筛选条件变化或来源被整体
+  // 替换时才全量重建。等价性见 media-visible-items.ts 的差分测试。
+  const visibleItemsStateRef = useRef<MediaVisibleState | null>(null);
+  const visibleItems = useMemo(() => {
+    if (!mediaLibrary) {
+      return [...folders, ...items].filter((item) => !workDocuments || matchesAssetRuleFilter(item, listContext.notebookPath, assetViewFilter));
+    }
+    const next = mergeMediaVisibleItems(visibleItemsStateRef.current, {
+      linked: linkedItems,
+      dataset: hasMediaDataset ? items : null,
+    }, {
+      notebookPath: listContext.notebookPath,
+      excludedPaths: excludedMediaPathSet,
+      viewFilter: mediaLibraryViewFilter,
+      datasetFilter: mediaLibraryDatasetFilter,
+    });
+    visibleItemsStateRef.current = next;
+    return next.output;
+  }, [
     workDocuments, assetViewFilter,
     mediaLibrary,
     linkedItems,

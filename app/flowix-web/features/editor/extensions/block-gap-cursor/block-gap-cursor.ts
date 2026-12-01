@@ -64,7 +64,17 @@ function createBlockGapWidget(pos: number): Decoration {
   }, { key: `block-gap-${pos}`, side: -1, stopEvent: () => true });
 }
 
+/**
+ * `decorations()` runs on every state change, including plain selection moves
+ * and cursor blinks that never touch the document. The result depends only on
+ * the document, so key it by node identity: ProseMirror reuses unchanged
+ * subtrees, and an unchanged `doc` object guarantees an identical boundary set.
+ */
+const gapDecorationsByDoc = new WeakMap<ProseMirrorNode, DecorationSet>();
+
 function buildBlockGapDecorations(doc: ProseMirrorNode): DecorationSet {
+  const cached = gapDecorationsByDoc.get(doc);
+  if (cached) return cached;
   const decorations: Decoration[] = [];
   const addBoundary = (pos: number, index: number) => {
     const before = index > 0 ? doc.child(index - 1) : null;
@@ -79,7 +89,9 @@ function buildBlockGapDecorations(doc: ProseMirrorNode): DecorationSet {
   };
   doc.forEach((_node, pos, index) => addBoundary(pos, index));
   addBoundary(doc.content.size, doc.childCount);
-  return DecorationSet.create(doc, decorations);
+  const built = DecorationSet.create(doc, decorations);
+  gapDecorationsByDoc.set(doc, built);
+  return built;
 }
 
 /** Never let schema ordering choose frontmatter as the new text container. */

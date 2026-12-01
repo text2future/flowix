@@ -2,7 +2,7 @@
 
 import { openSurfaceInColumn as openInColumn } from '@features/workspace/public/session-opening-api';
 import type { OpenSurfaceAtPositionRequest } from '@features/workspace/public/open-surface-api';
-import { notes as notesClient } from '@platform/tauri/client';
+import { notes as notesClient, type MarkdownLocation } from '@platform/tauri/client';
 import { useNoteStore } from '@features/memo/store/note-store';
 import { setCurrentWorkspaceNotebook } from '@features/memo/public/workspace-api';
 import { canonicalDirectoryPath, canonicalPath, joinNotebookMemoPath } from '@/lib/path';
@@ -147,7 +147,7 @@ export async function openNoteByDeepLink(
   if (/\.(?:md|markdown)$/i.test(physicalPath)) {
     const location = await notesClient.resolveLocation(physicalPath).catch(() => null);
     if (location?.indexable && location.notebookId && location.relativePath) {
-      await openNoteByNotebookPath(location.notebookId, location.relativePath, anchor, options);
+      await openNoteByNotebookPath(location.notebookId, location.relativePath, anchor, options, location);
       return;
     }
   }
@@ -218,6 +218,7 @@ export async function openNoteByNotebookPath(
   relativePath: string,
   anchor: string | null = null,
   options?: OpenNoteDestinationOptions,
+  knownLocation?: MarkdownLocation | null,
 ): Promise<WorkspaceContentLocation | null> {
   const normalized = relativePath.replace(/\\/g, '/');
   if (!normalized || normalized.startsWith('/') || normalized.split('/').some((part) => !part || part === '.' || part === '..')) {
@@ -231,6 +232,14 @@ export async function openNoteByNotebookPath(
   if (!notebook) throw new Error(`Notebook is unavailable: ${notebookId}`);
   const path = joinNotebookMemoPath(notebook.path, normalized);
   if (!path) throw new Error('Invalid notebook-relative note path');
+  // A caller that already resolved this exact path (physical-path deep links)
+  // hands the classification down, so the open path does not scan every
+  // notebook root again for the same answer. Only reuse it when it describes
+  // the very path this call is about to open.
+  const reusedLocation = knownLocation && canonicalPath(knownLocation.path) === canonicalPath(path)
+    ? knownLocation
+    : null;
+  const locationOption = reusedLocation ? { markdownLocation: reusedLocation } : {};
   const isNote = NOTE_FILE.test(normalized);
   // `pathStatus` answers for Markdown only: its Rust guard reports "note path is
   // outside a notebook or is not Markdown" for anything else, which rejected
@@ -251,7 +260,7 @@ export async function openNoteByNotebookPath(
         index: 1,
         ...(options?.source ? { source: options.source } : {}),
         target: { kind: 'external', path, scopePath: notebook.path, transitionId: null },
-        options: { notebookId },
+        options: { notebookId, ...locationOption },
       }),
     );
     if (anchor) publishHeadingAnchorRequest(path, opened, anchor);
@@ -261,6 +270,7 @@ export async function openNoteByNotebookPath(
     index: 0,
     ...(options?.source ? { source: options.source } : {}),
     target: { kind: 'external', path, scopePath: notebook.path, transitionId: null },
+    ...(reusedLocation ? { options: locationOption } : {}),
   });
   const location = locationFromOpenResult(opened);
   if (anchor) publishHeadingAnchorRequest(path, location, anchor);

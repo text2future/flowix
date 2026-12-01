@@ -18,7 +18,6 @@ import {
   registerCustomComponentEditorTarget,
   type NotebookCustomComponent,
 } from '@features/editor/public/custom-component-api';
-import type { EditorLinkContext } from '@features/editor/editor-link-resolution';
 import { pasteClipboardSnapshot } from '@features/editor/extensions/paste-rules';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
 import { serializeTableSelection } from '@features/editor/extensions/paste-rules/table-cell-paste';
@@ -48,11 +47,35 @@ import { useSearchPanelState } from './use-search-panel-state';
 import { removeEmbeddedAgentCards } from './remove-embedded-agent-cards';
 import { createEnterScrollController } from './enter-scroll';
 import { useFirstVisibleFrameTrace } from './use-first-visible-frame-trace';
+import {
+  acquireResidentEditorRuntime,
+  createResidentEditorRefs,
+  releaseResidentEditorRuntime,
+  retainResidentEditorRuntime,
+  type ResidentEditorRefs,
+  type ResidentEditorRuntime,
+} from './editor-resident-runtime';
 
-import type { MarkdownEditorProps, MarkdownEditorHandle, PendingExternalContent } from './markdown-editor-types';
+import type { MarkdownEditorProps, MarkdownEditorHandle } from './markdown-editor-types';
 export type { MarkdownEditorHandle } from './markdown-editor-types';
 
 const editorPerfLogger = createLogger('perf:open-doc');
+
+/**
+ * 可编辑态也体现在 DOM 属性上（只读时保留可聚焦与 aria 描述）。
+ * 复用常驻实例时 `new Editor` 的 editorProps.attributes 不会重新生效，需要显式同步。
+ */
+function applyEditableDomAttributes(editor: Editor, editable: boolean): void {
+  if (editor.isDestroyed) return;
+  const dom = editor.view.dom;
+  if (editable) {
+    dom.removeAttribute('tabindex');
+    dom.removeAttribute('aria-readonly');
+    return;
+  }
+  dom.setAttribute('tabindex', '0');
+  dom.setAttribute('aria-readonly', 'true');
+}
 
 export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(function MarkdownEditor({
   ownerPath,
@@ -78,22 +101,66 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   linkContext,
   imageContext,
   header,
+  residentKey,
+  documentKey,
 }, ref) {
   const { t } = useI18n();
   const resolvedPlaceholder = placeholder || t('editor.placeholder');
+  // 常驻实例：按宿主列持有一个 Editor，文档切换只换内容与挂载点。
+  // 扩展在构造期捕获的 getter 必须读到跨组件实例存活的 ref —— 否则切到第二篇
+  // 文档后它们仍指向前一个实例的 ref，拿到的是上一篇文档的路径与上下文。
+  const residentRuntimeRef = useRef<ResidentEditorRuntime | null>(null);
+  if (residentKey && residentRuntimeRef.current === null) {
+    residentRuntimeRef.current = acquireResidentEditorRuntime(residentKey);
+  }
+  const residentRuntime = residentRuntimeRef.current;
+  // 标识本次挂载。同一列上若同时存在第二个视图（同一篇文档的第二处展示），
+  // 它不能接管已属于前一个视图的实例，否则会把对方的 DOM 容器挪走。
+  const mountTokenRef = useRef<object>({});
+  const localRefsRef = useRef<ResidentEditorRefs | null>(null);
+  if (localRefsRef.current === null) localRefsRef.current = createResidentEditorRefs();
+  const refs = residentRuntime ? residentRuntime.refs : localRefsRef.current;
+  const {
+    content: contentRef,
+    editable: editableRef,
+    composing: isComposingRef,
+    applyingExternalContent: isApplyingExternalContentRef,
+    localEditVersion: localEditVersionRef,
+    pendingExternalContent: pendingExternalContentRef,
+    documentKey: loadedDocumentKeyRef,
+    linkContext: linkContextRef,
+    imageContext: imageContextRef,
+    placeholder: resolvedPlaceholderRef,
+    attachment: attachmentInputRef,
+    onChange: onChangeRef,
+    onDirty: onDirtyRef,
+    onEditingFinished: onEditingFinishedRef,
+    onFocusTitle: onFocusTitleRef,
+    onAppendToTitle: onAppendToTitleRef,
+    onEditorScroll: onEditorScrollRef,
+    openComponentPicker: openComponentPickerRef,
+    onPropertyAreaHoverChange: propertyAreaHoverChangeRef,
+    onViewSourceMode: viewSourceModeRef,
+    propertyTargetId: propertyTargetIdValueRef,
+    transitionId: transitionIdValueRef,
+    pendingDirty: pendingDirtyRef,
+    markDirty: markDirtyRef,
+    flushNow: flushNowRef,
+    scrollElement: elementRef,
+    enterScroll: enterScrollRef,
+  } = refs;
+
   // placeholder 是 mount effect 的输入字符串，但本身不应成为 mount 的依赖：
   // i18n 切换会让 resolvedPlaceholder 重新生成，导致 Editor 被 destroy→重建，
   // 重建间隙各 extension 读 view.dom 触发 "editor view is not available"。
   // 这里把最新值放在 ref 里：mount 时读取，placeholder 回调始终拿最新值；
   // 运行时通过下面的同步 effect dispatch meta 触发重新装饰。
-  const resolvedPlaceholderRef = useRef(resolvedPlaceholder);
   resolvedPlaceholderRef.current = resolvedPlaceholder;
   // The channel already scopes state by session and navigation entry.
   const recovery = useSessionViewChannel('markdown');
   const recoveryChannelRef = useRef(recovery);
   recoveryChannelRef.current = recovery;
   const viewRecoveryRef = useRef<ReturnType<typeof attachEditorViewRecovery> | null>(null);
-  const elementRef = useRef<HTMLDivElement>(null);
   const editorMountRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
@@ -106,24 +173,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     searchPanelOpen,
     onSearchPanelOpenChange,
   );
-  const onEditorScrollRef = useRef(onEditorScroll);  const contentRef = useRef(content);
-  const isApplyingExternalContentRef = useRef(false);
-  const isComposingRef = useRef(false);
-  const localEditVersionRef = useRef(0);
-  const pendingExternalContentRef = useRef<PendingExternalContent | null>(null);
-  const onChangeRef = useRef(onChange);
-  const onDirtyRef = useRef(onDirty);
-  onDirtyRef.current = onDirty;
-  const onEditingFinishedRef = useRef(onEditingFinished);
-  const onFocusTitleRef = useRef(onFocusTitle);
-  const onAppendToTitleRef = useRef(onAppendToTitle);
-  const editableRef = useRef(editable);
-  // 链接导航上下文走 ref：mount effect 不因文档路径变化重建编辑器，
-  // 点击时始终读取最新值。
-  const linkContextRef = useRef<EditorLinkContext | undefined>(linkContext);
-  const imageContextRef = useRef(imageContext);
   onEditorScrollRef.current = onEditorScroll;
   onChangeRef.current = onChange;
+  onDirtyRef.current = onDirty;
   onEditingFinishedRef.current = onEditingFinished;
   onFocusTitleRef.current = onFocusTitle;
   onAppendToTitleRef.current = onAppendToTitle;
@@ -131,6 +183,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   const persistNormalizedContent = useCallback((value: string): void => { if (editableRef.current) onChangeRef.current?.(value); }, []);
   linkContextRef.current = linkContext;
   imageContextRef.current = imageContext;
+  propertyTargetIdValueRef.current = propertyTargetId;
+  transitionIdValueRef.current = transitionId;
+  propertyAreaHoverChangeRef.current = onPropertyAreaHoverChange;
+  viewSourceModeRef.current = onViewSourceMode;
 
   useEditorImageSources(editorRef, imageContext);
 
@@ -138,7 +194,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     getContext: getCurrentAttachmentContext,
     getOwnerPath: getCurrentAttachmentOwnerPath,
     getDocumentPath: getCurrentDocumentPath,
-  } = useDocumentAttachmentContext(ownerPath, getAttachmentContext);
+  } = useDocumentAttachmentContext(ownerPath, getAttachmentContext, attachmentInputRef);
 
   const openComponentPicker = useCallback((editor: Editor) => {
     const context = getCurrentAttachmentContext();
@@ -152,6 +208,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       notebookPath: context.rootPath,
     });
   }, [getCurrentAttachmentContext]);
+  // 组件选择器的打开状态属于当前挂载的实例；常驻实例里的 SlashMenu 在构造期
+  // 只捕获一次回调，所以要走 ref 让最新实例接管。
+  openComponentPickerRef.current = openComponentPicker;
 
   const insertPickedComponent = useCallback((component: NotebookCustomComponent): boolean => {
     const request = componentPickerRequest;
@@ -173,7 +232,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     isComposingRef,
     onChangeRef,
     onDirtyRef,
+    pendingDirtyRef,
   });
+
+  // 编辑器的 onUpdate / onBlur 在创建时被注册成 emitter 监听，setOptions 不会
+  // 重新绑定；复用实例后它们仍然指向前一个挂载的闭包。所以只让它们读这两个
+  // 共享入口，由当前挂载每次渲染刷新。
+  markDirtyRef.current = () => {
+    pendingDirtyRef.current = true;
+    schedulePendingSerialization();
+  };
+  flushNowRef.current = () => {
+    serializePendingChanges({ force: true });
+  };
 
   const transitionIdRef = useRef(transitionId);
   transitionIdRef.current = transitionId;
@@ -249,7 +320,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         .setMeta('addToHistory', false)
         .setContent(normalizedContent, { contentType: 'markdown', emitUpdate: false })
         .run();
-      normalizeTaskItemPlaceholders(editor);
+      normalizeTaskItemPlaceholders(editor, normalizedContent);
       resetEditorHistory(editor);
     } finally {
       isApplyingExternalContentRef.current = false;
@@ -439,15 +510,68 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   }), [focusBodyStart, moveTitleToBody, pasteToBody, pendingSerializeDirtyRef, serializePendingChanges]);
 
   useEffect(() => {
-    if (!editorMountRef.current) {
+    const mountElement = editorMountRef.current;
+    if (!mountElement) {
       return;
     }
     const mountInputs = editorMountInputsRef.current;
     const mountStartedAt = performance.now();
     const enterScroll = createEnterScrollController();
-    const initialContent = removeEmbeddedAgentCards(contentRef.current, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
+    enterScrollRef.current = enterScroll;
+    // 用 prop 而不是 contentRef：常驻实例的 contentRef 还留着上一篇文档的内容。
+    const previousContent = contentRef.current;
+    const initialContent = removeEmbeddedAgentCards(content, getCurrentAttachmentContext().notebookId ?? null, persistNormalizedContent);
     contentRef.current = initialContent;
 
+    // 常驻实例可用：跳过扩展集构建 / schema / plugin / node view 重建，
+    // 只换内容与挂载点。这一段是打开耗时里最大的固定成本。
+    const mountToken = mountTokenRef.current;
+    const reusable = residentRuntime?.editor && !residentRuntime.editor.isDestroyed
+      && residentRuntime.containerEl
+      && (residentRuntime.owner === null || residentRuntime.owner === mountToken)
+      ? residentRuntime
+      : null;
+
+    let editor: Editor;
+    let createdEditor = false;
+    let ownsResident = false;
+
+    if (reusable) {
+      retainResidentEditorRuntime(reusable);
+      reusable.owner = mountToken;
+      ownsResident = true;
+      editor = reusable.editor as Editor;
+      const reuseStartedAt = performance.now();
+      // 换文档必须重载；同一篇文档也只在编辑器里的内容与缓冲区一致时才跳过，
+      // 否则会漏掉「离开期间文件被外部改动」的那次更新。
+      const needsContent = documentKey === undefined
+        || loadedDocumentKeyRef.current !== documentKey
+        || previousContent !== initialContent;
+      if (needsContent) {
+        isApplyingExternalContentRef.current = true;
+        try {
+          editor
+            .chain()
+            .setMeta(REPLACE_PROTECTED_COMMENTS_META, true)
+            .setMeta('addToHistory', false)
+            .setContent(initialContent, { contentType: 'markdown', emitUpdate: false })
+            .run();
+          normalizeTaskItemPlaceholders(editor, initialContent);
+          resetEditorHistory(editor);
+        } finally {
+          isApplyingExternalContentRef.current = false;
+        }
+        loadedDocumentKeyRef.current = documentKey ?? null;
+      }
+      const reuseContainer = reusable.containerEl as HTMLDivElement;
+      if (reuseContainer.parentNode !== mountElement) mountElement.appendChild(reuseContainer);
+      editor.setEditable(editableRef.current, false);
+      applyEditableDomAttributes(editor, editableRef.current);
+      logEditorPerf('MarkdownEditor:reuse', reuseStartedAt, {
+        contentChars: initialContent.length,
+        reloaded: needsContent,
+      });
+    } else {
     const constructorStartedAt = performance.now();
     // 扩展集构建单独计时：定位 `new Editor` 大耗时分段（扩展/schema 构建 vs
     // marked 解析 + ProseMirror doc 构建）。
@@ -457,17 +581,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       getAttachmentContext: getCurrentAttachmentContext,
       getImageContext: () => imageContextRef.current,
       getLinkContext: () => linkContextRef.current,
-      propertyTargetId: mountInputs.propertyTargetId,
-      onPropertyAreaHoverChange: (hovered) => editorMountInputsRef.current.onPropertyAreaHoverChange?.(hovered),
-      onViewSourceMode: () => editorMountInputsRef.current.onViewSourceMode?.(),
-      onOpenComponentPicker: openComponentPicker,
+      // 常驻实例构造一次、服务多篇文档，所以这两项都走 ref/getter 现取。
+      propertyTargetId: () => propertyTargetIdValueRef.current,
+      onPropertyAreaHoverChange: (hovered) => propertyAreaHoverChangeRef.current?.(hovered),
+      onViewSourceMode: () => viewSourceModeRef.current?.(),
+      onOpenComponentPicker: (editor) => openComponentPickerRef.current?.(editor),
       transitionId: mountInputs.transitionId,
       getPlaceholder: () => resolvedPlaceholderRef.current,
     }, CodeBlockShiki);
     logEditorPerf('MarkdownEditor:extensions-build', extensionsBuildStartedAt, {
       contentChars: initialContent.length,
     });
-    const editor = new Editor({
+    editor = new Editor({
       // 两步创建（不带 element 构造 + 显式 mount）：把 `new Editor` 的耗时
       // 拆成「markdown 解析 + PM doc 构建」与「DOM 渲染 + node views +
       // plugin views」两段。mount 与 tiptap 自动挂载路径完全等价。
@@ -516,7 +641,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
           if (event.key === 'Enter') {
             const scroller = elementRef.current ? findScrollable(elementRef.current) : null;
-            if (scroller) enterScroll.schedule(view, scroller);
+            if (scroller) enterScrollRef.current?.schedule(view, scroller);
           }
 
           if (event.key === 'Backspace' && handleBackspaceAtBodyStart()) {
@@ -535,13 +660,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       onUpdate: ({ transaction }) => {
         if (isApplyingExternalContentRef.current || !transaction.docChanged) return;
         localEditVersionRef.current += 1;
-        pendingSerializeDirtyRef.current = true;
-        schedulePendingSerialization();
+        // 走共享入口：复用实例后仍要落到当前挂载的脏标记与调度器上。
+        markDirtyRef.current();
       },
       // onBlur 仍需要触发 onEditingFinished (最终化重命名等); toolbar 显隐
       // 不再依赖 focus, 去掉 onFocus 以避免无谓的 setState。
       onBlur: () => {
-        serializePendingChanges({ force: true });
+        flushNowRef.current();
         onEditingFinishedRef.current?.();
       },
     });
@@ -549,19 +674,34 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       initialChars: initialContent.length,
     });
     // DOM 渲染段：node views + ProseMirror doc → DOM + plugin views（含 shiki init）。
+    // 挂到一个游离容器上，实例常驻后每次只需把这个容器挪进新的挂载点。
     const domMountStartedAt = performance.now();
-    editor.mount(editorMountRef.current);
+    const editorContainer = document.createElement('div');
+    editorContainer.className = 'editor-document-body';
+    mountElement.appendChild(editorContainer);
+    editor.mount(editorContainer);
     logEditorPerf('MarkdownEditor:dom-mount', domMountStartedAt, {
       contentChars: initialContent.length,
     });
+    createdEditor = true;
+    if (residentRuntime && residentRuntime.owner === null) {
+      residentRuntime.editor = editor;
+      residentRuntime.containerEl = editorContainer;
+      residentRuntime.owner = mountToken;
+      loadedDocumentKeyRef.current = documentKey ?? null;
+      ownsResident = true;
+    }
+
     const placeholderNormalizationStartedAt = performance.now();
-    normalizeTaskItemPlaceholders(editor);
+    normalizeTaskItemPlaceholders(editor, initialContent);
     logEditorPerf('MarkdownEditor:normalizeTaskPlaceholders', placeholderNormalizationStartedAt);
+    }
     const documentScanStartedAt = performance.now();
-    let codeBlockCount = 0;
-    editor.state.doc.descendants((node) => {
-      if (node.type.name === 'codeBlock') codeBlockCount += 1;
-    });
+    // Diagnostic only. A `descendants` walk here traverses the whole document
+    // on every open (resident reuse included) to count code blocks for a log
+    // line; reading the fences off the source string costs a fraction of it.
+    const fenceCount = initialContent.match(/^[ \t]*(?:```|~~~)/gm)?.length ?? 0;
+    const codeBlockCount = Math.ceil(fenceCount / 2);
     logEditorPerf('MarkdownEditor:documentScan', documentScanStartedAt, {
       docSize: editor.state.doc.content.size,
       codeBlockCount,
@@ -570,9 +710,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       initialChars: initialContent.length,
       docSize: editor.state.doc.content.size,
       codeBlockCount,
+      reused: !createdEditor,
     });
 
     editorMountInputsRef.current.onBeforeCreate?.(editor);
+    // 复用实例时 `new Editor` 的 autofocus 选项不会再次生效，补齐一次。
+    if (!createdEditor && mountInputs.autoFocus && !recoveryChannelRef.current?.read()) {
+      editor.commands.focus('end');
+    }
     editor.getMarkdown = () => serializeEditorMarkdown(editor, getCurrentDocumentPath());
     editorRef.current = editor;
     setEditorInstance(editor);
@@ -600,52 +745,44 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     const detachLinkHoverTooltip = attachLinkHoverTooltip(
       editor,
-      editorMountRef.current,
+      mountElement,
       () => linkContextRef.current,
     );
 
     const scrollEl = elementRef.current ? findScrollable(elementRef.current) : null;
-    if (scrollEl) {
-      const handleScroll = () => {
-        viewRecoveryRef.current?.schedule();
-        onEditorScrollRef.current?.(scrollEl.scrollTop);
-      };
-
-      scrollEl.addEventListener('scroll', handleScroll, { passive: true });
-
-      return () => {
-        enterScroll.cancel();
-        viewRecoveryRef.current?.dispose();
-        viewRecoveryRef.current = null;
-        serializePendingChanges({ force: true });
-        editorDom.removeEventListener('compositionstart', handleCompositionStart);
-        editorDom.removeEventListener('compositionend', handleCompositionEnd);
-        scrollEl.removeEventListener('scroll', handleScroll);
-        detachLinkHoverTooltip();
-        editor.destroy();
-        editorRef.current = null;
-        setEditorInstance(null);
-      };
-    }
+    const handleScroll = () => {
+      if (!scrollEl) return;
+      viewRecoveryRef.current?.schedule();
+      onEditorScrollRef.current?.(scrollEl.scrollTop);
+    };
+    if (scrollEl) scrollEl.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
       enterScroll.cancel();
+      if (enterScrollRef.current === enterScroll) enterScrollRef.current = null;
       viewRecoveryRef.current?.dispose();
       viewRecoveryRef.current = null;
+      clearSerializeTimer();
       serializePendingChanges({ force: true });
       editorDom.removeEventListener('compositionstart', handleCompositionStart);
       editorDom.removeEventListener('compositionend', handleCompositionEnd);
+      scrollEl?.removeEventListener('scroll', handleScroll);
       detachLinkHoverTooltip();
-      editor.destroy();
       editorRef.current = null;
       setEditorInstance(null);
+      if (ownsResident && residentRuntime) {
+        // 常驻：只把容器摘下来，等下一篇文档接管；宽限期过后才真正销毁。
+        if (residentRuntime.owner === mountToken) residentRuntime.owner = null;
+        releaseResidentEditorRuntime(residentRuntime);
+      } else {
+        editor.destroy();
+      }
     };
   }, [
     applyExternalContent,
     findScrollable,
     getCurrentAttachmentOwnerPath,
     getCurrentAttachmentContext,
-    openComponentPicker,
     handleBackspaceAtBodyStart,
     pendingSerializeDirtyRef, persistNormalizedContent,
     schedulePendingSerialization,
@@ -754,7 +891,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     <>
       {editorInstance && <HeadingOutlineNavigation editor={editorInstance} />}
       {header}
-      <div ref={editorMountRef} className="editor-document-body" />
+      <div ref={editorMountRef} />
       {editorInstance && <DragContextMenu editor={editorInstance} />}
       {/* 两个漂浮菜单常驻挂载: 元素的显隐与定位由它们自己按编辑器状态决定,
        * 不靠滚动时卸载 (旧实现会因为 React 门户与 tiptap 的 DOM 归属错位,

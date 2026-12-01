@@ -1902,6 +1902,7 @@ const zhCN = {
     "editor.search.replaceAll": "全部替换",
     "editor.bubble.askAI": "使用 AI 询问",
     "editor.slash.ariaLabel": "斜杠命令",
+    "editor.slash.searchPlaceholder": "搜索",
     "editor.headingOutline.ariaLabel": "文档标题导航",
     "editor.headingOutline.fullOutlineAriaLabel": "完整文档目录",
     "editor.headingOutline.title": "目录",

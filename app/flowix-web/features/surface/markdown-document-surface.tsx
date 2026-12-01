@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { notes } from '@platform/tauri/client';
 import { DocumentContainer } from '@features/document/components/document-container';
+import { localDocumentOperations } from '@features/document/public/file-operations-api';
 import { PluginArtifactRenderer } from '@features/plugin/plugin-artifact-renderer';
 import { normalizePluginArtifactRenderer, type PluginArtifactRendererId } from '@features/plugin/plugin-note';
 import { extractFrontmatter } from '@features/document/properties/frontmatter-model';
@@ -57,9 +58,14 @@ export function MarkdownDocumentSurface({
     setPreviewContent(null);
     setPluginRenderer(null);
     setPreview(false);
-    void notes.readDocument(fileIdentity.path).then((content) => {
-      if (cancelled || !content) return;
-      const value = pluginPreview(content);
+    // The editor is opening the same file in this commit. Joining its request
+    // keeps the artifact probe from reading the whole note a second time.
+    void localDocumentOperations.open({
+      path: fileIdentity.path,
+      scopePath: documentProps.externalScopePath ?? null,
+    }).then((opened) => {
+      if (cancelled || !opened) return;
+      const value = pluginPreview(opened.content);
       if (value) {
         setPluginRenderer(value.renderer);
         setPreviewContent(value.content);
@@ -67,7 +73,7 @@ export function MarkdownDocumentSurface({
       }
     }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [fileIdentity.path]);
+  }, [fileIdentity.path, documentProps.externalScopePath]);
 
   useEffect(() => {
     const previewKind = preview && pluginRenderer === 'markmap' ? 'mindmap' : preview ? 'plugin-artifact' : 'file-markdown';

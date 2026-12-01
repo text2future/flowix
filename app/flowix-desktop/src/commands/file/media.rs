@@ -162,6 +162,16 @@ pub async fn read_codex_generated_image_preview(
 // Decode previews sequentially to keep large-image memory peaks from overlapping.
 const MEDIA_PREVIEW_CONCURRENCY: usize = 1;
 const MEDIA_PREVIEW_CACHE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
+/// 图墙卡片按 `MEDIA_CARD_MIN_WIDTH`（160px）分列，宽度通常落在 160–200 CSS px。
+/// 384 覆盖 2 倍屏下最常见的一列宽度，再往上放大分辨率只增加解码内存与传输量。
+const MEDIA_THUMBNAIL_DIMENSION: u32 = 384;
+/// 缓存里每 N 次写入才扫一次目录做裁剪：裁剪要 read_dir + 逐文件 metadata，
+/// 大图墙场景下缓存条目上万，频率过高会让单张缩略图的写入成本翻倍。
+const MEDIA_PREVIEW_PRUNE_INTERVAL: usize = 256;
+/// 已经足够小的图片直接交给 asset 协议，不必生成缩略图。
+/// 双阈值：只看体积会放过高压缩率的大图（解码后按百 MB 计），只看尺寸会让大 PNG 走完整传输。
+const SMALL_IMAGE_MAX_BYTES: u64 = 512 * 1024;
+const SMALL_IMAGE_MAX_PIXELS: u64 = 1024 * 768;
 static MEDIA_PREVIEW_SLOTS: OnceLock<Arc<Semaphore>> = OnceLock::new();
 static MEDIA_PREVIEW_CACHE_WRITES: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
@@ -222,14 +232,22 @@ pub async fn get_media_thumbnail(
     }
 
     let metadata = fs::metadata(&path).map_err(|error| error.to_string())?;
+    // 小图直接用原图：生成缩略图要付解码 + 重编码 + 写盘三步，而这类图本身已经比
+    // 缩略图更小。图墙按需加载成千上万张时，这三步就是主要瓶颈。
+    if is_image {
+        if let Some(original) = small_image_asset_path(&path, metadata.len()) {
+            return Ok(Some(original));
+        }
+    }
     let modified_ns = metadata
         .modified()
         .ok()
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
+    // v5：缩略图 640px→384px、PNG→WebP，旧缓存条目不可复用，升版让它们自然淘汰。
     let identity = format!(
-        "v4:{}:{}:{}:{}",
+        "v5:{}:{}:{}:{}",
         path.display(),
         metadata.len(),
         modified_ns,
@@ -241,7 +259,8 @@ pub async fn get_media_thumbnail(
         .app_cache_dir()
         .map_err(|error| error.to_string())?
         .join("media-thumbnails");
-    let cache_extension = if is_video { "jpg" } else { "png" };
+    // 扩展名必须跟随真实编码器：图片走 WebP，视频与文档预览走 JPEG。
+    let cache_extension = if is_image { "webp" } else { "jpg" };
     let cache_path = cache_root.join(format!("{digest}.{cache_extension}"));
     if cache_path.is_file() {
         return Ok(Some(cache_path.to_string_lossy().into_owned()));
@@ -293,7 +312,7 @@ pub async fn get_media_thumbnail(
         }?;
         if generated {
             let writes = MEDIA_PREVIEW_CACHE_WRITES.fetch_add(1, Ordering::Relaxed) + 1;
-            if writes % 32 == 0 {
+            if writes % MEDIA_PREVIEW_PRUNE_INTERVAL == 0 {
                 prune_media_thumbnail_cache(&cache_root);
             }
         }
@@ -367,6 +386,24 @@ fn decode_image_preview(source: &Path, size: u32) -> Result<image::DynamicImage,
     Ok(image.thumbnail(size, size))
 }
 
+/// 已经足够小的图片不必生成缩略图，直接返回原图路径交给 asset 协议。
+///
+/// 只解析文件头取尺寸（不解码像素），单次开销在微秒级。任一步失败都返回 `None`，
+/// 由调用方回落到常规缩略图路径——这是纯优化，不能成为新的失败点。
+fn small_image_asset_path(path: &Path, size_bytes: u64) -> Option<String> {
+    if size_bytes > SMALL_IMAGE_MAX_BYTES {
+        return None;
+    }
+    let (width, height) = image::ImageReader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    let pixels = u64::from(width) * u64::from(height);
+    (pixels > 0 && pixels <= SMALL_IMAGE_MAX_PIXELS).then(|| path.to_string_lossy().into_owned())
+}
+
 fn write_image_thumbnail(
     source: &Path,
     output: &Path,
@@ -375,8 +412,8 @@ fn write_image_thumbnail(
     if cancellation.is_cancelled() {
         return Ok(false);
     }
-    match decode_image_preview(source, 640) {
-        Ok(preview) => write_thumbnail_png(output, &preview, cancellation),
+    match decode_image_preview(source, MEDIA_THUMBNAIL_DIMENSION) {
+        Ok(preview) => write_thumbnail_webp(output, &preview, cancellation),
         Err(error) => {
             let extension = source
                 .extension()
@@ -484,9 +521,9 @@ fn write_system_thumbnail(
         if cancellation.is_cancelled() {
             return Ok(false);
         }
-        let preview = decode_image_preview(&thumbnail, 640)?;
+        let preview = decode_image_preview(&thumbnail, MEDIA_THUMBNAIL_DIMENSION)?;
         if preserve_alpha {
-            return write_thumbnail_png(output, &preview, cancellation);
+            return write_thumbnail_webp(output, &preview, cancellation);
         }
         return write_thumbnail_jpeg(output, &preview.to_rgb8(), 72, cancellation);
     }
@@ -513,7 +550,10 @@ fn write_thumbnail_jpeg(
     write_thumbnail_bytes(output, jpeg, cancellation)
 }
 
-fn write_thumbnail_png(
+/// 缩略图统一写**无损** WebP：同为无损，同图实测体积约为 PNG 的 77%，且完整保留
+/// alpha，对截图/图标类素材没有可见损失。（image crate 的 WebP 编码器只支持 lossless，
+/// 想要有损压缩得再引一个编码器依赖，这里不引入。）
+fn write_thumbnail_webp(
     output: &Path,
     image: &image::DynamicImage,
     cancellation: &MediaPreviewCancellation,
@@ -521,11 +561,11 @@ fn write_thumbnail_png(
     if cancellation.is_cancelled() {
         return Ok(false);
     }
-    let mut png = std::io::Cursor::new(Vec::new());
+    let mut webp = std::io::Cursor::new(Vec::new());
     image
-        .write_to(&mut png, image::ImageFormat::Png)
+        .write_to(&mut webp, image::ImageFormat::WebP)
         .map_err(|error| error.to_string())?;
-    write_thumbnail_bytes(output, png.into_inner(), cancellation)
+    write_thumbnail_bytes(output, webp.into_inner(), cancellation)
 }
 
 fn write_thumbnail_bytes(

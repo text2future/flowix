@@ -1922,6 +1922,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "editor.search.replaceAll": "Replace all",
     "editor.bubble.askAI": "Ask AI",
     "editor.slash.ariaLabel": "Slash commands",
+    "editor.slash.searchPlaceholder": "Type to search",
     "editor.headingOutline.ariaLabel": "Document heading navigation",
     "editor.headingOutline.fullOutlineAriaLabel": "Full document outline",
     "editor.headingOutline.title": "Contents",

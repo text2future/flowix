@@ -14,12 +14,14 @@ import {
   saveDocumentContent,
 } from '@features/document/store/document-session-service';
 import {
+  adoptPrefetchedRecoveryDraft,
   clearRecoveryDraftThrough,
-  readRecoveryDraft,
+  recoveryDraftKeys,
   type RecoveryDraft,
 } from '@features/document/store/recovery-draft-store';
 import { useDocumentStore } from '@features/document/store/document-store';
 import type { DocumentIdentity } from '@features/document/store/document-identity';
+import type { OpenedExternalDocument } from '@platform/tauri/client';
 import { translate } from '@/lib/i18n';
 import { findFileDisplayPath, isFileDisplayIdLive } from '@/lib/file-display-registry';
 import { canonicalPath } from '@/lib/path';
@@ -62,10 +64,15 @@ function readRecoveryDraftWithin(promise: Promise<RecoveryDraft | null>): Promis
 }
 
 function logOpenDocPerf(label: string, startedAt: number, meta?: Record<string, unknown>) {
-  console.info('[perf:open-doc]', label, {
-    elapsedMs: Math.round((performance.now() - startedAt) * 10) / 10,
-    ...meta,
-  });
+  // The console copy is a development convenience only: `markDocumentOpenTrace`
+  // below feeds the always-on probe, and building this payload on every open
+  // phase costs allocation plus a synchronous console bridge in packaged builds.
+  if (import.meta.env.DEV) {
+    console.info('[perf:open-doc]', label, {
+      elapsedMs: Math.round((performance.now() - startedAt) * 10) / 10,
+      ...meta,
+    });
+  }
   const transitionId = meta?.transitionId;
   if (typeof transitionId === 'number') {
     markDocumentOpenTrace(transitionId, `content:${label}`, {
@@ -78,10 +85,12 @@ function logOpenDocPerf(label: string, startedAt: number, meta?: Record<string, 
 function isMissingDocumentError(error: unknown): boolean {
   const reason = error instanceof Error ? error.message : String(error);
   const normalized = reason.toLowerCase();
+  // Deliberately narrow. A bare "not found" also matches transport failures
+  // such as "Command open_document not found", which would show a live note as
+  // deleted. The backend names a missing file explicitly.
   return normalized.includes('external document is unavailable')
     || normalized.includes('no such file')
-    || normalized.includes('not found')
-    || normalized.includes('failed to resolve');
+    || normalized.includes('enoent');
 }
 
 function readFailureMessage(error: unknown, language: ReturnType<typeof getCurrentAppLanguage>): string {
@@ -122,19 +131,6 @@ export function useDocumentContent({
   const counter = useRef(0);
   const reloadDocumentRef = useRef<((path: string, options?: LoadContentOptions) => Promise<void>) | null>(null);
 
-  const readOpeningRecovery = useCallback((path: string) => {
-    const session = getDocumentSession(identity);
-    const recoveryPath = canonicalPath(path);
-    if (session.openingRecovery?.path === recoveryPath) return session.openingRecovery.promise;
-    const pending = readRecoveryDraft({ ...identity, path: recoveryPath });
-    session.openingRecovery = { path: recoveryPath, promise: pending };
-    const clearPending = () => {
-      if (session.openingRecovery?.promise === pending) session.openingRecovery = undefined;
-    };
-    void pending.then(clearPending, clearPending);
-    return pending;
-  }, [identity]);
-
   useEffect(() => () => {
     // Prevent an IPC read from recreating a buffer after its last surface has
     // unmounted and the runtime display identity has been reclaimed.
@@ -145,7 +141,11 @@ export function useDocumentContent({
     (
       path: string,
       fullContent: string,
-      options?: Pick<LoadContentOptions, 'preservePending'> & { recovery?: RecoveryDraft | null },
+      options?: Pick<LoadContentOptions, 'preservePending'> & {
+        recovery?: RecoveryDraft | null;
+        /** Arrives with the body read, so the header need not stat the file. */
+        modifiedAtMs?: number | null;
+      },
     ) => {
       const startedAt = performance.now();
       markDocumentOpenTrace(transitionId, 'content:apply-start', {
@@ -187,7 +187,7 @@ export function useDocumentContent({
         isNewlyCreated: false,
         createdAt: '',
         updatedAt: '',
-        updatedAtDate: null,
+        updatedAtDate: options?.modifiedAtMs ? new Date(options.modifiedAtMs) : null,
         isFavorited: false,
         frontmatterMeta: {},
       });
@@ -271,15 +271,22 @@ export function useDocumentContent({
         return;
       }
       if (options?.showLoading ?? true) {
-        setState((prev) => ({
-          ...prev,
-          isLoading: true,
-          isLoaded: false,
-          error: null,
-          errorKind: null,
-          isScrolled: false,
-          isNewlyCreated: false,
-        }));
+        // A surface with no content and no error already paints its skeleton,
+        // so announcing loading is only observable when content or an error was
+        // on screen. Bailing out keeps the first open one commit lighter.
+        setState((prev) => (
+          !prev.isLoaded && !prev.error && !prev.errorKind
+            ? prev
+            : {
+              ...prev,
+              isLoading: true,
+              isLoaded: false,
+              error: null,
+              errorKind: null,
+              isScrolled: false,
+              isNewlyCreated: false,
+            }
+        ));
       }
 
       try {
@@ -295,23 +302,34 @@ export function useDocumentContent({
         markDocumentOpenTrace(transitionId, 'ipc:read-start', {
           path: readPath,
         });
-        const read = () => localDocumentOperations.read({ path: readPath, scopePath: externalScopePath });
+        // One crossing carries the body, the file mtime and the recovery
+        // checkpoints; the backend resolves authorization and the scope once.
+        const runOpen = () => localDocumentOperations.open({
+          path: readPath,
+          scopePath: externalScopePath,
+          recoveryKeys: recoveryDraftKeys({ ...identity, path: readPath }),
+        });
         const opening = options?.showLoading ?? true;
         const operation = opening && session.openingRead?.path === readPath
-          ? session.openingRead.promise : read();
+          ? session.openingRead.promise : runOpen();
         if (opening) session.openingRead = { path: readPath, promise: operation };
-        let fullContent: string | null;
-        try { fullContent = await operation; }
+        let opened: OpenedExternalDocument | null;
+        try { opened = await operation; }
         finally { if (session.openingRead?.promise === operation) session.openingRead = undefined; }
+        const fullContent = opened?.content ?? null;
+        const recoverySnapshots = opened?.recoveryDrafts ?? [];
+        const modifiedAtMs = opened?.modifiedAtMs ?? null;
 
         logOpenDocPerf('readDocument', readStartedAt, {
           transitionId,
           path: readPath,
           bytes: fullContent?.length ?? 0,
+          drafts: recoverySnapshots.length,
         });
         markDocumentOpenTrace(transitionId, 'ipc:read-end', {
           path: readPath,
           bytes: fullContent?.length ?? 0,
+          drafts: recoverySnapshots.length,
         });
 
         if (currentLoadId !== counter.current) return;
@@ -338,9 +356,11 @@ export function useDocumentContent({
           return;
         }
         markDocumentOpenTrace(transitionId, 'recovery:read-start', { path: readPath });
-        const recovery = (options?.showLoading ?? true)
-          ? await readRecoveryDraftWithin(readOpeningRecovery(readPath))
-          : await readRecoveryDraftWithin(readRecoveryDraft({ ...identity, path: readPath }));
+        // The checkpoints already came back with the body, so this only
+        // normalizes, migrates and records the revision behind the store queue.
+        const recovery = await readRecoveryDraftWithin(
+          adoptPrefetchedRecoveryDraft({ ...identity, path: readPath }, recoverySnapshots),
+        );
         markDocumentOpenTrace(transitionId, 'recovery:read-end', {
             found: recovery !== null,
         });
@@ -374,6 +394,7 @@ export function useDocumentContent({
         applyLoadedContent(readPath, fullContent, {
           preservePending: options?.preservePending,
           recovery,
+          modifiedAtMs,
         });
         logOpenDocPerf('reloadDocument:loaded', startedAt, {
           transitionId,
@@ -408,7 +429,7 @@ export function useDocumentContent({
         }
       }
     },
-    [applyLoadedContent, identity, isolatedSession, externalScopePath, readOpeningRecovery, skipContentLoad, transitionId],
+    [applyLoadedContent, identity, isolatedSession, externalScopePath, skipContentLoad, transitionId],
   );
   reloadDocumentRef.current = reloadDocument;
 

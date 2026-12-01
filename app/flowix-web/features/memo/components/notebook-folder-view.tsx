@@ -155,7 +155,9 @@ export const NotebookFolderView = memo(function NotebookFolderView({
         destination: 0,
         source: 'notebook-tree',
       });
-      console.info('[perf:file-tree-open] path opened', { elapsedMs: performance.now() - startedAt });
+      if (import.meta.env.DEV) {
+        console.info('[perf:file-tree-open] path opened', { elapsedMs: performance.now() - startedAt });
+      }
     } catch (error) {
       logger.warn('opening notebook tree file failed', { error, filePath });
       toast.error(t('memo.fileTree.openFailed'));

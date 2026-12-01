@@ -86,13 +86,31 @@ export function useDocumentTitlebarColors(target: DocumentTitlebarTarget) {
     }
     let cancelled = false;
     const requestRevision = revision.current;
-    void notes.readDocument(path).then((content) => {
-      if (cancelled || content === null || revision.current !== requestRevision || syncBufferColors()) return;
-      const value = extractFrontmatter(content).data.flowix_colors;
-      const loaded = Array.isArray(value) ? NOTE_COLORS.filter((color) => value.includes(color)) : [];
-      setColors(loaded);
-    }).catch((error) => logger.warn('read colors failed', { error, path }));
-    return () => { cancelled = true; };
+    // 文档列几乎总在同一帧里打开这篇文档，缓冲区随即建立并通过订阅把颜色送过来。
+    // 立刻整读会和打开链路抢同一批字节，所以先让出一个空闲切片，再决定是否
+    // 真的需要自己读盘。
+    let handle: number | undefined;
+    const readFallback = () => {
+      handle = undefined;
+      if (cancelled || revision.current !== requestRevision || syncBufferColors()) return;
+      void notes.readDocument(path).then((content) => {
+        if (cancelled || content === null || revision.current !== requestRevision || syncBufferColors()) return;
+        const value = extractFrontmatter(content).data.flowix_colors;
+        const loaded = Array.isArray(value) ? NOTE_COLORS.filter((color) => value.includes(color)) : [];
+        setColors(loaded);
+      }).catch((error) => logger.warn('read colors failed', { error, path }));
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      handle = window.requestIdleCallback(readFallback, { timeout: 400 });
+    } else {
+      handle = window.setTimeout(readFallback, 0);
+    }
+    return () => {
+      cancelled = true;
+      if (handle === undefined) return;
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+    };
   }, [path, displayId, target.indexable, projectedColors, syncBufferColors]);
 
   const changeColors = (next: NoteColor[]) => {

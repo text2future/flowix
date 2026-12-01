@@ -49,7 +49,18 @@ vi.mock('../use-cases/local-document-operations', () => ({
     onPathChanged?.(path, renamed.path);
     return { path: renamed.path, filename: renamed.path.split(/[\\/]/).pop() ?? filename, changed: true };
   },
-  localDocumentOperations: { read: mocks.read, write: mocks.write, rename: mocks.rename },
+  localDocumentOperations: {
+    read: mocks.read,
+    write: mocks.write,
+    rename: mocks.rename,
+    // The real command returns body, mtime and checkpoints together; the mock
+    // keeps the existing `read` / `recoveryRead` handles as the seams.
+    open: async (request: { path: string; scopePath: string | null }) => ({
+      content: await mocks.read(request),
+      modifiedAtMs: null,
+      recoveryDrafts: [],
+    }),
+  },
 }));
 vi.mock('@platform/tauri/client/desktop', async importOriginal => {
   const original = await importOriginal<typeof import('@platform/tauri/client/desktop')>();
@@ -67,6 +78,10 @@ vi.mock('@features/workspace/use-cases/workspace-navigation', () => ({ replaceEx
 }, openExternalTarget: vi.fn().mockResolvedValue({ host: 'column-1', state: 'active' }) }));
 vi.mock('../store/recovery-draft-store', () => ({
   persistRecoveryDraft: vi.fn().mockResolvedValue(true), readRecoveryDraft: mocks.recoveryRead,
+  recoveryDraftKeys: (identity: { path: string }) => [`file:${identity.path}`],
+  // Checkpoints now arrive with the body read, so adoption is the seam that
+  // replaces the separate recovery crossing.
+  adoptPrefetchedRecoveryDraft: () => mocks.recoveryRead(),
   clearRecoveryDraftThrough: vi.fn().mockResolvedValue(undefined), rebaseRecoveryDraftPath: vi.fn(),
   flushRecoveryOperations: vi.fn().mockResolvedValue(true),
 }));
@@ -379,12 +394,11 @@ describe('real document container session lifecycle', () => {
     expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('UNSAVED INPUT') }));
   });
   it('shares the complete opening across both views before accepting edits', async () => {
-    let finish!: (value: null) => void;
-    mocks.recoveryRead.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    let finish!: (value: string) => void;
+    mocks.read.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const doc = setup(); await act(async () => { doc.render(); });
     expect(mocks.read).toHaveBeenCalledTimes(1);
-    expect(mocks.recoveryRead).toHaveBeenCalledTimes(1);
-    await act(async () => { finish(null); });
+    await act(async () => { finish('Body'); });
     expect(doc.editors.left).toBeTruthy();
     expect(doc.editors.right).toBeTruthy();
     act(() => { doc.editors.left!.commands.insertContent('NEW INPUT '); captureLatestDocumentContent(doc.identity); });

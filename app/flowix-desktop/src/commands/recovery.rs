@@ -12,6 +12,36 @@ fn recovery_lock() -> &'static Mutex<()> {
     LOCK.get_or_init(Mutex::default)
 }
 
+/// Read one stored draft. The caller already holds an IO slot and the recovery
+/// lock, so this deliberately does not re-enter either.
+fn read_draft_value(identity_key: &str) -> Result<Option<Value>, String> {
+    let path = recovery_path(identity_key);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path).map_err(|error| error.to_string())?;
+    serde_json::from_slice(&bytes).map(Some).map_err(|error| error.to_string())
+}
+
+/// Look up several candidate keys in one pass (primary key first, then legacy
+/// fallbacks). Used by the document-open command so the recovery read shares
+/// the content read's IO slot instead of costing its own IPC round trip.
+pub(crate) fn read_drafts_for_keys(keys: &[String]) -> Result<Vec<(String, Value)>, String> {
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    let _guard = recovery_lock()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let mut found = Vec::new();
+    for key in keys {
+        if let Some(draft) = read_draft_value(key)? {
+            found.push((key.clone(), draft));
+        }
+    }
+    Ok(found)
+}
+
 fn recovery_dir() -> PathBuf {
     runtime_log::app_data_dir().join("recovery-drafts")
 }
@@ -49,14 +79,7 @@ pub async fn read_recovery_draft(identity_key: String) -> Result<Option<Value>, 
         let _guard = recovery_lock()
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        let path = recovery_path(&identity_key);
-        if !path.exists() {
-            return Ok(None);
-        }
-        let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|error| error.to_string())
+        read_draft_value(&identity_key)
     })
     .await?
 }

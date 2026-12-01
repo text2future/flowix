@@ -844,6 +844,7 @@ pub fn run() {
             commands::recovery::clear_recovery_draft_through,
             commands::recovery::list_recovery_drafts,
             commands::external_document::read_external_document,
+            commands::external_document::open_document,
             commands::external_document::detect_external_document_text,
             commands::external_document::write_external_document,
             open_targets::get_pending_open_targets,

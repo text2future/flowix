@@ -33,7 +33,7 @@
   padding-left: var(--multidimensional-table-leading-gutter);
 }
 
-.multidimensional-table__records-footer {
+.multidimensional-table__records-footer--standalone {
   padding-left: var(--multidimensional-table-leading-gutter);
 }
 

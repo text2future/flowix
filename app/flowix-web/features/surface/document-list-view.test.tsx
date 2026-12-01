@@ -2,19 +2,21 @@ import { CollectionScrollContext } from '@shared/ui/collection-scroll-context';
 import { Component, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocumentPage, MediaResourcePage } from '@platform/tauri/client';
+import type { DocumentPage, MediaResourcePage, MediaResourceResponse } from '@platform/tauri/client';
+import type { MediaLibraryRecord } from '@features/media-library/public/model-api';
 import { DocumentListView } from './document-list-view';
 import type { DocumentListViewContext } from './document-list-view-model';
 
 const probe = vi.hoisted(() => ({
   read: vi.fn<(request: unknown) => Promise<DocumentPage>>(),
   mediaRead: vi.fn<(...args: unknown[]) => Promise<MediaResourcePage>>(),
+  mediaGet: vi.fn<(filePath: string, notebookPath: string) => Promise<MediaResourceResponse>>(),
   intersectionRoots: [] as Array<IntersectionObserverInit['root']>,
   listeners: new Map<string, Set<(payload: unknown) => void>>(),
 }));
 vi.mock('@platform/tauri/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@platform/tauri/client')>();
-  return { ...actual, files: { ...actual.files, listDocumentPage: probe.read, listWorkDocumentsPage: probe.read }, mediaResources: { ...actual.mediaResources, listPage: probe.mediaRead } };
+  return { ...actual, files: { ...actual.files, listDocumentPage: probe.read, listWorkDocumentsPage: probe.read }, mediaResources: { ...actual.mediaResources, listPage: probe.mediaRead, get: probe.mediaGet } };
 });
 vi.mock('@platform/tauri/event-bus', () => ({ subscribe: (event: string, listener: (payload: unknown) => void) => {
   const listeners = probe.listeners.get(event) ?? new Set();
@@ -48,6 +50,7 @@ describe('DocumentListView folder loading', () => {
   beforeEach(() => {
     probe.read.mockReset();
     probe.mediaRead.mockReset();
+    probe.mediaGet.mockReset();
     probe.listeners.clear();
     probe.intersectionRoots = [];
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
@@ -299,5 +302,41 @@ describe('DocumentListView folder loading', () => {
     const mountedCards = host.querySelectorAll('[title$=".png"]');
     expect(mountedCards.length).toBeGreaterThan(0);
     expect(mountedCards.length).toBeLessThan(100);
+  });
+
+  it('索引记录与数据集命中同一文件时只渲染一张卡片，其余记录照常展示', async () => {
+    probe.mediaRead.mockResolvedValue(mediaPage('dedupe'));
+    probe.mediaGet.mockImplementation(async (filePath: string) => ({
+      resource: {
+        id: filePath,
+        notebookId: 'notes',
+        relativePath: filePath.replace('/notes/', ''),
+        kind: 'image' as const,
+        sizeBytes: 10,
+        modifiedMs: 1,
+        fingerprint: null,
+        properties: {},
+        propertiesRevision: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    }));
+    const records: MediaLibraryRecord[] = [
+      { id: 'r1', updated_at: '2026-01-01', resource_id: 'photo', relative_path: 'dedupe/photo.png' },
+      { id: 'r2', updated_at: '2026-01-01', resource_id: 'linked-only', relative_path: 'dedupe/linked-only.png' },
+    ];
+    const scopedSurface: DocumentListViewContext = {
+      ...listContext, displayId: 'dedupe-library', filters: { resourceKinds: ['image'] },
+      mediaScope: { relativePath: 'dedupe', depth: 'descendants' },
+    };
+    await act(async () => root.render(
+      <DocumentListView listContext={scopedSurface} mediaLibrary mediaLibraryRecords={records} />,
+    ));
+    await act(async () => {});
+
+    // 同一路径来自两条流：只保留一张卡片。
+    expect(host.querySelectorAll('[title="photo.png"]')).toHaveLength(1);
+    // 只在索引记录里出现的条目不能被数据集覆盖掉。
+    expect(host.querySelectorAll('[title="linked-only.png"]')).toHaveLength(1);
   });
 });

@@ -12,7 +12,7 @@ import {
   type ShikiHighlightBlockResult,
   type ShikiHighlightInput,
 } from '@features/editor/extensions/codeblock-shiki/shiki/shiki-decorations'
-import { tokenizeCodeBlocksInWorker } from './shiki-worker-client'
+import { tokenizeCodeBlocksInWorker, warmShikiWorker } from './shiki-worker-client'
 import { transactionNeedsShikiLoad, transactionTouchesCodeBlock } from './shiki-transaction-scope'
 import { markDocumentOpenTrace } from '@/lib/document-open-perf'
 import { notifyCodeBlockThemeChange } from '../theme-coordinator'
@@ -21,7 +21,6 @@ export interface PluginShikiOptions {
   name: string
   defaultLanguage: BundledLanguage | 'plaintext' | null | undefined
   defaultTheme: BundledTheme
-  preloadThemes?: BundledTheme[]
   traceId?: number | null
 }
 
@@ -29,12 +28,21 @@ function highlightCacheKey(block: ShikiHighlightInput): string {
   return `${block.language}\u0000${block.theme}\u0000${block.text}`
 }
 
-function countCodeBlocks(doc: ProseMirrorNode, typeName: string): number {
-  let count = 0
+/**
+ * Presence check, not a count: the only consumer asks whether highlighting is
+ * worth scheduling at all. Stops at the first code block so a note whose blocks
+ * sit near the top does not pay for a full-document walk during mount.
+ */
+function hasCodeBlock(doc: ProseMirrorNode, typeName: string): boolean {
+  let found = false
   doc.descendants((node) => {
-    if (node.type.name === typeName) count++
+    if (node.type.name === typeName) {
+      found = true
+      return false
+    }
+    return !found
   })
-  return count
+  return found
 }
 
 interface ShikiPluginState {
@@ -184,15 +192,17 @@ export function proseMirrorPluginShiki(options: PluginShikiOptions) {
           const tokenCount = allResults.reduce((count, block) => (
             count + block.lines.reduce((lineCount, line) => lineCount + line.length, 0)
           ), 0)
-          console.info('[perf:open-doc]', 'Shiki:worker-tokenize', {
-            elapsedMs,
-            workerMs: reply.workerMs,
-            codeBlockCount,
-            highlightedBlockCount: blocks.length,
-            tokenizedBlockCount: missingBlocks.length,
-            tokenCount,
-            contentChars: documentSnapshot.textContent.length,
-          })
+          if (import.meta.env.DEV) {
+            console.info('[perf:open-doc]', 'Shiki:worker-tokenize', {
+              elapsedMs,
+              workerMs: reply.workerMs,
+              codeBlockCount,
+              highlightedBlockCount: blocks.length,
+              tokenizedBlockCount: missingBlocks.length,
+              tokenCount,
+              contentChars: documentSnapshot.textContent.length,
+            })
+          }
           markDocumentOpenTrace(traceId, 'shiki:worker-ready', {
             elapsedMs,
             workerMs: reply.workerMs,
@@ -245,9 +255,11 @@ export function proseMirrorPluginShiki(options: PluginShikiOptions) {
       }
       window.addEventListener('app-theme-changed', handleThemeChange)
 
-      const initialCodeBlockCount = countCodeBlocks(editorView.state.doc, name)
-      if (initialCodeBlockCount > 0) {
-        markDocumentOpenTrace(traceId, 'shiki:init-start', { codeBlockCount: initialCodeBlockCount })
+      if (hasCodeBlock(editorView.state.doc, name)) {
+        markDocumentOpenTrace(traceId, 'shiki:init-start')
+        // Boot the worker alongside the first paint; the idle callback below
+        // still owns the actual tokenization.
+        warmShikiWorker()
         scheduleLoad()
       }
 

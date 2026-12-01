@@ -37,7 +37,14 @@ export async function openDocumentFile(path: string, index: FileHost) {
     fileTreeVisible: true, fileTreeWidth: 220,
   });
   const target = { kind: 'external' as const, path, scopePath: context.scopePath, fileBrowser: context };
-  return openSurfaceInColumn({ columnId, target, options: { notebookId: context.notebookId } });
+  // `files.resolveLocation` and the navigation layer's own `notes.resolveLocation`
+  // are the same command. Hand the answer down so the open path does not repeat
+  // the notebook scan for a path this call already classified.
+  return openSurfaceInColumn({
+    columnId,
+    target,
+    options: { notebookId: context.notebookId, markdownLocation: location },
+  });
 }
 
 /** Both actions share placement, ownership, duplicate activation and per-file retry. */

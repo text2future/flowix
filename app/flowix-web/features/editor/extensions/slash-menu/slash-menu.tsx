@@ -1,6 +1,6 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
-import type { EditorView } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { createRoot, type Root } from 'react-dom/client';
 import { useNoteStore } from '@features/memo/store/note-store';
 import { openNoteMention, invalidateMentionNotes } from '@features/editor/extensions/note-mention';
@@ -40,6 +40,8 @@ let activeEditor: Editor | null = null;
 let activeView: EditorView | null = null;
 let menuInstance: MenuInstance | null = null;
 let menuOpenId = 0;
+let menuResizeObserver: ResizeObserver | null = null;
+let menuMeasuredHeight = 0;
 /** 菜单打开期间正在合成 (IME) 的 view；合成中的事务不能用来判定 query。 */
 let composingOwner: { view: EditorView; openId: number } | null = null;
 let positionFrame: number | null = null;
@@ -81,6 +83,7 @@ function filterItems(query: string): SlashMenuItem[] {
 function closeMenu(ownerView?: EditorView) {
   if (ownerView && activeView !== ownerView) return;
 
+  const decorationView = activeView;
   menuOpenId += 1;
   if (positionFrame !== null) {
     window.cancelAnimationFrame(positionFrame);
@@ -89,6 +92,9 @@ function closeMenu(ownerView?: EditorView) {
   document.removeEventListener('mousedown', handlePointerDownOutside, true);
   window.removeEventListener('resize', handleWindowResize);
   window.removeEventListener('scroll', handleScrollOutside, true);
+  menuResizeObserver?.disconnect();
+  menuResizeObserver = null;
+  menuMeasuredHeight = 0;
 
   const root = menuRoot;
   const container = menuContainer;
@@ -106,6 +112,18 @@ function closeMenu(ownerView?: EditorView) {
   } else {
     container?.remove();
   }
+
+  refreshEditorDecorations(decorationView);
+}
+
+/** Force ProseMirror to re-read the view-only query decoration after open/close. */
+function refreshEditorDecorations(view: EditorView | null) {
+  if (!view || view.isDestroyed) return;
+
+  window.setTimeout(() => {
+    if (view.isDestroyed) return;
+    view.dispatch(view.state.tr.setMeta('addToHistory', false));
+  }, 0);
 }
 
 function isCurrentMenuView(view: EditorView, openId = menuOpenId): boolean {
@@ -157,6 +175,11 @@ function handleScrollOutside(event: Event) {
     return;
   }
 
+  schedulePositionUpdate(view);
+}
+
+/** Coalesce menu reflows from typing and scrolling into one frame. */
+function schedulePositionUpdate(view: EditorView) {
   if (positionFrame !== null) return;
   const openId = menuOpenId;
   positionFrame = window.requestAnimationFrame(() => {
@@ -225,6 +248,9 @@ function openMenuAfterNativeSlashInput(
   if (deleteFrom === null) return;
 
   openMenu(view, editor, triggerFrom, deleteFrom, onOpenComponentPicker);
+  // Native DOM/IME input opens from PluginView.update, after ProseMirror has
+  // already read decorations for this transaction. Schedule one view refresh.
+  refreshEditorDecorations(view);
 }
 
 function isBlockStartTrigger(editor: Editor): boolean {
@@ -326,21 +352,13 @@ const SLASH_MENU_MIN_HEIGHT_REM = 10;
 const SLASH_MENU_MAX_HEIGHT_PX = SLASH_MENU_MAX_HEIGHT_REM * 16;
 const SLASH_MENU_MIN_HEIGHT_PX = SLASH_MENU_MIN_HEIGHT_REM * 16;
 
-function estimateMenuHeight(items: SlashMenuItem[]): number {
-  // header per section (~28px) + items (min 42px + 2px gap each) + wrapper padding (8px)
-  const sectionKey = (item: SlashMenuItem) => item.sectionKey ?? item.section ?? '';
-  const sectionCount = new Set(items.map(sectionKey)).size;
-  const headers = 28 * sectionCount;
-  const perItem = 44;
-  const wrapper = 8;
-  // wrapper 实际被 CSS max-height 截断; 估算也用同一条上限, 否则
-  // menuHeight 会超过真实渲染高度, placeAbove 误判翻转。
-  const estimated = headers + items.length * perItem + wrapper;
-  return Math.min(estimated, SLASH_MENU_MAX_HEIGHT_PX);
-}
-
 function updatePosition(view: EditorView) {
   if (!menuContainer || !menuState) return;
+
+  // React may commit root.render after this frame's position request. Use the
+  // ResizeObserver's committed size instead of reading a stale offsetHeight.
+  const measuredHeight = menuMeasuredHeight;
+  if (measuredHeight <= 0) return;
 
   // Keep slash menu positioning consistent with mention menus: horizontal
   // anchor follows the trigger character, vertical placement follows the
@@ -351,15 +369,8 @@ function updatePosition(view: EditorView) {
   const viewportPadding = 8;
   const menuGap = 6;
 
-  // 自然高度 (offsetHeight) 用于翻转决策 ── 必须用 CSS 硬上限 cap,
-  // 否则内容超过 30rem 时 (estimate 已 cap, 但渲染后 overflow 走的是
-  // 自然高度) placeAbove 会按真实高度判定, 翻上去后又被 maxHeight
-  // 压回, 浪费翻转 / 视觉抖动。
-  const naturalHeight =
-    menuContainer.offsetHeight ||
-    estimateMenuHeight(menuInstance?.items ?? []);
   const heightForFlip = Math.min(
-    naturalHeight || SLASH_MENU_MAX_HEIGHT_PX,
+    measuredHeight,
     SLASH_MENU_MAX_HEIGHT_PX,
   );
 
@@ -379,13 +390,17 @@ function updatePosition(view: EditorView) {
     : Math.max(SLASH_MENU_MIN_HEIGHT_PX, spaceBelow - menuGap);
   const maxHeight = Math.min(SLASH_MENU_MAX_HEIGHT_PX, availableHeight);
 
-  menuContainer.style.maxHeight = `${maxHeight}px`;
+  const maxHeightValue = `${maxHeight}px`;
+  if (menuContainer.style.maxHeight !== maxHeightValue) {
+    menuContainer.style.maxHeight = maxHeightValue;
+  }
+  const renderedHeight = Math.min(measuredHeight, maxHeight);
 
   const top = placeAbove
-    ? Math.max(viewportPadding, cursorCoords.top - maxHeight - menuGap)
+    ? Math.max(viewportPadding, cursorCoords.top - renderedHeight - menuGap)
     : Math.min(
         cursorCoords.bottom + menuGap,
-        Math.max(viewportPadding, window.innerHeight - maxHeight - viewportPadding)
+        Math.max(viewportPadding, window.innerHeight - renderedHeight - viewportPadding)
       );
 
   const left = Math.min(
@@ -396,6 +411,7 @@ function updatePosition(view: EditorView) {
   menuContainer.style.transformOrigin = placeAbove ? 'bottom left' : 'top left';
   menuContainer.style.top = `${top}px`;
   menuContainer.style.left = `${left}px`;
+  menuContainer.style.visibility = 'visible';
 }
 
 function renderMenu(view: EditorView, reposition = true) {
@@ -425,8 +441,9 @@ function renderMenu(view: EditorView, reposition = true) {
     />
   );
 
-  // Position after render so offsetHeight reflects the actual menu size.
-  if (reposition) updatePosition(view);
+  // Coalesce cursor/viewport changes. ResizeObserver handles the committed
+  // menu size before paint when filtering changes the popup height.
+  if (reposition) schedulePositionUpdate(view);
 }
 
 function openMenu(
@@ -454,8 +471,36 @@ function openMenu(
   menuContainer.style.zIndex = '2147483647';
   menuContainer.style.width = '220px';
   menuContainer.style.maxWidth = 'calc(100vw - 16px)';
+  menuContainer.style.visibility = 'hidden';
   document.body.appendChild(menuContainer);
   menuRoot = createRoot(menuContainer);
+
+  const container = menuContainer;
+  const openId = menuOpenId;
+  menuResizeObserver = new ResizeObserver((entries) => {
+    if (!isCurrentMenuView(view, openId) || menuContainer !== container) return;
+    const entry = entries.find((candidate) => candidate.target === container);
+    if (!entry) return;
+
+    const nextHeight = entry.contentRect.height;
+    if (!Number.isFinite(nextHeight) || nextHeight <= 0) return;
+    const changed = Math.abs(nextHeight - menuMeasuredHeight) >= 0.5;
+    menuMeasuredHeight = nextHeight;
+
+    if (container.style.visibility === 'hidden') {
+      // Position the first committed size before revealing the popup.
+      schedulePositionUpdate(view);
+    } else if (changed) {
+      // ResizeObserver runs after layout and before paint. Re-anchor and update
+      // the viewport cap now so a filtered menu cannot paint with stale size.
+      try {
+        updatePosition(view);
+      } catch {
+        closeMenu(view);
+      }
+    }
+  });
+  menuResizeObserver.observe(container);
 
   document.addEventListener('mousedown', handlePointerDownOutside, true);
   window.addEventListener('resize', handleWindowResize);
@@ -690,7 +735,7 @@ function refreshMenuFromEditor(view: EditorView, force = false) {
     // editor update keeps the query empty but moves the cursor anchor.
     if (state.cursorPos !== view.state.selection.from) {
       state.cursorPos = view.state.selection.from;
-      updatePosition(view);
+      schedulePositionUpdate(view);
     }
     return;
   }
@@ -770,6 +815,30 @@ export const SlashMenu = Extension.create<{ onOpenComponentPicker?: (editor: Edi
         },
 
         props: {
+          decorations(state) {
+            if (!menuState || !activeView || activeView.state !== state) {
+              return DecorationSet.empty;
+            }
+
+            const { triggerFrom } = menuState;
+            const to = state.selection.from;
+            const query = getQuery(activeView, triggerFrom);
+            if (to <= triggerFrom || query === null) {
+              return DecorationSet.empty;
+            }
+
+            const isEmptyQuery = query.length === 0;
+            return DecorationSet.create(state.doc, [
+              Decoration.inline(triggerFrom, to, {
+                nodeName: 'span',
+                class: `slash-menu-query-active${isEmptyQuery ? ' is-empty' : ''}`,
+                ...(isEmptyQuery
+                  ? { 'data-placeholder': translate(getCurrentAppLanguage(), 'editor.slash.searchPlaceholder') }
+                  : {}),
+              }),
+            ]);
+          },
+
           handleTextInput(view, from, _to, text) {
             if (text !== '/') return false;
 

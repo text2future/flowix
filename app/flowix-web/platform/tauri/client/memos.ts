@@ -22,6 +22,22 @@ export type ExternalDocumentWriteOutcome =
   | { status: 'missing' }
   | { status: 'error'; message: string };
 
+/** One stored recovery checkpoint that exists for a candidate key. */
+export interface ExternalDocumentRecoverySnapshot {
+  key: string;
+  /** Raw stored payload; the store owns schema normalization. */
+  draft: unknown;
+}
+
+/** Everything needed to display a note, returned by a single crossing. */
+export interface OpenedExternalDocument {
+  content: string;
+  /** File mtime in milliseconds; null when the platform cannot report it. */
+  modifiedAtMs: number | null;
+  /** Existing checkpoints in the caller's candidate-key priority order. */
+  recoveryDrafts: ExternalDocumentRecoverySnapshot[];
+}
+
 export const externalDocuments = {
   detectTextContent: (filePath: string, scopePath?: string | null) =>
     invoke<boolean>('detect_external_document_text', { filePath, scopePath: scopePath ?? null }),
@@ -29,6 +45,23 @@ export const externalDocuments = {
     invoke<void>('open_file_with_default_app', { filePath, scopePath: scopePath ?? null }),
   read: (filePath: string, scopePath?: string | null, maxBytes?: number) =>
     invoke<string>('read_external_document', { filePath, scopePath: scopePath ?? null, maxBytes: maxBytes ?? null }),
+  /**
+   * Read the body and the recovery checkpoints in one round trip.
+   *
+   * Authorization, scope resolution and the IO slot are paid once instead of
+   * twice, and the checkpoint read no longer waits for the body read to settle.
+   */
+  open: (params: {
+    filePath: string;
+    scopePath?: string | null;
+    maxBytes?: number;
+    recoveryKeys?: string[] | null;
+  }) => invoke<OpenedExternalDocument>('open_document', {
+    filePath: params.filePath,
+    scopePath: params.scopePath ?? null,
+    maxBytes: params.maxBytes ?? null,
+    recoveryKeys: params.recoveryKeys ?? null,
+  }),
   write: (params: {
     filePath: string;
     content: string;

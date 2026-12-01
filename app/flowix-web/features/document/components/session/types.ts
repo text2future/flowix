@@ -9,6 +9,12 @@ export interface LoadContentOptions {
 
 export type DocumentContentStatus =
   | { status: 'loading'; retainContent: boolean }
+  /**
+   * The body is applied and on screen; the editor is finishing its own mount.
+   * Surfaces drop the loading cover here — waiting for the editor to report
+   * ready would keep a painted document hidden behind a placeholder.
+   */
+  | { status: 'painting' }
   | { status: 'ready' }
   | { status: 'missing-note'; path: string; retry: () => void | Promise<void> }
   | { status: 'error'; message: string; retry: () => void | Promise<void> };

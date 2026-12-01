@@ -44,6 +44,27 @@ function getWorker(): Worker {
   return worker
 }
 
+/**
+ * Start the worker and its WASM engine now, without tokenizing anything.
+ *
+ * The engine boot (worker spawn + Oniguruma instantiation) is the fixed cost
+ * behind "the first code block stays plain for a moment after the note appears".
+ * Kicking it off when the plugin view mounts lets that boot overlap with the
+ * first paint instead of starting only once the idle callback finally fires.
+ * Safe to call repeatedly: the worker is a module singleton, and the empty
+ * request resolves as soon as the highlighter exists.
+ */
+export function warmShikiWorker(): void {
+  if (typeof Worker === 'undefined') return
+  const id = ++nextRequestId
+  pending.set(id, { resolve: () => undefined, reject: () => undefined })
+  try {
+    getWorker().postMessage({ id, blocks: [] })
+  } catch {
+    pending.delete(id)
+  }
+}
+
 export function tokenizeCodeBlocksInWorker(
   blocks: readonly ShikiHighlightInput[],
 ): Promise<WorkerReply> {

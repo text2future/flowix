@@ -39,6 +39,16 @@ it('resolves notebook ownership per file and uses the normal type-aware surface 
   expect(mocks.importFile).not.toHaveBeenCalled();
 });
 
+it('hands its own classification to the open request instead of classifying twice', async () => {
+  await executeDocumentOpenBatch(createDocumentOpenBatch({ filePaths: ['/notes/a.md'] }));
+  // `files.resolveLocation` and the navigation layer's `notes.resolveLocation`
+  // are the same command; the answer travels with the request.
+  expect(mocks.resolveLocation).toHaveBeenCalledTimes(1);
+  expect(mocks.open.mock.calls[0][0].options.markdownLocation).toEqual(
+    { path: '/notes/a.md', notebookId: null, notebookPath: null },
+  );
+});
+
 it('uses native physical paths and notebook ownership for non-Markdown files through aliases', async () => {
   mocks.resolveLocation.mockResolvedValueOnce({ path: '/real/book/a.pdf', notebookId: 'book', notebookPath: '/alias/book' });
   mocks.resolveContext.mockImplementationOnce((_path: string, context: object) => context);

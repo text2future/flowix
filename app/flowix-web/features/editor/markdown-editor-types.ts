@@ -40,6 +40,14 @@ export type MarkdownEditorProps = SearchPanelControlProps & {
   imageContext?: EditorImageContext;
   /** Content in the document scroller that stays outside ProseMirror. */
   header?: ReactNode;
+  /**
+   * 宿主列标识。提供时编辑器实例在该列内常驻：文档切换只换内容与挂载点，
+   * 不重建 Editor（省掉扩展集、schema、plugin 与 plugin view 的重建）。
+   * 不提供时保持「每次挂载新建、卸载销毁」的原行为。
+   */
+  residentKey?: string;
+  /** 当前文档标识；常驻实例据此判断是否需要 setContent。 */
+  documentKey?: string;
 }
 
 export interface PendingExternalContent {

@@ -7,8 +7,22 @@ import { isEmptyMarkdownPlaceholderOnly } from './markdown-normalization';
  * `markdown-editor.tsx` 抽出即可让主文件回到冻结阈值内。
  */
 
-/** 清掉任务项里仅剩占位符的段落内容（例如导入后残留的空 `<p>`）。 */
-export function normalizeTaskItemPlaceholders(editor: Editor): void {
+/**
+ * Every way a markdown source can produce a task item in the parsed document:
+ * GFM checkbox syntax, and the raw HTML form Tiptap emits. Used only to skip a
+ * full-document walk when the note cannot contain one at all.
+ */
+const MAY_CONTAIN_TASK_ITEM = /\[[ xX]\]|taskitem|tasklist|data-checked/i;
+
+/**
+ * 清掉任务项里仅剩占位符的段落内容（例如导入后残留的空 `<p>`）。
+ *
+ * `sourceMarkdown` is an optional fast-path hint: when the caller still has the
+ * markdown it just parsed, a source without any task-item syntax skips the
+ * `descendants` walk entirely. Omitting it keeps the unconditional behaviour.
+ */
+export function normalizeTaskItemPlaceholders(editor: Editor, sourceMarkdown?: string): void {
+  if (sourceMarkdown !== undefined && !MAY_CONTAIN_TASK_ITEM.test(sourceMarkdown)) return;
   const { state, view } = editor;
   const deletions: Array<{ from: number; to: number }> = [];
 

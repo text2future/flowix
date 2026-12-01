@@ -14,6 +14,10 @@ export function createTagDecorations(
   const decorations: Decoration[] = []
   forEachTextblock(state.doc, ranges, (block, blockPos) => {
     if (block.type.name === 'codeBlock') return
+    // A block without a `#` cannot match TAG_REGEX, and building the per-character
+    // position map below allocates one array entry per character. On a 100 KB note
+    // that is tens of thousands of entries for blocks that never contained a tag.
+    if (!block.textContent.includes('#')) return
     let plainText = ''
     const charToPM: number[] = []
     const appendSep = (ch: string) => {

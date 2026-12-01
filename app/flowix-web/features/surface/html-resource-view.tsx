@@ -152,12 +152,14 @@ function HtmlSourceView({ documentProps, scopePath, reportPresentation }: Pick<H
   const [contentState, setContentState] = useState<DocumentContentStatus>({ status: 'loading', retainContent: false });
   const state: SurfaceState = contentState.status === 'ready' ? { status: 'ready' }
     : contentState.status === 'loading' ? { status: 'loading', loadingMode: 'blocking', retainContent: false }
+    // Body applied, editor still mounting: keep the previous content visible.
+    : contentState.status === 'painting' ? { status: 'loading', loadingMode: 'background', retainContent: true }
     : { status: 'error', message: contentState.status === 'missing-note'
         ? { key: 'document.load.missingNoteTitle' }
         : { key: 'error.unexpected', fallbackText: contentState.message },
       actions: [{ id: 'retry', label: { key: 'error.retry' }, enabled: true, run: contentState.retry }] };
   useEffect(() => {
-    reportPresentation?.({ state: contentState.status === 'loading'
+    reportPresentation?.({ state: contentState.status === 'loading' || contentState.status === 'painting'
       ? { status: 'loading', loadingMode: 'background', retainContent: true }
       : { status: 'ready' } });
   }, [contentState.status, reportPresentation]);

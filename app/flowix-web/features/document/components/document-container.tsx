@@ -140,10 +140,11 @@ export function DocumentContainer({
   // 编辑器懒加载完成后递增，驱动待消费的定位请求在 handle 就绪后重试，
   // 避免用固定计时器猜测加载状态。
   const [editorReadyTick, setEditorReadyTick] = useState(0);
-  const [richEditorMount, setRichEditorMount] = useState<{ key: string; ready: boolean } | null>(null);
+  // Content readiness already decides whether this instance mounts, so the
+  // mount needs no state of its own. Keeping only the editor's own report
+  // removes the "allow mount" commit every open used to pay before paint.
+  const [richEditorReadyFor, setRichEditorReadyFor] = useState<string | null>(null);
   const [codeEditorReadyFor, setCodeEditorReadyFor] = useState<string | null>(null);
-  const richEditorMountReadyFor = richEditorMount?.key ?? null;
-  const richEditorReadyFor = richEditorMount?.ready ? richEditorMount.key : null;
   const titleEditorRef = useRef<MemoTitleEditorHandle | null>(null);
   const memoFilename = fileNameFromPath(filePath);
   const renameInProgressRef = useRef(false);
@@ -165,17 +166,12 @@ export function DocumentContainer({
 
   const [, refreshMountSource] = useState(0);
   const shouldMountRichEditor = state.isLoaded && !state.isLoading && !state.error && !usesCodeEditor;
+  /** Instance the surface may render; null keeps the skeleton in place. */
+  const richEditorMountReadyFor = shouldMountRichEditor ? documentInstanceKey : null;
+  const richEditorIsReady = richEditorMountReadyFor !== null
+    && richEditorReadyFor === documentInstanceKey;
   const editorIsReady = state.isLoaded && !state.isLoading && !state.error
-    && (usesCodeEditor ? codeEditorReadyFor === documentInstanceKey : richEditorReadyFor === documentInstanceKey);
-
-  useEffect(() => {
-    if (!shouldMountRichEditor) {
-      setRichEditorMount(null);
-      return;
-    }
-    if (richEditorMountReadyFor === documentInstanceKey) return;
-    setRichEditorMount({ key: documentInstanceKey, ready: false });
-  }, [shouldMountRichEditor, documentInstanceKey, richEditorMountReadyFor]);
+    && (usesCodeEditor ? codeEditorReadyFor === documentInstanceKey : richEditorIsReady);
 
   useEffect(() => {
     if (!onContentStateChange) return;
@@ -187,12 +183,15 @@ export function DocumentContainer({
       } else {
         onContentStateChange({ status: 'error', message: state.error, retry });
       }
-    } else if (!editorIsReady) {
+    } else if (!state.isLoaded) {
       onContentStateChange({ status: 'loading', retainContent: true });
+    } else if (!editorIsReady) {
+      // Body applied: the surface may drop its cover while the editor mounts.
+      onContentStateChange({ status: 'painting' });
     } else {
       onContentStateChange({ status: 'ready' });
     }
-  }, [editorIsReady, filePath, isExternalDocument, onContentStateChange, reloadDocument, state.error, state.errorKind]);
+  }, [editorIsReady, filePath, isExternalDocument, onContentStateChange, reloadDocument, state.error, state.errorKind, state.isLoaded]);
 
   useEffect(() => {
     if (!filePath) return;
@@ -595,7 +594,7 @@ export function DocumentContainer({
             {...searchPanelControlProps}
           />
         )}
-        {shouldMountRichEditor && richEditorMountReadyFor === documentInstanceKey && (
+        {shouldMountRichEditor && (
           <LazyDocumentEditor
             ownerPath={documentIdentity.path}
             getAttachmentContext={getAttachmentContext}
@@ -605,6 +604,10 @@ export function DocumentContainer({
             transitionId={transitionId}
             ref={editorHandleRef}
             key={documentInstanceKey}
+            // 编辑器实例按宿主列常驻：切文档只换内容与挂载点，不重建 Editor。
+            // 隔离会话（预览）可能与主列共用 hostId，保持每次新建/销毁的原行为。
+            residentKey={documentSessionMode === 'isolated' ? undefined : hostId}
+            documentKey={documentInstanceKey}
             content={content}
             header={documentHeader}
             editable={!readOnly}
@@ -627,7 +630,7 @@ export function DocumentContainer({
             {...searchPanelControlProps}
             onBeforeCreate={(editor: Editor) => {
               onEditorReady?.(editor);
-              setRichEditorMount({ key: documentInstanceKey, ready: true });
+              setRichEditorReadyFor(documentInstanceKey);
               setEditorReadyTick((tick) => tick + 1);
             }}
             imageContext={{

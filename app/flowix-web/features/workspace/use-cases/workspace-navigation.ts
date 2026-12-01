@@ -847,6 +847,8 @@ export async function openExternalTarget(
       if (path && !options?.browserDocumentPrepared && !await flushBrowserViewBeforeOpeningWork({ kind: 'external', path })) {
         throw new NavigationCancelledError('Document switch cancelled because the Browser document could not be saved');
       }
+      // Only after yielding: a request superseded during the flush must not
+      // spend an IPC classifying a document it will never open.
       if (!isCurrentNavigation(requestId)) return;
       const markdownLocation = path && /\.(md|markdown)$/i.test(path)
         ? options?.markdownLocation ?? await notesClient.resolveLocation(path)

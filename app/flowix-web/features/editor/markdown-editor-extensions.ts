@@ -41,6 +41,7 @@ import { MediaLibraryReference } from '@features/media-library/media-library-ref
 import { WorkDocumentsReference } from '@features/work-documents/public/reference-api';
 import { SearchAndReplace } from '@features/editor/extensions/search-replace/search-replace';
 import Frontmatter from '@features/editor/extensions/frontmatter/frontmatter';
+import type { PropertyTargetIdSource } from '@features/editor/extensions/frontmatter/property-target-id';
 import { MenuPinExtension } from '@features/editor/extensions/menu-pin/menu-pin';
 import { BlockDragExtension } from '@features/editor/extensions/block-drag/block-drag';
 import { ListTypeShortcuts } from '@features/editor/extensions/lists/list-transforms';
@@ -363,7 +364,8 @@ export interface MarkdownEditorExtensionContext {
   getImageContext?: () => EditorImageContext | undefined;
   ownerPath?: string;
   getAttachmentContext?: () => DocumentResourceContext;
-  propertyTargetId?: string;
+  /** 固定值或 getter：常驻编辑器跨文档存活时需要通过 getter 现取。 */
+  propertyTargetId?: PropertyTargetIdSource;
   onPropertyAreaHoverChange?: (hovered: boolean) => void;
   onViewSourceMode?: () => void;
   onOpenComponentPicker?: (editor: Editor) => void;

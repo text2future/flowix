@@ -40,9 +40,22 @@ export function attachEditorViewRecovery(
       scrollEl.scrollLeft = saved.scrollLeft;
     }
   };
-  restoreScroll();
-  // 首屏布局可能尚未完成, 下一帧再贴一次。
-  const restoreFrame = requestAnimationFrame(restoreScroll);
+  // Writing scrollTop forces a synchronous reflow of the document to clamp the
+  // value, and before the first paint the clamp is usually wrong anyway —
+  // images and fonts are still growing the scroll height. Restore after the
+  // first frame, then once more for late height changes.
+  let firstFrame: number | null = null;
+  let secondFrame: number | null = null;
+  const restoreSecondFrame = () => {
+    secondFrame = null;
+    restoreScroll();
+  };
+  const restoreFirstFrame = () => {
+    firstFrame = null;
+    restoreScroll();
+    secondFrame = requestAnimationFrame(restoreSecondFrame);
+  };
+  firstFrame = requestAnimationFrame(restoreFirstFrame);
 
   const capture = attachSessionViewCapture(channel, () => ({ kind: 'editor',
     anchor: editor.state.selection.anchor, head: editor.state.selection.head,
@@ -57,7 +70,8 @@ export function attachEditorViewRecovery(
       // The editor teardown may flush before the React binding cleanup runs.
       if (disposed) return;
       disposed = true;
-      cancelAnimationFrame(restoreFrame);
+      if (firstFrame !== null) cancelAnimationFrame(firstFrame);
+      if (secondFrame !== null) cancelAnimationFrame(secondFrame);
       editor.off('selectionUpdate', capture.schedule);
       capture.dispose();
     },

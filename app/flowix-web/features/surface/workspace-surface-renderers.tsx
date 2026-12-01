@@ -39,6 +39,12 @@ function publishDocumentContentState(
         ? { status: 'loading', loadingMode: 'background', retainContent: true }
         : { status: 'loading', loadingMode: 'blocking', retainContent: contentState.retainContent } });
       break;
+    case 'painting':
+      // Still not "ready" for presentation, but the body is on screen.
+      reportPresentation({ state: silentLoading
+        ? { status: 'loading', loadingMode: 'background', retainContent: true }
+        : { status: 'loading', loadingMode: 'blocking', retainContent: true } });
+      break;
     case 'error':
       reportPresentation({ state: {
         status: 'error', message: { key: 'document.load.errorMessage', params: { message: contentState.message } },
@@ -100,6 +106,9 @@ export function MarkdownRenderer({ surface, context }: RendererProps<'file-markd
   // instead of the common centered loader.
   const [contentLoading, setContentLoading] = useState(true);
   const onContentStateChange = useCallback((state: DocumentContentStatus) => {
+    // Only cover the surface while there is no body to show. Once the content
+    // is applied the editor paints underneath, so holding the cover until it
+    // reports ready would hide an already rendered document.
     setContentLoading(state.status === 'loading');
     publishDocumentContentState(context.reportPresentation, state, true);
   }, [context.reportPresentation]);

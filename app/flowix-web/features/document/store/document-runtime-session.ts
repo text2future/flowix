@@ -1,9 +1,9 @@
 import { findFileDisplayPath, isFileDisplayIdLive } from '@/lib/file-display-registry';
+import type { OpenedExternalDocument } from '@platform/tauri/client';
 import type { DocumentIdentity } from './document-identity';
 import type { DocumentBuffer } from './document-buffer';
 import type { MemoTitleSession } from './document-title-session';
 import type { CommitQueue, CaptureClock } from './document-commit-queue';
-import type { RecoveryDraft } from './recovery-draft-store';
 
 export interface DocumentCapture {
   hostId?: string;
@@ -25,8 +25,8 @@ export interface DocumentRuntimeSession {
   recoveryRevision: number;
   /** Link semantics already applied to this live body; revision guards canonical-save hints. */
   linkRewriteStage?: { batchId: string; through: number; revision: number };
-  openingRead?: { path: string; promise: Promise<string | null> };
-  openingRecovery?: { path: string; promise: Promise<RecoveryDraft | null> };
+  /** Body, mtime and recovery checkpoints that share one in-flight read. */
+  openingRead?: { path: string; promise: Promise<OpenedExternalDocument | null> };
   title?: MemoTitleSession;
   /** Recovery-only input; never the displayed title or an automatic rename intent. */
   restoredTitle?: { draft: string; filename: string };

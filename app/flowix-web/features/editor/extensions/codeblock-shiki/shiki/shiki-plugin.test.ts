@@ -3,7 +3,11 @@ import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 
 const tokenizeMock = vi.hoisted(() => vi.fn())
-vi.mock('./shiki-worker-client', () => ({ tokenizeCodeBlocksInWorker: tokenizeMock }))
+const warmMock = vi.hoisted(() => vi.fn())
+vi.mock('./shiki-worker-client', () => ({
+  tokenizeCodeBlocksInWorker: tokenizeMock,
+  warmShikiWorker: warmMock,
+}))
 
 import { CodeBlockShiki } from '../codeblock-shiki'
 import { transactionNeedsShikiLoad, transactionTouchesCodeBlock } from './shiki-transaction-scope'
@@ -35,6 +39,7 @@ describe('Shiki transaction scope detection', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
     tokenizeMock.mockReset()
+    warmMock.mockReset()
   })
 
   it('does not request a Shiki load for ordinary paragraph input', () => {
@@ -129,6 +134,28 @@ describe('Shiki transaction scope detection', () => {
       expect(transactionNeedsShikiLoad(transaction, 'codeBlock')).toBe(false)
     } finally {
       editor.destroy()
+    }
+  })
+
+  it('boots the worker at mount when the note has code blocks, and not otherwise', () => {
+    const plain = createEditor({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'plain' }] }],
+    })
+    try {
+      expect(warmMock).not.toHaveBeenCalled()
+    } finally {
+      plain.destroy()
+    }
+
+    const withCode = createEditor({
+      type: 'doc',
+      content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'const a = 1' }] }],
+    })
+    try {
+      expect(warmMock).toHaveBeenCalledTimes(1)
+    } finally {
+      withCode.destroy()
     }
   })
 

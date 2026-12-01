@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { rename, updateNoteLinksAfterMove } = vi.hoisted(() => ({
+const { rename, updateNoteLinksAfterMove, prepareMovedDocumentForRead, openDocument } = vi.hoisted(() => ({
   rename: vi.fn(async () => 'C:/Notes/New.md'),
   updateNoteLinksAfterMove: vi.fn(),
+  prepareMovedDocumentForRead: vi.fn(async () => {}),
+  openDocument: vi.fn(),
 }));
 const bus = vi.hoisted(() => ({ handlers: new Set<(payload: unknown) => void>() }));
 vi.mock('@/lib/toast', () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
@@ -15,12 +17,14 @@ vi.mock('@platform/tauri/event-bus', () => ({
   },
 }));
 
-vi.mock('@platform/tauri/client', () => ({ externalDocuments: {} }));
+vi.mock('@platform/tauri/client', () => ({ externalDocuments: { open: openDocument, read: vi.fn() } }));
 vi.mock('@platform/tauri/client/desktop', () => ({ files: { rename } }));
-vi.mock('@features/memo/services/note-link-rewriter', () => ({ updateNoteLinksAfterMove }));
+vi.mock('@features/memo/services/note-link-rewriter', () => ({ updateNoteLinksAfterMove, prepareMovedDocumentForRead }));
 
 import { toast } from '@/lib/toast';
-import { markdownFilenameForTitle, renameMarkdownTitle, sanitizeTitleForFilename } from './local-document-operations';
+import {
+  localDocumentOperations, markdownFilenameForTitle, renameMarkdownTitle, sanitizeTitleForFilename,
+} from './local-document-operations';
 import { ensureFileDisplayIdentity, findFileDisplayPath, rebaseFileDisplayPath, reconcileFileDisplays } from '@/lib/file-display-registry';
 import { consumeExpectedExternalDocumentEvent, isExternalDocumentRenameInProgress } from '../store/external-document-operation';
 import { beginNotebookPathRename, publishNotebookPathMove, subscribeNotebookChanges } from '@platform/tauri/notebook-change-events';
@@ -146,6 +150,42 @@ describe('local note rename', () => {
       onPathChanged: vi.fn(),
     });
     expect(toast.info).not.toHaveBeenCalled();
+  });
+});
+
+describe('document open sharing', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('lets a second reader join the open already in flight for the same path', async () => {
+    let finish!: (value: unknown) => void;
+    openDocument.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    // The editor opens with checkpoints; the artifact probe asks for none.
+    const editor = localDocumentOperations.open({ path: '/n/a.md', scopePath: '/n', recoveryKeys: ['file:a'] });
+    const probe = localDocumentOperations.open({ path: '/n/a.md', scopePath: '/n' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openDocument).toHaveBeenCalledOnce();
+    finish({ content: 'body', modifiedAtMs: null, recoveryDrafts: [] });
+    await expect(editor).resolves.toMatchObject({ content: 'body' });
+    await expect(probe).resolves.toMatchObject({ content: 'body' });
+  });
+
+  it('never satisfies a checkpoint read from an open that carries none', async () => {
+    openDocument.mockResolvedValue({ content: 'body', modifiedAtMs: null, recoveryDrafts: [] });
+    await localDocumentOperations.open({ path: '/n/b.md', scopePath: '/n' });
+    const withKeys = localDocumentOperations.open({ path: '/n/b.md', scopePath: '/n', recoveryKeys: ['file:b'] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openDocument).toHaveBeenCalledTimes(2);
+    expect(openDocument).toHaveBeenLastCalledWith(expect.objectContaining({ recoveryKeys: ['file:b'] }));
+    await withKeys;
+  });
+
+  it('does not share across different scopes for the same path', async () => {
+    openDocument.mockResolvedValue({ content: 'body', modifiedAtMs: null, recoveryDrafts: [] });
+    await Promise.all([
+      localDocumentOperations.open({ path: '/n/c.md', scopePath: '/n' }),
+      localDocumentOperations.open({ path: '/n/c.md', scopePath: '/other' }),
+    ]);
+    expect(openDocument).toHaveBeenCalledTimes(2);
   });
 });
 
