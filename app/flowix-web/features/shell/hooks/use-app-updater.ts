@@ -29,9 +29,13 @@ export function useAppUpdater({
         void runStartupStage3Task('app-update-auto-check', async () => {
           if (cancelled || useAppUpdaterStore.getState().checkStarted) return;
           try {
-            await checkNow();
+            const update = await checkNow();
+            if (update?.notify) {
+              // Prepare notified updates in the background; installation stays a user action.
+              await useAppUpdaterStore.getState().downloadNow();
+            }
           } catch {
-            // Automatic check failures stay silent.
+            // Failures stay silent; the next launch checks again and resumes valid partial downloads.
           }
         });
       }, delayMs);

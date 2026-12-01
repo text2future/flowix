@@ -19,10 +19,14 @@ Signed updater archives and installer downloads live in Tencent COS under `${FLO
 macOS can publish `1.3.0` while Windows stays on `1.2.4` without confusing
 either client into a self-install loop.
 
-Manifests include `notify: true` by default. Set `FLOWIX_UPDATE_NOTIFY=false`
-when publishing a release that should remain available to manual checks but must
-not show the automatic status-bar update button. The release is still detected
-by the updater and can be installed from Preferences.
+Manifests include `notify: true` by default. On startup, clients automatically
+download a newer release with notifications enabled, then show the status-bar
+install action; installation itself remains user initiated. Download failures
+stay silent and are retried on the next launch. Valid partial downloads resume.
+
+Set `FLOWIX_UPDATE_NOTIFY=false` when publishing a release that should remain
+available to manual checks without automatic predownload or the status-bar
+update action. The release can still be found and installed from Preferences.
 
 ## Manifest layout
 

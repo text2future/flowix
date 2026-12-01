@@ -128,16 +128,39 @@ it('retains discovered update after a failed download and allows retry', async (
   await useAppUpdaterStore.getState().downloadNow();
   expect(useAppUpdaterStore.getState().status).toBe('ready');
 });
-it('automatically checks without downloading', async () => {
+it('automatically checks and downloads notified releases without installing', async () => {
   vi.useFakeTimers();
   function Entry() {useAppUpdater({autoCheck:true,delayMs:10});return null;}
-  const root=createRoot(document.createElement('div')); roots.push(root);
-  await act(async () => root.render(<Entry />));
+  for (let i=0;i<2;i++) {
+    const root=createRoot(document.createElement('div')); roots.push(root);
+    await act(async () => root.render(<Entry />));
+  }
   await act(async () => {await vi.advanceTimersByTimeAsync(10);});
   expect(mocks.check).toHaveBeenCalledTimes(1);
-  expect(mocks.download).not.toHaveBeenCalled();
-  expect(useAppUpdaterStore.getState().status).toBe('available');
+  expect(mocks.download).toHaveBeenCalledTimes(1);
+  expect(useAppUpdaterStore.getState().status).toBe('ready');
   expect(mocks.install).not.toHaveBeenCalled();
+});
+it('silently retries a failed automatic download on the next startup', async () => {
+  vi.useFakeTimers();
+  mocks.download.mockRejectedValueOnce(new Error('automatic download failed'));
+  function Entry() {useAppUpdater({autoCheck:true,delayMs:10});return null;}
+  const firstRoot=createRoot(document.createElement('div'));
+  await act(async () => firstRoot.render(<Entry />));
+  await act(async () => {await vi.advanceTimersByTimeAsync(10);});
+  expect(useAppUpdaterStore.getState()).toMatchObject({status:'available',update,error:expect.any(Error)});
+  expect(mocks.install).not.toHaveBeenCalled();
+  await act(async () => firstRoot.unmount());
+
+  // A fresh WebView starts with an empty in-memory store and automatically retries.
+  useAppUpdaterStore.setState({status:'idle',update:null,progress:null,error:null,checkStarted:false});
+  const nextRoot=createRoot(document.createElement('div')); roots.push(nextRoot);
+  await act(async () => nextRoot.render(<Entry />));
+  await act(async () => {await vi.advanceTimersByTimeAsync(10);});
+  expect(mocks.check).toHaveBeenCalledTimes(2);
+  expect(mocks.install).not.toHaveBeenCalled();
+  expect(useAppUpdaterStore.getState().status).toBe('ready');
+  expect(mocks.download).toHaveBeenCalledTimes(2);
 });
 it('does not automatically download releases with notifications disabled', async () => {
   vi.useFakeTimers();
