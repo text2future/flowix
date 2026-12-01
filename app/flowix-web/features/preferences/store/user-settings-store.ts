@@ -107,7 +107,11 @@ function normalizeAiMemoryFolder(value: unknown): string {
 }
 
 function normalizeAiPersonality(value: unknown): string {
-  return typeof value === 'string' ? value : DEFAULT_USER_SETTINGS.aiPersonality;
+  if (typeof value !== 'string') return DEFAULT_USER_SETTINGS.aiPersonality;
+  if (value === '你是领域内的专家，面向有工程背景但非本领域专家的读者') {
+    return DEFAULT_USER_SETTINGS.aiPersonality;
+  }
+  return value;
 }
 
 function isValidAiMemoryPath(value: string): boolean {
@@ -133,15 +137,21 @@ function normalizeAiMemoryLocations(value: unknown): AiMemoryLocation[] {
     if (typeof candidate.id !== 'string' || !candidate.id.trim()) continue;
     const id = candidate.id.trim();
     const builtin = DEFAULT_AI_MEMORY_LOCATIONS.find((location) => location.id === id);
-    const candidateName = typeof candidate.name === 'string' ? candidate.name.trim().slice(0, 64) : '';
-    const name = builtin?.id === 'general'
-      ? builtin.name
+    const candidateName = typeof candidate.name === 'string' ? candidate.name.trim().slice(0, 30) : '';
+    // General memory used to have a fixed display label. Migrate that old
+    // value to the new editable default while preserving any future edits.
+    const name = id === 'general' && (
+      candidateName === '通用'
+      || candidateName === 'General Memory'
+      || candidateName === '默认记忆'
+    )
+      ? builtin?.name ?? '通用记忆文档保存至'
       : typeof candidate.name === 'string'
         ? candidateName
         : builtin?.name ?? '';
     const rawPath = typeof candidate.path === 'string' ? candidate.path : '';
     const path = isValidAiMemoryPath(rawPath) ? rawPath.slice(0, 512) : '';
-    if (builtin?.id !== 'general' && (hasControlCharacter(name) || /[/\\]/.test(name))) continue;
+    if (hasControlCharacter(name) || /[/\\]/.test(name)) continue;
     byId.set(id, { id, name, path });
   }
 

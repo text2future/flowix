@@ -79,6 +79,7 @@ pub async fn chat_with_agent_stream(
             &runtime_workspace_paths,
             &preference.ai_memory_locations,
             &preference.ai_memory_folder,
+            &preference.language,
             &preference.ai_personality,
         ) {
             tracing::warn!("Failed to sync agent instructions: {error}");

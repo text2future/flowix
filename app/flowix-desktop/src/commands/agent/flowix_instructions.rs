@@ -83,16 +83,37 @@ fn normalize_ai_memory_path(value: &str) -> Option<String> {
 fn effective_ai_memory_locations(
     locations: &[AiMemoryLocation],
     legacy_folder: &str,
+    language: &str,
 ) -> Vec<(&'static str, String, String)> {
     let root = effective_ai_memory_folder(legacy_folder);
+    let is_english = language == "en-US";
     let builtins = [
-        ("general", "通用记忆", "通用"),
-        ("solution", "方案", "方案"),
-        ("workflow", "工作流", "工作流"),
+        (
+            "general",
+            if is_english {
+                "Save general memory documents to"
+            } else {
+                "通用记忆文档保存至"
+            },
+            "通用",
+            "General",
+        ),
+        (
+            "solution",
+            if is_english { "Solutions" } else { "方案" },
+            "方案",
+            "Solutions",
+        ),
+        (
+            "workflow",
+            if is_english { "Workflows" } else { "工作流" },
+            "工作流",
+            "Workflows",
+        ),
     ];
     let mut resolved = Vec::new();
 
-    for (id, name, old_default_suffix) in builtins {
+    for (id, name, zh_default_suffix, en_default_suffix) in builtins {
         let location = locations.iter().find(|location| location.id == id);
         if id != "general" && location.is_none() && !locations.is_empty() {
             continue;
@@ -101,19 +122,30 @@ fn effective_ai_memory_locations(
         let default_path = if id == "general" {
             root.to_string()
         } else {
-            format!("{root}/{old_default_suffix}")
+            let suffix = if is_english {
+                en_default_suffix
+            } else {
+                zh_default_suffix
+            };
+            format!("{root}/{suffix}")
         };
         let path = configured.unwrap_or(default_path);
+        let configured_name = location
+            .map(|location| location.name.trim())
+            .filter(|name| {
+                !name.is_empty() && !name.chars().any(|ch| ch.is_control() || "/\\".contains(ch))
+            });
         let display_name = if id == "general" {
-            name
-        } else {
-            location
-                .map(|location| location.name.trim())
+            configured_name
                 .filter(|name| {
-                    !name.is_empty()
-                        && !name.chars().any(|ch| ch.is_control() || "/\\".contains(ch))
+                    !matches!(
+                        *name,
+                        "通用" | "General Memory" | "默认记忆" | "通用记忆文档保存至"
+                    )
                 })
                 .unwrap_or(name)
+        } else {
+            configured_name.unwrap_or(name)
         };
         resolved.push((id, display_name.to_string(), path));
     }
@@ -139,6 +171,7 @@ fn workspace_scope_with_ai_memory_locations(
     workspace_paths: &[String],
     ai_memory_locations: &[AiMemoryLocation],
     legacy_ai_memory_folder: &str,
+    language: &str,
     ai_personality: &str,
 ) -> String {
     let mut notebook_folders = Vec::new();
@@ -198,7 +231,7 @@ fn workspace_scope_with_ai_memory_locations(
     section.push_str("\n## AI memory\n\n");
     section.push_str("- Use the matching folder below. Paths are relative to the notebook root; create folders as needed. Save general memory in a daily `YYYY-MM-DD.md` file.\n");
     for (kind, name, path) in
-        effective_ai_memory_locations(ai_memory_locations, legacy_ai_memory_folder)
+        effective_ai_memory_locations(ai_memory_locations, legacy_ai_memory_folder, language)
     {
         let location = if kind == "general" {
             format!("{path}/YYYY-MM-DD.md")
@@ -212,6 +245,16 @@ fn workspace_scope_with_ai_memory_locations(
         ));
     }
     let personality = ai_personality.trim();
+    let personality = if matches!(
+        personality,
+        "你是领域内的专家，面向有工程背景但非本领域专家的读者"
+            | "你是领域内的专家，面向有工程背景但非本领域专家的读者，用中文进行沟通交流"
+    ) && language == "en-US"
+    {
+        "You are an expert in this field. Write for readers with an engineering background who are not experts in the subject. Communicate in English."
+    } else {
+        personality
+    };
     if !personality.is_empty() {
         section.push_str("\n## Personality\n\n");
         section.push_str(&format!(
@@ -241,6 +284,7 @@ pub(crate) fn sync_native_agent_instructions(
     workspace_paths: &[String],
     ai_memory_locations: &[AiMemoryLocation],
     legacy_ai_memory_folder: &str,
+    language: &str,
     ai_personality: &str,
 ) -> Result<(), String> {
     if !matches!(agent_type, "codex" | "dsh" | "pi") {
@@ -272,6 +316,7 @@ pub(crate) fn sync_native_agent_instructions(
         workspace_paths,
         ai_memory_locations,
         legacy_ai_memory_folder,
+        language,
         ai_personality,
     )
     .map_err(|reason| {
@@ -290,6 +335,7 @@ fn managed_section_with_ai_memory_locations(
     workspace_paths: &[String],
     ai_memory_locations: &[AiMemoryLocation],
     legacy_ai_memory_folder: &str,
+    language: &str,
     ai_personality: &str,
 ) -> String {
     let body = format!(
@@ -300,6 +346,7 @@ fn managed_section_with_ai_memory_locations(
             workspace_paths,
             ai_memory_locations,
             legacy_ai_memory_folder,
+            language,
             ai_personality,
         ).trim_end(),
     );
@@ -360,6 +407,7 @@ fn upsert_managed_section_with_ai_memory_locations(
     workspace_paths: &[String],
     ai_memory_locations: &[AiMemoryLocation],
     legacy_ai_memory_folder: &str,
+    language: &str,
     ai_personality: &str,
 ) -> Result<String, String> {
     let lines = document_lines(existing);
@@ -438,6 +486,7 @@ fn upsert_managed_section_with_ai_memory_locations(
         workspace_paths,
         ai_memory_locations,
         legacy_ai_memory_folder,
+        language,
         ai_personality,
     )
     .replace('\n', newline);
@@ -476,7 +525,7 @@ fn upsert_managed_section_with_ai_memory_locations(
 
 #[cfg(test)]
 fn managed_section(cwd: &Path, workspace_paths: &[String]) -> String {
-    managed_section_with_ai_memory_locations(cwd, workspace_paths, &[], "", "")
+    managed_section_with_ai_memory_locations(cwd, workspace_paths, &[], "", "zh-CN", "")
 }
 
 #[cfg(test)]
@@ -485,7 +534,15 @@ fn upsert_managed_section(
     cwd: &Path,
     workspace_paths: &[String],
 ) -> Result<String, String> {
-    upsert_managed_section_with_ai_memory_locations(existing, cwd, workspace_paths, &[], "", "")
+    upsert_managed_section_with_ai_memory_locations(
+        existing,
+        cwd,
+        workspace_paths,
+        &[],
+        "",
+        "zh-CN",
+        "",
+    )
 }
 
 #[cfg(test)]
@@ -562,7 +619,7 @@ mod tests {
         let old = format!("{MANAGED_START}\nold\n{MANAGED_END}");
         let new = managed_section(dir.path(), &[]);
         fs::write(&path, format!("before\n{new}\nmiddle\n{old}\nafter\n")).unwrap();
-        sync_native_agent_instructions(dir.path(), "codex", &[], &[], "", "").unwrap();
+        sync_native_agent_instructions(dir.path(), "codex", &[], &[], "", "zh-CN", "").unwrap();
         let migrated = fs::read_to_string(&path).unwrap();
         assert!(!migrated.contains(MANAGED_START));
         assert_eq!(marker_count(&migrated, BLOCK_BEGIN), 1);
@@ -571,7 +628,9 @@ mod tests {
 
         let damaged = format!("user content\n{MANAGED_START}\nunfinished");
         fs::write(&path, &damaged).unwrap();
-        assert!(sync_native_agent_instructions(dir.path(), "codex", &[], &[], "", "").is_err());
+        assert!(
+            sync_native_agent_instructions(dir.path(), "codex", &[], &[], "", "zh-CN", "").is_err()
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), damaged);
     }
 

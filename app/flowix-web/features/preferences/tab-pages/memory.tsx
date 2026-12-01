@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { TrashIcon } from '@phosphor-icons/react';
 import { Plus } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { AiMemoryLocation } from '@/lib/constants';
+import { DEFAULT_USER_SETTINGS, type AiMemoryLocation } from '@/lib/constants';
 import { useUserSettingsStore } from '@features/preferences/store/user-settings-store';
 import { FIELD_INPUT_CLASS, SectionHeader } from '@features/preferences/sections/primitives';
 import { useComposingValue } from '@shared/hooks/use-composing-value';
@@ -31,12 +32,22 @@ function createLocationId(): string {
   return `custom-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 }
 
+function fitScenarioTextarea(element: HTMLTextAreaElement | null): void {
+  if (!element) return;
+  element.style.height = 'auto';
+  element.style.height = `${element.scrollHeight}px`;
+}
+
 export function MemoryPreferencesTab() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [pathDrafts, setPathDrafts] = useState<Record<string, string>>({});
   const locations = useUserSettingsStore((state) => state.settings.aiMemoryLocations);
   const personality = useUserSettingsStore((state) => state.settings.aiPersonality);
   const updateSettings = useUserSettingsStore((state) => state.updateSettings);
-  const personalityInput = useComposingValue(personality, (value) => {
+  const personalityValue = personality === DEFAULT_USER_SETTINGS.aiPersonality
+    ? t('preferences.memory.personality.default')
+    : personality;
+  const personalityInput = useComposingValue(personalityValue, (value) => {
     void updateSettings({ aiPersonality: value });
   });
 
@@ -66,7 +77,7 @@ export function MemoryPreferencesTab() {
       />
 
       <div className="space-y-3">
-        <div className="hidden grid-cols-[10rem_minmax(0,28rem)_1.75rem] items-center gap-x-6 gap-y-3 sm:grid">
+        <div className="hidden grid-cols-[minmax(0,10fr)_minmax(0,9fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 sm:grid">
           <span className="text-xs font-medium text-[var(--muted-foreground)]">
             {t('preferences.memory.columns.scene')}
           </span>
@@ -84,7 +95,7 @@ export function MemoryPreferencesTab() {
               : location.id === 'workflow'
                 ? 'preferences.memory.locations.workflow'
                 : null;
-          const usesDefaultBuiltinName = isGeneral
+          const usesDefaultBuiltinName = (location.id === 'general' && location.name === '通用记忆文档保存至')
             || (location.id === 'solution' && location.name === '方案')
             || (location.id === 'workflow' && location.name === '工作流');
           const name = nameKey && usesDefaultBuiltinName ? t(nameKey) : location.name;
@@ -93,47 +104,49 @@ export function MemoryPreferencesTab() {
             : location.id === 'workflow'
               ? 'preferences.memory.locations.workflowPathPlaceholder'
               : 'preferences.memory.locations.pathPlaceholder';
+          const defaultPath = location.id === 'solution'
+            ? language === 'zh-CN' ? 'Memory/方案/' : 'Memory/Solutions/'
+            : location.id === 'workflow'
+              ? language === 'zh-CN' ? 'Memory/工作流/' : 'Memory/Workflows/'
+              : 'Memory/';
           const nameInputId = `ai-memory-name-${location.id}`;
           const pathInputId = `ai-memory-path-${location.id}`;
 
           return (
             <div
               key={location.id}
-              className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[10rem_minmax(0,28rem)_1.75rem] sm:gap-x-6 sm:gap-y-3"
+              className="grid grid-cols-1 items-center gap-1 sm:grid-cols-[minmax(0,10fr)_minmax(0,9fr)_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-1.5"
             >
               <div className="min-w-0">
                 <span className="mb-1 block text-xs text-[var(--muted-foreground)] sm:hidden">
                   {t('preferences.memory.columns.scene')}
                 </span>
-                {isGeneral ? (
-                  <label htmlFor={pathInputId} className="text-sm text-[var(--foreground)]">
-                    {name}
-                  </label>
-                ) : (
-                  <Input
-                    id={nameInputId}
-                    aria-label={t('preferences.memory.locations.name')}
-                    className={`${FIELD_INPUT_CLASS} h-8 w-full`}
-                    value={name}
-                    placeholder={t('preferences.memory.locations.namePlaceholder')}
-                    maxLength={64}
-                    autoComplete="off"
-                    onChange={(event) => {
-                      const nameValue = event.target.value;
-                      if (!hasControlCharacter(nameValue) && !/[/\\]/.test(nameValue)) {
-                        updateLocation(location.id, { name: nameValue });
-                      }
-                    }}
-                    onBlur={() => {
-                      const nameValue = location.name.trim();
-                      if (!nameValue && (location.id === 'solution' || location.id === 'workflow')) {
-                        updateLocation(location.id, { name: location.id === 'solution' ? '方案' : '工作流' });
-                      } else if (nameValue !== location.name) {
-                        updateLocation(location.id, { name: nameValue });
-                      }
-                    }}
-                  />
-                )}
+                <Textarea
+                  id={nameInputId}
+                  ref={fitScenarioTextarea}
+                  aria-label={t('preferences.memory.locations.name')}
+                  className={`${FIELD_INPUT_CLASS} min-h-8 w-full resize-y rounded-xl py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+                  rows={1}
+                  value={name}
+                  placeholder={t('preferences.memory.locations.namePlaceholder')}
+                  maxLength={30}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    fitScenarioTextarea(event.currentTarget);
+                    const nameValue = event.target.value;
+                    if (!hasControlCharacter(nameValue) && !/[/\\]/.test(nameValue)) {
+                      updateLocation(location.id, { name: nameValue });
+                    }
+                  }}
+                  onBlur={() => {
+                    const nameValue = location.name.trim();
+                    if (!nameValue && (location.id === 'solution' || location.id === 'workflow')) {
+                      updateLocation(location.id, { name: location.id === 'solution' ? '方案' : '工作流' });
+                    } else if (nameValue !== location.name) {
+                      updateLocation(location.id, { name: nameValue });
+                    }
+                  }}
+                />
               </div>
               {!isGeneral && (
                 <label htmlFor={pathInputId} className="sr-only">
@@ -144,26 +157,37 @@ export function MemoryPreferencesTab() {
                 <span className="mb-1 block text-xs text-[var(--muted-foreground)] sm:hidden">
                   {t('preferences.memory.columns.folder')}
                 </span>
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 text-sm text-[var(--brand)]">
-                    {t('preferences.memory.locations.notebookPrefix')} /
+                <div className="relative min-w-0 w-full">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-[var(--brand)]">
+                    {t('preferences.memory.locations.notebookPrefix')}/
                   </span>
                   <Input
                     id={pathInputId}
                     aria-label={isGeneral ? name : `${name || t('preferences.memory.locations.name')} ${t('preferences.memory.locations.path')}`}
-                    className={`${FIELD_INPUT_CLASS} h-8 w-4/5`}
-                    value={location.path}
+                    className={`${FIELD_INPUT_CLASS} h-8 w-full ${language === 'zh-CN' ? 'pl-16' : 'pl-[88px]'}`}
+                    value={pathDrafts[location.id] ?? (location.path || defaultPath)}
                     placeholder={t(pathPlaceholderKey)}
                     maxLength={512}
                     autoComplete="off"
                     spellCheck={false}
+                    onFocus={() => {
+                      setPathDrafts((drafts) => drafts[location.id] !== undefined
+                        ? drafts
+                        : { ...drafts, [location.id]: location.path || defaultPath });
+                    }}
                     onChange={(event) => {
                       const path = event.target.value;
-                      if (isEditableMemoryPath(path)) updateLocation(location.id, { path });
+                      if (isEditableMemoryPath(path)) {
+                        setPathDrafts((drafts) => ({ ...drafts, [location.id]: path }));
+                        updateLocation(location.id, { path });
+                      }
                     }}
                     onBlur={() => {
                       const path = location.path.trim().replace(/\/+$/, '');
-                      if (path !== location.path) updateLocation(location.id, { path });
+                      if (path !== location.path) {
+                        updateLocation(location.id, { path });
+                        setPathDrafts((drafts) => ({ ...drafts, [location.id]: path }));
+                      }
                     }}
                   />
                 </div>

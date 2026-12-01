@@ -48,6 +48,7 @@ pub(crate) async fn start_plugin_chat(
             &workspace_paths,
             &preference.ai_memory_locations,
             &preference.ai_memory_folder,
+            &preference.language,
             &preference.ai_personality,
         ) {
             tracing::warn!("Failed to sync agent instructions: {error}");

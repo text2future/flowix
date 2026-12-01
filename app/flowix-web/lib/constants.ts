@@ -80,7 +80,7 @@ export interface AiMemoryLocation {
 }
 
 export const DEFAULT_AI_MEMORY_LOCATIONS: AiMemoryLocation[] = [
-  { id: 'general', name: '通用', path: '' },
+  { id: 'general', name: '通用记忆文档保存至', path: '' },
   { id: 'solution', name: '方案', path: '' },
   { id: 'workflow', name: '工作流', path: '' },
 ];
@@ -260,7 +260,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   autoOpenCreatedNotesInBrowser: true,
   aiMemoryFolder: '',
   aiMemoryLocations: DEFAULT_AI_MEMORY_LOCATIONS,
-  aiPersonality: '你是领域内的专家，面向有工程背景但非本领域专家的读者',
+  aiPersonality: '你是领域内的专家，面向有工程背景但非本领域专家的读者，用中文进行沟通交流',
   recentAgentConversationsLimit: 6,
   // 与文件树历史行为一致：所有磁盘上存在的文件夹都显示。
   spaceShowHiddenFolders: true,

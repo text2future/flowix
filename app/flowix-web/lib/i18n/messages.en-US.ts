@@ -154,7 +154,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "preferences.tabs.general": "General",
     "preferences.tabs.environmentConfig": "Environment",
     "preferences.tabs.fileDisplayRules": "Access space visibility",
-    "preferences.tabs.format": "Document layout",
+    "preferences.tabs.format": "Format",
     "preferences.tabs.theme": "Theme",
     "preferences.tabs.templates": "Templates",
     "preferences.tabs.documentProperties": "Properties",
@@ -394,7 +394,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "appUpdates.installSucceeded": "Flowix was updated and restarted",
     "appUpdates.previousInstallFailed": "The previous update failed",
 
-    "preferences.format.title": "Document layout",
+    "preferences.format.title": "Format",
     "preferences.format.preview": "Preview",
     "preferences.format.font.title": "Font",
     "preferences.format.font.description": "Choose the editor font",

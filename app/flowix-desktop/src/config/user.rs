@@ -322,7 +322,7 @@ fn default_true() -> bool {
 }
 
 fn default_ai_personality() -> String {
-    "你是领域内的专家，面向有工程背景但非本领域专家的读者".to_string()
+    "你是领域内的专家，面向有工程背景但非本领域专家的读者，用中文进行沟通交流".to_string()
 }
 
 fn default_recent_agent_conversations_limit() -> u8 {
