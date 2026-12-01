@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { usePropertyPresetStore } from '@features/properties/property-preset-store';
+import { loadPropertyRegistry } from '@features/properties/public/preset-api';
 import { useUserSettings } from '@features/preferences/hooks/use-user-settings';
 import { useUserSettingsStore } from '@features/preferences/store/user-settings-store';
 export { useApplyFontSettings } from '@features/preferences/hooks/use-apply-font-settings';
@@ -21,7 +21,7 @@ export function useAppPreferencesViewModel({
   const format = useUserSettings((settings) => settings.format);
   const shortcutOverrides = useUserSettings((settings) => settings.shortcuts);
   const loadPreferences = useUserSettingsStore((state) => state.loadInitial);
-  const loadPresets = usePropertyPresetStore((state) => state.load);
+  const loadPresets = loadPropertyRegistry;
   const loadInitial = useCallback(async () => {
     if (!propertyPresets) {
       await loadPreferences();

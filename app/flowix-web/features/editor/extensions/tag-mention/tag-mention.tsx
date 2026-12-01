@@ -1,7 +1,7 @@
 import type { EditorView } from '@tiptap/pm/view';
 import { createSuggestionExtension } from '@features/editor/extensions/shared/suggestion-menu';
 import { TagMentionDropdown } from '@features/editor/extensions/tag-mention/tag-mention-dropdown';
-import { queryMentionTags, type MentionTagItem } from '@features/editor/extensions/tag-mention/tag-mention-data';
+import { queryMentionTags, type MentionTagItem } from '@/lib/mention-tags';
 import { isValidTagPathQuery } from '@/lib/tag-path';
 
 const TRIGGER = '#';

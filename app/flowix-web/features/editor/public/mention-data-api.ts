@@ -18,4 +18,4 @@ export {
   queryMentionTags,
   setNotebookIdProvider,
   type MentionTagItem,
-} from '../extensions/tag-mention/tag-mention-data';
+} from '@/lib/mention-tags';

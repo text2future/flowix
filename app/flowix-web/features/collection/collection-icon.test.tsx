@@ -6,6 +6,10 @@ import { CollectionDatabaseIcon, CollectionIcon, CollectionResourceIcon, collect
 import type { CollectionDomain } from './model';
 
 const state = vi.hoisted(() => ({ summary: null as unknown }));
+
+/** 自定义图标来自按需加载的图标表 (见 collection-icon.tsx 的 usePropertyIconSrc):
+ *  渲染后要再放行几个微任务, 动态 import 的 then 才会把 src 写进 state。 */
+const flushIconLookup = () => act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
 vi.mock('./use-collection-summary', () => ({ useCollectionSummary: () => [state.summary] }));
 
 it.each(['calendar', 'kanban', 'gallery', 'table'])('uses the table default for a %s note view', (layout) => {
@@ -36,10 +40,11 @@ it('uses the same defaults in headers and tree rows, with persisted custom icons
     const icon = PROPERTY_ICON_OPTIONS[0]!;
     state.summary = { views: [{ domain: 'notes' }], properties: { icon: { type: 'Text', value: icon.value } } };
     await act(async () => root.render(<CollectionResourceIcon filePath="/book/a.index.yaml" notebookPath="/book" />));
-    expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src);
+    await vi.waitFor(() => expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src));
     expect(host.querySelector('svg')).toBeNull();
     state.summary = { views: [{ domain: 'notes' }], properties: {} };
     await act(async () => root.render(<CollectionResourceIcon filePath="/book/a.index.yaml" notebookPath="/book" />));
+    await flushIconLookup();
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('svg')).not.toBeNull();
   } finally { await act(async () => root.unmount()); }

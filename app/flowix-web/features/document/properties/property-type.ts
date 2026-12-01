@@ -1,5 +1,5 @@
-import { getRetiredPropertyKind } from '@features/properties/public-api';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { getRetiredPropertyKind } from '@features/properties/public/preset-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 import type { PropertyFieldConfig } from '@/lib/constants';
 import { getPropertyTypeDefinition, type PropertyDisplayKind, type PropertyKind } from '@/lib/property-types';
 import { resolvePropertyPreset } from './presets';

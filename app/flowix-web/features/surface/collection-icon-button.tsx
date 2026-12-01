@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverTrigger, PopoverContent } from '@shared/ui/popover';
-import { PropertyIconPickerPanel } from '@features/document/public/property-display-api';
+import { LazyPropertyIconPickerPanel } from '@features/document/public/property-icon-lazy-api';
 import type { CollectionDefaultIcon } from '@features/collection/public/appearance-api';
 import { CollectionHeaderIcon } from '@features/collection/public/title-api';
 
@@ -63,7 +63,7 @@ export function CollectionIconPickerButton({ defaultIcon, iconSrc, editable, pla
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" side="bottom" sideOffset={8} className="w-[300px] rounded-xl p-2">
-        <PropertyIconPickerPanel
+        <LazyPropertyIconPickerPanel
           value={value}
           onSelect={(next: string) => { onChange(next); setOpen(false); }}
           onClear={() => { onReset(); setOpen(false); }}

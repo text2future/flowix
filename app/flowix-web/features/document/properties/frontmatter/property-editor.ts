@@ -1,168 +1,61 @@
-import { createElement as createReactElement, useState } from 'react';
+import { createElement as createReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { translate, type I18nKey } from '@/lib/i18n';
 import { replayEnterAnimation } from '@/lib/replay-enter-animation';
 import { getPropertyTypeDefinition } from '@/lib/property-types';
-import { stableTextHue } from '@/lib/color';
-import { NOTE_COLORS } from '@features/memo/store/note-store';
-import type { NoteColor } from '@/types/note-item';
-import { isFrontmatterPropertyFlowSequence, normalizeTagInput, toFrontmatterPropertyInput } from '@features/document/properties/frontmatter-model';
-import { getPropertyIconOption } from '@features/document/public/property-display-api';
-import { getAllPresets, PROPERTY_KINDS, resolvePropertyPreset, type PropertyKind } from '@features/document/properties/presets';
-import { PROPERTY_DATE_RE, resolvePropertyType } from '@features/document/properties/property-type';
-import { DateValueInput } from '@features/document/components/note-properties/date-value-input';
+import { NOTE_COLORS, type NoteColor } from '@/lib/note-colors';
+import { isFrontmatterPropertyFlowSequence, normalizeTagInput } from '@features/document/public/property-model-api';
+import { getAllPresets, type PropertyKind } from '@features/document/public/property-model-api';
+import { PROPERTY_DATE_RE } from '@features/document/public/property-model-api';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
-import { getPropertyPresets } from '@features/properties/public-api';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { createPropertySvgIcon } from '@features/document/properties/property-type-icon';
+import { getPropertyPresets } from '@features/properties/public/preset-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { isImeKeyboardEvent } from '@/lib/input-method';
-import { mountIconPickerMenu } from './frontmatter-icon-menu';
-import { queryMentionTags, type MentionTagItem } from '../tag-mention/tag-mention-data';
-import { FrontmatterPropertyKeyPicker } from './frontmatter-property-key-picker';
+import { mountIconPickerMenu } from './icon-menu';
+import { loadPropertyIconLookup, peekPropertyIcon } from '@features/document/public/property-icon-lazy-api';
+import { queryMentionTags, type MentionTagItem } from '@/lib/mention-tags';
+import { FrontmatterPropertyKeyPicker } from './property-key-picker';
+import {
+  createElement,
+  createOptionChip,
+  getPropertyEditKind,
+  getPropertyEditValue,
+  resolveRuntimePropertyPreset,
+  createPropertyCheckIcon,
+  createPropertyTypeChevron,
+  FLOWIX_COLOR_LABEL_KEYS,
+  InlineDateValueInput,
+  nextTagSuggestionListId,
+  PROPERTY_EDIT_KINDS,
+  PROPERTY_EDIT_POPOVER_WIDTH,
+  resizePropertyEditInput,
+  type PropertyEditKind,
+} from './property-editor-parts';
 
-function createElement<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
+// 这些查询/零件曾住在本文件里，调用方（NodeView、属性值渲染）仍从这里取，
+// 所以保留 re-export，避免为了搬家再改一轮调用点。
+export {
+  createOptionChip,
+  getPropertyEditKind,
+  getPropertyEditValue,
+  resolveRuntimePropertyPreset,
+  type PropertyEditKind,
+} from './property-editor-parts';
+export type {
+  ActivePropertyEdit,
+  PropertyEditControl,
+  PropertyEditTarget,
+  PropertyEditorOptions,
+} from './property-editor-types';
 
-const PROPERTY_EDIT_POPOVER_WIDTH = 320;
-const PROPERTY_EDIT_KINDS = PROPERTY_KINDS;
-let frontmatterTagSuggestionListId = 0;
-type PropertyEditKind = PropertyKind;
-const FLOWIX_COLOR_LABEL_KEYS: Record<NoteColor, I18nKey> = {
-  red: 'document.color.red',
-  orange: 'document.color.orange',
-  yellow: 'document.color.yellow',
-  green: 'document.color.green',
-  cyan: 'document.color.cyan',
-  blue: 'document.color.blue',
-  gray: 'document.color.gray',
-};
+import type {
+  ActivePropertyEdit,
+  PropertyEditControl,
+  PropertyEditTarget,
+  PropertyEditorOptions,
+} from './property-editor-types';
 
-export function resolveRuntimePropertyPreset(key: string) {
-  return resolvePropertyPreset(
-    key,
-    getPropertyPresets(),
-  );
-}
-
-export function getPropertyEditKind(
-  key: string,
-  value: unknown,
-  isFlowSequence = false,
-  declaredTypes: unknown = {},
-): PropertyEditKind {
-  return resolvePropertyType(key, value, isFlowSequence, getPropertyPresets(), declaredTypes).kind;
-}
-
-function createPropertyTypeChevron(): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'm4 6 4 4 4-4');
-  svg.append(path);
-  return svg;
-}
-
-function createPropertyCheckIcon(): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  svg.classList.add('frontmatter-property__edit-option-check');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'm5 12 4 4L19 6');
-  svg.append(path);
-  return svg;
-}
-
-export function createOptionChip(label: string, nestedLabel = false): HTMLSpanElement {
-  const chip = createElement(
-    'span',
-    `frontmatter-property__option-chip multidimensional-table__option-chip min-w-0 max-w-full${nestedLabel ? '' : ' truncate'}`,
-  );
-  chip.style.setProperty('--multidimensional-table-option-hue', String(stableTextHue(label)));
-  chip.title = label;
-  if (nestedLabel) {
-    chip.append(createElement('span', 'min-w-0 truncate', label));
-  } else {
-    chip.textContent = label;
-  }
-  return chip;
-}
-
-export function getPropertyEditValue(value: unknown, propertyKey?: string): string {
-  if (value === null || value === undefined) return '';
-  if (
-    propertyKey === 'flowix_plugin'
-    && typeof value === 'object'
-    && !Array.isArray(value)
-  ) {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return value.map(String).join(', ');
-  }
-  return toFrontmatterPropertyInput(value);
-}
-
-function resizePropertyEditInput(input: HTMLTextAreaElement) {
-  input.style.height = 'auto';
-  input.style.height = `${Math.min(input.scrollHeight, 240)}px`;
-}
-
-function InlineDateValueInput({
-  initialValue,
-  onChange,
-}: {
-  initialValue: string;
-  onChange: (value: string) => void;
-}) {
-  const [value, setValue] = useState(initialValue);
-  return createReactElement(DateValueInput, {
-    value,
-    onChange: (nextValue: string) => {
-      setValue(nextValue);
-      onChange(nextValue);
-    },
-  });
-}
-
-type PropertyEditTarget = 'key' | 'value';
-
-interface PropertyEditControl {
-  dom: HTMLElement;
-  focusTarget: HTMLElement;
-  getValue: () => string;
-  storageKind: PropertyKind | 'Boolean';
-  destroy?: () => void;
-}
-
-export interface ActivePropertyEdit {
-  property: { key: string; value: unknown };
-  target: PropertyEditTarget;
-  initialValue: string;
-  initialKind?: PropertyEditKind;
-  kind?: PropertyEditKind;
-  popover: HTMLElement;
-  control: PropertyEditControl;
-}
-
-interface PropertyEditorOptions {
-  ownerDocument: Document;
-  isEditable: () => boolean;
-  getYaml: () => string;
-  getDeclaredTypes: () => unknown;
-  onSave: (edit: ActivePropertyEdit) => void;
-}
 
 /** Shared key/value editor for persisted properties and local drafts. */
 export class FrontmatterPropertyEditor {
@@ -470,7 +363,7 @@ export class FrontmatterPropertyEditor {
         const renderTrigger = () => {
           trigger.replaceChildren();
           const iconBox = createElement('span', 'frontmatter-property__edit-icon-box');
-          const selected = getPropertyIconOption(iconValue);
+          const selected = peekPropertyIcon(iconValue);
           if (!selected) iconBox.classList.add('frontmatter-property__edit-icon-box--empty');
           if (selected) {
             const image = createElement('img', 'frontmatter-property__edit-icon-image');
@@ -483,6 +376,13 @@ export class FrontmatterPropertyEditor {
           } else {
             trigger.title = '';
             iconBox.append(createElement('span', 'frontmatter-property__edit-icon-placeholder'));
+            if (iconValue) {
+              // 图标表按需加载 (见 document/public/property-icon-lazy-api): 到位后重画一次触发位。
+              // 重画时 peek 必定命中, 不会再次调度。
+              void loadPropertyIconLookup().then(() => {
+                if (trigger.isConnected) renderTrigger();
+              });
+            }
           }
           trigger.append(iconBox);
           if (iconValue) {
@@ -695,7 +595,7 @@ export class FrontmatterPropertyEditor {
         const isNoteTags = canonicalizePropertyKey(property.key) === 'tags';
         const suggestions = createElement('div', 'frontmatter-property__edit-tag-suggestions');
         suggestions.hidden = true;
-        const suggestionListId = `frontmatter-tag-suggestions-${++frontmatterTagSuggestionListId}`;
+        const suggestionListId = `frontmatter-tag-suggestions-${nextTagSuggestionListId()}`;
         const normalizeInput = (item: string) => (
           isNoteTags ? normalizeTagInput(item) : item.trim()
         );
@@ -978,10 +878,7 @@ export class FrontmatterPropertyEditor {
     if (initialKind) {
       const typeRow = createElement('div', 'frontmatter-property__edit-type-row');
       const typeTrigger = createElement('button', 'frontmatter-property__edit-type-trigger');
-      const propertyPreset = resolvePropertyPreset(
-        property.key,
-        getPropertyPresets(),
-      );
+      const propertyPreset = resolveRuntimePropertyPreset(property.key);
       const isFixedPropertyKind = target === 'value' && propertyPreset !== null;
       typeTrigger.type = 'button';
       typeTrigger.disabled = isFixedPropertyKind;

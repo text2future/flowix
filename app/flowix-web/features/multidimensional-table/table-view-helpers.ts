@@ -2,8 +2,8 @@ import type { CollectionSource } from '@features/collection/model';
 import { canonicalDirectoryPath, notebookRelativeDirectoryPath, parentDirectoryPath } from '@/lib/path';
 import type { I18nKey } from '@/lib/i18n';
 import { ADDABLE_TABLE_PROPERTY_KINDS, getPropertyTypeDefinition, type PropertyIconKind, type PropertyKind } from '@/lib/property-types';
-import { resolvePropertyDisplayName } from '@features/document/public/property-presets-api';
-import type { usePropertyPresets } from '@features/properties/public-api';
+import { resolvePropertyDisplayName } from '@features/document/public/property-model-api';
+import type { usePropertyPresets } from '@features/properties/public/preset-api';
 import type { TableField, TableFieldType, TableRecord } from './model';
 
 export const FIELD_TYPE_CHOICES: TableFieldType[] = ADDABLE_TABLE_PROPERTY_KINDS.filter((kind) => kind !== 'Note');

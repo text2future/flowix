@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DIST = resolve(ROOT, '.build/web-dist');
+// 默认读 `vite build` 的产物目录；`FLOWIX_WEB_DIST` 让同一个门禁能对任意一份
+// 产物复跑（对比两次构建、或在 CI 里检查缓存命中的目录），不必先挪动文件。
+const DIST = resolve(ROOT, process.env.FLOWIX_WEB_DIST ?? '.build/web-dist');
 const indexPath = join(DIST, 'index.html');
 const html = readFileSync(indexPath, 'utf8');
 const failures = [];
@@ -14,82 +16,62 @@ const failures = [];
 const manifestPath = join(DIST, '.vite', 'manifest.json');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
-// All three lazy roots render concurrently in the default desktop window.
-// Follow their static imports recursively; checking index.html alone misses
-// Vite's runtime __vitePreload dependency graph.
-//
-// Rollup may merge the `features/shell` facade into an anonymous shared
-// dynamic chunk. In that case the manifest has no stable
-// `features/shell/index.ts` key, so resolve the chunk from the index entry's
-// dynamic imports by its exported startup marker instead of making the budget
-// check depend on a content hash.
-function findDynamicChunkContaining(entryKey, marker) {
-  const entry = manifest[entryKey];
-  for (const candidateKey of entry?.dynamicImports ?? []) {
-    const candidate = manifest[candidateKey];
-    if (!candidate?.file?.endsWith('.js')) continue;
-    const source = readFileSync(resolve(DIST, candidate.file), 'utf8');
-    if (source.includes(marker)) return candidateKey;
+// 预算断言必须跟「浏览器真的会下载什么」对齐。这里**不**用 manifest 的
+// `imports` 走闭包：一个 output chunk 会挂多个 module key，Rollup 也会把同一个
+// chunk 记进无关条目的 imports（实测出现过 `@codemirror/lang-angular`「静态引用」
+// 属性图标表这种不可能的关系，以及同一份产物在两次构建间闭包相差 167KB、而入口
+// chunk 只差 109 字节的情况）。清单只能用来定位 chunk 文件，依赖关系从产物里读。
+const EMITTED_IMPORT_RE = /(?:^|[^\w$.])import\s*["'](\.\/[^"']+\.js)["']|from\s*["'](\.\/[^"']+\.js)["']/g;
+
+function emittedImports(file) {
+  const source = readFileSync(file, 'utf8');
+  const found = new Set();
+  let match;
+  while ((match = EMITTED_IMPORT_RE.exec(source))) {
+    found.add(resolve(dirname(file), match[1] ?? match[2]));
   }
-  return null;
+  return found;
 }
 
-const shellStartupRoot = findDynamicChunkContaining('index.html', 'MainLayout');
-if (!shellStartupRoot) {
-  failures.push('manifest has no desktop startup root/import: features/shell/index.ts');
-}
-const desktopStartupRoots = [
-  'index.html',
-  shellStartupRoot,
-  'app/main-window-effects.tsx',
-  'app/agent-window-effects.tsx',
-].filter((key) => key !== null);
-const startupManifestKeys = new Set();
-
-function visitStaticImports(key) {
-  if (startupManifestKeys.has(key)) return;
-  const chunk = manifest[key];
-  if (!chunk) {
-    failures.push(`manifest has no desktop startup root/import: ${key}`);
-    return;
+/** 产物静态闭包：沿真实 `import "./x.js"` 语句递归。 */
+function emittedClosure(roots) {
+  const files = new Set();
+  const stack = [...roots];
+  while (stack.length) {
+    const file = stack.pop();
+    if (!file || files.has(file) || !existsSync(file)) continue;
+    files.add(file);
+    for (const dependency of emittedImports(file)) stack.push(dependency);
   }
-  startupManifestKeys.add(key);
-  for (const importedKey of chunk.imports ?? []) {
-    visitStaticImports(importedKey);
+  return files;
+}
+
+function measureFiles(files) {
+  let raw = 0;
+  let gzip = 0;
+  for (const file of files) {
+    const bytes = readFileSync(file);
+    raw += bytes.byteLength;
+    gzip += gzipSync(bytes).byteLength;
   }
+  return { raw, gzip };
 }
 
-for (const root of desktopStartupRoots) visitStaticImports(root);
+/** index.html 里的 <script src>（含 theme-boot.js）就是首屏 JS 的全部入口。 */
+const entryScriptFiles = [...html.matchAll(/<script[^>]+src="\.?\/?([^"]+\.js)"/g)]
+  .map((match) => resolve(DIST, match[1]));
+if (entryScriptFiles.length === 0) failures.push('index.html has no script entry');
 
-let startupRawBytes = 0;
-let startupGzipBytes = 0;
-for (const key of startupManifestKeys) {
-  const chunk = manifest[key];
-  if (!chunk?.file?.endsWith('.js')) continue;
-  const bytes = readFileSync(resolve(DIST, chunk.file));
-  startupRawBytes += bytes.byteLength;
-  startupGzipBytes += gzipSync(bytes).byteLength;
-}
+const startupFiles = emittedClosure(entryScriptFiles);
+const startupGraph = measureFiles(startupFiles);
+const startupRawBytes = startupGraph.raw;
+const startupGzipBytes = startupGraph.gzip;
 
-// Budgets track the desktop startup graph (`index.html` + `features/shell/` +
-// `app/main-window-effects.tsx` + `app/agent-window-effects.tsx`).
-//
-// 2026-11-11 债务基线（不是目标值）。2026-10-25 曾收紧到 1,090 KB / 340 KB
-// gzip；此后三周的功能增长（Agent 云访问轮次卡、Skill Market、属性图标
-// picker、文档指标）把 agent 数据图、图标库和 document-metrics-store 一起
-// 拉回了启动图，实测 2,253,576 raw / 677,458 gzip。这里按「实测 + 2%」记录，
-// 作用是拦住新增回退，不代表这个水位可以接受。
-//
-// 回到 340 KB 需要拆掉三处静态泄漏（估算可回收 ~290 KB gzip）：
-//   1. `features/document/public/shell-api.ts` 首页导出了
-//      `agent-conversation-titlebar`，把 agent-session-store 拖进启动图；
-//   2. `features/memo/components/notebook-tree-row.tsx` 静态引用
-//      `property-icons` 全量图标表（234 KB raw）；
-//   3. `features/document/store/index.ts` 静态引用 `document-metrics-store`
-//      （311 KB raw）。
-// 三处都拆完仍差约 48 KB，届时应把这份预算再收紧一轮，而不是继续抬。
-const STARTUP_RAW_BUDGET = 2_300_000;
-const STARTUP_GZIP_BUDGET = 690_000;
+// 2026-12-01 实测 994,585 raw / 309,150 gzip（入口 chunk 992KB + theme-boot.js；
+// 其余界面由动态 chunk 加载）。上一版按 manifest 闭包记成 1,132,537 / 360,463，
+// 那 168KB 差额是清单把「已被动态 chunk 承载的共享块」也算进了启动图。
+const STARTUP_RAW_BUDGET = 1_014_000;
+const STARTUP_GZIP_BUDGET = 315_000;
 if (startupRawBytes > STARTUP_RAW_BUDGET) {
   failures.push(`desktop startup JavaScript is ${startupRawBytes} bytes, budget is ${STARTUP_RAW_BUDGET}`);
 }
@@ -97,9 +79,54 @@ if (startupGzipBytes > STARTUP_GZIP_BUDGET) {
   failures.push(`desktop startup gzip is ${startupGzipBytes} bytes, budget is ${STARTUP_GZIP_BUDGET}`);
 }
 
-const startupGrammarKeys = [...startupManifestKeys].filter((key) =>
-  key.includes('node_modules/@shikijs/langs/'),
-);
+// 编辑器首开闭包：打开第一篇笔记时，编辑器 chunk **额外**带来的下载量
+// （静态闭包减去启动图）。它不进启动图，所以启动预算完全覆盖不到它。
+let editorRawBytes = 0;
+let editorGzipBytes = 0;
+const editorEntryKey = Object.keys(manifest).find((key) => (manifest[key].file ?? '').includes('markdown-editor'));
+if (!editorEntryKey) {
+  failures.push('manifest has no markdown-editor entry chunk');
+} else {
+  const editorChunkFile = resolve(DIST, manifest[editorEntryKey].file);
+  const editorExtraFiles = [...emittedClosure([editorChunkFile])].filter((file) => !startupFiles.has(file));
+  const editorGraph = measureFiles(editorExtraFiles);
+  editorRawBytes = editorGraph.raw;
+  editorGzipBytes = editorGraph.gzip;
+  // 2026-12-01 实测 1,509,749 raw / 465,959 gzip。属性图标表已经离开这条闭包
+  // （`IconValueInput` 按需化 + vite.config 对 `property-icon-options-api` 的命名，
+  // 见 docs/EDITOR-ARCH-PERF-REVIEW-2026-12-01.md §14）。预算按当前水位守住，
+  // 留 ~30KB 给正常增长；再放回图标表会直接撞上这条断言。
+  const EDITOR_RAW_BUDGET = 1_540_000;
+  const EDITOR_GZIP_BUDGET = 480_000;
+  if (editorGraph.raw > EDITOR_RAW_BUDGET) {
+    failures.push(`editor first-open JavaScript is ${editorGraph.raw} bytes, budget is ${EDITOR_RAW_BUDGET}`);
+  }
+  if (editorGraph.gzip > EDITOR_GZIP_BUDGET) {
+    failures.push(`editor first-open gzip is ${editorGraph.gzip} bytes, budget is ${EDITOR_GZIP_BUDGET}`);
+  }
+  // 和启动图同一条理由，只是口径换成「编辑器首开」。源码里已经没有静态引用
+  // 图标表的模块了，它唯一能回来的路径就是 Rollup 把它和某个编辑器确实需要的
+  // 模块并进同一个 chunk —— 2026-12-01 之前它就是这么躺在里面的。
+  const editorIconChunks = editorExtraFiles
+    .filter((file) => /property-icon/.test(basename(file)))
+    .map((file) => basename(file));
+  if (editorIconChunks.length > 0) {
+    failures.push(`property icon table entered the editor first-open closure: ${editorIconChunks.join(', ')}`);
+  }
+}
+
+// 属性图标表是 ~500KB 的纯资产映射，只有「文档真的有图标属性」或打开图标
+// 选择器时才需要。它绝不能出现在**启动图**里 —— 那意味着每次开窗都要为它付钱。
+const startupIconChunks = [...startupFiles]
+  .filter((file) => /property-icon/.test(basename(file)))
+  .map((file) => basename(file));
+if (startupIconChunks.length > 0) {
+  failures.push(`property icon table entered the desktop startup closure: ${startupIconChunks.join(', ')}`);
+}
+
+const startupGrammarKeys = [...startupFiles]
+  .filter((file) => file.includes('/@shikijs/langs/'))
+  .map((file) => basename(file));
 if (startupGrammarKeys.length > 0) {
   failures.push(`Shiki grammars entered desktop startup: ${startupGrammarKeys.join(', ')}`);
 }
@@ -189,5 +216,6 @@ if (failures.length) {
 
 console.log(
   `✓ Web bundle budget passed (startup JS: ${startupRawBytes} raw / ${startupGzipBytes} gzip; ` +
+    `editor first-open: ${editorRawBytes} raw / ${editorGzipBytes} gzip; ` +
     `all CSS: ${cssRawBytes} raw / ${cssGzipBytes} gzip; Inter fonts: ${interFonts.length}/12)`,
 );

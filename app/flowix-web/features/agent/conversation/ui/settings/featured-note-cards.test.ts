@@ -14,6 +14,8 @@ vi.mock("@platform/tauri/client", () => ({
   system: { getFeaturedNoteFilter, setFeaturedNoteFilter },
 }));
 
+import { resetPropertyIconLookupForTest } from "@features/document/public/property-icon-lazy-api";
+
 import {
   DEFAULT_FEATURED_NOTE_ICON,
   FEATURED_NOTE_MOBILE_PAGE_SIZE,
@@ -259,6 +261,11 @@ describe("featured note cards", () => {
 });
 
 describe("featured note icon rendering", () => {
+  // 图标表缓存是模块级的: 每个用例从「未加载」起步, 才能覆盖占位→回填这条路径。
+  beforeEach(() => {
+    resetPropertyIconLookupForTest();
+  });
+
   function render(icon: string): HTMLElement {
     const target = document.createElement("span");
     appendFeaturedNoteIconContent(target, icon);
@@ -272,10 +279,13 @@ describe("featured note icon rendering", () => {
     return tag === "img" || tag === "svg" ? tag : null;
   }
 
-  it("renders a property icon id as an <img>, not as literal text", () => {
+  it("renders a property icon id as an <img>, not as literal text", async () => {
     // `flowix_icon: avocado` 这类属性图标 id 之前会被原样塞进 textContent,
     // 显示成字面量 "avocado" —— 看起来就像图标加载失败。
-    expect(renderedGraphicTag(render("avocado"))).toBe("img");
+    // 图标表现在按需加载 (见 document/public/property-icon-lazy-api), 所以
+    // 首次渲染先按文本占位, 表到位后才换成 <img>。
+    const target = render("avocado");
+    await vi.waitFor(() => expect(renderedGraphicTag(target)).toBe("img"));
   });
 
   it("renders a notebook icon id as an image, not as literal text", () => {

@@ -1,5 +1,8 @@
 import { system } from "@platform/tauri/client";
-import { getPropertyIconOption } from "@features/document/properties/property-icons";
+import {
+  loadPropertyIconLookup,
+  peekPropertyIcon,
+} from "@features/document/public/property-icon-lazy-api";
 import { getNotebookIconUrl } from "@features/memo/components/notebook-icon";
 import type { MemoItem } from "@/types/memo-item";
 import type { NoteEntry } from "@platform/tauri/client/notes";
@@ -254,32 +257,45 @@ function noteTitle(filename: string): string {
  *
  * 之前直接把值塞进 textContent, 于是 `flowix_icon: board_fill` 这类 id 会以
  * 字面量 "board_fill" 显示在图标位, 看起来像"图标加载失败"。
+ *
+ * 属性图标表 (~500KB) 是按需加载的: 这里不能静态 import, 否则智能体首开就要付
+ * 一次下载 (见 document/public/property-icon-lazy-api)。表未到位时先按文本占位,
+ * 到位后**只有确实解析成属性图标**才替换 —— emoji 与普通文本不会被改写。
  */
 export function appendFeaturedNoteIconContent(target: HTMLElement, icon: string): void {
   const value = icon.trim();
   if (!value) return;
 
-  const propertyIcon = getPropertyIconOption(value);
+  const propertyIcon = peekPropertyIcon(value);
   if (propertyIcon) {
-    const image = document.createElement("img");
-    image.src = propertyIcon.src;
-    image.alt = "";
-    image.draggable = false;
-    target.append(image);
+    target.replaceChildren(iconImage(propertyIcon.src));
     return;
   }
 
   const notebookIconUrl = getNotebookIconUrl(value);
   if (notebookIconUrl) {
-    const image = document.createElement("img");
-    image.src = notebookIconUrl;
-    image.alt = "";
-    image.draggable = false;
-    target.append(image);
+    target.replaceChildren(iconImage(notebookIconUrl));
     return;
   }
 
   target.textContent = value;
+  // 占位标记: 图标位若被重新渲染成别的值, 迟到的回调要作废。
+  target.dataset.featuredIcon = value;
+  void loadPropertyIconLookup().then((resolve) => {
+    if (!resolve || target.dataset.featuredIcon !== value) return;
+    const resolved = resolve(value);
+    if (!resolved) return;
+    delete target.dataset.featuredIcon;
+    target.replaceChildren(iconImage(resolved.src));
+  });
+}
+
+function iconImage(src: string): HTMLImageElement {
+  const image = document.createElement("img");
+  image.src = src;
+  image.alt = "";
+  image.draggable = false;
+  return image;
 }
 
 /**

@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
-import { canonicalizePropertyKey, isSystemPropertyKey } from '@features/properties/property-key';
+import { canonicalizePropertyKey, isSystemPropertyKey } from '@features/properties/public/property-key-api';
 import { compareAndPatchDocumentProperties } from '@features/document/public/path-properties';
 import {
   countPresetTableReferences,
@@ -11,13 +11,17 @@ import {
   ensureTableFieldPreset,
   migrateNotePropertyKey,
   updatePresetFromTable,
-} from '@features/properties/property-preset-service';
-import { usePropertyPresetStore } from '@features/properties/property-preset-store';
+} from '@features/properties/public/preset-service-api';
+import {
+  getPropertyField,
+  isSystemPropertyField,
+  usePropertyPresets,
+} from '@features/properties/public/preset-api';
 import type { PropertyFieldConfig } from '@/lib/constants';
 import {
   resolvePropertyPreset,
   type PropertyPreset,
-} from '@features/document/public/property-presets-api';
+} from '@features/document/public/property-model-api';
 import { useI18n } from '@/lib/i18n';
 import {
   createUuidV7,
@@ -41,8 +45,7 @@ import {
 } from './table-commands';
 import type { useTableSession } from './use-table-session';
 import type { NoteEntry } from '@platform/tauri/client';
-import type { usePropertyPresets } from '@features/properties/public-api';
-import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/public/property-values-api';
+import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/public/property-model-api';
 import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/rule-filter';
 import { reviseCollection } from '@features/collection/model';
 
@@ -165,7 +168,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     if (!propertyKey || !document.dataset.schema.fields.some((item) => item.id === field.id)) return false;
     // A user preset's key IS the name typed in the header. System presets keep
     // their fixed key and only resolve a display label.
-    const systemPreset = usePropertyPresetStore.getState().registry.systemFields?.some((item) => item.id === field.id)
+    const systemPreset = isSystemPropertyField(field.id)
       || isSystemPropertyKey(propertyKey);
     const keyChanged = !systemPreset && Boolean(name) && name !== propertyKey;
     if (!optionsChanged && !keyChanged) return true;
@@ -327,7 +330,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
 
   const changeFieldType = useCallback(async (field: TableField, type: TableFieldType, optionsOverride?: TableField['options']): Promise<boolean> => {
     if (!document || saving || field.type === 'primary' || type === 'primary' || field.type === type) return false;
-    if (usePropertyPresetStore.getState().registry.systemFields?.some((item) => item.id === field.id)
+    if (isSystemPropertyField(field.id)
       || isSystemPropertyKey(field.property_key ?? '')) {
       toast.error('系统预设字段不能修改类型');
       return false;
@@ -356,7 +359,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
 
   const applyFieldPreset = useCallback(async (field: TableField, preset: PropertyPreset): Promise<boolean> => {
     if (!document || saving || field.type === 'primary') return false;
-    if (usePropertyPresetStore.getState().registry.systemFields?.some((item) => item.id === field.id)
+    if (isSystemPropertyField(field.id)
       || isSystemPropertyKey(field.property_key ?? '')) return false;
     const propertyKey = preset.key.trim();
     const normalizedKey = canonicalizePropertyKey(propertyKey).toLocaleLowerCase();
@@ -388,10 +391,8 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
 
   const deleteField = useCallback(async (field: TableField): Promise<boolean> => {
     if (!document || saving || field.type === 'primary' || field.id === document.dataset.schema.primary_field_id) return false;
-    const registry = usePropertyPresetStore.getState().registry;
-    const systemPreset = registry.systemFields?.find((item) => item.id === field.id);
-    if (systemPreset) return false;
-    const preset = registry.fields.find((item) => item.id === field.id);
+    if (isSystemPropertyField(field.id)) return false;
+    const preset = getPropertyField(field.id);
     if (!preset) {
       const dependentViews = viewsRequiringField(document, field.id);
       if (dependentViews.length || collectionFilterUsesField(document.dataset.filter as unknown as DatasetFilter | null, field.id)) {

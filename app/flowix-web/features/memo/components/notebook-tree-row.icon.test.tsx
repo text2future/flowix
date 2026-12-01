@@ -131,9 +131,14 @@ describe('NotebookTreeRow note icon picker', () => {
     await act(async () => { trigger!.click(); });
 
     const option = PROPERTY_ICON_OPTIONS[0];
-    const optionButton = Array.from(document.body.querySelectorAll<HTMLElement>('button[aria-label]'))
-      .find((el) => el.getAttribute('aria-label') === option.label && el !== trigger);
-    expect(optionButton).toBeTruthy();
+    // 图标面板是 lazy 组件 (见 tree-icon-picker.tsx): 弹层先挂载, 面板 chunk
+    // 到位后选项才出现, 所以这里等它, 而不是同步断言。
+    const optionButton = await vi.waitFor(() => {
+      const found = Array.from(document.body.querySelectorAll<HTMLElement>('button[aria-label]'))
+        .find((el) => el.getAttribute('aria-label') === option.label && el !== trigger);
+      expect(found).toBeTruthy();
+      return found!;
+    });
 
     await act(async () => { optionButton!.click(); });
 
@@ -215,7 +220,8 @@ describe('NotebookTreeRow collection icon', () => {
     const icon = PROPERTY_ICON_OPTIONS[0]!;
     collectionSnapshots.set(item.fullPath, { views: [{ domain: 'notes' }], properties: { icon: { type: 'Text', value: icon.value } } });
     await mount(item);
-    expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src);
+    // 自定义图标来自按需加载的图标表: 首帧先出默认图标, 表到位后再换成 <img>。
+    await vi.waitFor(() => expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src));
   });
 
   it('folder rows keep the folder default and read custom icons from folder_index', async () => {
@@ -228,7 +234,7 @@ describe('NotebookTreeRow collection icon', () => {
     const icon = PROPERTY_ICON_OPTIONS[0]!;
     folderAppearance.entries.set('项目', { icon: { type: 'Text', value: icon.value } });
     await mount(item);
-    expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src);
+    await vi.waitFor(() => expect(host.querySelector('img')?.getAttribute('src')).toBe(icon.src));
   });
 
   it('folder rows no longer read a stale .index.yaml appearance', async () => {

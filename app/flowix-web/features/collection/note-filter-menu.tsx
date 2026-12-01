@@ -10,13 +10,13 @@ import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
 import { FlowixCheckbox } from '@shared/ui/flowix-checkbox';
 import { DateValueInput } from '@features/document/components/note-properties/date-value-input';
 import { ColorValueInput } from '@features/document/properties/color-value-input';
-import { IconValueInput } from '@features/document/properties/icon-value-input';
+import { IconValueInput } from '@features/document/public/property-value-inputs-api';
 import { NotePropertyImageValue } from '@features/document/properties/image-value-input';
 import { SelectValueInput } from '@features/document/properties/select-value-input';
 import { TagValueInput } from '@features/document/properties/tag-value-input';
 import type { I18nKey } from '@/lib/i18n';
 import { getAllPresets, moveNameAndDescriptionPresetsToEnd } from '@features/document/properties/presets';
-import { usePropertyPresets } from '@features/properties/public-api';
+import { usePropertyPresets } from '@features/properties/public/preset-api';
 import { NOTE_FILTER_READONLY_FIELDS, NOTE_TITLE_FIELD_ID } from './note-filter-fields';
 import { normalizeNoteFilterCondition, type NoteFilterConfig, type NoteFilterCondition, type NoteFilterPropertyCondition } from './note-filter';
 

@@ -63,6 +63,9 @@ export default tseslint.config(
   {
     ignores: [
       '.build/**',
+      // 体积测量用的构建产物会落在子目录（如 app/flowix-web/.build/dist-b2），
+      // 只写 `.build/**` 匹配不到它们，`eslint .` 会把打包后的 JS 当源码扫描。
+      '**/.build/**',
       'dist/**',
       'node_modules/**',
       // Agent 工作区（.gitignore 已忽略）：本地分析/审计脚本，不属于仓库代码。

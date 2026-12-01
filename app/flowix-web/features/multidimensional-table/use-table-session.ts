@@ -5,7 +5,7 @@ import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { createSaveBarrier } from '@/lib/save-barrier';
 import { createLogger } from '@/lib/logger';
 import { hydrateTablePresets } from './table-preset-bindings';
-import { subscribePropertyPresets } from '@features/properties/public-api';
+import { subscribePropertyPresets } from '@features/properties/public/preset-api';
 import { collectionSessionKey } from '@/lib/collection-session-key';
 import { canonicalDirectoryPath } from '@/lib/path';
 import { reuseCollectionValue } from '@features/collection/content-equality';
@@ -19,7 +19,7 @@ import { parseTableDocumentAsync } from './parse-table-document';
 import { serializeTableDocument, parseTableDocument, type MultidimensionalTableDocument } from './model';
 import { isLegacyCollectionSource, collectionSourceDomain, type CollectionDomain } from '@features/collection/model';
 import { isSameCollectionFile, publishCollectionContent, subscribeCollectionContent } from '@features/collection/public/content-events-api';
-import { bindTablePresetsFromSnapshot } from '@features/properties/property-preset-service';
+import { bindTablePresetsFromSnapshot } from '@features/properties/public/preset-service-api';
 
 const logger = createLogger('table-session');
 

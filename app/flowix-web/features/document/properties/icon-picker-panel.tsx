@@ -18,7 +18,7 @@ import {
   type PropertyIconPackId,
 } from '@features/document/properties/property-icons';
 
-interface PropertyIconPickerPanelProps {
+export interface PropertyIconPickerPanelProps {
   /** 当前图标值 (空串表示未设置)。 */
   value: string;
   disabled?: boolean;

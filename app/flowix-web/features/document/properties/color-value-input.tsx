@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { NOTE_COLORS, NOTE_COLOR_HEX } from '@features/memo/store/note-store';
-import type { NoteColor } from '@/types/note-item';
+import { NOTE_COLORS, NOTE_COLOR_HEX, type NoteColor } from '@/lib/note-colors';
 import type { I18nKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';

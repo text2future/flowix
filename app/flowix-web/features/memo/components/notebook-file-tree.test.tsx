@@ -675,7 +675,7 @@ describe('NotebookFileTree pointer dragging', () => {
     const { root } = await mount(successfulMove, note);
     const noteRow = host.querySelector<HTMLElement>('[data-notebook-tree-kind="note"]')!;
 
-    expect(noteRow.querySelector('img')).not.toBeNull();
+    await vi.waitFor(() => expect(noteRow.querySelector('img')).not.toBeNull());
     expect(noteRow.querySelector('.lucide-file')).toBeNull();
     expect(noteRow.querySelector('[aria-label="Note colors"]')).not.toBeNull();
     expect(readDocument).not.toHaveBeenCalled();

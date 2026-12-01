@@ -1,8 +1,8 @@
 import { createPropertyOptionId } from '@/lib/property-identity';
 import { tableFieldFromPreset } from './table-preset-bindings';
 import { reviseCollection } from '@features/collection/model';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import type { PropertyPreset } from '@features/document/public/property-presets-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import type { PropertyPreset } from '@features/document/public/property-model-api';
 import { type MultidimensionalTableDocument, type TableField, type TableFieldType, type TableView } from './model';
 import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/rule-filter';
 import { BUILTIN_TABLE_FIELDS, builtinPresetTableField } from './builtin-fields';

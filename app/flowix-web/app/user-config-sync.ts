@@ -1,4 +1,4 @@
-import { usePropertyPresetStore } from '@features/properties/property-preset-store';
+import { loadPropertyRegistry } from '@features/properties/public/preset-api';
 
 import { fireAndForget } from '@/lib/fire-and-forget';
 
@@ -21,7 +21,7 @@ export function syncUserConfigChange(
 ): void {
   if (kind === 'property_presets') {
     fireAndForget(
-      usePropertyPresetStore.getState().load(),
+      loadPropertyRegistry(),
       'user-config:property-presets',
     );
     return;

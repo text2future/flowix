@@ -1,12 +1,11 @@
 import type { I18nKey, translate } from '@/lib/i18n';
 import type { PropertyKind, PropertyDisplayKind } from '@/lib/property-types';
-import { NOTE_COLORS } from '@features/memo/store/note-store';
-import type { NoteColor } from '@/types/note-item';
-import { formatFrontmatterPropertyValue } from '@features/document/properties/frontmatter-model';
-import { getPropertyIconOption } from '@features/document/properties/property-icons';
-import { resolvePropertyType } from '@features/document/properties/property-type';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { createOptionChip } from './frontmatter-property-editor';
+import { NOTE_COLORS, type NoteColor } from '@/lib/note-colors';
+import { formatFrontmatterPropertyValue } from '@features/document/public/property-model-api';
+import { resolvePropertyType } from '@features/document/public/property-model-api';
+import { loadPropertyIconLookup, peekPropertyIcon } from '@features/document/public/property-icon-lazy-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import { createOptionChip } from './property-editor';
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -183,7 +182,8 @@ export function renderFrontmatterPropertyValue(
   }
 
   if (kind === 'icon') {
-    const iconOption = getPropertyIconOption(String(property.value ?? ''));
+    const iconValue = String(property.value ?? '');
+    const iconOption = peekPropertyIcon(iconValue);
     if (iconOption) {
       const image = document.createElement('img');
       image.className = 'frontmatter-property__value-icon';
@@ -191,6 +191,28 @@ export function renderFrontmatterPropertyValue(
       image.alt = iconOption.label;
       image.title = iconOption.label;
       valueContainer.append(image);
+      return valueContainer;
+    }
+    if (iconValue.trim()) {
+      // 图标表是按需加载的 (见 document/public/property-icon-lazy-api): 先挂一个空 img 占位,
+      // 表到位后回填 src。用 isConnected 判断这块 NodeView 是否已经被替换掉,
+      // 避免往已脱离文档的元素上写属性。
+      const placeholder = document.createElement('img');
+      placeholder.className = 'frontmatter-property__value-icon';
+      placeholder.alt = '';
+      valueContainer.append(placeholder);
+      void loadPropertyIconLookup().then((lookup) => {
+        if (!placeholder.isConnected) return;
+        const resolved = lookup?.(iconValue) ?? null;
+        if (!resolved) {
+          placeholder.remove();
+          valueContainer.append(createTextValue(property.value));
+          return;
+        }
+        placeholder.src = resolved.src;
+        placeholder.alt = resolved.label;
+        placeholder.title = resolved.label;
+      });
       return valueContainer;
     }
   }

@@ -29,7 +29,7 @@ import {
   propertyValueTypography,
   SelectValueInput,
 } from '@features/document/public/table-property-input-api';
-import { DeletePresetDialog } from '@features/properties/delete-preset-dialog';
+import { DeletePresetDialog } from '@features/properties/public/delete-preset-dialog-api';
 import { NoteCreatePicker } from './note-create-picker';
 import { collectionSessionKey } from '@/lib/collection-session-key';
 import { MultidimensionalTableLoadingSkeleton } from '@shared/ui/multidimensional-table-loading-skeleton';
@@ -47,9 +47,9 @@ import { CollectionAreaMenu } from '@shared/ui/collection-area-menu';
 import type { CollectionAreaMenuItem } from '@shared/ui/collection-area-menu';
 import { useTableAreaNotes } from './use-table-area-notes';
 import { toast } from '@/lib/toast';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { getAllPresets, type PropertyPreset } from '@features/document/public/property-presets-api';
-import { usePropertyPresets } from '@features/properties/public-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import { getAllPresets, type PropertyPreset } from '@features/document/public/property-model-api';
+import { usePropertyPresets } from '@features/properties/public/preset-api';
 import { createFileBrowserTarget } from '@features/workspace/public/browser-column-api';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { CollectionTitle } from '@features/collection/public/title-api';

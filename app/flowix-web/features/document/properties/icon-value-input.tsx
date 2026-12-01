@@ -3,8 +3,10 @@ import type { MouseEvent, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { useI18n } from '@/lib/i18n';
-import { getPropertyIconOption } from '@features/document/properties/property-icons';
-import { PropertyIconPickerPanel } from '@features/document/properties/icon-picker-panel';
+import {
+  LazyPropertyIconPickerPanel,
+  usePropertyIconSrc,
+} from '@features/document/public/property-icon-lazy-api';
 import { cn } from '@/lib/utils';
 
 interface IconValueInputProps {
@@ -22,6 +24,18 @@ interface IconValueInputProps {
   trigger?: ReactNode;
 }
 
+/**
+ * 图标值输入：触发器显示当前值，点开是图标面板。
+ *
+ * 图标表与面板都走 `property-icon-lazy-api`，**不静态引用**（理由见
+ * `document/public/property-icon-lazy-api.tsx` 头注释）：这个控件同时出现在文档
+ * 标题栏、集合筛选菜单和多维表格单元格里，而它们大多在首开路径上；静态引用会把
+ * 1400 余条 `new URL(...)`（约 500KB raw）一并钉进引用者的 chunk。
+ *
+ * 代价是「有图标」时第一帧只能画占位。占位**不用虚线空盒** —— 虚线在语义上是
+ * 「没有图标」，用它等于先误报一次空、两帧后再换成图标；改用中性实心块，读作
+ * 「还在加载」而不是「没有」。
+ */
 export function IconValueInput({
   value,
   disabled = false,
@@ -33,7 +47,8 @@ export function IconValueInput({
 }: IconValueInputProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const selected = getPropertyIconOption(value);
+  // 表已加载时同步返回（切页、虚拟滚动重复挂载都不闪），未加载才回填。
+  const selectedSrc = usePropertyIconSrc(value);
   const changeOpen = useCallback((nextOpen: boolean) => {
     if (disabled) return;
     setOpen(nextOpen);
@@ -63,12 +78,20 @@ export function IconValueInput({
             disabled && 'cursor-not-allowed disabled:opacity-50'
           )}
         >
-          {selected ? (
+          {selectedSrc ? (
             <img
-              src={selected.src}
+              src={selectedSrc}
               alt=""
               className={cn('h-5 w-5 shrink-0 object-contain', variant === 'table' && 'multidimensional-table__icon-value')}
               draggable={false}
+            />
+          ) : value ? (
+            <span
+              className={cn(
+                'h-5 w-5 shrink-0 rounded-md bg-[var(--muted)]/60',
+                variant === 'table' && 'multidimensional-table__icon-placeholder',
+              )}
+              aria-hidden="true"
             />
           ) : (
             <span className={cn(
@@ -76,7 +99,7 @@ export function IconValueInput({
               variant === 'table' ? 'multidimensional-table__icon-placeholder' : 'border-[var(--border)]',
             )} />
           )}
-          {selected && !disabled && (
+          {selectedSrc && !disabled && (
             <span
               role="button"
               tabIndex={-1}
@@ -96,7 +119,7 @@ export function IconValueInput({
         keepParentMenuOpen={keepParentMenuOpen}
         className={cn('z-[150] w-[280px] rounded-xl border border-[var(--border-popup)] bg-[var(--card)] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)] p-2', variant === 'table' && '!z-[170]')}
       >
-        <PropertyIconPickerPanel
+        <LazyPropertyIconPickerPanel
           value={value}
           disabled={disabled}
           onSelect={(next) => {

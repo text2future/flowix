@@ -123,6 +123,23 @@ export default defineConfig(({ command }) => {
             if (id.includes("node_modules/katex")) {
               return "vendor-katex";
             }
+            // 属性图标表 (1414 张 svg 的 URL, ~500KB raw / ~148KB gzip) 是彻底的
+            // 按需资源: 编辑器只在「文档真的有图标属性」或用户打开图标选择器时才取。
+            // 不给它命名时 Rollup 会把它和预加载 helper 之类「编辑器确实需要的共享
+            // 模块」合并成同一个 fallback 块, 于是打开任意一篇笔记都要整块下载。
+            if (id.includes("/features/document/properties/property-icons.ts")) {
+              return "property-icons";
+            }
+            // 图标表的「按需查询」入口也要一起命名。它自己不重，只有几十行
+            // re-export，但它**是唯一静态引用 property-icons 的模块**：不锁住
+            // 就会被 Rollup 和恰好被同一个 chunk 需要的 workspace 模块
+            // （`open-by-target` 那一组）合并，于是任何静态 import 了那些 workspace
+            // helper 的 chunk 都顺着这条共享边把 167KB 图标表拖进自己的闭包 ——
+            // 表现为「编辑器首开」始终包含 property-icons，而源码里已经没有任何
+            // 静态引用了。
+            if (id.includes("/features/document/public/property-icon-options-api.ts")) {
+              return "property-icons";
+            }
           },
         },
       },

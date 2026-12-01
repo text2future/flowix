@@ -96,7 +96,6 @@ const FROZEN_FILES = {
   'features/workspace/use-cases/workspace-navigation.ts': 1356,
   'features/editor/extensions/frontmatter/frontmatter-property.test.ts': 1277,
   'features/editor/extensions/codeblock-shiki/codeblock-shiki-view.ts': 1192,
-  'features/editor/extensions/frontmatter/frontmatter-property-editor.ts': 1089,
   'features/shell/main-layout.tsx': 592,
   'features/editor/extensions/frontmatter/frontmatter-node-view.ts': 1084,
   'features/agent/store/thread-history.ts': 931,

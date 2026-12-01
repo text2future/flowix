@@ -2,8 +2,9 @@
 
 import { useRef, useState, useEffect, type ReactNode } from 'react';
 import { ChevronRight, Plus, X } from 'lucide-react';
-import { PropertyPresetMenu as TablePresetMenu, type PropertyPreset } from '@features/document/public/property-presets-api';
-export { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-presets-api';
+import { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-preset-menu-api';
+import type { PropertyPreset } from '@features/document/public/property-model-api';
+export { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-preset-menu-api';
 import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import type { I18nKey } from '@/lib/i18n';

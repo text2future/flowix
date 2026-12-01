@@ -4,8 +4,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import { CollectionDisplayMenuItems } from '@features/collection/public/header-api';
 import { Tooltip } from '@shared/ui/tooltip';
-import { NOTE_COLORS, NOTE_COLOR_HEX } from '@features/memo/store/note-store';
-import type { NoteColor } from '@/types/note-item';
+import { NOTE_COLORS, NOTE_COLOR_HEX, type NoteColor } from '@/lib/note-colors';
 import { useI18n, translate, type AppLanguage, type I18nKey } from '@/lib/i18n';
 import type { DocumentTitlebarProps, DocumentTitlebarTarget } from './document-titlebar-model';
 

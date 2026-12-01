@@ -13,11 +13,16 @@ import {
   isBuiltinPresetKey,
   PROPERTY_KINDS,
 } from '@features/document/properties/presets';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 import { useI18n } from '@/lib/i18n';
-import { persistPropertyRegistry, usePropertyPresetStore } from '@features/properties/property-preset-store';
-import { countPresetTableReferences, deletePresetEverywhere, migrateNotePropertyKey, updatePresetFromTable } from '@features/properties/property-preset-service';
-import { DeletePresetDialog } from '@features/properties/delete-preset-dialog';
+import {
+  loadPropertyRegistry,
+  persistPropertyRegistry,
+  usePropertyRegistry,
+  usePropertyRegistryLoaded,
+} from '@features/properties/public/preset-api';
+import { countPresetTableReferences, deletePresetEverywhere, migrateNotePropertyKey, updatePresetFromTable } from '@features/properties/public/preset-service-api';
+import { DeletePresetDialog } from '@features/properties/public/delete-preset-dialog-api';
 import { SectionHeader } from '@features/preferences/sections/primitives';
 import { Button } from '@shared/ui/button';
 import { Input } from '@shared/ui/input';
@@ -143,9 +148,10 @@ function OptionTagsInput({
 
 export function DocumentPropertiesSection({ hideSectionHeader = false }: { hideSectionHeader?: boolean }) {
   const { t } = useI18n();
-  const fields = usePropertyPresetStore((store) => store.registry.fields);
-  const presetsLoaded = usePropertyPresetStore((store) => store.loaded);
-  const loadPresets = usePropertyPresetStore((store) => store.load);
+  const registry = usePropertyRegistry();
+  const fields = registry.fields;
+  const presetsLoaded = usePropertyRegistryLoaded();
+  const loadPresets = loadPropertyRegistry;
 
   // 偏好设置窗不再在启动期预载属性预设 (省一次 IPC / 文件读取), 由本页按需补齐。
   // 主窗口已经加载过时 loaded 为 true, 这里直接跳过, 与 memo-title-editor 等调用方同一约定。
@@ -153,8 +159,8 @@ export function DocumentPropertiesSection({ hideSectionHeader = false }: { hideS
     if (presetsLoaded) return;
     void loadPresets().catch(() => undefined);
   }, [loadPresets, presetsLoaded]);
-  const systemFields = usePropertyPresetStore((store) => store.registry.systemFields ?? []);
-  const properties = usePropertyPresetStore((store) => store.registry);
+  const systemFields = registry.systemFields;
+  const properties = registry;
   const systemPresets = getBuiltinPresets(t, systemFields);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftField | null>(null);

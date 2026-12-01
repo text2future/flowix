@@ -1,10 +1,9 @@
-import { getRetiredPropertyKind } from '@features/properties/public-api';
+import { getPropertyPresets, getRetiredPropertyKind } from '@features/properties/public/preset-api';
 import { isMap, YAMLMap } from 'yaml';
 import { isPropertyKind, type PropertyKind } from '@/lib/property-types';
-import { getPropertyPresets } from '@features/properties/public-api';
 import { resolvePropertyPreset } from './presets';
 import { inferPropertyValueKind } from './property-value-kind';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 
 export const PROPERTY_TYPES_KEY = 'flowix_property_types';
 

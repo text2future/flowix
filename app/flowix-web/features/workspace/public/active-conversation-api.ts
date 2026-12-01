@@ -7,12 +7,10 @@ import { useColumnNavigation } from '@features/workspace/store/column-navigation
  * 「正在看」高亮只读它，不读焦点。焦点停在辅助栏不代表用户在看辅助栏。
  */
 export function resolveActiveConversationInstanceId(input: {
-  mainInstanceId: string | null;
-  sideInstanceId: string | null;
-  sideVisible: boolean;
+  index1InstanceId: string | null;
+  index1Visible: boolean;
 }): string | null {
-  if (input.mainInstanceId) return input.mainInstanceId;
-  return input.sideVisible ? input.sideInstanceId : null;
+  return input.index1Visible ? input.index1InstanceId : null;
 }
 
 /**
@@ -20,14 +18,9 @@ export function resolveActiveConversationInstanceId(input: {
  * exposing the whole navigation model.
  */
 export function useActiveAgentConversationInstanceId(): string | null {
-  const sideVisible = useBrowserColumnStore((state) => state.visible);
-  const mainInstanceId = useColumnNavigation(0, (navigation) => (
-    navigation.current?.target.kind === 'agent-conversation'
-      ? navigation.current.target.instanceId
-      : null
-  ));
-  const sideInstanceId = useColumnNavigation(1, (navigation) => (
+  const index1Visible = useBrowserColumnStore((state) => state.visible);
+  const index1InstanceId = useColumnNavigation(1, (navigation) => (
     navigation.current?.target.kind === 'agent-conversation' ? navigation.current.target.instanceId : null
   ));
-  return resolveActiveConversationInstanceId({ mainInstanceId, sideInstanceId, sideVisible });
+  return resolveActiveConversationInstanceId({ index1InstanceId, index1Visible });
 }

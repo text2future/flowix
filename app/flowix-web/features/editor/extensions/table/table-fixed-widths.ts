@@ -3,9 +3,27 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/p
 import { Mapping } from '@tiptap/pm/transform';
 import { TableMap } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
+import { insertedContentHasNodeType } from '@features/editor/extensions/shared/inserted-content';
 import { isValidTableColumnWidth } from './table-metadata';
 
 export const TABLE_CELL_MIN_WIDTH = 80;
+
+/** 文档里有没有表格 —— 没有表格的笔记不该为「测量宽度」付任何遍历成本。 */
+function docHasTable(doc: ProseMirrorNode): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    if (node.type.spec.tableRole !== 'table') return true;
+    found = true;
+    return false;
+  });
+  return found;
+}
+
+interface TableFixedWidthsState {
+  hasTable: boolean;
+}
+
+const tableFixedWidthsKey = new PluginKey<TableFixedWidthsState>('tableFixedWidths');
 
 export function equalTableWidths(available: number, columns: number): number[] {
   const total = Math.max(columns * TABLE_CELL_MIN_WIDTH, Math.floor(available));
@@ -121,10 +139,21 @@ export function createTableFixedWidthsPlugin() {
   const complete = new WeakSet<ProseMirrorNode>();
   let origin: ProseMirrorNode | undefined;
   let mapping = new Mapping();
-  return new Plugin({
-    key: new PluginKey('tableFixedWidths'),
+  return new Plugin<TableFixedWidthsState>({
+    key: tableFixedWidthsKey,
+    state: {
+      init: (_config, state) => ({ hasTable: docHasTable(state.doc) }),
+      apply(tr, value) {
+        if (!tr.docChanged) return value;
+        // 表格只会被「插入的内容」带进来; 删掉最后一张表后保持 true 只是让下一次
+        // 变更多扫一遍, 不影响正确性。
+        if (value.hasTable) return value;
+        return insertedContentHasNodeType(tr, ['table']) ? { hasTable: true } : value;
+      },
+    },
     appendTransaction(transactions, _old, state) {
       if (!view || !transactions.some(tr => tr.docChanged)) return null;
+      if (!tableFixedWidthsKey.getState(state)?.hasTable) return null;
       // tableEditing may append structural repairs in a second round. Compare
       // against the pre-update view across all rounds, not the intermediate
       // imported table, or a repair looks like an inserted column.
@@ -144,6 +173,8 @@ export function createTableFixedWidthsPlugin() {
       view = editorView;
       let frame = 0;
       const schedule = () => {
+        // 没有表格就没有要测量的东西: 连 rAF 都不排。
+        if (!tableFixedWidthsKey.getState(editorView.state)?.hasTable) return;
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           const tr = normalizeWidths(editorView.state, editorView, complete);
@@ -156,7 +187,12 @@ export function createTableFixedWidthsPlugin() {
       observer?.observe(editorView.dom);
       schedule();
       return {
-        update: schedule,
+        update(nextView, previousState) {
+          // 纯光标/选区移动不改变文档, 也就不可能产生缺宽的表格 —— 之前每次
+          // view update 都排一帧全文档扫描, 这是大文档里最容易白付的一笔。
+          if (nextView.state.doc === previousState.doc) return;
+          schedule();
+        },
         destroy() { cancelAnimationFrame(frame); observer?.disconnect(); view = undefined; },
       };
     },

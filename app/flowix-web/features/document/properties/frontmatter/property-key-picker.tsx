@@ -3,8 +3,8 @@ import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import { getPropertyTypeDefinition } from '@/lib/property-types';
 import type { I18nKey } from '@/lib/i18n';
-import { moveNameAndDescriptionPresetsToEnd, type PropertyPreset } from '@features/document/properties/presets';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { moveNameAndDescriptionPresetsToEnd, type PropertyPreset } from '@features/document/public/property-model-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 
 function findMatchingPreset(presets: readonly PropertyPreset[], key: string) {
   const normalizedKey = canonicalizePropertyKey(key).toLocaleLowerCase();

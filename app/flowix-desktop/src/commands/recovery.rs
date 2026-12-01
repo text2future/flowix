@@ -65,7 +65,13 @@ pub async fn write_recovery_draft(identity_key: String, draft: Value) -> Result<
         }
         let dir = recovery_dir();
         fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-        let bytes = serde_json::to_vec_pretty(&draft).map_err(|error| error.to_string())?;
+        // Compact, not pretty: the draft is written on every save tick and only
+        // ever read back by `serde_json::from_slice`, so indentation is pure
+        // bytes on the IO path (~2x the content, and the draft carries both the
+        // edited content and its base snapshot). Nobody diffs these files by
+        // hand — if that changes, the missing indentation is the least of the
+        // problems.
+        let bytes = serde_json::to_vec(&draft).map_err(|error| error.to_string())?;
         flowix_core::memo_file::atomic_write_bytes(&recovery_path(&identity_key), &bytes)
             .map_err(|error| error.to_string())?;
         Ok(true)

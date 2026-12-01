@@ -1,7 +1,7 @@
 import { NOTE_CREATED_AT_FIELD_ID, NOTE_UPDATED_AT_FIELD_ID, NOTE_PATH_FIELD_ID, NOTE_SIZE_FIELD_ID, NOTE_FILTER_READONLY_FIELDS } from '@features/collection/public/note-filter-api';
 export { NOTE_CREATED_AT_FIELD_ID, NOTE_UPDATED_AT_FIELD_ID, NOTE_PATH_FIELD_ID, NOTE_SIZE_FIELD_ID, NOTE_FILENAME_FIELD_ID } from '@features/collection/public/note-filter-api';
 import type { NoteEntry } from '@platform/tauri/client';
-import { BUILTIN_PRESETS } from '@features/document/public/property-presets-api';
+import { BUILTIN_PRESETS } from '@features/document/public/property-model-api';
 import type { TableField, TableFieldType } from './model';
 import type { I18nKey } from '@/lib/i18n';
 import { getPropertyTypeDefinition, type PropertyIconKind } from '@/lib/property-types';

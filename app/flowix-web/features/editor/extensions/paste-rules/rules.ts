@@ -3,7 +3,7 @@ import { parseVideoUrl } from '../video-embed/providers';
 import { pasteVideoLink } from '../video-embed/paste';
 import type { Editor, JSONContent } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import { mergeFrontmatterYaml } from '@features/document/properties/frontmatter-model';
+import { mergeFrontmatterYaml } from '@features/document/public/frontmatter-model-api';
 import type { ManagedPasteRule, PasteContext, PasteRuleResult } from '@features/editor/extensions/paste-rules/types';
 import { createAttachmentUploadFromPaths } from '@features/editor/extensions/attachment-link/upload/storage';
 import { runTrackedUpload } from '@features/editor/extensions/attachment-link/upload/pending';

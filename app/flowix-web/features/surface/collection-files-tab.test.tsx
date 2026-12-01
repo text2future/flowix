@@ -360,7 +360,8 @@ describe('collection files tab', () => {
     // 集合文件的类型图标与文件夹无关，照旧有图标。
     expect(row('列表').querySelector('img, svg')).not.toBeNull();
     // 文件夹保存的图标来自文件夹索引表（不是同名的 .index.yaml）。
-    expect(row('自定义').querySelector('img')?.getAttribute('src')).toBe(custom.src);
+    // 图标表按需加载，首帧是默认文件夹图标，表到位后才换成 <img>。
+    await vi.waitFor(() => expect(row('自定义').querySelector('img')?.getAttribute('src')).toBe(custom.src));
   });
 
   it('只渲染根目录的一层：文件夹与文件平铺，没有折叠箭头', async () => {

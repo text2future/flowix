@@ -3,31 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { resolveActiveConversationInstanceId } from './active-conversation-api';
 
 describe('active agent conversation resolution', () => {
-  it('always follows the main column, even while the side column holds another conversation', () => {
+  it('follows the conversation in layout column index 1', () => {
     expect(resolveActiveConversationInstanceId({
-      mainInstanceId: 'conversation-main',
-      sideInstanceId: 'conversation-side',
-      sideVisible: true,
-    })).toBe('conversation-main');
+      index1InstanceId: 'conversation-index-1',
+      index1Visible: true,
+    })).toBe('conversation-index-1');
   });
 
-  it('falls back to the side column only while it is on screen and the main column is empty', () => {
+  it('does not select a conversation from a hidden column', () => {
     expect(resolveActiveConversationInstanceId({
-      mainInstanceId: null,
-      sideInstanceId: 'conversation-side',
-      sideVisible: true,
-    })).toBe('conversation-side');
-
-    expect(resolveActiveConversationInstanceId({
-      mainInstanceId: null,
-      sideInstanceId: 'conversation-side',
-      sideVisible: false,
+      index1InstanceId: 'conversation-index-1',
+      index1Visible: false,
     })).toBeNull();
   });
 
-  it('reports nothing when neither column shows a conversation', () => {
+  it('reports nothing when column index 1 does not show a conversation', () => {
     expect(resolveActiveConversationInstanceId({
-      mainInstanceId: null, sideInstanceId: null, sideVisible: true,
+      index1InstanceId: null, index1Visible: true,
     })).toBeNull();
   });
 });

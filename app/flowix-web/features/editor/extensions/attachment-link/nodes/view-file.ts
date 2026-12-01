@@ -4,6 +4,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import type { EditorImageContext } from '@features/editor/editor-image-source';
 import { markdownAssetHref } from '@/lib/asset-markdown';
 import { sanitizeLinkHref } from '@/lib/safe-link';
+import { insertedContentHasNodeType } from '../../shared/inserted-content';
 import { fileAttachmentMarkdownSpec, renderFileAttachmentMarkdown } from '../markdown/file-markdown';
 
 /** Historical file nodes become editable links while preserving their destination. */
@@ -55,8 +56,17 @@ export const FileAttachment = Node.create<{ getImageContext?: () => EditorImageC
         if (tr) this.editor.view.dispatch(tr);
     },
     addProseMirrorPlugins() {
-        return [new Plugin({ appendTransaction: (transactions, _oldState, state) =>
-            transactions.some(transaction => transaction.docChanged) ? normalizeFileAttachments(state) : null })];
+        return [new Plugin({
+            // 旧版附件节点只可能由「整篇替换 (装载/外部写入)」「粘贴」「拖放」进入文档;
+            // 其余事务不可能凭空造出一个。先看本事务插入的内容里有没有 fileAttachment,
+            // 没有就直接返回 —— 省掉每次按键一次全文档遍历。
+            appendTransaction: (transactions, _oldState, state) => {
+                const inserted = transactions.some(transaction =>
+                    transaction.docChanged
+                    && insertedContentHasNodeType(transaction, ['fileAttachment']));
+                return inserted ? normalizeFileAttachments(state) : null;
+            },
+        })];
     },
     ...fileAttachmentMarkdownSpec,
     renderMarkdown: renderFileAttachmentMarkdown,

@@ -1,6 +1,6 @@
 import { normalizeNoteFilterCondition, noteFilterTitleQuery, createNoteFilterMatcher, type NoteFilterCondition, type NoteFilterField } from '@features/collection/public/note-filter-api';
 import { getAllPresets } from '@features/document/properties/presets';
-import { usePropertyPresetStore } from '@features/properties/property-preset-store';
+import { getPropertyRegistry, type PropertyRegistrySnapshot } from '@features/properties/public/preset-api';
 import { applyNoteListChanges, type NoteListChange } from './note-list-projection';
 import { NoteListSession } from './note-list-session';
 import { useNotebookBackgroundStore } from '@features/memo/store/notebook-background-store';
@@ -21,7 +21,6 @@ import { normalizePluginId } from '@features/plugin/plugin-note';
 
 import type { NoteColor, NoteListItem } from '@/types/note-item';
 import type { CreatedNoteDocument, NoteEntry } from '@platform/tauri/client';
-export { NOTE_COLORS } from '@/types/note-item';
 
 // Clear the retired Memo list UI state when this module loads; Note state uses a new key.
 if (typeof window !== 'undefined') {
@@ -120,31 +119,9 @@ export interface SelectedNoteIdentity {
   relativePath: string;
 }
 
-// 文档颜色标签 — 跟后端 `NoteColor` 镜像 (`#[serde(rename_all = "lowercase")]`),
-// 写入 memo index。单文档可挂多个色, 空数组即"无颜色"。色值在
-// `NOTE_COLOR_HEX` 集中维护, picker / 列表 dot 共用。
-
-/**
- * 7 色色板 → 返回 `var(--memo-color-<key>)`, 由 css/theme/*.css
- * 各主题文件定义实际 OKLCH 色值。这样:
- *   - 各主题能各自微调 L / C / hue, 暗底提一档亮度、浅底降 chroma 让色
- *     块"嵌进"岩灰底。
- *   - 消费点 (picker 按钮底色 / 列表小圆点) 不需要感知主题 ── 读 `style={{
- *     backgroundColor: NOTE_COLOR_HEX[c] }}` 一致, 浏览器在元素层面解析 var。
- *
- * 历史: 此前是硬编码 hex (Tailwind 500 阶), L=62–80% 偏亮、chroma 中等,
- * 在暗底上不够"立得住"。改 OKLCH + 主题感知后, 整体降 L 6–10%、提 chroma
- * 15–25%, 跨主题色相识别稳定 (hue 不动或偏移 ≤ 8°)。
- */
-export const NOTE_COLOR_HEX: Record<NoteColor, string> = {
-  red: 'var(--memo-color-red)',
-  orange: 'var(--memo-color-orange)',
-  yellow: 'var(--memo-color-yellow)',
-  green: 'var(--memo-color-green)',
-  cyan: 'var(--memo-color-cyan)',
-  blue: 'var(--memo-color-blue)',
-  gray: 'var(--memo-color-gray)',
-};
+// 文档颜色标签 — 色板本身是纯数据, 已下沉到 `@/lib/note-colors`; 这里只做
+// re-export 保持既有调用点不变 (NoteColor 是后端 `NoteColor` 的镜像)。
+export { NOTE_COLORS, NOTE_COLOR_HEX } from '@/lib/note-colors';
 
 export interface Notebook {
   id: string;
@@ -337,11 +314,11 @@ function mapMemoPage(
     .filter((note) => !customFilter || memoMatchesCustomFilter(note, customFilter));
 }
 
-let memoFilterPropertyRegistry: ReturnType<typeof usePropertyPresetStore.getState>['registry'] | null = null;
+let memoFilterPropertyRegistry: PropertyRegistrySnapshot | null = null;
 let memoFilterPropertyFields: NoteFilterField[] = [];
 
 function getMemoFilterPropertyFields(): NoteFilterField[] {
-  const registry = usePropertyPresetStore.getState().registry;
+  const registry = getPropertyRegistry();
   if (registry !== memoFilterPropertyRegistry) {
     memoFilterPropertyRegistry = registry;
     memoFilterPropertyFields = getAllPresets(

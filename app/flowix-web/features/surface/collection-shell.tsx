@@ -43,7 +43,7 @@ import { CollectionActionsSlot, INACTIVE_COLLECTION_ACTIONS_HOST } from '@shared
 import { requestCollectionDatasetFilter, type CollectionDatasetFilterTarget } from '@features/collection/public/dataset-filter-api';
 import { files } from '@platform/tauri/client';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';
-import { getPropertyIconOption } from '@features/document/public/property-display-api';
+import { usePropertyIconSrc } from '@features/document/public/property-icon-lazy-api';
 import { CollectionIconPickerButton } from './collection-icon-button';
 import type { CollectionPanelControls } from '@features/collection/public/panel-api';
 import type { FileDisplayIdentity } from '@/lib/file-display-registry';
@@ -130,7 +130,7 @@ export function CollectionShell({ host, filePath: filePathProp = null, folderPat
   useEffect(() => { setNoteViewId(tableProps.initialViewId ?? null); }, [collectionKey, tableProps.initialViewId]);
   /** 自定义图标（属性图标 URL）：文件夹与集合都从各自的外观属性 `icon` 读。 */
   const defaultIcon = folderOnly ? 'folder' as const : collectionDefaultIcon(existing?.views ?? []);
-  const collectionIconSrc = icon.value ? getPropertyIconOption(icon.value)?.src : undefined;
+  const collectionIconSrc = usePropertyIconSrc(icon.value);
   const { active: activeHostTab, activeDomain, list: hostTabList, mountDomain, selectNoteView } = tabs;
   /** Which panel temporarily owns the shared action slot while its filter menu is open. */
   const [noteFilterTarget, setNoteFilterTarget] = useState<HTMLDivElement | null>(null);

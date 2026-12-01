@@ -54,6 +54,7 @@ const EXPECTED_EXTENSION_ORDER = [
   'suggestion-#',
   'blockGapCursor',
   'editorFirstBlockMark',
+  'editorListSpacing',
   'horizontalRuleBackspace',
   'stableCaret',
   'slashMenu',

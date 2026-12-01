@@ -1,3 +1,4 @@
+// 测试要直接注入 store 状态，所以刻意绕开 facade 走 store 本体。
 import { usePropertyPresetStore } from '@features/properties/property-preset-store';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';

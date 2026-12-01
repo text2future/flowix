@@ -6,11 +6,11 @@ import { AllSelection, Plugin, PluginKey, Selection, TextSelection } from '@tipt
 import { GapCursor } from '@tiptap/pm/gapcursor';
 import { isValidBlockGap } from '../block-gap-cursor/block-gap-cursor';
 import { FrontmatterPropertyNodeView } from '@features/editor/extensions/frontmatter/frontmatter-node-view';
-import { updateVisibleFrontmatterProperty } from '@features/document/properties/frontmatter-model';
-import { resolvePropertyPreset } from '@features/document/properties/presets';
-import { getPropertyPresets } from '@features/properties/public-api';
+import { updateVisibleFrontmatterProperty } from '@features/document/public/frontmatter-model-api';
+import { resolvePropertyPreset } from '@features/document/public/property-model-api';
+import { getPropertyPresets } from '@features/properties/public/preset-api';
 import { frontmatterMarkdownSpec } from './frontmatter-markdown';
-import { resolvePropertyTargetId, type PropertyTargetIdSource } from './property-target-id';
+import { resolvePropertyTargetId, type PropertyTargetIdSource } from '@features/document/public/frontmatter-editing-api';
 
 const Frontmatter = Node.create({
   name: 'frontmatter',

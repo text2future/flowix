@@ -1,4 +1,4 @@
-import { sanitizePropertiesConfig } from '@features/properties/property-preset-store';
+import { sanitizePropertiesConfig } from '@features/properties/public/preset-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { preferences } from '@platform/tauri/client';
 

@@ -14,7 +14,7 @@ import {
   suggestFrontmatterRepair,
   updateVisibleFrontmatterProperty,
 } from '@features/document/properties/frontmatter-model';
-import { generatePropertyKey } from '@features/properties/property-key';
+import { generatePropertyKey } from '@features/properties/public/property-key-api';
 import { resolvePropertyType } from '@features/document/properties/property-type';
 import { useSettingsStore } from '@/lib/store/settings-store';
 

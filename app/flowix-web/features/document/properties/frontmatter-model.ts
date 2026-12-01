@@ -1,7 +1,7 @@
 import YAML, { isMap, isScalar, isSeq, type YAMLMap } from 'yaml';
 import type { PropertyKind } from '@features/document/properties/presets';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { getPropertyPresets } from '@features/properties/public-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import { getPropertyPresets } from '@features/properties/public/preset-api';
 import { resolvePropertyType } from './property-type';
 import { PROPERTY_TYPES_KEY, backfillPropertyTypes, patchPropertyTypes, readPropertyTypes } from './property-type-metadata';
 import { isValidTagPath } from '@/lib/tag-path';

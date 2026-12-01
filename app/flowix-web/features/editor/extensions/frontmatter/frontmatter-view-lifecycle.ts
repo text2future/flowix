@@ -1,5 +1,5 @@
 import { subscribeAppLanguage } from '@features/preferences/public/runtime-api';
-import { subscribePropertyPresets } from '@features/properties/public-api';
+import { subscribePropertyPresets } from '@features/properties/public/preset-api';
 import { useSettingsStore } from '@/lib/store/settings-store';
 
 interface FrontmatterViewHandlers {

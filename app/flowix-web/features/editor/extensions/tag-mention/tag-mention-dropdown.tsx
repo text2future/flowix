@@ -2,7 +2,7 @@ import { type MouseEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useSelectedItemScroll } from '@features/editor/extensions/shared/use-selected-item-scroll';
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
-import type { MentionTagItem } from '@features/editor/extensions/tag-mention/tag-mention-data';
+import type { MentionTagItem } from '@/lib/mention-tags';
 import { TagMentionName } from '@features/editor/extensions/tag-mention/tag-mention-label';
 import { useI18n } from '@/lib/i18n';
 import { TagSvgIcon } from '@shared/ui/tag-icon';

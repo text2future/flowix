@@ -1,5 +1,5 @@
 import { resolvePropertyType } from '../properties/property-type';
-import { getPropertyPresets } from '@features/properties/public-api';
+import { getPropertyPresets } from '@features/properties/public/preset-api';
 import { PROPERTY_TYPES_KEY, backfillPropertyTypes, patchPropertyTypes, readPropertyTypes } from '../properties/property-type-metadata';
 import type { PropertyKind } from '@/lib/property-types';
 import { isMap, parseDocument } from 'yaml';

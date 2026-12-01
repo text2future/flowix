@@ -2,14 +2,31 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+
+import { insertedContentHasNodeType } from '../shared/inserted-content';
 import { resolveComparisonColumn } from './table-presentation';
 
-const tableColumnDecorationsKey = new PluginKey<DecorationSet>('tableColumnDecorations');
+const tableColumnDecorationsKey = new PluginKey<ColumnDecorationState>('tableColumnDecorations');
 
 interface RelativeDecoration {
   from: number;
   to: number;
   attrs: Record<string, string>;
+}
+
+interface ColumnDecorationState {
+  decorations: DecorationSet;
+  /**
+   * Whether the document contained any table when the decorations were built.
+   *
+   * Only comparison tables produce decorations today, but the guard keys on "any
+   * table" on purpose: detecting a `styleId` change to `comparison` without a
+   * walk would mean inspecting every step's attribute payload, and the common
+   * case (plain tables in a document) is also the case where a cheap rebuild is
+   * affordable. Documents with no table at all then pay nothing per keystroke,
+   * which is the majority of notes.
+   */
+  hasTable: boolean;
 }
 
 /**
@@ -56,27 +73,40 @@ function tableDecorations(table: ProseMirrorNode): RelativeDecoration[] {
   return built;
 }
 
-function createColumnDecorations(doc: ProseMirrorNode): DecorationSet {
+function scanColumnDecorations(doc: ProseMirrorNode): ColumnDecorationState {
   const decorations: Decoration[] = [];
-  doc.descendants((table, tablePosition) => {
-    if (table.type.name !== 'table') return;
-    for (const relative of tableDecorations(table)) {
+  let hasTable = false;
+  doc.descendants((node, tablePosition) => {
+    if (node.type.name !== 'table') return;
+    hasTable = true;
+    for (const relative of tableDecorations(node)) {
       decorations.push(Decoration.node(tablePosition + relative.from, tablePosition + relative.to, relative.attrs));
     }
   });
-  return decorations.length ? DecorationSet.create(doc, decorations) : DecorationSet.empty;
+  return {
+    decorations: decorations.length ? DecorationSet.create(doc, decorations) : DecorationSet.empty,
+    hasTable,
+  };
 }
 
-export function createTableColumnDecorationsPlugin(): Plugin<DecorationSet> {
-  return new Plugin<DecorationSet>({
+export function createTableColumnDecorationsPlugin(): Plugin<ColumnDecorationState> {
+  return new Plugin<ColumnDecorationState>({
     key: tableColumnDecorationsKey,
     state: {
-      init: (_config, state) => createColumnDecorations(state.doc),
-      apply: (tr, value) => tr.docChanged ? createColumnDecorations(tr.doc) : value,
+      init: (_config, state) => scanColumnDecorations(state.doc),
+      apply: (tr, value) => {
+        if (!tr.docChanged) return value;
+        // 文档里没有表格时，正常编辑无法凭空造出表格 —— 唯一方式是插入一个。
+        // 只看本事务插入的 slice（成本与插入量成正比），命中才需要重扫全文。
+        // 没有这条前置判断，每按一个键都要遍历整篇文档，而长笔记里绝大多数
+        // 按键与表格无关。
+        if (!value.hasTable && !insertedContentHasNodeType(tr, ['table'])) return value;
+        return scanColumnDecorations(tr.doc);
+      },
     },
     props: {
       decorations(state) {
-        return this.getState(state);
+        return this.getState(state)?.decorations ?? null;
       },
     },
   });

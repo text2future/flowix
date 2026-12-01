@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { normalizeTagInput } from '@features/document/public/property-values-api';
+import { normalizeTagInput } from '@features/document/public/property-model-api';
 import { autoContentColumnWidth, autoTagColumnWidth } from './tag-column-width';
 import { TABLE_FIELD_WIDTHS } from './table-view-helpers';
 

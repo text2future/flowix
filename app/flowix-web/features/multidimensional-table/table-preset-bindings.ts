@@ -1,10 +1,10 @@
-import { usePropertyPresetStore } from '@features/properties/property-preset-store';
+import { getPropertyRegistry } from '@features/properties/public/preset-api';
 import type { PropertyFieldConfig } from '@/lib/constants';
 import { isPresetPropertyKind } from '@/lib/property-types';
 import { legacyPropertyId } from '@/lib/property-identity';
 import type { MultidimensionalTableDocument, TableField } from './model';
 import { BUILTIN_TABLE_FIELDS, builtinPresetTableField } from './builtin-fields';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 
 export const comparablePropertyKey = (key: string) => canonicalizePropertyKey(key).toLowerCase();
 
@@ -101,15 +101,15 @@ export function samePresetDefinition(left: PropertyFieldConfig, right: PropertyF
 
 /** Derive active columns from DB without rewriting every table file. Pending local edits survive. */
 export function hydrateTablePresets(document: MultidimensionalTableDocument): MultidimensionalTableDocument {
-  const registry = usePropertyPresetStore.getState().registry;
-  const presets = [...(registry.systemFields ?? []), ...registry.fields];
+  const registry = getPropertyRegistry();
+  const presets = [...registry.systemFields, ...registry.fields];
   let next = document;
-  for (const retired of registry.deletedFields ?? []) next = retireTablePreset(next, retired);
+  for (const retired of registry.deletedFields) next = retireTablePreset(next, retired);
   for (const field of [...next.dataset.schema.fields]) {
     if (field.type === 'primary') continue;
     const preset = presets.find((item) => item.id === field.id)
       ?? presets.find((item) => comparablePropertyKey(item.key) === comparablePropertyKey(field.property_key ?? ''));
-    const systemPreset = registry.systemFields?.some((item) => item.id === preset?.id) ?? false;
+    const systemPreset = registry.systemFields.some((item) => item.id === preset?.id);
     if (!preset || (field.preset_pending && !systemPreset && !samePresetDefinition(preset, presetFromTableField(field)))) continue;
     next = bindTableField(next, field.id, preset);
   }

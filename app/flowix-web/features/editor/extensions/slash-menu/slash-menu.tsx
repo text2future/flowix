@@ -593,7 +593,7 @@ async function openReferencePicker(
 ): Promise<void> {
   const { replaceRange, anchor } = target;
   if (itemId === 'media-library-reference') {
-    const { openMediaLibraryReferencePicker } = await import('@features/media-library/media-library-reference-picker');
+    const { openMediaLibraryReferencePicker } = await import('@features/media-library/public/reference-picker-api');
     openMediaLibraryReferencePicker(editor, replaceRange, anchor);
     return;
   }

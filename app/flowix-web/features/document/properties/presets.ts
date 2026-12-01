@@ -28,7 +28,7 @@ import {
 import type { I18nKey } from '@/lib/i18n';
 import type { PropertyFieldConfig } from '@/lib/constants';
 import { CUSTOM_PROPERTY_KINDS, PROPERTY_KINDS, type PresetPropertyKind, type PropertyKind } from '@/lib/property-types';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 
 export { CUSTOM_PROPERTY_KINDS, PROPERTY_KINDS };
 export type { PropertyKind };

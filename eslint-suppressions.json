@@ -117,7 +117,7 @@
   },
   "app/flowix-web/features/agent/conversation/ui/settings/featured-note-cards.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/agent/conversation/ui/settings/featured-notes-controller.ts": {
@@ -167,7 +167,7 @@
   },
   "app/flowix-web/features/collection/note-filter-menu.tsx": {
     "no-restricted-imports": {
-      "count": 8
+      "count": 6
     }
   },
   "app/flowix-web/features/collection/recovery.ts": {
@@ -193,11 +193,6 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/document/components/document-titlebar-controls.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/document/components/lazy-code-editor.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -215,40 +210,10 @@
   },
   "app/flowix-web/features/document/components/memo-title-editor.tsx": {
     "no-restricted-imports": {
-      "count": 6
-    }
-  },
-  "app/flowix-web/features/document/components/use-document-titlebar-colors.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/document/properties/color-value-input.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/document/properties/frontmatter-model.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/document/properties/presets.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/document/properties/property-type-metadata.ts": {
-    "no-restricted-imports": {
       "count": 3
     }
   },
-  "app/flowix-web/features/document/properties/property-type.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/document/public/path-properties.ts": {
+  "app/flowix-web/features/document/components/use-document-titlebar-colors.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -278,41 +243,6 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-node-view.ts": {
-    "no-restricted-imports": {
-      "count": 8
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-editor.ts": {
-    "no-restricted-imports": {
-      "count": 8
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-error.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-key-picker.tsx": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-property-value.ts": {
-    "no-restricted-imports": {
-      "count": 5
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter-view-lifecycle.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/editor/extensions/frontmatter/frontmatter.ts": {
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
   "app/flowix-web/features/editor/extensions/note-link/note-reference-markdown.ts": {
     "no-useless-escape": {
       "count": 1
@@ -333,22 +263,12 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/editor/extensions/paste-rules/rules.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/editor/extensions/shared/inline-atom-maintenance.test.ts": {
     "prefer-const": {
       "count": 2
     }
   },
   "app/flowix-web/features/editor/extensions/slash-menu/slash-menu.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/editor/markdown-editor-extensions.ts": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -460,7 +380,7 @@
   },
   "app/flowix-web/features/memo/store/note-store.ts": {
     "no-restricted-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "app/flowix-web/features/memo/use-cases/open-memo-session.ts": {
@@ -483,7 +403,7 @@
   },
   "app/flowix-web/features/multidimensional-table/table-commands.ts": {
     "no-restricted-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "app/flowix-web/features/multidimensional-table/table-document-view.tsx": {
@@ -491,12 +411,7 @@
       "count": 2
     },
     "no-restricted-imports": {
-      "count": 6
-    }
-  },
-  "app/flowix-web/features/multidimensional-table/table-preset-bindings.ts": {
-    "no-restricted-imports": {
-      "count": 2
+      "count": 3
     }
   },
   "app/flowix-web/features/multidimensional-table/table-reference-node.tsx": {
@@ -506,7 +421,7 @@
   },
   "app/flowix-web/features/multidimensional-table/table-view-helpers.ts": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "app/flowix-web/features/multidimensional-table/use-calendar-controller.ts": {
@@ -521,7 +436,7 @@
   },
   "app/flowix-web/features/multidimensional-table/use-table-field-edits.ts": {
     "no-restricted-imports": {
-      "count": 6
+      "count": 2
     }
   },
   "app/flowix-web/features/multidimensional-table/use-table-kanban.ts": {
@@ -541,7 +456,7 @@
   },
   "app/flowix-web/features/multidimensional-table/use-table-session.ts": {
     "no-restricted-imports": {
-      "count": 4
+      "count": 2
     }
   },
   "app/flowix-web/features/multidimensional-table/use-table-title.ts": {
@@ -582,11 +497,6 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/preferences/public/app-api.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/preferences/sections/agent.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -602,7 +512,7 @@
   },
   "app/flowix-web/features/preferences/sections/document-properties.tsx": {
     "no-restricted-imports": {
-      "count": 5
+      "count": 1
     }
   },
   "app/flowix-web/features/preferences/sections/dsh.tsx": {

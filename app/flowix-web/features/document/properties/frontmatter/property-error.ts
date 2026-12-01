@@ -1,5 +1,5 @@
 import { type I18nKey, type I18nParams } from '@/lib/i18n';
-import { FrontmatterPropertyError } from '@features/document/properties/frontmatter-model';
+import { FrontmatterPropertyError } from '@features/document/public/frontmatter-model-api';
 
 type Translate = (key: I18nKey, params?: I18nParams) => string;
 

@@ -24,11 +24,15 @@ import { hasLeadingFrontmatter } from '@features/editor/extensions/paste-rules/m
 import { documentPropertyTargetId } from '@features/document/store/document-identity';
 import { getAllPresets } from '@features/document/properties/presets';
 import { PropertyPresetMenu } from './property-preset-menu';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { getPropertyPresets, usePropertyPresets } from '@features/properties/public-api';
-import { savePropertyPreset, usePropertyPresetStore } from '@features/properties/property-preset-store';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import {
+  ensurePropertyRegistryLoaded,
+  getPropertyPresets,
+  savePropertyPreset,
+  usePropertyPresets,
+} from '@features/properties/public/preset-api';
 import { SYSTEM_FRONTMATTER_KEYS } from '@features/document/properties/frontmatter-model';
-import { PropertyIconPickerPanel } from '@features/document/properties/icon-picker-panel';
+import { LazyPropertyIconPickerPanel } from '@features/document/public/property-icon-lazy-api';
 import { setDocumentProperties } from '@features/document/public/path-properties';
 import { useNotebookNoteIcon } from '@features/memo/public/shell-api';
 import type { WorkspaceColumnId } from '@features/workspace/public/host-api';
@@ -217,7 +221,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     if (!key) return;
     const normalizedKey = key.toLocaleLowerCase();
     try {
-      if (!usePropertyPresetStore.getState().loaded) await usePropertyPresetStore.getState().load();
+      await ensurePropertyRegistryLoaded();
       if (occupiedPropertyKeys.has(key)
         || getPropertyPresets().some((field) => canonicalizePropertyKey(field.key).toLocaleLowerCase() === normalizedKey)
         || SYSTEM_FRONTMATTER_KEYS.has(normalizedKey)
@@ -581,7 +585,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
           sideOffset={0}
           className="z-[150] w-[280px] rounded-xl border border-[var(--border-popup)] bg-[var(--card)] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)] p-2"
         >
-          <PropertyIconPickerPanel
+          <LazyPropertyIconPickerPanel
             value={noteIcon ?? ''}
             disabled={!propertyActionsEnabled}
             onSelect={(next) => {

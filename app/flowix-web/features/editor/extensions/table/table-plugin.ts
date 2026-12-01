@@ -5,9 +5,10 @@ import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableView } from '@tiptap/extension-table';
 import { DOMParser as ProseMirrorDOMParser, DOMSerializer, Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 
 import { createTableEdgeInsertPlugin, type TableEdgeInsertLabels } from '@features/editor/extensions/table/table-edge-insert-plugin';
+import { changedTextblockRanges } from '@features/editor/extensions/shared/textblock-ranges';
 import { createTableColumnDecorationsPlugin } from '@features/editor/extensions/table/table-column-decorations';
 import { createTableResizeIndicatorPlugin } from './table-resize-indicator';
 import { createTableTextSelectionPlugin } from './table-text-selection';
@@ -93,22 +94,55 @@ function cellExtensions() {
 
 // List items have a shared, permissive schema outside tables. Normalize any
 // unsupported blocks introduced inside a cell without changing other lists.
+//
+// 只扫「本次变更落到的单元格」: 不一致的块只能由变更产生, 而在变更之前这些单元格
+// 是满足约束的 (每个事务都修复过)。之前是无条件 `doc.descendants` 扫全篇 ——
+// 文档里没有表格也要付一次 200KB 文档 ~1.2ms 的遍历。
+function changedCellTargets(
+  doc: ProseMirrorNode,
+  transactions: readonly Transaction[],
+): Map<number, ProseMirrorNode> {
+  const cells = new Map<number, ProseMirrorNode>();
+  const addEnclosingCell = (pos: number) => {
+    const clamped = Math.max(0, Math.min(pos, doc.content.size));
+    const $pos = doc.resolve(clamped);
+    for (let depth = $pos.depth; depth > 0; depth -= 1) {
+      const node = $pos.node(depth);
+      if (node.type.name !== 'tableCell' && node.type.name !== 'tableHeader') continue;
+      cells.set($pos.before(depth), node);
+      return;
+    }
+  };
+  for (const { from, to } of changedTextblockRanges(transactions, doc)) {
+    // 变更落在单元格内部时, 文本块本身不含单元格 —— 沿祖先链找。
+    addEnclosingCell(from);
+    addEnclosingCell(to);
+    // 整块插入 (粘贴/装载) 时, 单元格可能整个都在变更范围内。
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (node.type.name !== 'tableCell' && node.type.name !== 'tableHeader') return true;
+      cells.set(pos, node);
+      return false;
+    });
+  }
+  return cells;
+}
+
 function restrictCellListBlocks() {
   return new Plugin({
     key: new PluginKey('restrictCellListBlocks'),
     appendTransaction(transactions, _oldState, state) {
       if (!transactions.some(transaction => transaction.docChanged)) return null;
+      const cells = changedCellTargets(state.doc, transactions);
+      if (!cells.size) return null;
       const replacements: { pos: number; node: ProseMirrorNode }[] = [];
-      state.doc.descendants((node, pos) => {
-        if (node.type.name !== 'tableCell' && node.type.name !== 'tableHeader') return true;
-        node.descendants((child, offset, parent) => {
+      for (const [pos, cell] of cells) {
+        cell.descendants((child, offset, parent) => {
           if (child.isInline || !parent || !['listItem', 'taskItem'].includes(parent.type.name)) return true;
           if (child.type.name === 'paragraph' || child.type.spec.group?.split(' ').includes('list')) return true;
           replacements.push({ pos: pos + 1 + offset, node: child });
           return false;
         });
-        return false;
-      });
+      }
       if (!replacements.length) return null;
       const tr = state.tr;
       for (const { pos, node } of replacements.reverse()) {

@@ -1,7 +1,16 @@
-import { renderFrontmatterPropertyValue } from './frontmatter-property-value';
-import { resolvePropertyTargetId, type PropertyTargetIdSource } from './property-target-id';
-import { FrontmatterPropertyEditor, type ActivePropertyEdit, getPropertyEditKind, getPropertyEditValue, resolveRuntimePropertyPreset } from './frontmatter-property-editor';
-import { PROPERTY_TYPES_KEY } from '@features/document/properties/property-type-metadata';
+import {
+  createPropertyItemMenu,
+  describeFrontmatterPropertyError,
+  FrontmatterPropertyEditor,
+  getPropertyEditKind,
+  getPropertyEditValue,
+  renderFrontmatterPropertyValue,
+  resolvePropertyTargetId,
+  resolveRuntimePropertyPreset,
+  type ActivePropertyEdit,
+  type PropertyTargetIdSource,
+} from '@features/document/public/frontmatter-editing-api';
+import { PROPERTY_TYPES_KEY } from '@features/document/public/property-model-api';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
 import { createElement as createReactElement } from 'react';
@@ -9,7 +18,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { translate } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
-import { NotePropertyImageValue } from '@features/document/properties/image-value-input';
+import { NotePropertyImageValue } from '@features/document/public/property-value-inputs-api';
 import {
   deleteVisibleFrontmatterProperty,
   FrontmatterPropertyError,
@@ -19,20 +28,18 @@ import {
   reorderVisibleFrontmatterProperty,
   suggestFrontmatterRepair,
   updateVisibleFrontmatterProperty,
-} from '@features/document/properties/frontmatter-model';
-import { resolvePropertyDisplayName } from '@features/document/properties/presets';
+} from '@features/document/public/frontmatter-model-api';
+import { resolvePropertyDisplayName } from '@features/document/public/property-model-api';
 import {
   resolvePropertyType,
   type PropertyDisplayKind,
-} from '@features/document/properties/property-type';
+} from '@features/document/public/property-model-api';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
-import { getPropertyPresets } from '@features/properties/public-api';
-import { canonicalizePropertyKey } from '@features/properties/property-key';
-import { createPropertySvgIcon } from '@features/document/properties/property-type-icon';
+import { getPropertyPresets } from '@features/properties/public/preset-api';
+import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
+import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { observeFrontmatterView } from './frontmatter-view-lifecycle';
 import { syncFrontmatterEditability } from './frontmatter-interactions';
-import { describeFrontmatterPropertyError } from './frontmatter-property-error';
-import { createPropertyItemMenu } from './frontmatter-property-menu';
 import { syncFrontmatterVisibility } from './frontmatter-visibility';
 import { useSettingsStore } from '@/lib/store/settings-store';
 import {

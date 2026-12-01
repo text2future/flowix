@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { IconProps } from '@phosphor-icons/react';
-import { getPropertyIconOption } from '@features/document/public/property-display-api';
 import type { CollectionDomain } from './model';
 import { useFolderAppearance } from './folder-appearance';
 import { useCollectionSummary } from './use-collection-summary';
+import { usePropertyIconSrc } from '@features/document/public/property-icon-lazy-api';
 
 export type CollectionDefaultIcon = 'multidimensional-table' | 'media-library' | 'folder';
 
@@ -80,7 +80,7 @@ function defaultResourceIcon(fallbackType?: string): CollectionDefaultIcon {
 function FolderResourceIcon({ folderPath, notebookPath, notebookId, fallback, folderDefault, className }: CollectionResourceIconProps) {
   const properties = useFolderAppearance(notebookPath, folderPath ?? null, notebookId ?? null);
   const value = properties?.icon?.value;
-  const iconSrc = typeof value === 'string' ? getPropertyIconOption(value)?.src : undefined;
+  const iconSrc = usePropertyIconSrc(typeof value === 'string' ? value : undefined);
   if (iconSrc) return <CollectionIcon iconSrc={iconSrc} className={className} />;
   if (folderDefault !== undefined) return <>{folderDefault}</>;
   if (fallback !== undefined) return <>{fallback}</>;
@@ -90,9 +90,9 @@ function FolderResourceIcon({ folderPath, notebookPath, notebookId, fallback, fo
 function LoadedCollectionResourceIcon({ filePath, notebookPath, fallbackType, fallback, folderDefault, className }: CollectionResourceIconProps) {
   const [snapshot] = useCollectionSummary(filePath ?? '', notebookPath, null);
   const summary = snapshot && snapshot !== 'missing' ? snapshot : null;
-  if (!summary && fallback !== undefined) return fallback;
   const value = summary?.properties?.icon?.value;
-  const iconSrc = typeof value === 'string' ? getPropertyIconOption(value)?.src : undefined;
+  const iconSrc = usePropertyIconSrc(typeof value === 'string' ? value : undefined);
+  if (!summary && fallback !== undefined) return fallback;
   if (!iconSrc && folderDefault !== undefined) return folderDefault;
   const defaultIcon = summary ? collectionDefaultIcon(summary.views) : defaultResourceIcon(fallbackType);
   return <CollectionIcon defaultIcon={defaultIcon} iconSrc={iconSrc} className={className} />;

@@ -5,5 +5,5 @@ export {
   invalidateMentionTags,
   queryMentionTags,
   setNotebookIdProvider,
-} from '@features/editor/extensions/tag-mention/tag-mention-data';
-export type { MentionTagItem } from '@features/editor/extensions/tag-mention/tag-mention-data';
+} from '@/lib/mention-tags';
+export type { MentionTagItem } from '@/lib/mention-tags';
