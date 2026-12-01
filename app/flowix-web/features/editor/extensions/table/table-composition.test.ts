@@ -30,7 +30,7 @@ function startComposition(editor: Editor) {
 }
 
 /** Native WebKit deletes the paragraph, then commits B/text before the cell. */
-function malformedCommit(editor: Editor, text: string, wrapper = 'b') {
+function malformedCommit(editor: Editor, text: string, wrapper = 'b', preserveContent = false) {
   const cell = editor.view.dom.querySelector('th,td')!;
   const row = cell.parentNode!;
   const committed = document.createElement(wrapper);
@@ -38,7 +38,8 @@ function malformedCommit(editor: Editor, text: string, wrapper = 'b') {
   const breakNode = document.createElement('br');
   row.insertBefore(committed, cell);
   row.insertBefore(breakNode, cell);
-  cell.replaceChildren(document.createElement('br'));
+  const content = cell.querySelector('.flowix-table-cell-content')!;
+  (preserveContent ? content : cell).replaceChildren(document.createElement('br'));
   window.getSelection()!.collapse(committed.firstChild, text.length);
   return { cell, row, committed, breakNode };
 }
@@ -65,16 +66,45 @@ describe('WebKit empty table cell composition repair', () => {
     editor.commands.insertContent('你好');
     const { cell, row, committed, breakNode } = malformedCommit(editor, '你好');
     handleCommit(editor, '你好');
-    expect(cell.innerHTML).toBe('<p>你好</p>');
+    expect(cell.querySelector('.flowix-table-cell-content')?.innerHTML).toBe('<p>你好</p>');
     expect(row.contains(committed)).toBe(false);
     expect(row.contains(breakNode)).toBe(false);
     const selection = window.getSelection()!;
-    expect(selection.anchorNode).toBe(cell.firstChild);
+    expect(selection.anchorNode).toBe(cell.querySelector('p'));
     expect(selection.anchorOffset).toBe(1);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(editor.state.doc.textContent).toBe('你好');
     expect(editor.state.doc.nodeAt(4)!.marks).toEqual([]);
     expect(editor.state.selection.from).toBe(6);
+  });
+
+  it.each(['th', 'td'] as const)('repairs an escaped commit when the %s content container survives', async tag => {
+    const editor = createEditor(tag);
+    startComposition(editor);
+    editor.commands.insertContent('你好');
+    const { cell, row, committed, breakNode } = malformedCommit(editor, '你好', 'b', true);
+    const content = cell.querySelector('.flowix-table-cell-content');
+    handleCommit(editor, '你好');
+    expect(cell.querySelector('.flowix-table-cell-content')).toBe(content);
+    expect(content?.innerHTML).toBe('<p>你好</p>');
+    expect(row.contains(committed)).toBe(false);
+    expect(row.contains(breakNode)).toBe(false);
+    expect(window.getSelection()!.anchorNode).toBe(content?.firstChild);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(editor.state.doc.textContent).toBe('你好');
+    expect(editor.state.selection.from).toBe(6);
+  });
+
+  it('removes an orphan break inside the surviving container without removing a paragraph break', () => {
+    const editor = createEditor();
+    startComposition(editor);
+    const content = editor.view.dom.querySelector('.flowix-table-cell-content')!;
+    const paragraph = content.querySelector('p')!;
+    const innerBreak = paragraph.firstChild;
+    content.append(document.createElement('br'));
+    handleDOMEvent(editor, new CompositionEvent('compositionend'));
+    expect(content.childNodes).toHaveLength(1);
+    expect(paragraph.firstChild).toBe(innerBreak);
   });
 
   it('preserves deliberate bold and italic instead of inheriting browser-generated markup', async () => {

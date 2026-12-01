@@ -4,7 +4,7 @@ import { TableCell } from '@tiptap/extension-table-cell';
 import { TableHeader } from '@tiptap/extension-table-header';
 import { TableRow } from '@tiptap/extension-table-row';
 import { TableView } from '@tiptap/extension-table';
-import { DOMParser as ProseMirrorDOMParser, Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMParser as ProseMirrorDOMParser, DOMSerializer, Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 
 import { createTableEdgeInsertPlugin, type TableEdgeInsertLabels } from '@features/editor/extensions/table/table-edge-insert-plugin';
@@ -28,6 +28,35 @@ const TABLE_RESIZE_HANDLE_WIDTH = 8;
 function cellExtensions() {
   const extendCell = (base: typeof TableCell, tag: 'td' | 'th') => base.extend({
     content: '(paragraph | list)+',
+    addNodeView() {
+      return ({ node, view }) => {
+        const renderCell = (current: ProseMirrorNode) => {
+          const spec = current.type.spec.toDOM!(current);
+          return DOMSerializer.renderSpec(view.dom.ownerDocument, spec).dom as HTMLElement;
+        };
+        const dom = renderCell(node);
+        const contentDOM = view.dom.ownerDocument.createElement('div');
+        contentDOM.className = 'flowix-table-cell-content';
+        dom.appendChild(contentDOM);
+        let renderedAttributes = new Set(dom.getAttributeNames());
+        return {
+          dom,
+          contentDOM,
+          update(updated: ProseMirrorNode) {
+            if (updated.type !== node.type) return false;
+            const next = renderCell(updated);
+            const nextAttributes = new Set(next.getAttributeNames());
+            for (const name of renderedAttributes) if (!nextAttributes.has(name)) dom.removeAttribute(name);
+            for (const name of nextAttributes) {
+              const value = next.getAttribute(name)!;
+              if (dom.getAttribute(name) !== value) dom.setAttribute(name, value);
+            }
+            renderedAttributes = nextAttributes;
+            return true;
+          },
+        };
+      };
+    },
     parseHTML() {
       return [{
         tag,

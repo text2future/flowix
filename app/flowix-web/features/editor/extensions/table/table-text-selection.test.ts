@@ -4,6 +4,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection, TableMap } from '@tiptap/pm/tables';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTablePlugin } from './table-plugin';
+import { cellSafePosition } from './table-text-selection';
 
 const editors: Editor[] = [];
 
@@ -76,4 +77,18 @@ it('does not select the whole cell when triple clicking its padding', () => {
   expect(handled).toBe(true);
   expect(editor.state.selection).toBeInstanceOf(TextSelection);
   expect(editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to)).toBe('Alpha');
+});
+
+it('resolves a blank-space click in its cell before the mouse selection starts', () => {
+  const editor = createEditor();
+  const cell = editor.view.dom.querySelector('tr:nth-child(2) td:first-child')!;
+  const first = cellPosition(editor, 1, 0);
+  const neighbour = cellPosition(editor, 1, 1);
+  vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 40));
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => cell });
+  const result = cellSafePosition(editor.view, { left: 10, top: 10 }, () => ({ pos: neighbour + 2, inside: neighbour, affinity: 0 }));
+  delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint;
+  expect(result!.pos).toBeGreaterThan(first);
+  expect(result!.pos).toBeLessThan(neighbour);
+  expect(editor.state.selection.from).not.toBe(result!.pos);
 });

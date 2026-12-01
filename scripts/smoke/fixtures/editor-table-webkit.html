@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>表格 WebKit 交互验证</title></head>
+<body>
+  <h1>表格 WebKit 交互验证</h1>
+  <p>点击第二行最后一格的空白处，状态会显示按下时和抬起后的选区。</p>
+  <p id="result">准备中</p>
+  <button id="normal">普通单元格</button><button id="merged">合并单元格</button><button id="resize">验证列宽拖动</button>
+  <div class="markdown-editor" style="width: 720px; --editor-table-default-edge: #999; --editor-background: white; --editor-table-selection-frame: #1683e9"><div class="editor-content"><div id="editor"></div></div></div>
+  <script type="module" src="./editor-table-webkit.js"></script>
+</body>
+</html>

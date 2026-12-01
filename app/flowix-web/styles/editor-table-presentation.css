@@ -94,16 +94,14 @@
   background: color-mix(in srgb, var(--editor-table-cell-fill, var(--editor-table-head-fill, var(--editor-table-header-background))) var(--editor-table-header-fill-opacity), transparent);
 }
 
-/* A single paragraph fills the entire cell, including height inherited from a
- * taller neighbour. Put spacing on the editable paragraph so blank space is
- * part of the text hit target instead of the table cell's padding. The resize
- * plugin adds a transient sibling; it must not change this layout. */
-.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):has(> p:only-child, > p:first-child + .column-resize-handle:last-child):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+/* The editor-only content DOM owns spacing and the full row height for both
+ * single and multi-block cells. Saved HTML does not contain this wrapper. */
+.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):has(> .flowix-table-cell-content):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   height: 1px;
   padding: 0;
 }
 
-.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th):has(> p:only-child, > p:first-child + .column-resize-handle:last-child) > p:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror.tiptap:not(.agent-composer__input-content) table:not(.multidimensional-table) :is(td, th) > .flowix-table-cell-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
   box-sizing: border-box;
   height: 100%;
   padding: var(--editor-table-cell-padding);

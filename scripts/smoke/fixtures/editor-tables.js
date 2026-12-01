@@ -4,7 +4,9 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import { TextSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { createTablePlugin } from '@features/editor/extensions/table/table-plugin';
+import { cellSafePosition } from '@features/editor/extensions/table/table-text-selection';
 import { setTableBackground } from '@features/editor/extensions/table/table-background-commands';
 import { TABLE_RESIZE_HINT_DELAY_MS } from '@features/editor/extensions/table/table-resize-indicator';
 import { TABLE_STYLE_IDS } from '@features/editor/extensions/table/table-presentation';
@@ -62,32 +64,86 @@ tallRow.content[1].content[0].content[1].content = [p('A long cell '.repeat(20))
 editor.commands.setContent(tallRow);
 await settle();
 const resizeCell = table().rows[0].cells[0];
-const resizeParagraph = resizeCell.querySelector('p');
-const beforeResize = resizeParagraph.getBoundingClientRect();
+const resizeContent = resizeCell.querySelector('.flowix-table-cell-content');
+const beforeResize = resizeContent.getBoundingClientRect();
 check('single paragraph fills a tall cell with consistent spacing', () => {
-  near(beforeResize.height, resizeCell.clientHeight, 'Paragraph fills cell height');
-  assertEqual(getComputedStyle(resizeParagraph).padding, '6px 8px', 'Text padding');
+  near(beforeResize.height, resizeCell.clientHeight, 'Content fills cell height');
+  assertEqual(getComputedStyle(resizeContent).padding, '6px 8px', 'Text padding');
 });
 await restOnEdge(resizeCell);
 check('resize widget preserves cell content layout', () => {
   assert(resizeCell.querySelector('.column-resize-handle'), 'Resize widget is present');
-  near(resizeParagraph.getBoundingClientRect().height, beforeResize.height, 'Paragraph height stays stable');
-  assertEqual(getComputedStyle(resizeCell).padding, '0px', 'Cell padding stays on paragraph');
-  assertEqual(getComputedStyle(resizeParagraph).padding, '6px 8px', 'Paragraph padding stays stable');
+  near(resizeContent.getBoundingClientRect().height, beforeResize.height, 'Content height stays stable');
+  assertEqual(getComputedStyle(resizeCell).padding, '0px', 'Cell has no padding');
+  assertEqual(getComputedStyle(resizeContent).padding, '6px 8px', 'Content padding stays stable');
 });
 
 const multiBlockRow = content([120, 150, 90]);
-multiBlockRow.content[1].content[0].content[0].content = [p('First'), p('Second')];
-multiBlockRow.content[1].content[0].content[1].content = [p('A long cell '.repeat(20))];
+multiBlockRow.content[1].content[0].content[1].content = [p('First'), p('Second'), { type: 'bulletList', content: [
+  { type: 'listItem', content: [p('List item')] },
+] }];
+multiBlockRow.content[1].content[0].content[0].content = [p('A long cell '.repeat(8))];
 editor.commands.setContent(multiBlockRow);
 await settle();
 check('multi-paragraph cells retain their normal block layout', () => {
-  const cell = table().rows[0].cells[0];
+  const cell = table().rows[0].cells[1];
   const paragraphs = cell.querySelectorAll('p');
-  assertEqual(paragraphs.length, 2, 'Both paragraphs remain separate blocks');
-  assertEqual(getComputedStyle(cell).padding, '6px 8px', 'Cell retains text spacing');
+  assertEqual(paragraphs.length, 3, 'Paragraphs and list content remain separate blocks');
+  const wrapper = cell.querySelector('.flowix-table-cell-content');
+  assertEqual(getComputedStyle(cell).padding, '0px', 'Cell has no padding');
+  assertEqual(getComputedStyle(wrapper).padding, '6px 8px', 'Content retains text spacing');
+  near(wrapper.getBoundingClientRect().height, cell.clientHeight, 'Multi-block content fills cell');
+  const rect = cell.getBoundingClientRect();
+  for (const [x, y] of [[rect.left + 3, rect.top + 3], [rect.right - 3, rect.bottom - 3], [rect.left + rect.width / 2, rect.bottom - 3]]) {
+    const target = document.elementFromPoint(x, y);
+    assert(target && cell.contains(target), 'Blank space hits the intended cell');
+    const hit = editor.view.posAtCoords({ left: x, top: y });
+    const resolved = hit && editor.state.doc.resolve(hit.pos);
+    assert(resolved && Array.from({ length: resolved.depth + 1 }, (_, depth) => editor.view.nodeDOM(resolved.before(depth || 1))).includes(cell), 'Blank space resolves within the intended cell');
+  }
   assert(paragraphs[1].getBoundingClientRect().bottom <= cell.getBoundingClientRect().bottom,
     'Paragraphs do not overflow the cell');
+});
+
+// Exercise the real editor mousedown pipeline with a deliberately wrong
+// browser coordinate result. The selection must be right before mouseup.
+check('wrong browser coordinates never select the next cell on mousedown', () => {
+  const clicked = table().rows[0].cells[2];
+  const next = table().rows[1].cells[0];
+  const rect = clicked.getBoundingClientRect();
+  const coords = { left: rect.left + rect.width / 2, top: rect.bottom - 3 };
+  const wrong = editor.view.posAtDOM(next, 0) + 1;
+  const original = editor.view.posAtCoords;
+  const transitions = [];
+  const record = ({ transaction }) => { if (transaction.selectionSet) transitions.push(editor.state.selection.from); };
+  editor.on('transaction', record);
+  editor.view.posAtCoords = point => cellSafePosition(editor.view, point, () => ({ pos: wrong, inside: wrong - 1 }));
+  try {
+    const target = document.elementFromPoint(coords.left, coords.top);
+    assert(target && clicked.contains(target), 'Pointer hits the clicked cell');
+    target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, ...{ clientX: coords.left, clientY: coords.top } }));
+    const start = editor.view.posAtDOM(clicked, 0);
+    const end = start + editor.state.doc.resolve(start).parent.content.size;
+    assert(editor.state.selection.from >= start && editor.state.selection.from <= end, 'First selection is in the clicked cell');
+    assert(transitions.every(pos => pos >= start && pos <= end), 'No selection transaction visits the next cell');
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: coords.left, clientY: coords.top }));
+  } finally {
+    editor.view.posAtCoords = original;
+    editor.off('transaction', record);
+  }
+});
+
+check('dragging between cells still creates a rectangular selection', () => {
+  const from = table().rows[1].cells[0];
+  const to = table().rows[1].cells[1];
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const start = { clientX: a.left + 20, clientY: a.top + 15 };
+  const end = { clientX: b.left + 20, clientY: b.top + 15 };
+  from.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, buttons: 1, ...start }));
+  to.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, button: 0, buttons: 1, ...end }));
+  document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, ...end }));
+  assert(editor.state.selection instanceof CellSelection, 'Drag selects cells');
 });
 
 for (const platform of ['mac', 'non-mac']) {
