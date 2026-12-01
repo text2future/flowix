@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { createLocalTiptapAliases } from './scripts/local-tiptap-aliases.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(__dirname, 'app/flowix-web');
@@ -8,9 +9,10 @@ const frontendRoot = resolve(__dirname, 'app/flowix-web');
 export default defineConfig({
   resolve: {
     alias: [
-      { find: /^@tiptap\/core\/jsx(?:-dev)?-runtime$/, replacement: resolve(frontendRoot, 'features/editor/core/jsx-runtime.ts') },
-      { find: /^@tiptap\/core$/, replacement: resolve(frontendRoot, 'features/editor/core/index.ts') },
-      { find: /^@tiptap\/markdown$/, replacement: resolve(frontendRoot, 'features/editor/extensions/markdown/index.ts') },
+      // 与 vite.config.ts 同一份规则：vendored tiptap 包一律走仓库源码，避免测试
+      // import 包、断言对着源码路径时拿到两个模块实例（tiptap-resolution.test.ts
+      // 长期红就是这个原因）。
+      ...createLocalTiptapAliases(__dirname),
       // 属性图标真模块会 eager 收集 1300+ 个 svg; vitest 里逐个转模块会让每个
       // 相关测试文件多花 ~100s 导入并拖垮 worker。测试改用小样本替身
       // (property-icons.vitest-stub.ts), 形状与真模块一致。

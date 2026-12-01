@@ -655,10 +655,10 @@ if (id.includes('/features/document/public/property-icon-options-api.ts')) retur
 | 测试 | 现象 | 归属 |
 | --- | --- | --- |
 | `markdown-editor-extensions.test.ts`「registers the same extensions in the same order」 | 52 vs 51，多出 `editorListSpacing` | `1897d6f7` 新增扩展但没更新顺序快照 —— **本批已补**（`EXPECTED_EXTENSION_ORDER` 里 `editorFirstBlockMark` 后加一行，测试转绿） |
-| `tiptap-resolution.test.ts`「shares the local core」 | `StarterKit !== LocalStarterKit` | 环境：`node_modules/@tiptap/starter-kit` 是 `file:` 依赖的**复制**而非链接，包路径与仓库内路径解析成两份实例 |
-| `markdown-editor.select-all.test.tsx`「does not show the paragraph placeholder…」 | 段落缺 `is-empty` class | 同上，HEAD 就有 |
+| `tiptap-resolution.test.ts`「shares the local core」 | `StarterKit !== LocalStarterKit` | **不是环境噪声**：`node_modules/@tiptap/starter-kit` 是上游发布包实体副本，`import` 拿 `dist`、测试对照仓库 `src`，两份实例。已由 §15 统一到源码后转绿 |
+| `markdown-editor.select-all.test.tsx`「does not show the paragraph placeholder…」 | 段落缺 `is-empty` class | 与上一条同根：placeholder 扩展来自仓库 `src`，编辑器来自 `dist`，两套 tiptap 实例下扩展没挂上。§15 之后转绿 |
 
-这三个不在本批范围，没有改。
+前一个（扩展顺序快照）在 §14 内补掉；后两个的根因同一个，见 §15。
 
 ### 14.11 一并提交的行为修正：`resolveActiveConversationInstanceId` 去掉主栏优先
 
@@ -675,3 +675,54 @@ return input.index1Visible ? input.index1InstanceId : null;
 ```
 
 连带 `useActiveAgentConversationInstanceId` 去掉了 `useColumnNavigation(0, …)` 那一路订阅，少一次列导航快照的读取。`active-conversation-api.test.ts` 的用例（含原来断言「主栏优先」的那条）同步改写，`features/workspace/public` 5 文件 / 14 用例全绿。
+
+## 15. vendored tiptap 包统一走仓库源码（2026-12-01 落地记录）
+
+### 15.1 现象不是「缺源码」
+
+`package.json` 里有 36 个 `file:` 依赖，全部落在 `app/flowix-web/features/editor/` 下（`core`、`pm`、`markdown`、`starter-kit`、`extensions` 与 31 个 `extension-*`）。仓库里的 `src` 与 `node_modules` 副本里的 `src` **逐字节相同** —— 源码一直在，缺的是「引用指向它」。
+
+三处解析各说各话：
+
+| 解析方 | `@tiptap/core` | `@tiptap/starter-kit` |
+| --- | --- | --- |
+| 运行时（vite） | alias → 仓库 `core/index.ts` | 无 alias → `node_modules` 的 `dist/index.js` |
+| 测试（vitest） | alias → 仓库源码 | 同上，`dist` |
+| 类型（tsc） | `paths` → 仓库源码 | 无 `paths` → `dist/index.d.ts` |
+
+而 `package-lock.json` 明明写着 `node_modules/@tiptap/starter-kit: { resolved: "<本地目录>", link: true }`，磁盘上却是**实体目录**，`package.json` 是上游发布版（`main: dist/index.cjs`、`repository`、`funding`）。安装树和 lock 已经漂了。
+
+### 15.2 后果
+
+1. 改仓库里的 `extensions/tiptap/*/src` **不生效**，跑的是 `dist`。改死代码还不报错，是这次最贵的一条。
+2. `tiptap-resolution.test.ts` 的 `StarterKit === LocalStarterKit` 恒红 —— 它其实一直在正确报告安装树不对，被当成「环境噪声」忽略了。
+3. `markdown-editor.select-all.test.tsx` 的 `is-empty` 缺失同根：placeholder 扩展从仓库 `src` 加载，`Editor` 从 `dist` 来，两套 tiptap 实例下扩展根本没挂到同一个 registry。§14.10 当时把它记成「HEAD 就有」，结论错了。
+
+### 15.3 做法：一份规则，喂三个地方
+
+新增 `scripts/local-tiptap-aliases.mjs`：以 `package.json` 的 `file:` 依赖为唯一真源，读每个包的 `exports`，生成 77 条映射（36 个裸包名 + 41 条子路径，如 `@tiptap/pm/state`、`@tiptap/extension-list/item`）。按 `find` 长度倒序返回 —— 字符串 alias 是前缀匹配，`@tiptap/extension-list` 排在前面会把 `/item` 一起吃掉。
+
+| 消费方 | 接法 |
+| --- | --- |
+| `vite.config.ts` | `...createLocalTiptapAliases(__dirname)` 替换原先手写的 4 行 |
+| `vitest.config.ts` | 同上，替换原先 3 条正则 alias |
+| `tsconfig.json` | `paths` 展开成 77 条静态条目（JSON 不能运行时生成） |
+
+新增 `local-tiptap-paths.test.ts` 守住 tsconfig 那一份：它会比对各包 `exports` 与 `paths` 是否逐条一致。vite / vitest 的 alias 由 `package.json` 现场生成、不会漂，所以只有手写的 tsconfig 需要盯。（`@tiptap/pm` 包本身没有 `"."` 导出，只有子路径，因此不强制裸包名映射。）
+
+### 15.4 结果
+
+| | 改动前 | 改动后 |
+| --- | ---: | ---: |
+| 解析到 `node_modules` 的 vendored 包 | 34 / 36（只有 core、markdown 被映射） | **0** |
+| `tiptap-resolution.test.ts` | 失败 | 通过 |
+| `markdown-editor.select-all.test.tsx` | 失败 | 通过 |
+| editor 套件 | 3 个用例失败（扩展顺序 / 模块身份 / `is-empty`） | **113 文件 / 1,201 用例全绿** |
+| 其余相关套件（document/properties/preferences/table/workspace） | — | **144 文件 / 835 用例全绿** |
+| 启动图 raw / gzip | 986,301 / 305,992 | 986,301 / 305,978（不变） |
+| 编辑器首开 raw / gzip | 1,509,749 / 465,959 | 1,512,712 / 464,843（+2,963 / −1,116） |
+| `vite build` 耗时 | 1m29s | 2m40s |
+
+启动图零变化、编辑器 +2.9KB raw 但 gzip 反而小 1.1KB：源码经过 esbuild 转译后与上游 `dist` 的产物略有差异，属正常范围。构建时间翻倍是拿 TS 源码替代预编译产物的必然代价，换热的是「改 src 就生效」。
+
+**没有删 `node_modules` 里那 36 份副本**：现在没有任何解析路径会落到它们（alias 覆盖全部 77 条 + 类型走 paths），删了反而让某些只读 `node_modules` 的工具链失效。安装树与 lock 不一致这件事仍建议单独用一次 `npm ci` 校正。

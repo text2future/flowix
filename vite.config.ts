@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { createLocalTiptapAliases } from "./scripts/local-tiptap-aliases.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(__dirname, "app/flowix-web");
@@ -148,10 +149,12 @@ export default defineConfig(({ command }) => {
     plugins: [react(), modernFontWoff2Only(), removePackagedCrossorigin()],
     resolve: {
       alias: {
-        "@tiptap/core/jsx-runtime": resolve(frontendRoot, "features/editor/core/jsx-runtime.ts"),
-        "@tiptap/core/jsx-dev-runtime": resolve(frontendRoot, "features/editor/core/jsx-runtime.ts"),
-        "@tiptap/core": resolve(frontendRoot, "features/editor/core/index.ts"),
-        "@tiptap/markdown": resolve(frontendRoot, "features/editor/extensions/markdown/index.ts"),
+        // 36 个 vendored tiptap 包（`package.json` 里的 `file:` 依赖）全部映射到
+        // 仓库源码，包括 `@tiptap/pm/state` 这类子路径。只挑几个包手写会漏 ——
+        // 之前 core / markdown 有映射、starter-kit 没有，于是 `import
+        // '@tiptap/starter-kit'` 实际加载的是 `node_modules` 里那份上游 dist，
+        // 仓库里的 `src` 改了不生效。规则与原因见 scripts/local-tiptap-aliases.mjs。
+        ...createLocalTiptapAliases(__dirname),
         "@": frontendRoot,
         "@app": resolve(frontendRoot, "app"),
         "@features": resolve(frontendRoot, "features"),
