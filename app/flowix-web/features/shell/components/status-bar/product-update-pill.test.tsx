@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { ProductUpdatePill } from './product-update-pill';
 import type { AppUpdaterState } from '../../store/app-updater-store';
 vi.mock('@/lib/toast', () => ({toast:{error:vi.fn()}}));
-vi.mock('lucide-react', () => ({ArrowBigUp: () => null}));
+vi.mock('@phosphor-icons/react', () => ({ArrowCircleUpIcon: () => null}));
 vi.mock('@/lib/i18n', () => ({useI18n: () => ({t: (key: string) => key})}));
 vi.mock('@shared/ui/tooltip', () => ({Tooltip: ({children}: {children: ReactNode}) => children}));
 it('keeps discovery and download silent, and only offers installation when ready', async () => {

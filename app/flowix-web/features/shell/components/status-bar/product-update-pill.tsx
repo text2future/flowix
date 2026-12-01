@@ -2,7 +2,7 @@
 
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
 
-import { ArrowBigUp } from 'lucide-react';
+import { ArrowCircleUpIcon } from '@phosphor-icons/react';
 import type { AppUpdaterState } from '@features/shell/hooks/use-app-updater';
 import { isNewerAppVersion } from '@platform/tauri/client/updater';
 import { useI18n } from '@/lib/i18n';
@@ -81,7 +81,7 @@ export function ProductUpdatePill({
       >
         {isUpdating
           ? <DownloadProgressIcon progress={updater.progress} />
-          : <ArrowBigUp className="h-[18px] w-[18px]" aria-hidden="true" />}
+          : <ArrowCircleUpIcon className="h-[18px] w-[18px]" weight="fill" aria-hidden="true" />}
         <span>{statusBarLabel}</span>
       </button>
     </Tooltip>
