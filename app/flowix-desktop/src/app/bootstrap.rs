@@ -1703,6 +1703,17 @@ fn handle_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
             app.state::<AppState>().upload_sessions.revoke(&label);
         }
         #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen {
+            has_visible_windows, ..
+        } => {
+            // The red close button hides the main window rather than quitting, so a
+            // backgrounded Flowix has no visible windows. Clicking the Dock icon must
+            // bring it back, matching the standard macOS reopen behaviour.
+            if !has_visible_windows && !commands::window_shutdown::is_exiting() {
+                open_targets::focus_main_window(app);
+            }
+        }
+        #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {
             if commands::window_shutdown::is_exiting() {
                 return;

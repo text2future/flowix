@@ -142,6 +142,26 @@ pub(crate) fn install_window(window: &tauri::WebviewWindow) -> Option<Arc<CloseT
 pub(crate) fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     match event {
         tauri::WindowEvent::CloseRequested { api, .. } => {
+            // macOS convention: the red close button hides the primary window and
+            // keeps the app running in the background instead of terminating it.
+            // The webview stays alive, so autosave continues; Cmd+Q / the Quit menu
+            // still flush and exit through the normal shutdown path below. Bypassing
+            // `request_target` here is deliberate: it never arms the close watchdog or
+            // sets the one-shot closing flag, so hiding is idempotent and a window that
+            // is merely hidden (not destroyed) never promotes to a process exit.
+            #[cfg(target_os = "macos")]
+            if window.label() == "main" && !is_exiting() {
+                api.prevent_close();
+                if let Some(webview) = window.get_webview_window(window.label()) {
+                    let _ = webview.hide();
+                }
+                crate::runtime_log::record_event(
+                    "info",
+                    "window.close.hidden-to-background",
+                    window.label(),
+                );
+                return;
+            }
             // Resolve the instance before suppressing the close. `prevent_close`
             // is irreversible, so doing it first used to turn any resolution
             // failure into a window that could never be closed at all: no
