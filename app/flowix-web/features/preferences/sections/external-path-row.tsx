@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { agent, type AgentExternalEntry } from '@platform/tauri/client';
 import { Button } from '@shared/ui/button';
 import { Input } from '@shared/ui/input';
@@ -86,8 +87,7 @@ export function ExternalPathRow({
         toast.error(t('preferences.agents.external.checkNotFound'));
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      toast.error(t('preferences.agents.external.checkFailed', { message }));
+      toast.error(describeError(err, t, 'preferences.agents.external.checkFailed'));
     } finally {
       setDetecting(false);
     }
@@ -121,7 +121,7 @@ export function ExternalPathRow({
           <Button
             type="button"
             variant="outline"
-            title={t('preferences.agents.external.selectHint')}
+            tooltip={t('preferences.agents.external.selectHint')}
             disabled={switching}
             onClick={() => void switchPath()}
           >

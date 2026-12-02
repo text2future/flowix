@@ -312,11 +312,19 @@ fn retain_external_file_access(path: &Path, state: &State<'_, AppState>) -> Resu
     state
         .security_bookmarks
         .record_file(path)
-        .map_err(|error| format!("failed to retain external document bookmark: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "EXTERNAL_ACCESS_NOT_RETAINED: failed to retain external document bookmark: {error}"
+            )
+        })?;
     state
         .document_access
         .retain_file_reference(path)
-        .map_err(|error| format!("failed to retain external document access: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "EXTERNAL_ACCESS_NOT_RETAINED: failed to retain external document access: {error}"
+            )
+        })?;
     Ok(())
 }
 

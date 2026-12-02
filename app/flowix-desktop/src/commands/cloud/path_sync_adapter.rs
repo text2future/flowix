@@ -954,15 +954,14 @@ mod tests {
             }
         }
         let b_notes = b_dir.path().join("book/notes");
-        let conflict_bytes = std::fs::read_dir(&b_notes)
+        let visible_conflict_files = std::fs::read_dir(&b_notes)
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.file_name().unwrap().to_string_lossy().contains("冲突"))
-            .map(|path| std::fs::read(path).unwrap())
             .collect::<Vec<_>>();
         assert!(
-            conflict_bytes.iter().any(|bytes| bytes == b"# Offline B\n"),
-            "losing edit must be preserved"
+            visible_conflict_files.is_empty(),
+            "sync must not create visible conflict copies"
         );
         assert_eq!(
             std::fs::read(b_notes.join("hello.md")).unwrap(),
@@ -1065,8 +1064,8 @@ mod tests {
         assert!(view_preferences.is_dir());
     }
 
-    /// The conflict-copy loop depends on this answer: `None` means "try the next
-    /// suffix", not "failed".
+    /// A path created while a download is in flight must make the download
+    /// defer so the next pass can reconcile the new local file.
     #[test]
     fn create_exclusive_refuses_a_taken_name() {
         let (_temp, _memo, store) = fixture();

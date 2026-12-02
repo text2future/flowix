@@ -5,7 +5,9 @@ import { Plus } from 'lucide-react';
 import { collections, files } from '@platform/tauri/client';
 import { useNotebookById } from '@features/memo/public/notebook-api';
 import { canonicalPath, joinNotebookMemoPath } from '@/lib/path';
+import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
 import { createWorkDocumentsCollectionFile } from '@features/collection/public/work-documents-model-api';
 import {
@@ -28,6 +30,7 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
 }) {
   const ownerNotebook = useNotebookById(ownerNotebookId);
   const notebooks = useMemo(() => ownerNotebook ? [ownerNotebook] : [], [ownerNotebook]);
+  const { t } = useI18n();
   const [candidates, setCandidates] = useState<CollectionReferenceCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -85,12 +88,12 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
   const insert = (candidate: CollectionReferenceCandidate): boolean => {
     if (!current()) return false;
     if (candidate.notebookId !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.warning('只能插入当前笔记本中的资料列表');
+      toast.warning(t('errors.ui.onlyCurrentNotebookDocs'));
       return false;
     }
     if (editor.isDestroyed || !editor.isEditable) {
       closeCollectionReferencePicker(generation);
-      if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入资料列表');
+      if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyDocs'));
       return false;
     }
     const inserted = editor.chain().focus().insertContentAt(replaceRange, {
@@ -98,7 +101,7 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
       attrs: { notebookId: candidate.notebookId, relativePath: candidate.relativePath, collectionId: candidate.collectionId },
     }).run();
     if (!inserted) {
-      toast.error('无法在当前位置插入资料列表');
+      toast.error(t('errors.ui.insertAtCursorFailed'));
       return false;
     }
     closeCollectionReferencePicker(generation);
@@ -109,12 +112,12 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
     const name = query.trim();
     if (!name || loading || creating || !current()) return;
     if (!ownerNotebook || ownerNotebook.id !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.error('无法确定当前笔记本');
+      toast.error(t('errors.ui.notebookUnknown'));
       return;
     }
     if (editor.isDestroyed || !editor.isEditable) {
       closeCollectionReferencePicker(generation);
-      if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入资料列表');
+      if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyDocs'));
       return;
     }
     setCreating(true);
@@ -123,7 +126,7 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
       const created = await createWorkDocumentsCollectionFile(ownerNotebook.path, preferences.defaultCreateFolder, name);
       if (!current()) return;
       if (editor.storage.attachmentLink?.getNotebookId?.() !== ownerNotebook.id) {
-        toast.warning('当前笔记本已切换，请在当前笔记本中重新插入资料列表');
+        toast.warning(t('errors.ui.notebookSwitchedDocs'));
         setCreating(false);
         return;
       }
@@ -152,7 +155,7 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
       }
     } catch (error) {
       if (!current()) return;
-      toast.error(error instanceof Error ? error.message : '创建资料列表失败');
+      toast.error(describeErrorNow(error, 'memo.create.workDocumentsCreateFailed'));
       setCreating(false);
     }
   };

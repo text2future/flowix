@@ -171,8 +171,8 @@ export function PiMcpSettings() {
       <div className="space-y-2">
         {servers.map((server) => <article key={server.name} className="flex items-center gap-2 rounded-xl border border-[var(--divider)] bg-[var(--card)] p-3">
           <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-[var(--foreground)]">{server.name}</div><div className="truncate text-xs text-[var(--muted-foreground)]">{typeof server.config.command === 'string' ? [server.config.command, ...(Array.isArray(server.config.args) ? server.config.args as string[] : [])].join(' ') : String(server.config.url ?? '')}</div></div>
-          <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={t('preferences.pi.mcp.edit')} title={t('preferences.pi.mcp.edit')} disabled={busy || Boolean(draft)} onClick={() => setDraft(draftFrom(server))}><PencilSimpleIcon className="size-4" /></Button>
-          <Button type="button" variant="ghost" size="icon" className="size-7 hover:text-[var(--destructive)]" aria-label={t('preferences.pi.mcp.delete')} title={t('preferences.pi.mcp.delete')} disabled={busy || Boolean(draft)} onClick={() => void remove(server.name)}><TrashSimpleIcon className="size-4" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={t('preferences.pi.mcp.edit')} tooltip={t('preferences.pi.mcp.edit')} disabled={busy || Boolean(draft)} onClick={() => setDraft(draftFrom(server))}><PencilSimpleIcon className="size-4" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="size-7 hover:text-[var(--destructive)]" aria-label={t('preferences.pi.mcp.delete')} tooltip={t('preferences.pi.mcp.delete')} disabled={busy || Boolean(draft)} onClick={() => void remove(server.name)}><TrashSimpleIcon className="size-4" /></Button>
         </article>)}
       </div>
       {draft && form}

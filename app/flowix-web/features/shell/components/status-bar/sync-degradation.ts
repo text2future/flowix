@@ -1,3 +1,5 @@
+import type { I18nKey } from '@/lib/i18n';
+
 /**
  * The part of a sync status this decision needs. Declared structurally instead
  * of importing `CloudSyncStatus` so the rule stays a pure function with no
@@ -6,6 +8,8 @@
  */
 export interface SyncHealthFlags {
   writable?: boolean | null;
+  /** True when `writable === false` because the quota numbers said full. */
+  quotaFull?: boolean | null;
   allowsDeletes?: boolean | null;
   deletionDeferred?: boolean | null;
 }
@@ -23,16 +27,44 @@ export interface SyncHealthFlags {
  * Read-only wins because it is strictly worse: the user is not backing up at
  * all. Only an explicit `false` counts — `undefined` means this activity did
  * not produce a health report, so it is not enough evidence for a warning.
+ *
+ * Read-only splits in two because the causes need different explanations. The
+ * server downgrades writes whenever it cannot verify usage, not only when the
+ * account is full; telling a user with 6% usage to "free up space" sends them
+ * hunting for bytes that do not exist. `quotaFull` is the engine's own
+ * distinction between the two, from the quota numbers issued with the
+ * credential.
  */
-export type DegradedSync = 'readOnly' | 'deletesPaused';
+export type DegradedSync = 'readOnly' | 'usageUnverified' | 'deletesPaused';
 
 export function degradedSyncState(statuses: Iterable<SyncHealthFlags>): DegradedSync | null {
   let deletesPaused = false;
   for (const status of statuses) {
-    if (status.writable === false) return 'readOnly';
+    if (status.writable === false) {
+      return status.quotaFull === true ? 'readOnly' : 'usageUnverified';
+    }
     if (status.deletionDeferred === true) deletesPaused = true;
   }
   return deletesPaused ? 'deletesPaused' : null;
+}
+
+/** Tooltip heading for a degraded state. Pure so tests cover the mapping. */
+export function degradedTitleKey(degraded: DegradedSync): I18nKey {
+  return degraded === 'deletesPaused'
+    ? 'cloudSync.deletesPaused.title'
+    : 'cloudSync.readOnly.title';
+}
+
+/** Tooltip body for a degraded state: full storage and unverified usage differ. */
+export function degradedBodyKey(degraded: DegradedSync): I18nKey {
+  switch (degraded) {
+    case 'readOnly':
+      return 'cloudSync.readOnly.body';
+    case 'usageUnverified':
+      return 'cloudSync.readOnly.unverified.body';
+    case 'deletesPaused':
+      return 'cloudSync.deletesPaused.body';
+  }
 }
 
 /** The part of a sync status this decision needs. See `SyncHealthFlags`. */

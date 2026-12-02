@@ -19,6 +19,7 @@ import type { SurfacePresentationUpdate, SurfaceState } from '@features/workspac
 import type { DocumentContentStatus } from '@features/document/components/session/types';
 import { openHtmlLink } from '@features/workspace/public/html-link-api';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import type { LocalHtmlLink } from '@/lib/local-html-link';
 
 type DocumentProps = ComponentProps<typeof DocumentContainer>;
@@ -79,9 +80,9 @@ function HtmlPreview({ filePath, scopePath, documentProps, reportPresentation, r
   const [scrollbarReady, setScrollbarReady] = useState(false);
   const onLink = useCallback((link: LocalHtmlLink) => {
     void openHtmlLink(link, filePath, scopePath, documentProps.notebookId ?? null).catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.readFailed'));
     });
-  }, [documentProps.notebookId, filePath, scopePath]);
+  }, [documentProps.notebookId, filePath, scopePath, t]);
   const { iframeRef, src, content, phase, backgroundColor, onLoad } = useLocalHtmlPreview(
     filePath, scopePath, onLink, documentProps.notebookId ?? null, language,
   );

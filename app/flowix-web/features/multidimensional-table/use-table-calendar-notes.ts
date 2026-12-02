@@ -161,11 +161,11 @@ export function useTableCalendarNotes(input: UseTableCalendarNotesInput) {
     const record = visibleRecords.find((item) => item.id === recordId);
     const note = record ? noteForRecord(record) : undefined;
     if (!record || !note) {
-      toast.warning('无法找到这篇笔记');
+      toast.warning(t('errors.ui.noteMissing'));
       return;
     }
     if (!editable) {
-      toast.warning('当前多维表格为只读状态');
+      toast.warning(t('errors.ui.tableReadOnly'));
       return;
     }
     const dateValue = calendarDateMetadata

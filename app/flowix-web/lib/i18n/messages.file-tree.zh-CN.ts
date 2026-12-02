@@ -17,7 +17,7 @@ const zhCN = {
   "memo.fileTree.sectionIntro.repositoriesTitle": "仓库和资料",
   "memo.fileTree.sectionIntro.repositoriesDescription": "管理资料、代码等内容，不干扰空间，但 AI 始终可阅读。",
   // 规则排除的目录（隐藏文件夹 / 依赖目录）不进笔记索引，在那里新建笔记或视图会立刻从列表里消失。
-  "memo.fileTree.contentCreationBlocked": "该文件夹不参与笔记索引，新建的笔记和视图不会出现在列表里",
+  "memo.fileTree.contentCreationBlocked": "该文件夹不会出现在笔记列表里，在这里新建的笔记和视图也不会显示",
   // 打开被规则排除的文件夹时，用这行提示替代「如何显示当前文件夹？」选择界面。
   "memo.fileTree.hiddenFolderTitle": "这是一个隐藏文件夹或系统文件夹",
   "memo.fileTree.hiddenFolderNoPreview": "无法透视查看其中的内容",
@@ -25,6 +25,11 @@ const zhCN = {
   "memo.fileTree.folderUsageSubmenu": "用于...",
   "memo.fileTree.setAsNotesFolder": "设为笔记文件夹",
   "memo.fileTree.unsetAsNotesFolder": "取消笔记文件夹",
+  // 分区标题栏图标按钮的 tooltip 短文案（长文案仍作 aria-label）。
+  "memo.fileTree.viewAllTooltip": "查看全部",
+  "memo.fileTree.moreSectionActionsTooltip": "设置",
+  "memo.fileTree.addRepositoryTooltip": "新仓库",
+  "agent.chat.newThreadShort": "新对话",
 } as const;
 
 export default zhCN;

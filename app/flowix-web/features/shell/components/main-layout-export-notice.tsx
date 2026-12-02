@@ -51,7 +51,7 @@ export function MainLayoutExportNotice({
         className="rounded-lg"
         onClick={onDismiss}
         aria-label={t('document.exportNotice.close')}
-        title={t('document.exportNotice.close')}
+        tooltip={t('document.exportNotice.close')}
       >
         {t('document.exportNotice.close')}
       </Button>

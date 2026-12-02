@@ -14,6 +14,7 @@ import { SquareMinus } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { isValidTagPath } from '@/lib/tag-path';
 import { createLogger } from '@/lib/logger';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@shared/ui/context-menu';
@@ -304,10 +305,10 @@ export function TagTree({
         // 回滚
         setPinnedByParent(prev);
         setTagOptions(applyPinOrdering(baseOptions, prev));
-        toast.error(err instanceof Error ? err.message : String(err));
+        toast.error(describeError(err, t, 'errors.friendly.saveFailed'));
       }
     },
-    [pinnedByParent, tagLayout, tagOptions],
+    [pinnedByParent, tagLayout, tagOptions, t],
   );
 
   // 行内重命名提交: 复用 moveTag (重命名 = 同父级 move 末段)。segment 字符
@@ -381,7 +382,7 @@ export function TagTree({
         }
         setEditingTagId(null);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : String(err));
+        toast.error(describeError(err, t, 'errors.friendly.saveFailed'));
       }
     },
     [clearLibraryMetadata, persistPinnedChanges, pinnedByParent, tagOptions, t],

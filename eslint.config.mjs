@@ -123,7 +123,14 @@ export default tseslint.config(
   ...FEATURES.map((name) => crossFeatureRule(name)),
   {
     // Upstream Tiptap extension source retains its original types and comments.
-    files: ['app/flowix-web/features/editor/extensions/tiptap/**/*.ts', 'app/flowix-web/features/editor/extensions/tiptap/**/*.tsx'],
+    // Vendored packages live flat under extensions/: extension-* dirs,
+    // starter-kit/, and the @tiptap/extensions package in extensions/.
+    files: [
+      'app/flowix-web/features/editor/extensions/extension-*/**/*.ts',
+      'app/flowix-web/features/editor/extensions/extension-*/**/*.tsx',
+      'app/flowix-web/features/editor/extensions/starter-kit/**/*.ts',
+      'app/flowix-web/features/editor/extensions/extensions/**/*.ts',
+    ],
     rules: { '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/ban-ts-comment': 'off' },
   },
   {

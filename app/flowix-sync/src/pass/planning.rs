@@ -350,7 +350,8 @@ pub async fn plan_pass(
     // Planning an upload that will 403 on every pass is worse than deferring it:
     // the pass still pulls (read scope allows GET) and `writable` lets the caller
     // explain the silence.
-    let writable = credential_writable && !quota_exhausted(request.quota);
+    let quota_full = quota_exhausted(request.quota);
+    let writable = credential_writable && !quota_full;
     if !writable {
         let mut blocked = 0usize;
         plan.actions = plan
@@ -409,6 +410,7 @@ pub async fn plan_pass(
         rebound,
         allows_deletes,
         writable,
+        quota_full,
     })
 }
 

@@ -111,7 +111,7 @@ export function DocumentListHeader({
       <span aria-hidden="true" className="h-[1em] w-px shrink-0 bg-[var(--border)]" />
       <Popover>
         <PopoverTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" aria-label="更多" title="更多"
+          <Button type="button" variant="ghost" size="sm" aria-label="更多" tooltip="更多"
             className="h-7 w-7 shrink-0 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]">
             <DotsThreeIcon size={16} weight="bold" aria-hidden="true" />
           </Button>
@@ -163,7 +163,7 @@ export function DocumentListHeader({
         variant="ghost"
         size="sm"
         aria-label={t('mediaLibrary.addMedia')}
-        title={t('mediaLibrary.addMedia')}
+        tooltip={t('mediaLibrary.addMedia')}
         disabled={actions.addingMedia || actions.disabled}
         onClick={actions.onAddMedia}
         className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"

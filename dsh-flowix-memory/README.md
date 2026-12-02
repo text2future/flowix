@@ -65,7 +65,10 @@ Prefer structured arguments:
 {"action":"search","query":"product plan","notebook":"work","tag":"project/flowix","limit":20}
 ```
 
-To read a collection, call `collection.list`, use its `collectionId` with  
+To find a collection by name or path, pass `query` to `collection.list`. This
+searches collection display names and paths only; the top-level `search` action
+searches Markdown note text, while `collection.query` searches collection rows
+by title or path. To read a collection, call `collection.list`, use its `collectionId` with  
 `collection.describe`, then call `collection.query`. Hybrid collections need  
 `domain: "notes"`, `"media"`, or `"work_documents"`. Query results for notes  
 include an `address`; pass it to `{"action":"show","address":"..."}` to read  

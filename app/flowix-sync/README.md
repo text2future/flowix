@@ -11,7 +11,7 @@
 
 ## Desktop boundary
 
-`flowix-desktop/.../commands/cloud/coordinator.rs` serializes sync passes and schedules retries. `path_sync_runner.rs` scans the notebook and builds the path-pass input; `v4_adapter.rs` implements the filesystem operations required by the sync engine, including guarded replacement and local version archives. `local_adapter/` owns path validation, safe file operations, and visible conflict-copy handling.
+`flowix-desktop/.../commands/cloud/coordinator.rs` serializes sync passes and schedules retries. `path_sync_runner.rs` scans the notebook and builds the path-pass input; `path_sync_adapter.rs` implements the filesystem operations required by the sync engine, including guarded replacement and local version archives. A losing local version is archived before a remote overwrite; sync does not create visible conflict-copy files.
 
 The path protocol has no indexed-sync cursor, bootstrap snapshot, or server revision. New code should keep account policy, local filesystem work, object transfer, and path-state persistence in their owning modules. `CloudState.syncAccess` exposes the native capability projection to the web UI; the UI grants no access while it is missing and does not re-evaluate membership rules.
 

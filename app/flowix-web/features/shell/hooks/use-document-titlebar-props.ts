@@ -150,12 +150,17 @@ export function useDocumentTitlebarProps(input: UseDocumentTitlebarPropsInput): 
     : null;
 
   /** Path breadcrumb for the document header: notebook/repository root first,
-   * then the folders leading to the file. Markdown notes only report content
-   * capabilities (never a title), so the breadcrumb also drives the header
-   * identity here. Collections keep their own tabbed shell instead. */
+   * then the folders leading to the file. Markdown notes and collections only
+   * report content capabilities (never a title), so the breadcrumb also drives
+   * the header identity here — a collection document reads `笔记本 > 文件夹 > 集合`. */
   const breadcrumbFilePath = documentTarget?.fileIdentity.path
     ?? (mainColumnPresentation.header.kind === 'document'
       ? mainColumnPresentation.header.document.externalFilePath : null);
+  /** 集合表面自带笔记本路径（不走 document session），必须参与根解析：
+   *  否则从别的笔记本打开的集合会拿「当前选中笔记本」当根，首段就错了。 */
+  const collectionNotebookPath = source?.kind === 'table-file' ? source.props.notebookPath ?? null
+    : source?.kind === 'media-library-file' || source?.kind === 'work-documents-file'
+      ? source.notebookPath ?? notebookPathForId(source.notebookId) : null;
   /** The selected notebook is only a root candidate when the file really lives inside it. */
   const selectedNotebookRoot = selectedNotebook?.path && breadcrumbFilePath
     && notebookRelativeDirectoryPath(selectedNotebook.path, breadcrumbFilePath) !== null
@@ -163,8 +168,8 @@ export function useDocumentTitlebarProps(input: UseDocumentTitlebarPropsInput): 
     : null;
   const breadcrumb = markRepositoryBreadcrumbItems(resolveDocumentBreadcrumb({
     filePath: breadcrumbFilePath,
-    collectionIndexPath: collectionPath,
     scopeRoots: [
+      collectionNotebookPath,
       documentTarget?.scopePath,
       activeExternalSession?.scopePath,
       activeExternalSession?.notebookPath,

@@ -6,6 +6,7 @@ import type { WorkspaceColumnId } from '@features/workspace/public/surface-api';
 import { useI18n } from '@/lib/i18n';
 import { useWorkspaceHeaderCreation } from '../hooks/use-workspace-header-creation';
 import { WorkspaceEmptyState } from '@shared/ui/workspace-empty-state';
+import { Tooltip } from '@shared/ui/tooltip';
 import { WorkspaceColumnContextMenu } from './workspace-column-context-menu';
 
 export function EmptyWorkspaceActions({ columnId }: { columnId: WorkspaceColumnId }) {
@@ -38,15 +39,16 @@ export function EmptyWorkspaceActions({ columnId }: { columnId: WorkspaceColumnI
               >
                 {t('tabWindow.context.newNote')}
               </button>
-              <button
-                type="button"
-                aria-label={t('memo.fileTree.moreActions')}
-                title={t('memo.fileTree.moreActions')}
-                onClick={openContextMenu}
-                className="inline-flex h-8 w-7 shrink-0 self-stretch items-center justify-center rounded-r-lg border-l border-[var(--border)] transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] disabled:opacity-50"
-              >
-                <Ellipsis className="h-3 w-3 shrink-0 -translate-y-px" aria-hidden="true" />
-              </button>
+              <Tooltip content={t('memo.fileTree.moreActions')}>
+                <button
+                  type="button"
+                  aria-label={t('memo.fileTree.moreActions')}
+                  onClick={openContextMenu}
+                  className="inline-flex h-8 w-7 shrink-0 self-stretch items-center justify-center rounded-r-lg border-l border-[var(--border)] transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] disabled:opacity-50"
+                >
+                  <Ellipsis className="h-3 w-3 shrink-0 -translate-y-px" aria-hidden="true" />
+                </button>
+              </Tooltip>
             </div>
           </div>
         </WorkspaceEmptyState>

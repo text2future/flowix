@@ -35,7 +35,16 @@ export function serializeEditorMarkdown(editor: Editor, documentPath?: string): 
     }
   }
   const json = markAmbiguousBoldRunsAsHtml(document);
-  return editor.markdown?.serialize(json) ?? editor.getMarkdown();
+  if (!editor.markdown) {
+    // Falling back to `editor.getMarkdown()` would re-enter this function:
+    // markdown-editor.tsx points getMarkdown at serializeEditorMarkdown. An
+    // editor without the Markdown extension is a wiring bug, so fail loudly
+    // instead of recursing into a stack overflow.
+    throw new Error(
+      'serializeEditorMarkdown: editor is missing the Markdown extension',
+    );
+  }
+  return editor.markdown.serialize(json);
 }
 
 function normalizeAttachmentDestinations(

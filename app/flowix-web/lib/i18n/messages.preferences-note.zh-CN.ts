@@ -13,8 +13,8 @@ const zhCN = {
   // 行副标题：点明作用面（笔记列表里的新建动作）。
   "preferences.noteOther.createLocation.description": "笔记列表的新建写入文件夹",
   // 「笔记索引」分组：只有说明没有控件，讲清隐藏文件夹不进索引的后果。
-  "preferences.noteOther.indexSection": "笔记索引",
-  "preferences.noteOther.indexDescription": "隐藏文件夹不参与索引，即不在笔记列表展示，不可检索，但不影响访问",
+  "preferences.noteOther.indexSection": "笔记列表",
+  "preferences.noteOther.indexDescription": "隐藏文件夹不会出现在笔记列表里，也不能检索，但仍可正常访问",
   // 「访问空间显示」独立分组的标题，与页首「笔记管理」同一套 SectionHeader 样式。
   "preferences.noteOther.spaceSection": "访问空间显示",
   // 访问空间（文件树）的展示开关，默认打开。

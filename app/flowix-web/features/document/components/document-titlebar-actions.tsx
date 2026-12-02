@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { isHtmlFilePath } from '@features/content/public/content-api';
 import { Code2, Copy, Ellipsis, FolderOpen, Link, SwatchBook, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@shared/ui/dropdown-menu';
+import { Tooltip } from '@shared/ui/tooltip';
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@shared/ui/dialog';
 import { FontSizeSwitcher } from '@shared/ui/font-size-switcher';
@@ -87,14 +88,15 @@ export function DocumentTitlebarActions({
     />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={iconButtonClass}
-          aria-label={t('document.titlebar.moreTooltip')}
-          title={t('document.titlebar.moreTooltip')}
-        >
-          <Ellipsis className="h-4 w-4" />
-        </button>
+        <Tooltip content={t('document.titlebar.moreTooltip')}>
+          <button
+            type="button"
+            className={iconButtonClass}
+            aria-label={t('document.titlebar.moreTooltip')}
+          >
+            <Ellipsis className="h-4 w-4" />
+          </button>
+        </Tooltip>
       </DropdownMenuTrigger>
       <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[200px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         {collectionDisplay && <>

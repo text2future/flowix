@@ -11,14 +11,12 @@ import {
   type PropertyTargetIdSource,
 } from '@features/document/public/frontmatter-editing-api';
 import { PROPERTY_TYPES_KEY } from '@features/document/public/property-model-api';
+import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
-import { createElement as createReactElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { nodeViewPortalStoreFor } from '@shared/lib/node-view-portal/store';
 import { translate } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
-import { NotePropertyImageValue } from '@features/document/public/property-value-inputs-api';
 import {
   deleteVisibleFrontmatterProperty,
   FrontmatterPropertyError,
@@ -41,6 +39,7 @@ import { createPropertySvgIcon } from '@features/document/public/property-type-i
 import { observeFrontmatterView } from './frontmatter-view-lifecycle';
 import { syncFrontmatterEditability } from './frontmatter-interactions';
 import { syncFrontmatterVisibility } from './frontmatter-visibility';
+import { FrontmatterImageValues } from './frontmatter-image-values';
 import { useSettingsStore } from '@/lib/store/settings-store';
 import {
   createElement,
@@ -72,8 +71,11 @@ export class FrontmatterPropertyNodeView implements NodeView {
   }
   private validationError: string | null = null;
   private propertyRows = new Map<string, { signature: string; dom: HTMLElement }>();
-  private propertyImageRoots = new Map<HTMLElement, { root: Root; render: () => void }>();
-  private destroyed = false;
+  /**
+   * 图片属性值是整个节点里唯一需要 React 的部分，交给 FrontmatterImageValues
+   * 在 NodeViewPortalStore 里登记；本类不持有任何 React 生命周期。
+   */
+  private readonly imageValues: FrontmatterImageValues;
   private readonly propertyEditor: FrontmatterPropertyEditor;
   private get activePropertyEdit() { return this.propertyEditor.activePropertyEdit; }
   private activePropertyMenu: HTMLElement | null = null;
@@ -150,6 +152,7 @@ export class FrontmatterPropertyNodeView implements NodeView {
 
   constructor(
     node: ProseMirrorNode,
+    editor: Editor,
     private readonly view: EditorView,
     private readonly     getPos: () => number | undefined,
     propertyTargetId?: PropertyTargetIdSource,
@@ -163,6 +166,16 @@ export class FrontmatterPropertyNodeView implements NodeView {
     this.dom.contentEditable = 'false';
     this.dom.addEventListener('pointerenter', this.handlePropertyAreaPointerEnter);
     this.dom.addEventListener('pointerleave', this.handlePropertyAreaPointerLeave);
+    this.imageValues = new FrontmatterImageValues({
+      store: nodeViewPortalStoreFor(editor),
+      yaml: () => String(this.node.attrs.yamlContent ?? ''),
+      editable: () => this.view.editable,
+      attachmentNotebookId: () => this.getAttachmentNotebookId?.(),
+      declaredTypes: () => this.getDeclaredPropertyTypes(),
+      containsInNode: (container) => this.dom.contains(container),
+      writeYaml: (yamlContent) => this.writeYamlContent(yamlContent),
+      errorMessage: (error) => this.errorMessage(error),
+    });
     this.propertyEditor = new FrontmatterPropertyEditor({
       ownerDocument: this.dom.ownerDocument,
       isEditable: () => this.view.editable,
@@ -252,15 +265,17 @@ export class FrontmatterPropertyNodeView implements NodeView {
 
   private syncPropertyEditability() {
     syncFrontmatterEditability(this.dom, this.view.editable);
-    this.propertyImageRoots.forEach(({ render }) => render());
+    this.imageValues.refresh();
   }
 
   private disposePropertyImageRoots(all = false) {
-    this.propertyImageRoots.forEach(({ root }, container) => {
-      if (!all && this.dom.contains(container)) return;
-      root.unmount();
-      this.propertyImageRoots.delete(container);
-    });
+    this.imageValues.dispose(all);
+  }
+
+  private writeYamlContent(yamlContent: string): void {
+    const pos = this.getPos();
+    if (typeof pos !== 'number') return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, yamlContent }));
   }
 
   private updatePropertyStructure(
@@ -769,34 +784,7 @@ export class FrontmatterPropertyNodeView implements NodeView {
 
     if (propertyKind === 'Image') {
       valueContainer.dataset.propertyType = 'Image';
-      const root = createRoot(valueContainer);
-      const render = () => {
-        const notebookId = this.getAttachmentNotebookId?.();
-        const notebook = getWorkspaceMemoState().notebooks.find((item) => item.id === notebookId);
-        root.render(createReactElement(NotePropertyImageValue, {
-          value: property.value,
-          notebook,
-          disabled: !this.view.editable,
-          onChange: (paths: string[]) => {
-            if (this.destroyed || !this.view.editable) return;
-            const yaml = String(this.node.attrs.yamlContent ?? '');
-            const current = parseVisibleFrontmatter(yaml).properties.find((item) => item.key === property.key);
-            if (!current || getPropertyEditKind(current.key, current.value, false, this.getDeclaredPropertyTypes()) !== 'Image') return;
-            const pos = this.getPos();
-            if (typeof pos !== 'number') return;
-            try {
-              const yamlContent = updateVisibleFrontmatterProperty(yaml, current.key, current.key, paths, 'Image');
-              this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, {
-                ...this.node.attrs,
-                yamlContent,
-              }));
-            } catch (error) {
-              toast.error(this.errorMessage(error));
-            }
-          },
-        }));
-      };
-      this.propertyImageRoots.set(valueContainer, { root, render });
+      this.imageValues.mount(valueContainer, property.key);
       return valueContainer;
     }
 
@@ -1062,7 +1050,6 @@ export class FrontmatterPropertyNodeView implements NodeView {
     this.setPropertyAreaHovered(false);
     this.dom.removeEventListener('pointerenter', this.handlePropertyAreaPointerEnter);
     this.dom.removeEventListener('pointerleave', this.handlePropertyAreaPointerLeave);
-    this.destroyed = true;
     this.view.dom.removeEventListener('flowix:editor-flush-drafts', this.handleFlushDrafts);
     this.view.dom.removeEventListener(EDITOR_EDITABILITY_CHANGE_EVENT, this.handleEditabilityChange);
     this.propertyRows.clear();

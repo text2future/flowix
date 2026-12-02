@@ -10,6 +10,7 @@ import type { WorkspaceSurfaceRendererData, WorkspaceSurfaceRenderContext } from
 import { WorkspaceSurfaceStateView } from './workspace-surface-state-view';
 import { resetCurrentCollectionView } from '@features/workspace/public/collection-navigation-api';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { workspaceSurfaceContentPresentation } from '@features/workspace/public/surface-api';
 
 export function FileBrowserRenderer({ surface: data, context }: {
@@ -43,7 +44,7 @@ export function FileBrowserRenderer({ surface: data, context }: {
       const location = context.policy.collectionLocation;
       await resetCurrentCollectionView(surface.activeFilePath, surface.scopePath, surface.notebookId, location);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '重置当前视图失败');
+      toast.error(describeErrorNow(error, 'errors.friendly.viewResetFailed'));
     }
   }, [context.policy, surface.activeFilePath, surface.notebookId, surface.scopePath]);
   const unavailableState = useMemo(() => ({

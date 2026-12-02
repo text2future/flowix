@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import type { AssetDomain } from '@/lib/collection-tab-key';
 import { addCollectionDomain, addCollectionNoteView, addCollectionView,
   renameCollectionView, removeCollectionView, type FolderCollectionSummary,
@@ -28,7 +29,7 @@ export function useCollectionViewCommands({ indexPath, notebookPath, currentFold
       onSummary('summary' in result ? result.summary : result);
       return result;
     } catch (error) {
-      if (currentKey.current === key) toast.error(error instanceof Error ? error.message : t('collection.openFailed'));
+      if (currentKey.current === key) toast.error(describeError(error, t, 'collection.openFailed'));
       return null;
     } finally {
       if (lock.current?.token === token) { lock.current = null; setBusyKey(null); }

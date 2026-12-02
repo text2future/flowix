@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import { ChevronRight, ChevronsUpDown, PencilLine, Plus, Star, Trash2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
+import { Tooltip } from '@shared/ui/tooltip';
 import { notebooks as notebooksClient } from '@platform/tauri/client';
 import { NotebookIcon } from '@features/memo/components/notebook-icon';
 import { SyncCloudIcon } from '@shared/icons/sync-cloud-icon';
@@ -514,50 +515,53 @@ export function NotebookSelectorPopup({
           'flex shrink-0 items-center overflow-hidden transition-[width] duration-[37.5ms]',
           notebook.pinned ? 'mr-1 w-6' : 'w-0 group-hover:mr-1 group-hover:w-6 group-focus-within:mr-1 group-focus-within:w-6',
         )}>
-          <button
-            type="button"
-            aria-label={t(notebook.pinned ? 'memo.list.notebookMenu.unpin' : 'memo.list.notebookMenu.pin')}
-            title={t(notebook.pinned ? 'memo.list.notebookMenu.unpin' : 'memo.list.notebookMenu.pin')}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              void toggleNotebookPinned(notebook);
-            }}
-            className={cn(
-              'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]',
-              notebook.pinned ? 'text-[var(--primary)]' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100',
-            )}
-          >
-            <Star className={cn('h-4 w-4', notebook.pinned && 'fill-current')} aria-hidden="true" />
-          </button>
+          <Tooltip content={t(notebook.pinned ? 'memo.list.notebookMenu.unpin' : 'memo.list.notebookMenu.pin')}>
+            <button
+              type="button"
+              aria-label={t(notebook.pinned ? 'memo.list.notebookMenu.unpin' : 'memo.list.notebookMenu.pin')}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                void toggleNotebookPinned(notebook);
+              }}
+              className={cn(
+                'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]',
+                notebook.pinned ? 'text-[var(--primary)]' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100',
+              )}
+            >
+              <Star className={cn('h-4 w-4', notebook.pinned && 'fill-current')} aria-hidden="true" />
+            </button>
+          </Tooltip>
         </div>
         <div className="flex w-0 shrink-0 items-center justify-end gap-1 overflow-hidden opacity-0 transition-[width,opacity] duration-[37.5ms] group-hover:w-[52px] group-hover:opacity-100 group-focus-within:w-[52px] group-focus-within:opacity-100">
-          <button
-            type="button"
-            aria-label={t('common.edit')}
-            title={t('common.edit')}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              closeThen(() => onEdit(notebook));
-            }}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-          >
-            <PencilLine className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={t('dialog.delete')}
-            title={t('dialog.delete')}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              closeThen(() => onDelete(notebook));
-            }}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--destructive)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <Tooltip content={t('common.edit')}>
+            <button
+              type="button"
+              aria-label={t('common.edit')}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                closeThen(() => onEdit(notebook));
+              }}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            >
+              <PencilLine className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
+          <Tooltip content={t('dialog.delete')}>
+            <button
+              type="button"
+              aria-label={t('dialog.delete')}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                closeThen(() => onDelete(notebook));
+              }}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--destructive)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
         </div>
       </div>
     );
@@ -567,34 +571,34 @@ export function NotebookSelectorPopup({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         {trigger ?? (
-          <button
-            type="button"
-            className="relative flex h-[26px] items-center gap-0.5 pl-2.5 pr-1 text-[var(--foreground)] hover:bg-[var(--muted)]"
-            aria-label={t('status.switchNotebook')}
-            title={t('status.switchNotebook')}
-          >
-            {selectedNotebook && (
-              <NotebookIcon
-                icon={selectedNotebook.icon}
-                className="h-4 w-4 rounded text-[12px] font-semibold !text-[var(--primary)]"
-                imageClassName="h-[88%] w-[88%]"
-              />
-            )}
-            {selectedNotebook?.name && (
-              <span className="w-fit max-w-40 min-w-0 truncate text-xs text-[var(--muted-foreground)]">
-                {selectedNotebook.name}
-              </span>
-            )}
-            <ChevronsUpDown className="h-3 w-3 shrink-0 text-[var(--foreground)]" />
-            {hasPendingDeletionElsewhere && (
-              <span
-                role="img"
-                aria-label={t('cloudSync.massDeletion.pendingBadge')}
-                title={t('cloudSync.massDeletion.pendingBadge')}
-                className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-[var(--destructive)]"
-              />
-            )}
-          </button>
+          <Tooltip content={t('status.switchNotebook')}>
+            <button
+              type="button"
+              className="relative flex h-[26px] items-center gap-0.5 pl-2.5 pr-1 text-[var(--foreground)] hover:bg-[var(--muted)]"
+              aria-label={t('status.switchNotebook')}
+            >
+              {selectedNotebook && (
+                <NotebookIcon
+                  icon={selectedNotebook.icon}
+                  className="h-4 w-4 rounded text-[12px] font-semibold !text-[var(--primary)]"
+                  imageClassName="h-[88%] w-[88%]"
+                />
+              )}
+              {selectedNotebook?.name && (
+                <span className="w-fit max-w-40 min-w-0 truncate text-xs text-[var(--muted-foreground)]">
+                  {selectedNotebook.name}
+                </span>
+              )}
+              <ChevronsUpDown className="h-3 w-3 shrink-0 text-[var(--foreground)]" />
+              {hasPendingDeletionElsewhere && (
+                <span
+                  role="img"
+                  aria-label={t('cloudSync.massDeletion.pendingBadge')}
+                  className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-[var(--destructive)]"
+                />
+              )}
+            </button>
+          </Tooltip>
         )}
       </PopoverTrigger>
       <PopoverContent

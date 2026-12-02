@@ -5,8 +5,7 @@ import { reuseCollectionValue } from '@features/collection/content-equality';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Node as TiptapNode, mergeAttributes, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import type { EditorView, NodeView as ProseMirrorNodeView } from '@tiptap/pm/view';
-import { createRoot, type Root } from 'react-dom/client';
+import type { EditorView } from '@tiptap/pm/view';
 import { ChevronRight, X } from 'lucide-react';
 import { ArrowUpRightIcon, ArrowsLeftRightIcon, FunnelIcon, PlusIcon } from '@phosphor-icons/react';
 import { dialogs, externalDocuments, files, collections, mediaResources, type MediaResource, type NotebookFolderOption } from '@platform/tauri/client';
@@ -19,6 +18,8 @@ import { useCollectionReference } from '@features/collection/use-collection-refe
 import { collectionDisplayName } from '@features/collection/model';
 import { toast } from '@/lib/toast';
 import { Button } from '@shared/ui/button';
+import { ReactPortalNodeView } from '@shared/lib/node-view-portal/react-portal-node-view';
+import type { NodeViewPortalActions } from '@shared/lib/node-view-portal/store';
 import { useTitleEditCaret } from '@shared/hooks/use-title-edit-caret';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { useI18n } from '@/lib/i18n';
@@ -41,85 +42,67 @@ import { publishCollectionContent } from '@features/collection/public/content-ev
 
 const EMBED_RESOURCE_LIMIT = PHOTO_WALL_CANDIDATE_LIMIT;
 
-class MediaLibraryReferenceNodeView implements ProseMirrorNodeView {
-  readonly dom: HTMLElement;
-  private readonly root: Root;
-  private node: ProseMirrorNode;
-  private destroyed = false;
-  private readonly handleEditabilityChange = () => this.render();
-  private readonly handleRelativePathChange = (relativePath: string) => this.updateAttrs({ relativePath });
+/** 渲染所需的不可变快照；attrs 按 node 实例缓存，保证浅比较有效。 */
+interface MediaLibraryReferenceSnapshot {
+  attrs: MediaLibraryReferenceAttrs;
+  currentNotebookId: string | null;
+  editable: boolean;
+}
 
-  constructor(node: ProseMirrorNode, private readonly editor: Editor, private readonly view: EditorView, private readonly getPos: () => number | undefined) {
-    this.node = node;
-    this.dom = document.createElement('div');
-    this.dom.className = 'media-library-reference-node';
-    this.dom.dataset.type = 'media-library-reference';
-    this.dom.contentEditable = 'false';
+/** 除「移除 / 更换」外，媒体库改名后还要把新路径写回文档。 */
+interface MediaLibraryReferenceActions extends NodeViewPortalActions {
+  relativePathChange(relativePath: string): void;
+}
+
+class MediaLibraryReferenceNodeView extends ReactPortalNodeView<MediaLibraryReferenceSnapshot, MediaLibraryReferenceActions> {
+  private readonly handleEditabilityChange = () => this.publish();
+
+  constructor(node: ProseMirrorNode, editor: Editor, view: EditorView, getPos: () => number | undefined) {
+    super({ node, editor, view, getPos, className: 'media-library-reference-node', dataType: 'media-library-reference' });
     this.view.dom.addEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
-    this.root = createRoot(this.dom);
-    this.render();
+    this.publish();
   }
 
-  private render() {
-    if (this.destroyed) return;
-    this.root.render(<MediaLibraryReferenceSurface
-      key={`${this.node.attrs.notebookId}:${this.node.attrs.collectionId}`}
-      attrs={normalizeMediaLibraryReferenceAttrs(this.node.attrs)}
-      currentNotebookId={this.editor.storage.attachmentLink?.getNotebookId?.() ?? null}
-      editable={this.editor.isEditable}
-      onRemove={() => this.removeNode()}
-      onReplace={(anchor) => this.replaceNode(anchor)}
-      onRelativePathChange={this.handleRelativePathChange}
-    />);
+  protected snapshot(): MediaLibraryReferenceSnapshot {
+    return {
+      attrs: this.normalizedAttrs(normalizeMediaLibraryReferenceAttrs),
+      currentNotebookId: this.editor.storage.attachmentLink?.getNotebookId?.() ?? null,
+      editable: this.editor.isEditable,
+    };
   }
 
-  private updateAttrs(patch: Partial<MediaLibraryReferenceAttrs>) {
-    if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const current = this.view.state.doc.nodeAt(pos);
-    if (!current || current.type.name !== 'mediaLibraryReference') return;
-    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...patch }));
+  protected createActions(base: NodeViewPortalActions): MediaLibraryReferenceActions {
+    return { ...base, relativePathChange: (relativePath) => this.patchAttrs({ relativePath }) };
   }
 
-  private removeNode() {
-    if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const current = this.view.state.doc.nodeAt(pos);
-    if (!current || current.type.name !== 'mediaLibraryReference') return;
-    this.view.dispatch(this.view.state.tr.delete(pos, pos + current.nodeSize).scrollIntoView());
+  protected renderSurface(snapshot: MediaLibraryReferenceSnapshot, actions: MediaLibraryReferenceActions) {
+    return <MediaLibraryReferenceContent
+      // 换了引用目标就整块重挂：面板开关、已加载的记录、错误状态都属于「上一个
+      // 媒体库」，沿用会把它们串到新引用上。portal 的 key 必须是实例 id（否则
+      // 换目标会重建 portal 容器、破坏 ProseMirror 的 DOM 归属），所以这层重挂
+      // 语义只能落在快照驱动的子元素上（见设计文档 §3.4(a)）。
+      key={`${snapshot.attrs.notebookId}:${snapshot.attrs.collectionId}`}
+      attrs={snapshot.attrs}
+      currentNotebookId={snapshot.currentNotebookId}
+      editable={snapshot.editable}
+      onRemove={actions.remove}
+      onReplace={actions.replace}
+      onRelativePathChange={actions.relativePathChange}
+    />;
   }
 
-  private replaceNode(anchor: HTMLElement) {
-    if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const current = this.view.state.doc.nodeAt(pos);
-    if (!current || current.type.name !== 'mediaLibraryReference') return;
-    const range = { from: pos, to: pos + current.nodeSize };
+  protected replaceNode(anchor: HTMLElement) {
+    const resolved = this.resolveNode();
+    if (!resolved) return;
+    const range = { from: resolved.pos, to: resolved.pos + resolved.node.nodeSize };
     // The picker is a separate surface; load it when the reference is replaced.
     void import('./media-library-reference-picker').then(({ openMediaLibraryReferencePicker }) =>
       openMediaLibraryReferencePicker(this.editor, range, { kind: 'button', element: anchor }));
   }
 
-  update(node: ProseMirrorNode): boolean {
-    if (node.type.name !== 'mediaLibraryReference') return false;
-    this.node = node;
-    this.render();
-    return true;
-  }
-
-  stopEvent(): boolean { return true; }
-  ignoreMutation(): boolean { return true; }
-
-  destroy() {
-    this.destroyed = true;
+  /** 只清副作用，不碰 React：注销由基类完成，这里没有任何 root 可以卸载。 */
+  protected onDestroy() {
     this.view.dom.removeEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
-    // 同 table-reference-node：EditorView 重建期间的同步 destroy 可能撞上
-    // React 渲染期，unmount 推迟到宏任务。
-    const { root } = this;
-    window.setTimeout(() => root.unmount(), 0);
   }
 }
 
@@ -206,7 +189,7 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
   const save = useCallback(async (pathOverride?: string | null, closeOnSave = true): Promise<boolean> => {
     if (!document || !notebook || !filePath || saving) return false;
     if (!canEditMediaLibraryFilter(document)) {
-      toast.error('当前媒体库包含编辑器不支持的筛选，未保存以保留原条件');
+      toast.error(t('errors.ui.unsupportedFilter'));
       return false;
     }
     const nextCondition = normalizeMediaLibraryFileCondition({
@@ -264,7 +247,7 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
     }
   }}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]' + (open || activeCount ? ' bg-[var(--editor-muted-background)] text-[var(--editor-ui-foreground)]' : '')} aria-label="数据集合" title="数据集合" disabled={!editable || busy || !document || !notebook || !filePath}>
+      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]' + (open || activeCount ? ' bg-[var(--editor-muted-background)] text-[var(--editor-ui-foreground)]' : '')} aria-label="数据集合" tooltip="数据集合" disabled={!editable || busy || !document || !notebook || !filePath}>
         <FunnelIcon size={14} weight="bold" aria-hidden="true" />
       </Button>
     </PopoverTrigger>
@@ -339,7 +322,7 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
   </Popover>;
 }
 
-function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRemove, onReplace, onRelativePathChange }: {
+function MediaLibraryReferenceContent({ attrs, currentNotebookId, editable, onRemove, onReplace, onRelativePathChange }: {
   attrs: MediaLibraryReferenceAttrs;
   currentNotebookId: string | null;
   editable: boolean;
@@ -562,7 +545,7 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
       return;
     }
     if (/[\\/]/.test(title)) {
-      toast.error('文件名不能包含路径分隔符');
+      toast.error(t('errors.ui.fileNameSeparator'));
       setEditingName(false);
       setNameDraft(currentTitle);
       return;
@@ -632,15 +615,15 @@ function MediaLibraryReferenceSurface({ attrs, currentNotebookId, editable, onRe
           variant="ghost"
           size="sm"
           aria-label={t('mediaLibrary.addMedia')}
-          title={t('mediaLibrary.addMedia')}
+          tooltip={t('mediaLibrary.addMedia')}
           disabled={!document || !notebook || !filePath || addingMedia || renaming || editingName}
           onClick={() => void addMedia()}
           className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"
         ><PlusIcon size={14} weight="bold" aria-hidden="true" /></Button>}
-        <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开媒体库" title="打开" disabled={!filePath || !notebook || !attrs.collectionId} onClick={openLibrary}>
+        <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开媒体库" tooltip="打开" disabled={!filePath || !notebook || !attrs.collectionId} onClick={openLibrary}>
           <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
         </Button>
-        {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换媒体库" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
+        {editable && <Button type="button" variant="ghost" size="sm" tooltip="更换" aria-label="更换媒体库" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
         {editable && <button type="button" title="移除引用" aria-label="移除媒体库引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)]"><X className="h-4 w-4" aria-hidden="true" /></button>}
       </div>
     </div>

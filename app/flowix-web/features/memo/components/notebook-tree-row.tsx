@@ -19,6 +19,7 @@ import {
 import { ChevronRight, Columns2, Copy, FolderOpen, Loader2, MapPin, MoreHorizontal, Pencil, Pin, Share2, Trash2 } from 'lucide-react';
 
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { cn, displayTitleFromFilename } from '@/lib/utils';
 import { canonicalPath, joinNotebookMemoPath } from '@/lib/path';
 import { useI18n } from '@/lib/i18n';
@@ -377,7 +378,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
       onFavoriteChanged?.(item.id, outcome === 'missingCleaned' ? false : !favorited);
       useNoteStore.getState().triggerRefresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.generic'));
     }
   }, [favoritePath, item.fullPath, item.id, onFavoriteChanged, t]);
 

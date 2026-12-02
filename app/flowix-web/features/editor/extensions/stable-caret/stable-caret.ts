@@ -327,18 +327,29 @@ class StableCaretView {
     }
     if (this.layer) {
       this.resizeObserver = new ResizeObserver(this.schedule);
-      this.observeLayout();
+      this.observeSubtree(view.dom);
       this.mutationObserver = new MutationObserver((records) => {
         // Toggling our native-caret suppression class is a render result,
         // not a layout change. Do not feed it back into another render.
         const layoutChanged = records.some((record) => {
+          if (this.isEmbedSelfSync(record)) return false;
           if (record.target !== view.dom || record.attributeName !== 'class') return true;
           const withoutCaretClass = (value: string | null) => (value ?? '')
             .split(/\s+/).filter((name) => name && name !== activeClassFor(scope)).sort().join(' ');
           return withoutCaretClass(record.oldValue) !== withoutCaretClass(view.dom.className);
         });
         if (!layoutChanged) return;
-        if (records.some((record) => record.type === 'childList')) this.observeLayout();
+        const childListRecords = records.filter((record) => record.type === 'childList');
+        if (childListRecords.length > 0) {
+          // Unobserve before observing: a node moved inside the document reports
+          // as a removal followed by an addition, and it must end up observed.
+          for (const record of childListRecords) {
+            for (const node of record.removedNodes) this.unobserveSubtree(node);
+          }
+          for (const record of childListRecords) {
+            for (const node of record.addedNodes) this.observeSubtree(node);
+          }
+        }
         this.schedule();
       });
       this.mutationObserver.observe(view.dom, {
@@ -398,26 +409,66 @@ class StableCaretView {
     this.hide();
   };
 
-  private observeLayout(): void {
-    // Inline tokens and paragraphs can reflow without changing the scroll
-    // viewport's dimensions (for example when it has reached max-height).
-    const elements = new Set<Element>([this.view.dom, ...this.view.dom.querySelectorAll('*')]);
-    for (const element of this.observedElements) {
-      if (!elements.has(element)) {
-        // jsdom 与部分第三方 ResizeObserver polyfill 只实现 observe/disconnect。
-        // 缺 unobserve 时直接调用会让 MutationObserver 回调抛错，并中断整次布局同步；
-        // 这里降级为「不解除观察」——元素已脱离 DOM，多留一条观察记录无副作用。
-        if (typeof this.resizeObserver?.unobserve === 'function') {
-          this.resizeObserver.unobserve(element);
-        }
-        this.observedElements.delete(element);
-      }
+  /**
+   * Non-editable NodeViews (table references, component blocks, preserved HTML,
+   * video embeds, media/note links, and the read-only parts of code blocks)
+   * rewrite their own inline style while the document scrolls: breakout width,
+   * header transform, iframe height. Those writes are the embed's business — its
+   * outer box is covered by the ResizeObserver — and feeding them back here
+   * turned each scroll frame into a "write style, then measure the caret" pair,
+   * which forces a layout right after the embed invalidated one.
+   *
+   * The boundary must stay *inside* the editor: `closest()` also walks ancestors
+   * of `view.dom`, and a read-only or embedded editor (agent conversation
+   * surface, nested editor) has `contenteditable="false"` up there. Matching such
+   * an ancestor would classify every style change in the document as an embed
+   * self-sync and silently stop the caret from following font-size changes.
+   */
+  private isEmbedSelfSync(record: MutationRecord): boolean {
+    if (record.type !== 'attributes' || record.attributeName !== 'style') return false;
+    const target = record.target;
+    if (!(target instanceof Element)) return false;
+    const embed = target.closest('[contenteditable="false"]');
+    if (!embed || embed === this.view.dom) return false;
+    return this.view.dom.contains(embed);
+  }
+
+  /**
+   * Inline tokens and paragraphs can reflow without changing the scroll
+   * viewport's dimensions (for example when it has reached max-height), so the
+   * observer still covers every element — but only the subtrees that were just
+   * inserted. Rescanning the whole document on every childList mutation made
+   * each keystroke-sized edit pay for the size of the note.
+   */
+  private observeSubtree(root: Node): void {
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    const element = root as Element;
+    if (!this.view.dom.contains(element)) return;
+    this.observeElement(element);
+    for (const descendant of element.querySelectorAll('*')) this.observeElement(descendant);
+  }
+
+  private observeElement(element: Element): void {
+    if (this.observedElements.has(element)) return;
+    this.resizeObserver?.observe(element);
+    this.observedElements.add(element);
+  }
+
+  private unobserveSubtree(root: Node): void {
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    const element = root as Element;
+    if (this.observedElements.delete(element)) this.unobserveElement(element);
+    for (const descendant of element.querySelectorAll('*')) {
+      if (this.observedElements.delete(descendant)) this.unobserveElement(descendant);
     }
-    for (const element of elements) {
-      if (!this.observedElements.has(element)) {
-        this.resizeObserver?.observe(element);
-        this.observedElements.add(element);
-      }
+  }
+
+  private unobserveElement(element: Element): void {
+    // jsdom 与部分第三方 ResizeObserver polyfill 只实现 observe/disconnect。
+    // 缺 unobserve 时直接调用会让 MutationObserver 回调抛错，并中断整次布局同步；
+    // 这里降级为「不解除观察」——元素已脱离 DOM，多留一条观察记录无副作用。
+    if (typeof this.resizeObserver?.unobserve === 'function') {
+      this.resizeObserver.unobserve(element);
     }
   }
 

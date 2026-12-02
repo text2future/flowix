@@ -9,6 +9,8 @@ const zhCN = {
   // 仅文件夹视图兜底场景才落到这里的「全部」。
   "memo.list.viewCardsShort": "笔记",
   "memo.list.headerAll": "全部",
+  // 产品图标按钮 tooltip 短文案，aria-label 仍用主表「打开菜单」。
+  "memo.list.notebookMenu.tooltip": "菜单",
 } as const;
 
 export default zhCN;

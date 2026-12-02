@@ -1551,6 +1551,7 @@ fn baselines_skip_transferred_paths_and_stamps_only_cover_successes() {
         rebound: false,
         allows_deletes: true,
         writable: true,
+        quota_full: false,
     };
     let applied = ApplyOutcome {
         states: Vec::new(),
@@ -1887,6 +1888,10 @@ async fn a_read_only_credential_defers_publishes_and_writes_no_stamp() {
     .unwrap();
 
     assert!(!prepared.writable);
+    assert!(
+        !prepared.quota_full,
+        "a read-scoped credential is not a quota exhaustion and must not be reported as one"
+    );
     assert_eq!(prepared.plan.actions.len(), 1);
     assert_eq!(prepared.plan.actions[0].kind_tag(), "defer:read-only");
     assert_eq!(
@@ -1927,6 +1932,7 @@ async fn an_exhausted_quota_defers_publishes_like_a_read_only_credential() {
         .unwrap();
 
     assert!(!prepared.writable);
+    assert!(prepared.quota_full, "an exhausted quota is the reported reason");
     assert_eq!(prepared.plan.actions[0].kind_tag(), "defer:read-only");
     assert_eq!(prepared.plan.stats.uploads, 0);
     // Nothing was published, so no stamp may be bumped — otherwise every other

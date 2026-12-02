@@ -159,7 +159,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       ? optionsDraft.map((option) => ({ ...option, label: option.label.trim() })).filter((option) => option.label)
       : undefined;
     if (nextOptions && new Set(nextOptions.map((option) => option.label)).size !== nextOptions.length) {
-      toast.error('选项名称不能重复');
+      toast.error(t('errors.ui.duplicateOption'));
       return false;
     }
     const optionsChanged = nextOptions !== undefined
@@ -176,17 +176,17 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       const normalized = canonicalizePropertyKey(name).toLowerCase();
       if (isSystemPropertyKey(propertyKey) || isSystemPropertyKey(name)
         || !name || ['flowix_property_types', 'flowix_plugin'].includes(normalized)) {
-        toast.error('系统预设或保留名称不能修改属性名称');
+        toast.error(t('errors.ui.systemFieldRename'));
         return false;
       }
       if (document.dataset.schema.fields.some((item) => item.id !== field.id && item.property_key
           && canonicalizePropertyKey(item.property_key).toLowerCase() === normalized)
         || propertyFields.some((item) => item.id !== field.id && canonicalizePropertyKey(item.key).toLowerCase() === normalized)) {
-        toast.error('属性名称已存在');
+        toast.error(t('errors.ui.duplicateFieldName'));
         return false;
       }
     }
-    if (optionsChanged && notesLoadError) { toast.error('当前表格的笔记尚未完整加载，请稍后重试'); return false; }
+    if (optionsChanged && notesLoadError) { toast.error(t('errors.ui.tableNotesLoading')); return false; }
 
     const nextKey = keyChanged ? canonicalizePropertyKey(name) : propertyKey;
     let nextField: TableField = { ...field, preset_revision: expectedRevision ?? field.preset_revision, preset_pending: true };
@@ -214,7 +214,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
         const savedNow = await save(nextDocument, true, sequence);
         if (!savedNow) {
           reportSaveFailure(sequence);
-          toast.error('当前表格未保存，可以重试');
+          toast.error(t('errors.ui.tableNotSaved'));
           return false;
         }
         try { await updatePresetFromTable(nextField, presetFromTableField(nextField)); }
@@ -228,7 +228,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
         let keyResult: { moved: number; failed: number } = { moved: 0, failed: 0 };
         try { keyResult = await migrateNotePropertyKey(propertyKey, nextKey, transform); }
         catch (error) { toast.error(friendlyErrorMessage(error, t, 'errors.friendly.propertySave')); }
-        if (keyResult.failed) toast.error(`${keyResult.failed} 个笔记未改名（目标属性名已存在），已保留原值`);
+        if (keyResult.failed) toast.error(t('errors.ui.renamePartialConflict', { failed: keyResult.failed }));
         if (isCurrentSession(sequence)) {
           setNotes((current) => current.map((note) => renameNoteProperty(note, propertyKey, nextKey, field, optionsChanged ? nextOptions : undefined, propertyFields)));
         }
@@ -254,7 +254,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       const pending = pendingNotePropertiesRef.current.get(noteKey);
       return pending?.has(propertyKey);
     })) {
-      toast.error('该属性正在保存，请稍后重试');
+      toast.error(t('errors.ui.fieldSaving'));
       return false;
     }
     setSaving(true);
@@ -277,7 +277,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
         try { await updatePresetFromTable(nextField, presetFromTableField(nextField)); }
         catch (error) { toast.error(friendlyErrorMessage(error, t, 'errors.friendly.propertySave')); }
       }
-      if (result.failed.length) toast.error(`当前表格已保存，${result.failed.length} 个笔记未同步，已保留原值`);
+      if (result.failed.length) toast.error(t('errors.ui.syncPartialFailed', { failed: result.failed.length }));
       if (!isCurrentSession(sequence)) return result.saved;
       const applied = new Map(result.retained.map((migration) => [migration.noteKey, migration]));
       if (result.saved && applied.size) setNotes((current) => current.map((note) => {
@@ -295,7 +295,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       }));
       if (!result.saved) {
         reportSaveFailure(sequence);
-        toast.error('当前表格未保存，可以重试');
+        toast.error(t('errors.ui.tableNotSaved'));
       }
       return result.saved;
     } finally {
@@ -332,7 +332,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     if (!document || saving || field.type === 'primary' || type === 'primary' || field.type === type) return false;
     if (isSystemPropertyField(field.id)
       || isSystemPropertyKey(field.property_key ?? '')) {
-      toast.error('系统预设字段不能修改类型');
+      toast.error(t('errors.ui.systemFieldType'));
       return false;
     }
     const options = type === 'Select' || type === 'MultiSelect'
@@ -350,7 +350,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       return !valueMatchesFieldType(value, type, options, Boolean(multiple));
     });
     if (incompatibleRecords.length) {
-      toast.error(`${incompatibleRecords.length} 条记录的现有值与目标类型不兼容，请先修改值`);
+      toast.error(t('errors.ui.typeIncompatible', { count: incompatibleRecords.length }));
       return false;
     }
     const nextDocument = changeFieldTypeInDocument(document, field.id, type, options, multiple);
@@ -366,12 +366,12 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     if (!propertyKey || normalizedKey === 'flowix_property_types'
       || document.dataset.schema.fields.some((item) => item.id !== field.id && item.property_key
         && canonicalizePropertyKey(item.property_key).toLocaleLowerCase() === normalizedKey)) {
-      toast.error('属性键已存在或属于保留名称');
+      toast.error(t('errors.ui.fieldKeyReserved'));
       return false;
     }
     const definition = propertyFields.find((item) => item.id === preset.id && item.id !== undefined)
       ?? propertyFields.find((item) => canonicalizePropertyKey(item.key).toLowerCase() === normalizedKey);
-    if (!definition) { toast.error('预设尚未加载，请稍后重试'); return false; }
+    if (!definition) { toast.error(t('errors.ui.presetsLoading')); return false; }
     const nextField = tableFieldFromPreset(definition);
     const options = nextField.options;
     const incompatibleRecords = datasetRecords.filter((record) => {
@@ -382,7 +382,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       return !valueMatchesFieldType(value, preset.kind, options, false);
     });
     if (incompatibleRecords.length) {
-      toast.error(`${incompatibleRecords.length} 条记录的现有值与该属性预设不兼容，请先修改值`);
+      toast.error(t('errors.ui.presetIncompatible', { count: incompatibleRecords.length }));
       return false;
     }
     const next = bindTableField(document, field.id, definition);
@@ -396,7 +396,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     if (!preset) {
       const dependentViews = viewsRequiringField(document, field.id);
       if (dependentViews.length || collectionFilterUsesField(document.dataset.filter as unknown as DatasetFilter | null, field.id)) {
-        toast.error('请先调整依赖此属性的视图或笔记数据集');
+        toast.error(t('errors.ui.fieldInUse'));
         return false;
       }
       return save(removeField(document, field.id));
@@ -413,11 +413,11 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     try {
       const savedCurrentTable = await save(retireTablePreset(document, target.preset));
       if (!savedCurrentTable) {
-        toast.error('当前表格未保存，属性尚未全局删除');
+        toast.error(t('errors.ui.tableNotSavedFieldKept'));
         return;
       }
       const result = await deletePresetEverywhere(target.preset);
-      if (result.failed) toast.error(`${result.failed} 个笔记未同步删除，稍后可重试`);
+      if (result.failed) toast.error(t('errors.ui.deletePartialNotes', { failed: result.failed }));
       setPendingDeleteTarget(null);
     } catch (error) {
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.propertyDelete'));

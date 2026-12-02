@@ -1,12 +1,12 @@
 //! Tests for the executor. Everything that does not need a network goes here;
 //! the transfer paths are covered by `object_store_ops` and by the desktop
-//! integration, so these focus on dispatch, error isolation and the conflict
-//! naming rule — the parts where a mistake corrupts data rather than retrying.
+//! integration, so these focus on dispatch, error isolation, and conflict
+//! archive behavior — the parts where a mistake corrupts data rather than retrying.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use chrono::{FixedOffset, TimeZone, Utc};
+use chrono::Utc;
 
 use super::*;
 use crate::reconcile::{
@@ -137,7 +137,7 @@ impl LocalStore for MemoryStore {
 }
 
 #[test]
-fn conflict_merge_keeps_both_versions_and_schedules_upload() {
+fn markdown_conflict_uses_remote_version_and_archives_local_edit() {
     let base = b"title\nstatus: old\nline\nowner: old\n";
     let local = b"title\nstatus: local\nline\nowner: local\n";
     let remote = b"title\nstatus: remote\nline\nowner: old\n";
@@ -155,21 +155,13 @@ fn conflict_merge_keeps_both_versions_and_schedules_upload() {
             Some("old".into()),
         ),
     );
-    let credentials = credentials();
-    let context = ApplyContext {
-        credential_resolver: &credentials,
-        notebook_id: "nb",
-        device_id: "device",
-    };
     let object = RemoteObject::file("note.md", 2, remote.len() as u64).hashed(content_hash(remote));
     let previous = store.read("note.md").unwrap();
     let state = apply_download(
-        &context,
         &store,
         &snapshot,
         "note.md",
         DownloadReason::Conflict,
-        Utc::now(),
         previous,
         DownloadedObject {
             remote: object,
@@ -177,34 +169,23 @@ fn conflict_merge_keeps_both_versions_and_schedules_upload() {
         },
     )
     .unwrap();
-    assert_eq!(
-        store.files.lock().unwrap()["note.md"],
-        b"title\nstatus: local\nstatus: remote\nline\nowner: local\nowner: old\n"
-    );
+    assert_eq!(store.files.lock().unwrap()["note.md"], remote);
     assert_eq!(store.paths(), vec!["note.md"]);
-    assert!(state.is_dirty(state.local_size, 2_000));
+    assert!(!state.is_dirty(state.local_size, 2_000));
     assert_eq!(store.archived.lock().unwrap().len(), 1);
 }
 
 #[test]
-fn conflict_without_ancestor_merges_and_archives_without_a_copy() {
+fn markdown_conflict_without_ancestor_uses_remote_version() {
     let store = MemoryStore::new(&[("note.md", b"local")]);
     let snapshot = LocalSnapshot::default();
-    let credentials = credentials();
-    let context = ApplyContext {
-        credential_resolver: &credentials,
-        notebook_id: "nb",
-        device_id: "device",
-    };
     let remote = b"remote";
     let object = RemoteObject::file("note.md", 2, remote.len() as u64).hashed(content_hash(remote));
     let state = apply_download(
-        &context,
         &store,
         &snapshot,
         "note.md",
         DownloadReason::Conflict,
-        Utc::now(),
         store.read("note.md").unwrap(),
         DownloadedObject {
             remote: object,
@@ -212,31 +193,23 @@ fn conflict_without_ancestor_merges_and_archives_without_a_copy() {
         },
     )
     .unwrap();
-    assert_eq!(store.files.lock().unwrap()["note.md"], b"local\nremote");
+    assert_eq!(store.files.lock().unwrap()["note.md"], remote);
     assert_eq!(store.paths(), vec!["note.md"]);
-    assert!(state.is_dirty(state.local_size, 2_000));
+    assert!(!state.is_dirty(state.local_size, 2_000));
     assert_eq!(store.archived.lock().unwrap().len(), 1);
 }
 
 #[test]
-fn metadata_conflict_archives_both_originals() {
+fn metadata_conflict_uses_remote_version_and_archives_local_edit() {
     let local = b"---\ntags: [local]\n---\nbody\n";
     let remote = b"---\ntags: [remote]\n---\nbody\n";
     let store = MemoryStore::new(&[("note.md", local)]);
-    let credentials = credentials();
-    let context = ApplyContext {
-        credential_resolver: &credentials,
-        notebook_id: "nb",
-        device_id: "device",
-    };
     let object = RemoteObject::file("note.md", 2, remote.len() as u64).hashed(content_hash(remote));
     apply_download(
-        &context,
         &store,
         &LocalSnapshot::default(),
         "note.md",
         DownloadReason::Conflict,
-        Utc::now(),
         store.read("note.md").unwrap(),
         DownloadedObject {
             remote: object,
@@ -244,45 +217,35 @@ fn metadata_conflict_archives_both_originals() {
         },
     )
     .unwrap();
-    assert_eq!(store.archived.lock().unwrap().len(), 2);
+    assert_eq!(store.archived.lock().unwrap().len(), 1);
     let content = store.files.lock().unwrap()["note.md"].clone();
     let metadata =
         flowix_core::memo_file::extract_document_metadata(std::str::from_utf8(&content).unwrap())
             .unwrap();
-    assert_eq!(metadata.tags, vec!["local", "remote"]);
+    assert_eq!(metadata.tags, vec!["remote"]);
 }
 
 #[test]
-fn binary_conflict_still_preserves_a_separate_copy() {
-    let store = MemoryStore::new(&[("attachment.bin", b"local")]);
-    let credentials = credentials();
-    let context = ApplyContext {
-        credential_resolver: &credentials,
-        notebook_id: "nb",
-        device_id: "device",
-    };
+fn collection_conflict_overwrites_remote_without_visible_copy() {
+    let path = "Boardmix 任务清单.index.yaml";
+    let store = MemoryStore::new(&[(path, b"local: true\n")]);
     let remote = b"remote";
-    let object =
-        RemoteObject::file("attachment.bin", 2, remote.len() as u64).hashed(content_hash(remote));
+    let object = RemoteObject::file(path, 2, remote.len() as u64).hashed(content_hash(remote));
     apply_download(
-        &context,
         &store,
         &LocalSnapshot::default(),
-        "attachment.bin",
+        path,
         DownloadReason::Conflict,
-        Utc::now(),
-        store.read("attachment.bin").unwrap(),
+        store.read(path).unwrap(),
         DownloadedObject {
             remote: object,
             bytes: remote.to_vec(),
         },
     )
     .unwrap();
-    assert_eq!(store.files.lock().unwrap()["attachment.bin"], remote);
-    assert!(store
-        .paths()
-        .iter()
-        .any(|path| path.starts_with("attachment (冲突 ")));
+    assert_eq!(store.files.lock().unwrap()[path], remote);
+    assert_eq!(store.paths(), vec![path.to_string()]);
+    assert_eq!(store.archived.lock().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -293,7 +256,6 @@ async fn remote_delete_does_not_remove_an_edit_after_archive() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let outcome = apply(
         &crate::http::HttpClient::pinned(reqwest::Client::new()),
@@ -443,7 +405,6 @@ async fn download_that_became_a_tombstone_preserves_local_bytes_and_baseline() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(vec![SyncAction::Download(Download {
         path: "note.md".into(),
@@ -485,7 +446,6 @@ async fn tombstone_replaced_before_head_does_not_remove_baseline() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(vec![SyncAction::WriteTombstone(Tombstone {
         path: "note.md".into(),
@@ -530,7 +490,6 @@ async fn a_rejected_conditional_tombstone_keeps_the_path_pending() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(vec![SyncAction::WriteTombstone(Tombstone {
         path: "note.md".into(),
@@ -570,7 +529,6 @@ async fn a_tombstone_without_an_observed_etag_is_refused_locally() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(vec![SyncAction::WriteTombstone(Tombstone {
         path: "note.md".into(),
@@ -617,7 +575,6 @@ async fn interrupted_or_corrupt_download_leaves_local_state_untouched() {
         let context = ApplyContext {
             credential_resolver: &credentials,
             notebook_id: "nb_1",
-            device_id: "device",
         };
         let plan = plan_of(vec![SyncAction::Download(Download {
             path: "note.md".into(),
@@ -679,52 +636,6 @@ fn content_hash_is_a_labelled_sha256() {
     assert_ne!(content_hash(b"a"), content_hash(b"b"));
 }
 
-#[test]
-fn conflict_names_read_like_a_human_wrote_them() {
-    let at = FixedOffset::east_opt(8 * 3600)
-        .unwrap()
-        .with_ymd_and_hms(2026, 11, 22, 19, 56, 20)
-        .unwrap();
-
-    assert_eq!(
-        conflict_copy_path("notes/Q4 规划.md", "mac-7f3a", at, 1),
-        "notes/Q4 规划 (冲突 2026-11-22 19-56-20 mac-7f3a).md"
-    );
-    // Second conflict in the same second: the suffix is what keeps the first
-    // copy from being overwritten.
-    assert_eq!(
-        conflict_copy_path("notes/Q4 规划.md", "mac-7f3a", at, 2),
-        "notes/Q4 规划 (冲突 2026-11-22 19-56-20 mac-7f3a 2).md"
-    );
-    // Dots inside the stem belong to the stem.
-    assert_eq!(
-        conflict_copy_path("a.b.md", "mac-7f3a", at, 1),
-        "a.b (冲突 2026-11-22 19-56-20 mac-7f3a).md"
-    );
-    // A dot in a *directory* is not an extension.
-    assert_eq!(
-        conflict_copy_path("notes.d/file", "mac-7f3a", at, 1),
-        "notes.d/file (冲突 2026-11-22 19-56-20 mac-7f3a)"
-    );
-    // A dotfile has no stem, so it must not lose its name.
-    assert_eq!(
-        conflict_copy_path(".env", "mac-7f3a", at, 1),
-        ".env (冲突 2026-11-22 19-56-20 mac-7f3a)"
-    );
-}
-
-/// The label follows the machine's clock, not UTC: a person reads this name.
-#[test]
-fn conflict_names_use_the_given_offset() {
-    let utc_evening = Utc.with_ymd_and_hms(2026, 11, 22, 11, 56, 20).unwrap();
-    let shanghai = FixedOffset::east_opt(8 * 3600).unwrap();
-    assert!(
-        conflict_copy_path("a.md", "d", utc_evening.with_timezone(&shanghai), 1)
-            .contains("19-56-20")
-    );
-    assert!(conflict_copy_path("a.md", "d", utc_evening.fixed_offset(), 1).contains("11-56-20"));
-}
-
 /// A delete is the only action that touches the notebook without a network, so
 /// it is the one place the executor's dispatch can be checked end to end.
 #[tokio::test]
@@ -739,7 +650,6 @@ async fn delete_archives_then_removes_and_drops_the_row() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "mac-7f3a",
     };
     let outcome = apply(
         &crate::http::HttpClient::pinned(reqwest::Client::new()),
@@ -776,7 +686,6 @@ async fn excluded_remote_path_is_rejected_before_local_delete_or_archive() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "mac-7f3a",
     };
     let outcome = apply(
         &crate::http::HttpClient::pinned(reqwest::Client::new()),
@@ -818,7 +727,6 @@ fn a_failing_action_is_recorded_without_aborting_the_pass() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "mac-7f3a",
     };
     let outcome = runtime.block_on(apply(
         &crate::http::HttpClient::pinned(reqwest::Client::new()),
@@ -852,7 +760,6 @@ fn deferring_costs_nothing_and_reports_success() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "mac-7f3a",
     };
     let outcome = runtime.block_on(apply(
         &crate::http::HttpClient::pinned(reqwest::Client::new()),
@@ -872,14 +779,14 @@ fn deferring_costs_nothing_and_reports_success() {
     );
 }
 
-/// Two devices that "both changed" a file can produce identical bytes. Copying
-/// them aside would leave the user a conflict file with nothing to reconcile.
+/// Two devices that "both changed" a file can produce identical bytes. The
+/// redundant local version should not be added to conflict history.
 #[test]
-fn identical_content_earns_no_conflict_copy() {
-    assert!(!keep_conflict_copy(b"same", &content_hash(b"same")));
-    assert!(keep_conflict_copy(b"same", &content_hash(b"diff")));
+fn identical_content_earns_no_conflict_archive() {
+    assert!(!should_archive_conflict(b"same", &content_hash(b"same")));
+    assert!(should_archive_conflict(b"same", &content_hash(b"diff")));
     // Same length is not enough: this is exactly the case a size check misses.
-    assert!(keep_conflict_copy(b"aaaa", &content_hash(b"aaab")));
+    assert!(should_archive_conflict(b"aaaa", &content_hash(b"aaab")));
 }
 
 #[tokio::test]
@@ -952,7 +859,6 @@ async fn independent_uploads_overlap_and_checkpoint_each_completion() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(
         ["a.md", "b.md"]
@@ -1037,7 +943,6 @@ async fn downloads_overlap_but_apply_and_checkpoint_in_plan_order() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(
         ["a.md", "b.md"]
@@ -1086,7 +991,6 @@ async fn failed_download_does_not_block_an_independent_success() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(
         ["a.md", "b.md"]
@@ -1153,7 +1057,6 @@ async fn download_preserves_edit_made_while_request_is_in_flight() {
     let context = ApplyContext {
         credential_resolver: &credentials,
         notebook_id: "nb_1",
-        device_id: "device",
     };
     let plan = plan_of(vec![SyncAction::Download(Download {
         path: "a.md".into(),
@@ -1215,7 +1118,6 @@ async fn large_or_unknown_uploads_do_not_overlap_other_uploads() {
         let context = ApplyContext {
             credential_resolver: &credentials,
             notebook_id: "nb_1",
-            device_id: "device",
         };
         let plan = plan_of(
             ["a.md", "b.md"]

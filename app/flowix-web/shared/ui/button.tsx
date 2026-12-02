@@ -54,6 +54,7 @@ function Button({
   tooltipAlign = "center",
   tooltipSideOffset,
   tooltipClassName,
+  disabled,
   ...props
 }: ButtonPrimitive.Props &
   VariantProps<typeof buttonVariants> & {
@@ -75,6 +76,7 @@ function Button({
         modalAction && dialogActionClasses(dialogTone),
         className,
       )}
+      disabled={disabled}
       {...props}
     />
   )
@@ -83,7 +85,7 @@ function Button({
     return button
   }
 
-  return (
+  const tooltipNode = (
     <Tooltip
       content={tooltip}
       side={tooltipSide}
@@ -94,6 +96,27 @@ function Button({
       {button}
     </Tooltip>
   )
+
+  // Disabled buttons never receive pointer events, so a Tooltip attached to
+  // the button itself would never open. Keep the button disabled but let the
+  // wrapper own the tooltip; this matters for "why is this disabled?" hints.
+  if (disabled) {
+    return (
+      <Tooltip
+        content={tooltip}
+        side={tooltipSide}
+        align={tooltipAlign}
+        sideOffset={tooltipSideOffset}
+        className={tooltipClassName}
+      >
+        <span className="inline-flex cursor-not-allowed" aria-disabled="true">
+          {button}
+        </span>
+      </Tooltip>
+    )
+  }
+
+  return tooltipNode
 }
 
 export { Button }

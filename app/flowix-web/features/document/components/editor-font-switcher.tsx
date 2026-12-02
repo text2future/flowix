@@ -8,6 +8,7 @@ import {
   useTypographyFontId,
 } from '@features/preferences/public/font-api';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { TypographyFontSwitcher } from '@shared/ui/typography-font-switcher';
 import {
@@ -42,8 +43,7 @@ export function useEditorFontSwitch() {
       return true;
     } catch (error) {
       if (requestId.current !== request) return false;
-      const message = error instanceof Error ? error.message : String(error);
-      toast.error(t('preferences.format.fontDownloadFailed', { message }));
+      toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
       return false;
     } finally {
       if (requestId.current === request) {

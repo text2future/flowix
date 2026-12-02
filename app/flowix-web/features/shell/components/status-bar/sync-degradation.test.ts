@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { degradedSyncState, notebooksAwaitingDeletionDecision, selectedNotebookSyncStatuses, stabilizeTransferPhase, updateNotebookSyncFailures } from './sync-degradation';
+import { degradedBodyKey, degradedSyncState, degradedTitleKey, notebooksAwaitingDeletionDecision, selectedNotebookSyncStatuses, stabilizeTransferPhase, updateNotebookSyncFailures } from './sync-degradation';
 
 it('reports nothing for a healthy pass or without a health report', () => {
   expect(degradedSyncState([])).toBeNull();
@@ -9,11 +9,19 @@ it('reports nothing for a healthy pass or without a health report', () => {
   expect(degradedSyncState([{ writable: null, allowsDeletes: null }])).toBeNull();
 });
 
-it('turns a refused write scope into the read-only state', () => {
+it('turns an exhausted quota into the read-only state', () => {
   // Over quota: the control plane signs a read-only credential, so every upload
   // defers and the pass still reports success.
-  expect(degradedSyncState([{ writable: false, allowsDeletes: true }])).toBe('readOnly');
-  expect(degradedSyncState([{ writable: false }])).toBe('readOnly');
+  expect(degradedSyncState([{ writable: false, quotaFull: true, allowsDeletes: true }])).toBe('readOnly');
+});
+
+it('blames unverified usage, not a full disk, when the quota numbers did not say full', () => {
+  // The server downgrades writes whenever it cannot verify usage — a lost
+  // measurement race looks identical to a full account at the credential, and
+  // only the quota numbers separate the two. Telling a user with 6% usage to
+  // free up space sends them hunting for bytes that do not exist.
+  expect(degradedSyncState([{ writable: false, quotaFull: false }])).toBe('usageUnverified');
+  expect(degradedSyncState([{ writable: false }])).toBe('usageUnverified');
 });
 
 it('reports paused deletions as the milder state', () => {
@@ -26,13 +34,23 @@ it('surfaces the worst notebook when several disagree', () => {
   // Deletions paused on one notebook must not hide that another cannot upload.
   expect(degradedSyncState([
     { writable: true, deletionDeferred: true },
-    { writable: false, allowsDeletes: true },
+    { writable: false, quotaFull: true, allowsDeletes: true },
   ])).toBe('readOnly');
   // Order must not matter.
   expect(degradedSyncState([
-    { writable: false, allowsDeletes: true },
+    { writable: false, quotaFull: true, allowsDeletes: true },
     { writable: true, deletionDeferred: true },
   ])).toBe('readOnly');
+});
+
+it('maps each degraded state to its copy keys', () => {
+  expect(degradedTitleKey('readOnly')).toBe('cloudSync.readOnly.title');
+  expect(degradedTitleKey('usageUnverified')).toBe('cloudSync.readOnly.title');
+  expect(degradedTitleKey('deletesPaused')).toBe('cloudSync.deletesPaused.title');
+  // The full and unverified bodies differ; only the heading is shared.
+  expect(degradedBodyKey('readOnly')).toBe('cloudSync.readOnly.body');
+  expect(degradedBodyKey('usageUnverified')).toBe('cloudSync.readOnly.unverified.body');
+  expect(degradedBodyKey('deletesPaused')).toBe('cloudSync.deletesPaused.body');
 });
 
 

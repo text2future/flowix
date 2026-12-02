@@ -122,10 +122,10 @@ export function PluginsSection() {
               <p className="mt-1 truncate text-[10px] text-[var(--muted-foreground)]">{t('preferences.plugins.capabilityLabel', { capabilities: plugin.permissions.join('、') })}</p>
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" disabled={busy || (plugin.isSystem && plugin.enabled)} onClick={() => void setEnabled(plugin)} aria-label={plugin.enabled ? t('preferences.plugins.disable') : t('preferences.plugins.enable')} title={plugin.enabled ? t('preferences.plugins.disable') : t('preferences.plugins.enable')}>
+              <Button variant="ghost" size="icon" disabled={busy || (plugin.isSystem && plugin.enabled)} onClick={() => void setEnabled(plugin)} aria-label={plugin.enabled ? t('preferences.plugins.disable') : t('preferences.plugins.enable')} tooltip={plugin.enabled ? t('preferences.plugins.disable') : t('preferences.plugins.enable')}>
                 <Power className={`h-4 w-4 ${plugin.enabled ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}`} />
               </Button>
-              {!plugin.isSystem && <Button variant="ghost" size="icon" disabled={busy} onClick={() => void uninstall(plugin)} aria-label={t('preferences.plugins.uninstall')} title={t('preferences.plugins.uninstall')} className="text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--destructive)]"><Trash2 className="h-4 w-4" /></Button>}
+              {!plugin.isSystem && <Button variant="ghost" size="icon" disabled={busy} onClick={() => void uninstall(plugin)} aria-label={t('preferences.plugins.uninstall')} tooltip={t('preferences.plugins.uninstall')} className="text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--destructive)]"><Trash2 className="h-4 w-4" /></Button>}
             </div>
           </div>
         ))}

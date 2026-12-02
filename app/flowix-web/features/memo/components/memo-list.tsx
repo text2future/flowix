@@ -23,6 +23,7 @@ import { FileTreeLoadingSkeleton } from '@shared/ui/file-tree-loading-skeleton';
 import { ListSurfaceLoadingState, ListSurfaceViewport } from '@shared/ui/list-surface';
 import { openNotebookNote } from '@features/memo/use-cases/open-notebook-note';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import {
   useMemoListViewPreference,
 } from '@features/preferences/public/runtime-api';
@@ -423,7 +424,7 @@ export function MemoList({
       await openNotebookNote(created.path, selectedNotebook);
     } catch (error) {
       logger.error('create note from template failed', { error, templateId, notebookId: selectedNotebook.id });
-      toast.error(error instanceof Error ? error.message : t('memo.create.templateFailed'));
+      toast.error(describeError(error, t, 'memo.create.templateFailed'));
     }
   }, [handleCreateTypeMenuOpenChange, selectedNotebook, t]);
 

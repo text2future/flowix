@@ -28,11 +28,13 @@ export function WorkspaceHeaderNavigation({ sidebar, navigation, columnId = 'col
       aria-label={t('tabWindow.closeColumn')} onClick={onCloseColumn}>
       <SidebarToggleIconRight className="h-4 w-4" variant="expanded" />
     </button>}
-    {index === 0 && (environment?.sidebarHidden ?? sidebar.hidden) && <button type="button" onClick={environment?.onToggleSidebar ?? sidebar.onToggle}
-      aria-label={t('document.titlebar.showSidebar')} title={t('document.titlebar.showSidebarTooltip')}
-      className={navClass}>
-      <SidebarToggleIcon className="h-4 w-4" variant="collapsed" />
-    </button>}
+    {index === 0 && (environment?.sidebarHidden ?? sidebar.hidden) && <Tooltip content={t('document.titlebar.showSidebarTooltip')}>
+      <button type="button" onClick={environment?.onToggleSidebar ?? sidebar.onToggle}
+        aria-label={t('document.titlebar.showSidebar')}
+        className={navClass}>
+        <SidebarToggleIcon className="h-4 w-4" variant="collapsed" />
+      </button>
+    </Tooltip>}
     {navigation.visible !== false && <>
       <Tooltip content={t('document.titlebar.backTooltip')} shortcut="history.back">
         <button type="button" onClick={navigation.onNavigateBack} disabled={!navigation.canNavigateBack}

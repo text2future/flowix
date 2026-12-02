@@ -8,6 +8,7 @@ import { useNoteStore } from '@features/memo/store/note-store';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { parseTableDocumentAsync } from '@features/multidimensional-table/public/document-api';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { createPopupScrollAreaDom } from '@shared/ui/popup-scroll-area-dom';
 import { replayEnterAnimation } from '@/lib/replay-enter-animation';
 import { applyPopoverPosition, calculateAnchoredPopoverPosition } from '../popover/popover-position';
@@ -468,7 +469,7 @@ export class FeaturedNotesController {
         },
       });
       window.dispatchEvent(request);
-      if (!request.defaultPrevented) toast.error("无法打开多维表格创建窗口");
+      if (!request.defaultPrevented) toast.error(this.t('errors.ui.tableCreateWindowFailed'));
     });
     const row = document.createElement("div");
     row.className = "agent-conversation__featured-notes-view-create-row";
@@ -537,7 +538,7 @@ export class FeaturedNotesController {
         return;
       }
       void openNoteByNotebookPath(notebookId, note.id).catch((error) => {
-        toast.error(error instanceof Error ? error.message : String(error));
+        toast.error(describeErrorNow(error, 'errors.friendly.openFailed'));
       });
     });
     card.addEventListener("mousedown", (event) => event.stopPropagation());

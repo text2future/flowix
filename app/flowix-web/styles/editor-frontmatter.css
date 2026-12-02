@@ -1,4 +1,4 @@
-.markdown-editor .frontmatter-property-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property-node {
   display: grid;
   grid-template-rows: 1fr;
   overflow: hidden;
@@ -7,26 +7,26 @@
   transition: grid-template-rows 100ms ease, padding-bottom 100ms ease;
 }
 
-.markdown-editor .frontmatter-property-node:not([data-visible='false']):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property-node:not([data-visible='false']) {
   padding-bottom: calc(var(--editor-font-size, 16px) * var(--editor-line-height, 1.8) * var(--editor-block-base-spacing, 0.36));
 }
 
-.markdown-editor .frontmatter-property-node > *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property-node > * {
   min-height: 0;
 }
 
-.markdown-editor .frontmatter-property-node[data-visible='false']:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property-node[data-visible='false'] {
   grid-template-rows: 0fr;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .markdown-editor .frontmatter-property-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .frontmatter-property-node {
     transition: none;
   }
 }
 
-.markdown-editor .frontmatter-property:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property {
   --frontmatter-row-gap: 0.35rem;
   --frontmatter-padding-block: 5px;
   --frontmatter-icon-size: 20px;
@@ -44,13 +44,13 @@
   line-height: 1.25rem;
 }
 
-.markdown-editor .frontmatter-property--error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property--error {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.markdown-editor .frontmatter-property__type-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon {
   display: inline-flex;
   width: var(--frontmatter-icon-size);
   height: var(--frontmatter-icon-size);
@@ -74,21 +74,21 @@ html.frontmatter-property--dragging * {
   cursor: grabbing !important;
 }
 
-html.frontmatter-property--dragging .markdown-editor .frontmatter-property__display:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-html.frontmatter-property--dragging .markdown-editor .frontmatter-property__display:has(:focus-visible):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+html.frontmatter-property--dragging .markdown-editor .frontmatter-property__display:hover,
+html.frontmatter-property--dragging .markdown-editor .frontmatter-property__display:has(:focus-visible) {
   box-shadow: none !important;
   color: inherit;
 }
 
-.markdown-editor .frontmatter-property__type-icon:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__type-icon:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__type-icon[aria-expanded='true']:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon:hover,
+.markdown-editor .frontmatter-property__type-icon:focus-visible,
+.markdown-editor .frontmatter-property__type-icon[aria-expanded='true'] {
   background: transparent;
   color: var(--editor-ui-foreground);
   outline: none;
 }
 
-.markdown-editor .frontmatter-property__svg-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__svg-icon {
   display: block;
   width: 100%;
   height: 100%;
@@ -99,27 +99,27 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   stroke-width: 1.8;
 }
 
-.markdown-editor .frontmatter-property__type-icon .frontmatter-property__svg-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon .frontmatter-property__svg-icon {
   width: 18px;
   height: 18px;
   flex: 0 0 18px;
 }
 
-.markdown-editor .frontmatter-property__type-icon--boolean .frontmatter-property__svg-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon--boolean .frontmatter-property__svg-icon {
   box-sizing: border-box;
   padding: 1px;
 }
 
-.markdown-editor .frontmatter-property__type-icon--number .frontmatter-property__svg-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon--number .frontmatter-property__svg-icon {
   width: 18px;
   flex-basis: 18px;
 }
 
-.markdown-editor .frontmatter-property__heading-label:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__heading-label {
   white-space: nowrap;
 }
 
-.markdown-editor .frontmatter-property__list:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__list {
   display: grid;
   width: 100%;
   color: var(--editor-frontmatter-list-foreground);
@@ -132,7 +132,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   row-gap: 0.15rem;
 }
 
-.markdown-editor .frontmatter-property__display:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display {
   display: grid;
   grid-column: 1 / -1;
   width: 100%;
@@ -152,12 +152,12 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 140ms ease, color 140ms ease;
 }
 
-.markdown-editor .frontmatter-property__display--dragging:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display--dragging {
   cursor: grabbing;
 }
 
-.markdown-editor .frontmatter-property__display--dragging:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__display--drag-placeholder:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display--dragging,
+.markdown-editor .frontmatter-property__display--drag-placeholder {
   opacity: 0.5;
   background: color-mix(in srgb, var(--editor-muted-background) 72%, transparent);
   color: var(--editor-muted-foreground);
@@ -655,7 +655,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
 
 /* Property chips do not use the editor decoration wrappers. Keep their
  * fragment backgrounds and spacing here, separate from shared typography. */
-.markdown-editor .frontmatter-property__value-chip > .tag-node-prefix:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .frontmatter-property__value-chip > .tag-node-prefix,
 .frontmatter-property__edit-tag-chip > .tag-node-prefix {
   background: var(--editor-tag-background);
   padding: var(--document-tag-padding-block) 0 var(--document-tag-padding-block) var(--document-tag-padding-inline);
@@ -665,7 +665,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   box-decoration-break: clone;
 }
 
-.markdown-editor :is(.frontmatter-property__value-chip, .frontmatter-property__edit-tag-suggestion) > .tag-node-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor :is(.frontmatter-property__value-chip, .frontmatter-property__edit-tag-suggestion) > .tag-node-content,
 .frontmatter-property__edit-tag-chip > .tag-node-content {
   background: var(--editor-tag-background);
   padding: var(--document-tag-padding-block) var(--document-tag-padding-inline) var(--document-tag-padding-block) 0;
@@ -710,7 +710,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
 }
 
 .frontmatter-property__edit-tag-chip .tag-node-prefix,
-.markdown-editor .frontmatter-property__value-chip.tag-node .tag-node-prefix:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip.tag-node .tag-node-prefix {
   /* Property chips wrap the prefix in a scaled outer chip, so restore the
    * editor's surrounding text size for the # glyph itself. */
   font-size: var(--property-value-base-font-size, var(--editor-font-size, 16px));
@@ -1034,17 +1034,17 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   text-overflow: ellipsis;
 }
 
-.markdown-editor .frontmatter-property__display:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__display:has(:focus-visible):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display:hover,
+.markdown-editor .frontmatter-property__display:has(:focus-visible) {
   color: var(--editor-ui-foreground);
 }
 
-.markdown-editor .frontmatter-property__display:has(:focus-visible):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display:has(:focus-visible) {
   box-shadow: inset 0 0 0 1px var(--editor-border);
 }
 
-.markdown-editor .frontmatter-property__display-key:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__display-value:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display-key,
+.markdown-editor .frontmatter-property__display-value {
   display: flex;
   width: 100%;
   min-width: 0;
@@ -1061,25 +1061,25 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   text-align: left;
 }
 
-.markdown-editor .frontmatter-property__type-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__type-icon {
   align-self: start;
 }
 
-.markdown-editor .frontmatter-property__display-key:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display-key {
   align-self: start;
   align-items: flex-start;
   justify-content: flex-start;
 }
 
-.markdown-editor .frontmatter-property__display-value:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display-value {
   overflow: hidden;
 }
 
-.markdown-editor .frontmatter-property__display-value:has(.frontmatter-property__value-chips--tag-values):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__display-value:has(.frontmatter-property__value-chips--tag-values) {
   align-items: baseline;
 }
 
-.markdown-editor .frontmatter-property__key:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__key {
   min-width: 3.2rem;
   max-width: 9rem;
   box-sizing: border-box;
@@ -1096,31 +1096,31 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   white-space: nowrap;
 }
 
-.markdown-editor .frontmatter-property__value-text:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-text {
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
 }
 
-.markdown-editor .frontmatter-property__value-text--fallback:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-text--fallback {
   color: var(--editor-frontmatter-list-muted-foreground);
 }
 
-.markdown-editor .frontmatter-property__value-text--url:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-text--url {
   text-decoration: underline;
   text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
   text-underline-offset: 0.14em;
 }
 
-.markdown-editor .frontmatter-property__value-icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-icon {
   width: 1rem;
   height: 1rem;
   flex: none;
   object-fit: contain;
 }
 
-.markdown-editor .frontmatter-property__value-chips:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chips {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -1129,19 +1129,19 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   overflow: hidden;
 }
 
-.markdown-editor .frontmatter-property__value-chips--tag-values:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chips--tag-values {
   align-items: baseline;
   line-height: var(--document-tag-line-height);
 }
 
-.markdown-editor .frontmatter-property__value-color-dots:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-color-dots {
   display: inline-flex;
   min-width: 0;
   align-items: center;
   gap: 0.125rem;
 }
 
-.markdown-editor .frontmatter-property__value-color-dot:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-color-dot {
   display: block;
   width: 0.5rem;
   height: 0.5rem;
@@ -1151,7 +1151,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   box-shadow: var(--editor-shadow-input-inset);
 }
 
-.markdown-editor .frontmatter-property__value-chip:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip {
   display: inline;
   min-width: 0;
   height: auto;
@@ -1167,18 +1167,18 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   box-decoration-break: clone;
 }
 
-.markdown-editor .frontmatter-property__value-chip:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip:hover {
   cursor: text;
 }
 
-.markdown-editor .frontmatter-property__value-chip:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip {
   max-width: 16rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.markdown-editor .frontmatter-property__value-chip.tag-node:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip.tag-node {
   display: inline;
   background: var(--editor-tag-background);
   color: var(--editor-tag-foreground, var(--editor-primary-foreground));
@@ -1190,15 +1190,15 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   box-decoration-break: clone;
 }
 
-.markdown-editor .frontmatter-property__value-chip.tag-node:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip.tag-node:hover {
   cursor: text;
 }
 
-.markdown-editor .frontmatter-property__value-chip--typed:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip--typed {
   background: color-mix(in oklch, var(--editor-muted-background) 82%, var(--editor-tag-palette-background));
 }
 
-.markdown-editor .frontmatter-property__value-chip--tag:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip--tag {
   display: inline;
   background: var(--editor-tag-background);
   color: var(--editor-tag-foreground, var(--editor-primary-foreground));
@@ -1210,12 +1210,12 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   box-decoration-break: clone;
 }
 
-.markdown-editor .frontmatter-property__value-chip--tag .tag-node-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__value-chip--tag .tag-node-content {
   padding-inline-start: var(--document-tag-padding-inline);
   border-radius: 8px;
 }
 
-.markdown-editor .frontmatter-property__editor:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__editor {
   position: relative;
   display: grid;
   grid-column: 1 / -1;
@@ -1234,7 +1234,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   transition: box-shadow 140ms ease;
 }
 
-.markdown-editor .frontmatter-property__validation:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__validation {
   position: absolute;
   top: calc(100% + 0.25rem);
   left: 0.5rem;
@@ -1247,7 +1247,7 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   white-space: nowrap;
 }
 
-.markdown-editor .frontmatter-property__error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__error {
   display: inline-block;
   max-width: 32rem;
   overflow: hidden;
@@ -1257,8 +1257,8 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   white-space: nowrap;
 }
 
-.markdown-editor .frontmatter-property__repair:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__source:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__repair,
+.markdown-editor .frontmatter-property__source {
   flex: 0 0 auto;
   padding: 0;
   border: 0;
@@ -1268,9 +1268,9 @@ html.frontmatter-property--dragging .markdown-editor .frontmatter-property__disp
   font: inherit;
 }
 
-.markdown-editor .frontmatter-property__repair:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__repair:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__source:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .frontmatter-property__source:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .frontmatter-property__repair:hover,
+.markdown-editor .frontmatter-property__repair:focus-visible,
+.markdown-editor .frontmatter-property__source:hover,
+.markdown-editor .frontmatter-property__source:focus-visible {
   color: var(--editor-ui-foreground);
 }

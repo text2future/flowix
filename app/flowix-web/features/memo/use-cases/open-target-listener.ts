@@ -4,6 +4,7 @@ import { subscribe, type UnlistenFn } from '@platform/tauri/event-bus';
 
 import { openNotebookById, openNoteByDeepLink } from './open-by-target';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { subscribePendingOpenTargets } from '@platform/open-target/pending-requests';
 import { createLogger } from '@/lib/logger';
 
@@ -23,13 +24,13 @@ export function mountOpenTargetListener(whenReady: Promise<void> = Promise.resol
   currentPathUnlisten?.();
   currentPathUnlisten = subscribePendingOpenTargets('path', async ({ target }) => {
     if (!isMainWindow()) return;
-    if (target.kind === 'error') { toast.error(target.message); return; }
+    if (target.kind === 'error') { toast.error(describeErrorNow(target.message, 'errors.friendly.openFailed')); return; }
     if (target.kind !== 'path') return;
     await whenReady;
     try { await openNoteByDeepLink(target.path); }
     catch (error) {
       logger.warn('path open failed', { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeErrorNow(error, 'errors.friendly.openFailed'));
     }
   });
   currentNotebookUnlisten?.();

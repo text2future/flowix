@@ -692,7 +692,7 @@ function AccountSettingsPanel() {
                   size="icon-sm"
                   className="size-7 rounded-full p-0 text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--foreground)]"
                   aria-label={t('preferences.cloud.accountMore')}
-                  title={t('preferences.cloud.accountMore')}
+                  tooltip={t('preferences.cloud.accountMore')}
                 >
                   <Ellipsis className="size-4" aria-hidden="true" />
                 </Button>

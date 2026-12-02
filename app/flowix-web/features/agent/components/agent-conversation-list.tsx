@@ -30,6 +30,7 @@ import type { AgentTypeKey } from '@/types/agent';
 import { formatTimeAgo } from '@/lib/format-time-ago';
 import { createLogger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { cn } from '@/lib/utils';
 import {
   readFavoriteConversationIds,
@@ -37,6 +38,7 @@ import {
   toggleFavoriteConversation,
 } from '@features/agent/conversation-favorites';
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';
 import {
   ListSurfaceLoadingState,
@@ -256,7 +258,7 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
     if (instance.threadId) markThreadRead(instance.threadId);
     void openSurfaceAtPosition({ index: 0, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) => {
       logger.error('Failed to open conversation in work column', { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.openFailed'));
     });
   }, [markThreadRead, prepareConversation]);
 
@@ -266,7 +268,7 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
     if (instance.threadId) markThreadRead(instance.threadId);
     void openSurfaceAtPosition({ index: 1, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) => {
       logger.error('Failed to open conversation in browser column', { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.openFailed'));
     });
   }, [markThreadRead, prepareConversation]);
 
@@ -299,16 +301,17 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
       {/* Content-page header below the persistent sidebar navigation tabs. */}
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
           <div className="flex min-w-0 flex-1 items-center">
-            <button
-              type="button"
-              data-conversation-list-back
-              aria-label={t('memo.navigation.backToFileTree')}
-              title={t('memo.navigation.backToFileTree')}
-              onClick={onBack}
-              className="group flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-xl bg-transparent p-0 text-sm text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-            >
-              <ChevronLeft className="-translate-x-[7px] h-4 w-4 transition-[filter] duration-150 group-hover:brightness-125" aria-hidden="true" />
-            </button>
+            <Tooltip content={t('memo.navigation.backToFileTree')}>
+              <button
+                type="button"
+                data-conversation-list-back
+                aria-label={t('memo.navigation.backToFileTree')}
+                onClick={onBack}
+                className="group flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-xl bg-transparent p-0 text-sm text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+              >
+                <ChevronLeft className="-translate-x-[7px] h-4 w-4 transition-[filter] duration-150 group-hover:brightness-125" aria-hidden="true" />
+              </button>
+            </Tooltip>
             <span className="-ml-1 text-sm font-medium">{t('memo.fileTree.allConversationsTitle')}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -505,24 +508,25 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
                                 />
                               </DropdownMenuContent>
                             </DropdownMenu>
-                            <button
-                              type="button"
-                              aria-label={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
-                              aria-pressed={favoriteIds.has(instance.instanceId)}
-                              title={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                toggleFavorite(instance.instanceId);
-                              }}
-                              className={cn(
-                                'shrink-0 overflow-hidden rounded p-1 text-[var(--muted-foreground)] transition-[width,opacity,color] duration-[37.5ms] hover:text-[var(--foreground)] focus-visible:opacity-100',
-                                favoriteIds.has(instance.instanceId)
-                                  ? 'w-6 opacity-100'
-                                  : 'w-0 opacity-0 group-focus-within:w-6 group-focus-within:opacity-100 group-hover:w-6 group-hover:opacity-100',
-                              )}
-                            >
-                              <StarIcon className="h-4 w-4" weight={favoriteIds.has(instance.instanceId) ? 'fill' : 'regular'} aria-hidden="true" />
-                            </button>
+                            <Tooltip content={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}>
+                              <button
+                                type="button"
+                                aria-label={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
+                                aria-pressed={favoriteIds.has(instance.instanceId)}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleFavorite(instance.instanceId);
+                                }}
+                                className={cn(
+                                  'shrink-0 overflow-hidden rounded p-1 text-[var(--muted-foreground)] transition-[width,opacity,color] duration-[37.5ms] hover:text-[var(--foreground)] focus-visible:opacity-100',
+                                  favoriteIds.has(instance.instanceId)
+                                    ? 'w-6 opacity-100'
+                                    : 'w-0 opacity-0 group-focus-within:w-6 group-focus-within:opacity-100 group-hover:w-6 group-hover:opacity-100',
+                                )}
+                              >
+                                <StarIcon className="h-4 w-4" weight={favoriteIds.has(instance.instanceId) ? 'fill' : 'regular'} aria-hidden="true" />
+                              </button>
+                            </Tooltip>
                           </div>
                         </AgentConversationHoverCard>
                       </div>

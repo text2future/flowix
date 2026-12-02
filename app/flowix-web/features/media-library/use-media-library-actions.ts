@@ -3,6 +3,7 @@ import { dialogs, externalDocuments, mediaResources, type DocumentPageItem } fro
 import { resourceKindFromPath } from '@features/editor/public/code-file';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import type { useI18n } from '@/lib/i18n';
 import { parseMediaLibrary, type MediaLibraryDocument } from './model';
 import { importMediaLibraryFiles } from './media-import';
@@ -67,7 +68,7 @@ export function useMediaLibraryActions({
       return result.completed.length > 0;
     } catch (reason) {
       reportSaveFailure?.();
-      toast.error(reason instanceof Error ? reason.message : t('mediaLibrary.addMediaFailed'));
+      toast.error(describeError(reason, t, 'mediaLibrary.addMediaFailed'));
       return false;
     } finally {
       saveInFlightRef.current = false;
@@ -111,7 +112,7 @@ export function useMediaLibraryActions({
       return true;
     } catch (reason) {
       reportSaveFailure?.();
-      toast.error(reason instanceof Error ? reason.message : t('media.fileTree.deleteFailed'));
+      toast.error(describeError(reason, t, 'media.fileTree.deleteFailed'));
       return false;
     } finally {
       saveInFlightRef.current = false;

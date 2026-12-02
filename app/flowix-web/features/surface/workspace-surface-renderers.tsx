@@ -18,6 +18,7 @@ import { CollectionShell } from './collection-shell';
 import type { DocumentContentStatus } from '@features/document/components/session/types';
 import { notes } from '@platform/tauri/client';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { useI18n } from '@/lib/i18n';
 import { displayTitleFromFilename } from '@/lib/utils';
 
@@ -66,7 +67,7 @@ function publishDocumentContentState(
               // The confirmed resource-deleted event owns list, tab and work
               // target cleanup in every window.
             } catch (error) {
-              toast.error(error instanceof Error ? error.message : String(error));
+              toast.error(describeErrorNow(error, 'errors.friendly.openFailed'));
             }
           } },
         ],

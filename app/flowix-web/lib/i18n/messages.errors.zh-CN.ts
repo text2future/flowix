@@ -1,0 +1,111 @@
+/**
+ * Error copy shard, split out of the frozen main table.
+ *
+ * Two groups live here:
+ * - `errors.friendly.*` / `error.*`: the generic outlet copy (what happened +
+ *   what the reader can do) and the "show details" affordances.
+ * - `errorCode.*`: one sentence per backend failure code. `lib/error-code-messages.ts`
+ *   maps a code to one of these; anything unmapped falls back to the caller's
+ *   operation copy, never to the raw backend string.
+ */
+const zhCN = {
+  // 兜底出口：既不知道具体原因、也没有更贴切的操作文案时才用。
+  "errors.friendly.generic": "操作未完成，请重试",
+  "errors.friendly.storageFull": "磁盘空间不足，请清理后重试",
+  "errors.friendly.notFound": "找不到对应的内容，可能已被移动或删除",
+  // 具体操作没有专属文案时用这组：对象 + 动作，仍比原始错误可读。
+  "errors.friendly.openFailed": "无法打开，请检查文件是否存在后重试",
+  "errors.friendly.readFailed": "无法读取内容，请重试",
+  "errors.friendly.createFailed": "创建未完成，请重试",
+  "errors.friendly.saveFailed": "保存未完成，请重试",
+  "errors.friendly.renameFailed": "重命名未完成，请重试",
+  "errors.friendly.deleteFailed": "删除未完成，请重试",
+  "errors.friendly.viewResetFailed": "视图重置失败，请重试",
+
+  // 技术细节的出口：主句说人话，细节默认收起。
+  "error.details": "查看详情",
+  "error.copyDiagnostics": "复制诊断信息",
+  "error.diagnosticsCopied": "诊断信息已复制",
+  "error.diagnosticsCopyFailed": "复制失败，请手动选择文本复制",
+
+  // 后端错误码 ↔ 用户能看懂的一句话。新增码时两边一起改（见 error-code-messages.ts）。
+  "errorCode.fileExists": "已存在同名文件或文件夹，请换一个名称",
+  "errorCode.fileNotFound": "文件不存在，可能已被移动或删除，请刷新后重试",
+  "errorCode.permissionDenied": "没有访问这个文件的权限，请在系统设置中授权后重试",
+  "errorCode.fileOperationFailed": "文件操作未完成，请重试",
+  "errorCode.invalidName": "名称不能为空，也不能包含路径分隔符等特殊字符",
+  "errorCode.invalidPath": "文件路径无效，请换一个位置重试",
+  "errorCode.wrongFileType": "这个位置不是可用的文件或文件夹，请换一个再试",
+  "errorCode.invalidMoveTarget": "不能移动到该位置，请选择其他文件夹",
+  "errorCode.folderScanFailed": "读取文件夹内容失败，请确认它可以访问后重试",
+  "errorCode.folderTooLarge": "文件夹太大，无法一次导入，请分批导入",
+  "errorCode.folderTooManyFiles": "文件夹内文件太多，无法一次导入，请分批导入",
+  "errorCode.documentTooLarge": "文件太大，暂时无法打开",
+  "errorCode.accessNotRetained": "无法打开这个文件：Flowix 没能获得长期访问它的权限。把文件放进某个笔记本目录后再打开就可以了",
+  "errorCode.notebookMissing": "找不到这个笔记本，可能已被移动或删除，请在设置中重新添加",
+  "errorCode.notebookAlreadyRegistered": "这个文件夹已经是笔记本了，无需重复添加",
+  "errorCode.pathNotEmpty": "请选择一个空文件夹",
+  "errorCode.pathMissing": "文件夹不存在，请重新选择",
+  "errorCode.indexWriteFailed": "无法更新笔记列表记录，请重试",
+  "errorCode.notebookSettingsConflict": "笔记本设置已在别处修改，请刷新后重试",
+  "errorCode.cloudFileNotDownloaded": "这个文件还没有下载到本地，请联网后重试",
+  "errorCode.attachmentTooLarge": "附件超出大小限制，请压缩或拆分后重试",
+  "errorCode.invalidImage": "图片格式不受支持，请换一张图片",
+  "errorCode.invalidFrontmatter": "文件头部的属性格式有误，请检查后重试",
+  "errorCode.partialDelete": "部分内容未能删除，请重试",
+  // 校验类提示（表单/编辑器场景）：暂时收在这里，后续可按 feature 分片迁移。
+  "errors.ui.fileNameSeparator": "文件名不能包含路径分隔符",
+  "errors.ui.calendarDayOnly": "日历按{label}展示，仅支持在今天新建笔记",
+  "errors.ui.renamePartialConflict": "{failed} 个笔记未改名（目标属性名已存在），已保留原值",
+  "errors.ui.syncPartialFailed": "当前表格已保存，{failed} 个笔记未同步，已保留原值",
+  "errors.ui.typeIncompatible": "{count} 条记录的现有值与目标类型不兼容，请先修改值",
+  "errors.ui.presetIncompatible": "{count} 条记录的现有值与该属性预设不兼容，请先修改值",
+  "errors.ui.deletePartialNotes": "{failed} 个笔记未同步删除，稍后可重试",
+  "errors.ui.importPartialFailed": "{failed} 个文件导入失败",
+  "errors.ui.tableCreateWindowFailed": "无法打开多维表格创建窗口",
+  "errors.ui.notebookUnknown": "无法确定当前笔记本",
+  "errors.ui.tableNotSaved": "当前表格未保存，可以重试",
+  "errors.ui.noteReadOnlyDocs": "当前笔记为只读，无法插入资料列表",
+  "errors.ui.noteReadOnlyMedia": "当前笔记为只读，无法插入媒体库引用",
+  "errors.ui.noteReadOnlyTable": "当前笔记为只读，无法插入多维表格引用",
+  "errors.ui.unsupportedRules": "当前数据集包含编辑器不支持的规则，未保存以保留原筛选",
+  "errors.ui.unsupportedFilter": "当前媒体库包含编辑器不支持的筛选，未保存以保留原条件",
+  "errors.ui.tableReadOnly": "当前多维表格为只读状态",
+  "errors.ui.presetsLoading": "预设尚未加载，请稍后重试",
+  "errors.ui.duplicateOption": "选项名称不能重复",
+  "errors.ui.fieldInUse": "请先调整依赖此属性的视图或笔记数据集",
+  "errors.ui.fieldSaving": "该属性正在保存，请稍后重试",
+  "errors.ui.tableSaving": "表格正在保存，请稍后重试",
+  "errors.ui.tableExternalChange": "表格文件已被其他操作修改，正在同步最新内容",
+  "errors.ui.tableLoading": "表格尚未加载完成",
+  "errors.ui.systemFieldRename": "系统预设或保留名称不能修改属性名称",
+  "errors.ui.systemFieldType": "系统预设字段不能修改类型",
+  "errors.ui.noteDateLinkFailed": "笔记日期已修改，但表格关联未保存，请重试关联",
+  "errors.ui.noteStillExists": "笔记仍然存在，请刷新后重试",
+  "errors.ui.statusFieldNoKeyAdd": "状态字段未配置属性键，无法加入任务",
+  "errors.ui.statusFieldNoKeyCreate": "状态字段未配置属性键，无法创建任务",
+  "errors.ui.calendarLinkFailed": "日历关联未保存，请重试",
+  "errors.ui.linkedNoteUnconfirmed": "无法确认关联笔记",
+  "errors.ui.tableNotebookUnknown": "无法确定多维表格所属的笔记本，无法删除。",
+  "errors.ui.noteMissing": "无法找到这篇笔记",
+  "errors.ui.notePathMissing": "无法定位笔记文件，无法更新分组属性",
+  "errors.ui.insertAtCursorFailed": "无法在当前位置插入资料列表",
+  "errors.ui.createNoteFailed": "新建笔记失败",
+  "errors.ui.openFileFailed": "打开文件失败",
+  "errors.ui.openFailedShort": "打开失败",
+  "errors.ui.linkedNoteGone": "操作笔记已不存在",
+  "errors.ui.linkedNoteMissing": "找不到关联笔记，无法保存属性",
+  "errors.ui.tableNotesLoading": "当前表格的笔记尚未完整加载，请稍后重试",
+  "errors.ui.tableNotSavedFieldKept": "当前表格未保存，属性尚未全局删除",
+  "errors.ui.notebookSwitchedDocs": "当前笔记本已切换，请在当前笔记本中重新插入资料列表",
+  "errors.ui.notebookSwitchedMedia": "当前笔记本已切换，请在当前笔记本中重新插入媒体库",
+  "errors.ui.notebookSwitchedTable": "当前笔记本已切换，请在当前笔记本中重新插入多维表格",
+  "errors.ui.fieldKeyReserved": "属性键已存在或属于保留名称",
+  "errors.ui.duplicateFieldName": "属性名称已存在",
+  "errors.ui.fieldOrderChanged": "字段已发生变化，请重新调整顺序",
+  "errors.ui.onlyCurrentNotebookDocs": "只能插入当前笔记本中的资料列表",
+  "errors.ui.onlyCurrentNotebookMedia": "只能插入当前笔记本中的媒体库",
+  "errors.ui.onlyCurrentNotebookTable": "只能插入当前笔记本中的多维表格",
+};
+
+export default zhCN;

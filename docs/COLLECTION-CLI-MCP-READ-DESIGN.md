@@ -43,6 +43,16 @@ Flowix 借鉴三点：发现集合、理解 schema、查询记录与读取正文
 
 Flowix 保留自己的实现：本地文件和现有 Rust operation 层是核心，MCP 是薄适配；不增加远端 Notion 依赖，不为本期引入 SQL 或新的数据库身份体系。Notion 的 data source 对应 Flowix 的单域 dataset，hybrid 通过 domain 明确选择。
 
+搜索也沿用这条分层，不增加重复的 `collection search` 命令：Notion workspace search 可发现页面和数据库；要查数据库行则通过 data source query。Flowix 的对应关系是：
+
+| 目的 | Flowix 入口 | 匹配范围 |
+| --- | --- | --- |
+| 搜索笔记文本 | `flowix search <text>` | Markdown 笔记文本；不发现集合定义 |
+| 查找集合 | `flowix collection list --query <text>` | 集合显示名和笔记本相对路径；可附加 `--type` / `--domain` |
+| 查找集合内的行 | `flowix collection query ... --query <text>` | 行标题和相对路径；也可用 `--where` 按字段精确过滤 |
+
+这和 Notion 将数据库发现与数据源行查询分开的职责相似。Flowix 的两个集合 query 都是大小写不敏感的子串匹配，不搜索集合 YAML 字段定义或笔记正文；需要正文搜索时，先通过 query 取得 note address，再调用 `show`。主要落地问题是帮助与 Agent 指令没有显式区分这三种范围，因此实现重点放在命令说明、MCP instructions 和 schema 描述，不添加行为重复的命令。
+
 ## 4. CLI 完整命令面
 
 下表标为“新增”的均为拟议接口。

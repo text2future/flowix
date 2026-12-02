@@ -177,3 +177,71 @@ function TestFieldRowPopover() {
     createElement(PopoverTrigger, { asChild: true }, createElement('button', {}, 'Field')),
     createElement(PopoverContent, { anchorSelector: '[data-table-field-item]', side: 'right', align: 'start', sideOffset: 0, children: null }, 'Editor'));
 }
+
+function TestCellPopover({ open, onOpenChange = vi.fn() }: { open: boolean; onOpenChange?: (open: boolean) => void }) {
+  return (
+    <div data-flowix-cell-anchor>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger asChild anchorToCell>
+          <button type="button">Cell</button>
+        </PopoverTrigger>
+        <PopoverContent><div>Editor</div></PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+describe('Popover cell popup scroll dismissal', () => {
+  beforeEach(() => {
+    reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+    vi.useFakeTimers();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    nextAnimationFrame = null;
+
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      nextAnimationFrame = callback;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }));
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.replaceChildren();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
+  });
+
+  it('closes when any external container scrolls, regardless of which one', async () => {
+    const onOpenChange = vi.fn();
+    await act(async () => root.render(createElement(TestCellPopover, { open: true, onOpenChange })));
+
+    for (const target of [document.body, document.createElement('div')]) {
+      onOpenChange.mockClear();
+      if (target !== document.body) document.body.appendChild(target);
+      await act(async () => target.dispatchEvent(new Event('scroll')));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    }
+  });
+
+  it('does not close when the scroll originates inside the cell popup', async () => {
+    const onOpenChange = vi.fn();
+    await act(async () => root.render(createElement(TestCellPopover, { open: true, onOpenChange })));
+
+    const inner = document.querySelector('.flowix-popover-content div')!;
+    await act(async () => inner.dispatchEvent(new Event('scroll')));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('still closes on the legacy table scroll event', async () => {
+    const onOpenChange = vi.fn();
+    await act(async () => root.render(createElement(TestCellPopover, { open: true, onOpenChange })));
+
+    await act(async () => window.dispatchEvent(new Event('flowix:multidimensional-table-scroll')));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

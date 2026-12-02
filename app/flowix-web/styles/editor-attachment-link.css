@@ -8,7 +8,7 @@
  */
 
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment {
   display: block;
   position: relative;
   width: 100%;
@@ -25,22 +25,22 @@
     );
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment[data-video-align="left"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment[data-video-align="left"] {
   margin-left: 0;
   margin-right: auto;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment[data-video-align="right"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment[data-video-align="right"] {
   margin-left: auto;
   margin-right: 0;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment.is-selected {
   outline: 1px solid var(--editor-brand);
   outline-offset: 0px;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video {
   display: block;
   width: 100%;
   height: 100%;
@@ -50,21 +50,21 @@
   transition: opacity 0.16s ease;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video.is-loaded:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video.is-loaded {
   opacity: 1;
 }
 
 /* 原生 WebKit 视频控件自带的灰色面板降低不透明度，保留播放/音量控件
  * 的可读性，同时让底层视频画面更明显。不同 WebView 版本可能把背景
  * 绘制在 controls、enclosure 或 panel 层，因此一并覆盖。 */
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls-enclosure,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-webkit-media-controls-panel {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video::-webkit-media-controls,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video::-webkit-media-controls-enclosure,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-video-attachment video::-webkit-media-controls-panel {
   background-color: var(--editor-video-controls-background) !important;
   background-image: none !important;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment {
   display: block;
   position: relative;
   width: 100%;
@@ -84,12 +84,12 @@
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment[data-image-align="left"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment[data-image-align="left"] {
   margin-left: 0;
   margin-right: auto;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment[data-image-align="right"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment[data-image-align="right"] {
   margin-left: auto;
   margin-right: 0;
 }
@@ -97,23 +97,23 @@
 /* macOS WebKit 的 Live Text 会在可选中的图片上识别并高亮图片内文字。
  * 图片仍由 ProseMirror 通过 click 进入 NodeSelection, 因此这里禁用的是
  * 原生文本选择, 不会影响点击选中、外框描边或 drag handle。 */
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image {
   -webkit-user-select: none;
   user-select: none;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-loaded:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-loaded {
   aspect-ratio: auto;
   background: transparent;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-error:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-error {
   border-style: dashed;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode {
   outline: 1px solid var(--editor-brand);
   outline-offset: 0;
 }
@@ -121,21 +121,21 @@
 /* 图片是 NodeSelection 时, ProseMirror 会同步一个原生 DOM 选区。
  * 编辑器统一的 ::selection 规则会因此在图片块上铺一层文字选区背景;
  * 图片只保留上面的 outline 作为选中反馈, 不改变普通文本的选区颜色。 */
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected *:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode *:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::selection {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected::selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected *::selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode::selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode *::selection {
   background: transparent !important;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-moz-selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected *:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-moz-selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-moz-selection,
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode *:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::-moz-selection {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected::-moz-selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-selected *::-moz-selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode::-moz-selection,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.ProseMirror-selectednode *::-moz-selection {
   background: transparent !important;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image {
   display: block;
   width: 100%;
   height: 100%;
@@ -147,17 +147,17 @@
   transition: opacity 0.16s ease;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image.is-loaded:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__image.is-loaded {
   height: auto;
   object-fit: contain;
   opacity: 1;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-error .editor-image-attachment__image:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-error .editor-image-attachment__image {
   opacity: 0;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__fallback:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__fallback {
   position: absolute;
   inset: 0;
   display: flex;
@@ -171,11 +171,11 @@
   pointer-events: none;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__fallback[hidden]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__fallback[hidden] {
   display: none;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle {
   position: absolute;
   top: 50%;
   z-index: 2;
@@ -191,7 +191,7 @@
   transition: opacity 0.12s ease;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle::before {
   content: "";
   position: absolute;
   top: 9px;
@@ -203,20 +203,20 @@
   transform: translateX(-50%);
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle--left:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle--left {
   left: 4px;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle--right:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle--right {
   right: 4px;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment:hover .editor-image-attachment__resize-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-resizing .editor-image-attachment__resize-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment:hover .editor-image-attachment__resize-handle,
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment.is-resizing .editor-image-attachment__resize-handle {
   opacity: 1;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle:focus-visible:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) .editor-image-attachment__resize-handle:focus-visible {
   outline: none;
 }
 
@@ -225,7 +225,7 @@ body.is-image-resizing {
   user-select: none;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) a:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .tiptap:not(.agent-composer__input-content) a {
   /* 链接文字: 前景色的 60% 透明档 —— 比正文淡一档, 靠「更亮/更暗一档 +
    * hover 加深下划线 + 细下划线」表达可点击, 不再占用品牌色
    * (--editor-link 仍留给笔记引用这类"对象型"内容)。
@@ -244,7 +244,7 @@ body.is-image-resizing {
     text-decoration-color 0.12s ease;
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) a:where(:not(.agent-conversation-surface, .agent-conversation-surface *)):hover {
+.markdown-editor .tiptap:not(.agent-composer__input-content) a:hover {
   /* hover 只加深下划线 (到满前景色), 文字颜色保持 60% 不动:
    * 反馈落在"被指到的那条线"上, 整段文字不会跟着跳亮, 密集链接段落更稳。 */
   text-decoration-color: var(--editor-ui-foreground);

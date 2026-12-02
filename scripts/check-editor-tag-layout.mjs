@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
+import { editorScopeEsbuildPlugin } from './editor-css-scope.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureOnly = process.argv.includes('--fixture-only');
@@ -26,7 +27,7 @@ try {
   await build({
     absWorkingDir: root,
     entryPoints: ['scripts/fixtures/editor-tag-layout.js'],
-    bundle: true,
+    bundle: true, plugins: [editorScopeEsbuildPlugin()],
     format: 'iife',
     platform: 'browser',
     alias: { '@': resolve(root, 'app/flowix-web') },

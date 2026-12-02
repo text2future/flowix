@@ -17,7 +17,7 @@ changing resolution or upgrading.
 
 `../pm/` supplies the local `@tiptap/pm` compatibility entry points; they
 re-export ProseMirror packages, which remain npm dependencies. StarterKit and
-its Tiptap extensions live in `../extensions/tiptap/` and use local `file:`
+its Tiptap extensions live in `../extensions/` and use local `file:`
 links. These TypeScript sources require the
 project's bundler; the local packages do not provide prebuilt JavaScript for
 arbitrary Node use.
@@ -33,7 +33,7 @@ TypeScript annotations and unused parameter names; record further changes here.
   (`lib/markdown-literal-underscore`), so escaping it only rewrote real
   identifiers such as `__pycache__` as `\_\_pycache\_\_` on save. Single
   underscores are still escaped because `emStrong` still parses `_text_`.
-- `extensions/tiptap/extensions/.../placeholder/utils/buildPlaceholderDecorations.ts`
+- `extensions/extensions/.../placeholder/utils/buildPlaceholderDecorations.ts`
   falls back to the textblock before a leaf node when a `NodeSelection` sits on
   that leaf. Without it, the empty paragraph next to a selected image or video
   lost its empty-node class and collapsed; the placeholder callback already

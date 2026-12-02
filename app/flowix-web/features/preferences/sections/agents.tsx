@@ -7,6 +7,7 @@ import { AgentRuntimeStatusList } from '@features/agent/components/agent-runtime
 import { openAgentSetup } from '@features/agent/agent-setup';
 import { useAgentRuntimeStore } from '@features/agent/store/agent-runtime-store';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { FieldRow, SectionHeader } from '@features/preferences/sections/primitives';
 import { ExternalPathRow } from '@features/preferences/sections/external-path-row';
 import {
@@ -124,8 +125,7 @@ export function AgentsSection() {
       await agent.openCodexCliInstallTerminal();
       toast.info(t('preferences.agents.codex.installTerminalOpened'));
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      toast.error(t('preferences.agents.codex.installOpenFailed', { message }));
+      toast.error(describeError(err, t, 'preferences.agents.codex.installOpenFailed'));
     }
   };
 

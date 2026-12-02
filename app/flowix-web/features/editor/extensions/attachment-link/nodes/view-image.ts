@@ -55,6 +55,27 @@ function cancelIdle(handle: number): void {
     }
 }
 
+/**
+ * 会话级图片自然尺寸缓存。
+ *
+ * 图片占位用的是 16:9，加载完成后切到真实高度会产生一次高度突变；而
+ * NodeView 重建（如 blur flush 后 setContent 整树重建）会让这一突变重放。
+ * 这里按 source key 缓存加载成功时的自然宽高，重建时直接按真实宽高比占位，
+ * 消除重建后的二次跳动。跨会话持久化需要把宽高写入文档 attrs（schema/
+ * markdown 序列化改动），暂不在本次范围内。
+ */
+const IMAGE_NATURAL_SIZE_CACHE_LIMIT = 200;
+const imageNaturalSizeCache = new Map<string, { width: number; height: number }>();
+
+function rememberImageNaturalSize(key: string, img: HTMLImageElement): void {
+    if (!key || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+    if (imageNaturalSizeCache.size >= IMAGE_NATURAL_SIZE_CACHE_LIMIT) {
+        const oldest = imageNaturalSizeCache.keys().next().value;
+        if (oldest !== undefined) imageNaturalSizeCache.delete(oldest);
+    }
+    imageNaturalSizeCache.set(key, { width: img.naturalWidth, height: img.naturalHeight });
+}
+
 class ImageView implements ProseMirrorNodeView {
     dom: HTMLElement;
     contentDOM: HTMLElement | null = null;
@@ -188,15 +209,23 @@ class ImageView implements ProseMirrorNodeView {
                     img.classList.remove('is-loaded');
                     this.dom.classList.remove('is-loaded');
                     this.dom.classList.add('is-error');
+                    this.dom.style.removeProperty('aspect-ratio');
                     this.setFallbackVisible(true);
                 };
                 if (!src) { failed(); return; }
                 img.onload = () => {
                     if (this.destroyed || generation !== this.loadGeneration) return;
+                    rememberImageNaturalSize(source.key, img);
+                    // 记录切换到真实高度前的占位高度，若图片整体位于滚动视口
+                    // 上方，把高度差补回 scrollTop，避免下方内容整体位移。
+                    const previousHeight = this.dom.getBoundingClientRect().height;
                     img.classList.add('is-loaded');
                     this.dom.classList.add('is-loaded');
                     this.dom.classList.remove('is-error');
                     this.setFallbackVisible(false);
+                    // 让 .is-loaded 的 aspect-ratio: auto 生效（内联样式优先级更高）。
+                    this.dom.style.removeProperty('aspect-ratio');
+                    this.compensateScrollForHeightChange(previousHeight);
                 };
                 img.onerror = failed;
                 img.src = src;
@@ -209,10 +238,45 @@ class ImageView implements ProseMirrorNodeView {
         if (fallback) fallback.hidden = !visible;
     }
 
+    /**
+     * 图片从占位高度切到真实高度后，若其整体位于滚动视口上方，把高度差
+     * 补回最近滚动祖先的 scrollTop，保持下方内容位置稳定（.editor-content
+     * 上禁用了 overflow-anchor，浏览器不会自动做这类补偿）。
+     */
+    private compensateScrollForHeightChange(previousHeight: number): void {
+        if (previousHeight <= 0 || this.isResizing) return;
+        const imageRectBefore = this.dom.getBoundingClientRect();
+        let parent = this.dom.parentElement;
+        let scrollEl: HTMLElement | null = null;
+        while (parent) {
+            const style = window.getComputedStyle(parent);
+            if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                scrollEl = parent;
+                break;
+            }
+            parent = parent.parentElement;
+        }
+        if (!scrollEl) return;
+        const scrollViewport = scrollEl.getBoundingClientRect();
+        // 图片仍在视口内（或视口下方）时不补偿：用户正看着它加载，
+        // 此时保持 scrollTop 稳定比固定下方内容更符合直觉。
+        if (imageRectBefore.bottom > scrollViewport.top) return;
+        const delta = this.dom.getBoundingClientRect().height - previousHeight;
+        if (delta !== 0) scrollEl.scrollTop += delta;
+    }
+
     private applySrc(img: HTMLImageElement, attrs: ImageAttributes): void {
         const nextSrc = this.getSource(attrs);
         if (nextSrc.key === this.appliedSrc) return;
         this.appliedSrc = nextSrc.key;
+        // 换源后按缓存的自然宽高占位（无缓存则回落到 CSS 的 16:9），
+        // 避免 NodeView 重建后图片加载再次引发占位高度突变。
+        const cachedSize = imageNaturalSizeCache.get(nextSrc.key);
+        if (cachedSize && cachedSize.height > 0) {
+            this.dom.style.aspectRatio = `${cachedSize.width} / ${cachedSize.height}`;
+        } else {
+            this.dom.style.removeProperty('aspect-ratio');
+        }
         this.loadGeneration += 1;
         img.onload = null;
         img.onerror = null;
@@ -232,6 +296,7 @@ class ImageView implements ProseMirrorNodeView {
             img.classList.remove('is-loaded');
             this.dom.classList.remove('is-loaded');
             this.dom.classList.remove('is-error');
+            this.dom.style.removeProperty('aspect-ratio');
             this.setFallbackVisible(false);
             return;
         }

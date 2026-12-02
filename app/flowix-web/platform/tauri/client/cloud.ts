@@ -188,6 +188,14 @@ export interface CloudSyncStatus {
    */
   writable?: boolean | null;
   /**
+   * When `writable` is `false`: `true` means the quota numbers reported the
+   * account genuinely full; `false`/absent means the downgrade came from
+   * something else (unverified usage, read-scoped credential) that the sync
+   * retries on its own. The UI uses this to avoid blaming a full disk that
+   * is not full.
+   */
+  quotaFull?: boolean | null;
+  /**
    * The path engine was allowed to delete. `false` during the window after a
    * fresh bind, after a bucket change, or when the server clock is untrusted.
    */

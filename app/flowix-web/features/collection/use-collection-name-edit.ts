@@ -55,7 +55,7 @@ export function useCollectionNameEdit({
     const name = raw.trim();
     if (unavailable || savingRef.current || !notebookPath || !name || name === currentName) return;
     if (/[\\/]/.test(name)) {
-      toast.error('文件名不能包含路径分隔符');
+      toast.error(t('errors.ui.fileNameSeparator'));
       return;
     }
     savingRef.current = true;

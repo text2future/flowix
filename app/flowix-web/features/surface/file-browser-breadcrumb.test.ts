@@ -51,19 +51,35 @@ describe('resolveDocumentBreadcrumbItems', () => {
     ]);
   });
 
-  it('also hides html and table suffixes, and keeps unknown extensions', () => {
+  it('also hides html and collection suffixes, and keeps unknown extensions', () => {
     const labels = (file: string) => {
       const items = resolveDocumentBreadcrumbItems('/space', `/space/${file}`);
       return items[items.length - 1]!.label;
     };
     expect(labels('report.html')).toBe('report');
     expect(labels('数据.table.yaml')).toBe('数据');
+    expect(labels('素材.lib.yaml')).toBe('素材');
+    expect(labels('工作台.workdocs.yaml')).toBe('工作台');
     expect(labels('config.json')).toBe('config.json');
   });
 
+  it('reads a nameless collection index as its folder, not as .index.yaml', () => {
+    // 集合名不是文件名：`.index.yaml` 与所在文件夹合并成一段当前集合。
+    expect(resolveDocumentBreadcrumbItems(
+      '/notebooks/知识库',
+      '/notebooks/知识库/08 原则/.index.yaml',
+    )).toEqual([
+      { label: '知识库', path: '/notebooks/知识库', type: 'folder' },
+      { label: '08 原则', path: '/notebooks/知识库/08 原则', type: 'file' },
+    ]);
+    // 集合就在根目录时只剩一段。
+    expect(resolveDocumentBreadcrumbItems('/notebooks/知识库', '/notebooks/知识库/.index.yaml'))
+      .toEqual([{ label: '知识库', path: '/notebooks/知识库', type: 'file' }]);
+  });
+
   it('falls back to the real filename when stripping leaves nothing', () => {
-    const items = resolveDocumentBreadcrumbItems('/space', '/space/.index.yaml');
-    expect(items[items.length - 1]!.label).toBe('.index.yaml');
+    const items = resolveDocumentBreadcrumbItems('/space', '/space/.md');
+    expect(items[items.length - 1]!.label).toBe('.md');
   });
 
   it('never rewrites folder segments that look like files', () => {
@@ -78,12 +94,18 @@ describe('resolveDocumentBreadcrumbItems', () => {
 describe('resolveDocumentBreadcrumb', () => {
   const note = '/notebooks/知识库/08 原则/番茄笔记.md';
 
-  it('skips collections, which keep their own tabbed shell', () => {
+  it('gives a collection document the same path breadcrumb as a note', () => {
     expect(resolveDocumentBreadcrumb({
-      filePath: '/notebooks/知识库/.index.yaml',
-      collectionIndexPath: '/notebooks/知识库/.index.yaml',
+      filePath: '/notebooks/知识库/08 原则/.index.yaml',
       scopeRoots: ['/notebooks/知识库'],
-    })).toBeNull();
+    })).toEqual([
+      { label: '知识库', path: '/notebooks/知识库', type: 'folder' },
+      { label: '08 原则', path: '/notebooks/知识库/08 原则', type: 'file' },
+    ]);
+    expect(resolveDocumentBreadcrumb({
+      filePath: '/notebooks/知识库/数据.table.yaml',
+      notebookRoots: ['/notebooks/知识库'],
+    })?.map((item) => item.label)).toEqual(['知识库', '数据']);
   });
 
   it('prefers the first explicit scope root', () => {
@@ -102,12 +124,40 @@ describe('resolveDocumentBreadcrumb', () => {
     })?.map((item) => item.label)).toEqual(['知识库', '08 原则', '番茄笔记']);
   });
 
-  it('falls back to the tree root, then gives up', () => {
+  it('falls back to the tree root', () => {
     expect(resolveDocumentBreadcrumb({
       filePath: note,
       treeRoot: '/notebooks/知识库/08 原则',
     })?.map((item) => item.label)).toEqual(['08 原则', '番茄笔记']);
-    expect(resolveDocumentBreadcrumb({ filePath: note })).toBeNull();
     expect(resolveDocumentBreadcrumb({ filePath: null, treeRoot: '/notebooks' })).toBeNull();
+  });
+
+  it('describes an unowned file by its full absolute path, detached from the file tree', () => {
+    // Finder 直接打开的笔记：没有任何根能解释它，于是给出完整路径；
+    // 所有文件夹段标 detached —— 这些目录不在文件树里，不能弹下拉。
+    expect(resolveDocumentBreadcrumb({ filePath: '/Users/rop/Desktop/会议记录.md' })).toEqual([
+      { label: 'Users', path: '/Users', type: 'folder', detached: true },
+      { label: 'rop', path: '/Users/rop', type: 'folder', detached: true },
+      { label: 'Desktop', path: '/Users/rop/Desktop', type: 'folder', detached: true },
+      { label: '会议记录', path: '/Users/rop/Desktop/会议记录.md', type: 'file' },
+    ]);
+    // 根目录下的文件只有一段。
+    expect(resolveDocumentBreadcrumb({ filePath: '/notes.md' })).toEqual([
+      { label: 'notes', path: '/notes.md', type: 'file' },
+    ]);
+  });
+
+  it('keeps the drive as the first segment when the unowned file lives on Windows', () => {
+    expect(resolveDocumentBreadcrumb({ filePath: 'C:\\Users\\rop\\会议记录.md' })).toEqual([
+      { label: 'C:', path: 'C:/', type: 'folder', detached: true },
+      { label: 'Users', path: 'C:/Users', type: 'folder', detached: true },
+      { label: 'rop', path: 'C:/Users/rop', type: 'folder', detached: true },
+      { label: '会议记录', path: 'C:/Users/rop/会议记录.md', type: 'file' },
+    ]);
+  });
+
+  it('never marks a resolved root as detached', () => {
+    const trail = resolveDocumentBreadcrumb({ filePath: note, notebookRoots: ['/notebooks'] });
+    expect(trail?.every((item) => item.detached === undefined)).toBe(true);
   });
 });

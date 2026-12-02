@@ -8,6 +8,7 @@ import type { FileBrowserContext } from '@features/workspace/store/file-browser-
 import { useAgentWorkspaceStore } from '@features/agent/store/agent-workspace-store';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import { openPath } from '@platform/tauri/opener';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
@@ -388,15 +389,16 @@ export function FileBrowserView({ surface: input }: { surface: FileBrowserViewSu
         />}
         {surface.onSelectFolder && surface.sourceMenuEnabled !== false && <DropdownMenu className="shrink-0">
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={t('memo.fileTree.sourceMenu')}
-              title={t('memo.fileTree.sourceMenu')}
-              className="flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1 text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] data-[state=open]:bg-[var(--muted)]"
-            >
-              <span>{t('memo.navigation.files')}</span>
-              <CaretDownIcon size={10} weight="bold" aria-hidden="true" />
-            </button>
+            <Tooltip content={t('memo.fileTree.sourceMenu')}>
+              <button
+                type="button"
+                aria-label={t('memo.fileTree.sourceMenu')}
+                className="flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1 text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] data-[state=open]:bg-[var(--muted)]"
+              >
+                <span>{t('memo.navigation.files')}</span>
+                <CaretDownIcon size={10} weight="bold" aria-hidden="true" />
+              </button>
+            </Tooltip>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
@@ -432,14 +434,15 @@ export function FileBrowserView({ surface: input }: { surface: FileBrowserViewSu
         </DropdownMenu>}
         <DropdownMenu className="shrink-0">
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={t('memo.fileTree.moreActions')}
-              title={t('memo.fileTree.moreActions')}
-              className="flex h-4 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] data-[state=open]:text-[var(--foreground)]"
-            >
-              <CaretDownIcon size={12} weight="bold" aria-hidden="true" />
-            </button>
+            <Tooltip content={t('memo.fileTree.moreActions')}>
+              <button
+                type="button"
+                aria-label={t('memo.fileTree.moreActions')}
+                className="flex h-4 w-6 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] data-[state=open]:text-[var(--foreground)]"
+              >
+                <CaretDownIcon size={12} weight="bold" aria-hidden="true" />
+              </button>
+            </Tooltip>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"

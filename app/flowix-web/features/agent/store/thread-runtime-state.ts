@@ -9,6 +9,7 @@ import type {
   CodexCommandRuntimeState,
   DshCommandRuntimeState,
 } from "@features/agent/store/session-reducer/types";
+import { isRunActiveHint } from "@features/agent/store/run-event-kinds";
 
 /**
  * 每个 thread 独立的运行态 ── 不再绑在"当前 active thread"上, 让 A
@@ -164,22 +165,6 @@ export function isRunEnded(
 }
 
 /**
- * 哪些 event 表明 thread 已经处于 "应当 active" 但 threadStates 还没记录
- * stream_start 的状态 ── 这种情况下 ensureRunActive 会补丁式合成一个
- * stream_start event, 然后调 applyRunStarted 补上 runs[runId] / isLoading。
- * 注意: stream_start / usage 自身不需要补丁 (它们就是 lifecycle 元数据)。
- */
-function shouldEnsureRunActive(event: AgentEvent): boolean {
-  return (
-    event.kind === "text_delta" ||
-    event.kind === "final_message" ||
-    event.kind === "reasoning_delta" ||
-    event.kind === "tool_call" ||
-    event.kind === "tool_result"
-  );
-}
-
-/**
  * 补丁式补上 missed stream_start ── 用于后端丢失 stream_start event 但已
  * 开始发 text / reasoning / tool chunk 的恢复场景。 不会覆盖已经存在的
  * active run, 但会让 runs[runId] status 落为 'running', 让 UI 显示正确的
@@ -189,7 +174,7 @@ export function ensureRunActive(
   st: ThreadState,
   event: AgentEvent,
 ): ThreadState {
-  if (!shouldEnsureRunActive(event)) return st;
+  if (!isRunActiveHint(event.kind)) return st;
   // 该 run 已终结 (用户 stop / 自然完成 / 失败) 时不补丁复活 ── 后端 codex
   // turn.completed 后提前 emit StreamEnd, abort 时 kill 残留的 in-flight chunk
   // 到达时 run 已 cancelled/completed。复活会把已结束的 run 翻回 running, 导致

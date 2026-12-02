@@ -25,7 +25,6 @@ function SectionHeader({ collapsed, onToggleCollapsed, sectionActions, title, to
           type="button"
           className="flex h-full items-center gap-0.5 text-[0.82rem] font-medium text-[var(--muted-foreground)] opacity-90 hover:text-[var(--foreground)] focus-visible:outline-none"
           aria-label={toggleLabel}
-          title={toggleLabel}
           onClick={onToggleCollapsed}
         >
           <span>{title}</span>

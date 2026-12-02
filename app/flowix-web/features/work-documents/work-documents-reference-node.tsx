@@ -1,12 +1,12 @@
-import { createRoot, type Root } from 'react-dom/client';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Node as TiptapNode, mergeAttributes, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import type { EditorView, NodeView as ProseMirrorNodeView } from '@tiptap/pm/view';
+import type { EditorView } from '@tiptap/pm/view';
 import { useNotebookById } from '@features/memo/public/notebook-api';
-import { useAppLanguage } from '@features/preferences/public/runtime-api';
-import { I18nProvider } from '@/lib/i18n/provider';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
+import { ReactPortalNodeView } from '@shared/lib/node-view-portal/react-portal-node-view';
+import type { NodeViewPortalActions } from '@shared/lib/node-view-portal/store';
 import { useCollectionReference } from '@features/collection/public/collection-reference-api';
 import { useCollectionNameEdit, CollectionTitle } from '@features/collection/public/title-api';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
@@ -27,86 +27,49 @@ import {
 const WorkDocumentsCollectionView = lazy(() => import('@features/surface/public/collection-view-api').then((module) => ({ default: module.WorkDocumentsCollectionView })));
 const WORK_DOCUMENTS_REFERENCE_PAGE_SIZE = 6;
 
-class WorkDocumentsReferenceNodeView implements ProseMirrorNodeView {
-  readonly dom: HTMLElement;
-  private readonly root: Root;
-  private node: ProseMirrorNode;
-  private destroyed = false;
-  private readonly handleEditabilityChange = () => this.render();
-
-  constructor(node: ProseMirrorNode, private readonly editor: Editor, private readonly view: EditorView, private readonly getPos: () => number | undefined) {
-    this.node = node;
-    this.dom = document.createElement('div');
-    this.dom.className = 'work-documents-reference-node';
-    this.dom.dataset.type = 'work-documents-reference';
-    this.dom.contentEditable = 'false';
-    this.view.dom.addEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
-    this.root = createRoot(this.dom);
-    this.render();
-  }
-
-  private render() {
-    if (this.destroyed) return;
-    this.root.render(<WorkDocumentsReferenceSurface
-      attrs={normalizeWorkDocumentsReferenceAttrs(this.node.attrs)}
-      currentNotebookId={this.editor.storage.attachmentLink?.getNotebookId?.() ?? null}
-      editable={this.editor.isEditable}
-      onRemove={() => this.removeNode()}
-      onReplace={(anchor) => this.replaceNode(anchor)}
-    />);
-  }
-
-  private removeNode() {
-    if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const current = this.view.state.doc.nodeAt(pos);
-    if (!current || current.type.name !== 'workDocumentsReference') return;
-    this.view.dispatch(this.view.state.tr.delete(pos, pos + current.nodeSize).scrollIntoView());
-  }
-
-  private replaceNode(anchor: HTMLElement) {
-    if (this.destroyed || this.view.isDestroyed || !this.editor.isEditable) return;
-    const pos = this.getPos();
-    if (pos === undefined) return;
-    const current = this.view.state.doc.nodeAt(pos);
-    if (!current || current.type.name !== 'workDocumentsReference') return;
-    openWorkDocumentsReferencePicker(this.editor, { from: pos, to: pos + current.nodeSize }, { kind: 'button', element: anchor, align: 'right' });
-  }
-
-  update(node: ProseMirrorNode): boolean {
-    if (node.type.name !== 'workDocumentsReference') return false;
-    this.node = node;
-    this.render();
-    return true;
-  }
-
-  stopEvent(): boolean { return true; }
-  ignoreMutation(): boolean { return true; }
-
-  destroy() {
-    this.destroyed = true;
-    this.view.dom.removeEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
-    const { root } = this;
-    window.setTimeout(() => root.unmount(), 0);
-  }
-}
-
-function WorkDocumentsReferenceSurface({ attrs, currentNotebookId, editable, onRemove, onReplace }: {
+interface WorkDocumentsReferenceSnapshot {
   attrs: WorkDocumentsReferenceAttrs;
   currentNotebookId: string | null;
   editable: boolean;
-  onRemove: () => void;
-  onReplace: (anchor: HTMLElement) => void;
-}) {
-  const language = useAppLanguage();
-  return <I18nProvider language={language}><WorkDocumentsReferenceContent
-    attrs={attrs}
-    currentNotebookId={currentNotebookId}
-    editable={editable}
-    onRemove={onRemove}
-    onReplace={onReplace}
-  /></I18nProvider>;
+}
+
+class WorkDocumentsReferenceNodeView extends ReactPortalNodeView<WorkDocumentsReferenceSnapshot> {
+  private readonly handleEditabilityChange = () => this.publish();
+
+  constructor(node: ProseMirrorNode, editor: Editor, view: EditorView, getPos: () => number | undefined) {
+    super({ node, editor, view, getPos, className: 'work-documents-reference-node', dataType: 'work-documents-reference' });
+    this.view.dom.addEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
+    this.publish();
+  }
+
+  protected snapshot(): WorkDocumentsReferenceSnapshot {
+    return {
+      attrs: this.normalizedAttrs(normalizeWorkDocumentsReferenceAttrs),
+      currentNotebookId: this.editor.storage.attachmentLink?.getNotebookId?.() ?? null,
+      editable: this.editor.isEditable,
+    };
+  }
+
+  protected renderSurface(snapshot: WorkDocumentsReferenceSnapshot, actions: NodeViewPortalActions) {
+    return <WorkDocumentsReferenceContent
+      attrs={snapshot.attrs}
+      currentNotebookId={snapshot.currentNotebookId}
+      editable={snapshot.editable}
+      onRemove={actions.remove}
+      onReplace={actions.replace}
+    />;
+  }
+
+  protected replaceNode(anchor: HTMLElement) {
+    const resolved = this.resolveNode();
+    if (!resolved) return;
+    const range = { from: resolved.pos, to: resolved.pos + resolved.node.nodeSize };
+    openWorkDocumentsReferencePicker(this.editor, range, { kind: 'button', element: anchor, align: 'right' });
+  }
+
+  protected onDestroy() {
+    this.view.dom.removeEventListener('flowix:editor-editability-change', this.handleEditabilityChange);
+  }
 }
 
 function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onRemove, onReplace }: {
@@ -141,7 +104,7 @@ function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onR
         target: { kind: 'collection-reference', notebookId: notebook.id, collectionId: attrs.collectionId, viewId: null, collectionKind: 'work_documents' },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '无法打开资料列表');
+      toast.error(describeError(error, t, 'memo.create.workDocumentsOpenFailed'));
     }
   };
 
@@ -159,10 +122,10 @@ function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onR
         </div>
         <div className="flex shrink-0 items-center gap-0">
           <CollectionActionsSlot onTargetChange={setActionsTarget} />
-          <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开资料列表" title="打开" disabled={!filePath || external} onClick={() => void openOriginal()}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]" aria-label="打开资料列表" tooltip="打开" disabled={!filePath || external} onClick={() => void openOriginal()}>
             <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
           </Button>
-          {editable && <Button type="button" variant="ghost" size="sm" title="更换" aria-label="更换资料列表" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
+          {editable && <Button type="button" variant="ghost" size="sm" tooltip="更换" aria-label="更换资料列表" onClick={(event) => onReplace(event.currentTarget)} className="h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]"><ArrowsLeftRightIcon size={14} weight="bold" aria-hidden="true" /></Button>}
           {editable && <button type="button" title="移除引用" aria-label="移除资料列表引用" onClick={onRemove} className="rounded-md p-1.5 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)]"><X className="h-4 w-4" /></button>}
         </div>
       </div>

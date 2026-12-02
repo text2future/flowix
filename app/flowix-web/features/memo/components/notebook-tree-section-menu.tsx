@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PopupSurface } from '@shared/ui/popup-scroll-area';
+import { Tooltip } from '@shared/ui/tooltip';
 import {
   ArrowDownUp,
   ArrowDown,
@@ -160,14 +161,15 @@ export function NotebookTreeSectionMenu({
     <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="notebook-file-tree__section-more-trigger flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] opacity-0 transition-[color,opacity] hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
-          aria-label={t('memo.fileTree.moreSectionActions')}
-          title={t('memo.fileTree.moreSectionActions')}
-        >
-          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        <Tooltip content={t('memo.fileTree.moreSectionActionsTooltip')}>
+          <button
+            type="button"
+            className="notebook-file-tree__section-more-trigger flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] opacity-0 transition-[color,opacity] hover:text-[var(--foreground)] focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
+            aria-label={t('memo.fileTree.moreSectionActions')}
+          >
+            <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </DropdownMenuTrigger>
       <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[176px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         <DropdownMenuItem disabled={!canMoveUp} onClick={onMoveUp} className={itemClassName}>

@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronRight, Package } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { ResourceFolderIcon } from '@features/content/public/resource-icon-api';
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import { FolderFileTree } from './folder-file-tree';
 import { useFolderTree } from './use-folder-tree';
 
@@ -60,15 +61,16 @@ function FolderTreeBody({
         headerLeading={onBack || isRepository ? (
           <div className="flex shrink-0 items-center">
             {onBack && (
-              <button
-                type="button"
-                aria-label={t('breadcrumb.backToCollapsedFolders')}
-                title={t('breadcrumb.backToCollapsedFolders')}
-                onClick={onBack}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content={t('breadcrumb.backToCollapsedFolders')}>
+                <button
+                  type="button"
+                  aria-label={t('breadcrumb.backToCollapsedFolders')}
+                  onClick={onBack}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
             )}
             {isRepository && <Package className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
           </div>

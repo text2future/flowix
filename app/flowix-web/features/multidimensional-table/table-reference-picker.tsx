@@ -7,7 +7,9 @@ import { files, externalDocuments } from '@platform/tauri/client';
 import { useNotebookById } from '@features/memo/public/notebook-api';
 import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
 import { joinNotebookMemoPath } from '@/lib/path';
+import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { createTableDocumentFile } from './create-table-file';
 import { parseTableDocumentAsync } from './parse-table-document';
 import { addCalendarDateView, addKanbanView, addTableView, serializeTableDocument, type TableViewType } from './model';
@@ -34,6 +36,7 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
 }) {
   const ownerNotebook = useNotebookById(ownerNotebookId);
   const notebooks = useMemo(() => ownerNotebook ? [ownerNotebook] : [], [ownerNotebook]);
+  const { t } = useI18n();
   const [candidates, setCandidates] = useState<CollectionReferenceCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -103,13 +106,13 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
   const attachReference = (candidate: CollectionReferenceCandidate, collectionId: string, viewId: string | null) => {
     if (!isCollectionReferencePickerCurrent(generation)) return;
     if (candidate.notebookId !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.warning('只能插入当前笔记本中的多维表格');
+      toast.warning(t('errors.ui.onlyCurrentNotebookTable'));
       setOpeningPath(null);
       return;
     }
     if (editor.isDestroyed || !editor.isEditable) {
       closeCollectionReferencePicker(generation);
-      if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入多维表格引用');
+      if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyTable'));
       return;
     }
     const inserted = editor.chain().focus().insertContentAt(replaceRange, {
@@ -175,7 +178,7 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
       attachReference(candidate, document.collection.id, view.id);
     } catch (error) {
       if (!isCollectionReferencePickerCurrent(generation)) return;
-      toast.error(error instanceof Error ? error.message : '读取多维表格失败');
+      toast.error(describeErrorNow(error, 'errors.friendly.readFailed'));
       setOpeningPath(null);
     }
   };
@@ -184,12 +187,12 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
     const name = query.trim();
     if (!name || creatingTable || !isCollectionReferencePickerCurrent(generation)) return;
     if (!ownerNotebook || ownerNotebook.id !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.error('无法确定当前笔记本');
+      toast.error(t('errors.ui.notebookUnknown'));
       return;
     }
     if (editor.isDestroyed || !editor.isEditable) {
       closeCollectionReferencePicker(generation);
-      if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入多维表格引用');
+      if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyTable'));
       return;
     }
 
@@ -204,7 +207,7 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
       );
       if (!isCollectionReferencePickerCurrent(generation)) return;
       if (editor.storage.attachmentLink?.getNotebookId?.() !== ownerNotebook.id) {
-        toast.warning('当前笔记本已切换，请在当前笔记本中重新插入多维表格');
+        toast.warning(t('errors.ui.notebookSwitchedTable'));
         setCreatingTable(false);
         return;
       }

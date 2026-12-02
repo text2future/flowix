@@ -34,15 +34,20 @@ interface ErrorBoundaryState {
 	homeError: boolean;
 	/** 每次重试自增，作为 children 的 key 强制重新挂载子树。 */
 	epoch: number;
+	/** 诊断信息的复制结果，只影响按钮文案。 */
+	diagnostics: "idle" | "copied" | "failed";
 }
 
 /**
  * Error Boundary component to catch React errors and display fallback UI
  */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+	/** 组件栈只在诊断信息里出现；不参与渲染状态，避免崩溃屏二次渲染。 */
+	private componentStack: string | null = null;
+
 	constructor(props: ErrorBoundaryProps) {
 		super(props);
-		this.state = { hasError: false, homeError: false, epoch: 0 };
+		this.state = { hasError: false, homeError: false, epoch: 0, diagnostics: "idle" };
 	}
 
 	static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -51,6 +56,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
 	componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
 		document.getElementById("app-loading")?.remove();
+		this.componentStack = errorInfo.componentStack ?? null;
 		// 走统一日志通道，避免绕过 createLogger 的 console 直调（债务门禁会拦）。
 		logger.error("caught render error", {
 			message: error.message,
@@ -72,7 +78,27 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 	handleRetry = (): void => {
 		// 只清 error 会让确定性错误立即再次抛出（用户看到永远无效的"重试"）。
 		// 同时递增 epoch，用 key 重新挂载子树，给上层一次真正的重建机会。
-		this.setState((state) => ({ hasError: false, error: undefined, homeError: false, epoch: state.epoch + 1 }));
+		this.setState((state) => ({ hasError: false, error: undefined, homeError: false, epoch: state.epoch + 1, diagnostics: "idle" }));
+	};
+
+	/** 诊断信息只用于「复制诊断信息」，永远不进主文案。 */
+	private diagnosticsText(): string {
+		const error = this.state.error;
+		return [
+			`Flowix · ${navigator.userAgent}`,
+			error ? `${error.name}: ${error.message}` : "Unknown error",
+			error?.stack ?? "",
+			this.componentStack ?? "",
+		].filter(Boolean).join("\n\n");
+	}
+
+	handleCopyDiagnostics = async (): Promise<void> => {
+		try {
+			await navigator.clipboard.writeText(this.diagnosticsText());
+			this.setState({ diagnostics: "copied" });
+		} catch {
+			this.setState({ diagnostics: "failed" });
+		}
 	};
 
 	handleReturnHome = async (): Promise<void> => {
@@ -127,8 +153,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 							</div>
 							<h2 className="text-lg font-semibold text-foreground mb-2">{translate(lang, "error.title")}</h2>
 							<p className="text-sm text-muted-foreground mb-4">
-								{this.state.error?.message || translate(lang, "error.unexpected")}
+								{translate(lang, "error.unexpected")}
 							</p>
+							{/* 技术细节默认收起：主文案只说人话，排查信息留给「查看详情 / 复制诊断信息」。 */}
+							{this.state.error && (
+								<details className="mb-4 w-full max-w-xl text-left">
+									<summary className="cursor-pointer text-xs text-muted-foreground/80 hover:text-muted-foreground">
+										{translate(lang, "error.details")}
+									</summary>
+									<pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-xs text-muted-foreground">
+										{this.state.error.message}
+									</pre>
+									<button
+										type="button"
+										className="mt-2 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+										onClick={() => void this.handleCopyDiagnostics()}
+									>
+										{translate(lang, this.state.diagnostics === "copied"
+											? "error.diagnosticsCopied"
+											: this.state.diagnostics === "failed" ? "error.diagnosticsCopyFailed" : "error.copyDiagnostics")}
+									</button>
+								</details>
+							)}
 							{this.state.homeError && (
 								<p role="alert" className="text-sm text-destructive mb-4">
 									{translate(lang, "error.homeFailed")}

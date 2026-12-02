@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, FixedOffset, Offset, Utc};
+use chrono::{DateTime, Utc};
 use futures_util::stream::{FuturesOrdered, FuturesUnordered, StreamExt};
 use sha2::{Digest, Sha256};
 
@@ -72,8 +72,9 @@ pub trait LocalStore: Send + Sync {
         self.write(path, bytes).map(Some)
     }
 
-    /// Creates `path` only if it does not exist. `None` means the name is
-    /// taken; the caller picks the next suffix.
+    /// Creates `path` only if it does not exist. `None` means the path appeared
+    /// while a remote download was in flight, so the caller must reconcile it
+    /// again.
     fn create_exclusive(&self, path: &str, bytes: &[u8]) -> Result<Option<LocalStamp>, SyncError>;
 
     /// Copies the observed bytes into the local version archive so a later
@@ -229,53 +230,19 @@ pub fn object_key(notebook_id: &str, path: &str) -> String {
     format!("nb/{notebook_id}/f/{path}")
 }
 
-/// `Q4 规划 (冲突 2026-11-22 19-56-20 mac-7f3a).md`
-///
-/// The timestamp is for humans only. Uniqueness comes from probing for an
-/// existing name (`create_exclusive`), because a bucket migration can make two
-/// hundred files conflict in the same second on the same device — and a random
-/// suffix, while unique, is unreadable in a file tree.
-pub fn conflict_copy_path(
-    path: &str,
-    device_id: &str,
-    at: DateTime<FixedOffset>,
-    attempt: u32,
-) -> String {
-    let (stem, extension) = match path.rsplit_once('.') {
-        Some((stem, extension)) if !stem.is_empty() && !extension.contains('/') => {
-            (stem, Some(extension))
-        }
-        _ => (path, None),
-    };
-    // Local offset, not UTC: this label is read by a person looking at their
-    // own clock. `:` would be illegal on Windows, hence `-`.
-    let label = at.format("%Y-%m-%d %H-%M-%S");
-    let suffix = if attempt <= 1 {
-        String::new()
-    } else {
-        format!(" {attempt}")
-    };
-    let name = format!("{stem} (冲突 {label} {device_id}{suffix})");
-    match extension {
-        Some(extension) => format!("{name}.{extension}"),
-        None => name,
-    }
-}
-
 pub fn content_hash(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     format!("sha256:{hex}")
 }
 
-/// Whether losing bytes are worth preserving before a remote copy overwrites
-/// them.
+/// Whether the local version needs a conflict archive before remote bytes
+/// overwrite it.
 ///
 /// Two devices that "both changed" a file can end up with byte-identical
 /// content — a `touch`, a re-save with no edit, the same fix applied twice. A
-/// conflict copy then is noise the user has to clean up, and the archived
-/// version would be identical to its predecessor, so both are skipped.
-pub fn keep_conflict_copy(losing: &[u8], incoming_hash: &str) -> bool {
+/// conflict archive would be identical to its predecessor, so it is skipped.
+pub fn should_archive_conflict(losing: &[u8], incoming_hash: &str) -> bool {
     content_hash(losing) != incoming_hash
 }
 
@@ -283,8 +250,6 @@ pub fn keep_conflict_copy(losing: &[u8], incoming_hash: &str) -> bool {
 pub struct ApplyContext<'a> {
     pub credential_resolver: &'a dyn CredentialResolver,
     pub notebook_id: &'a str,
-    /// Only used to label conflict copies.
-    pub device_id: &'a str,
 }
 
 /// Transfer indicator: `Some(direction)` when the first transfer of a batch
@@ -419,7 +384,7 @@ pub(crate) async fn apply_with_progress(
     local: &dyn LocalStore,
     plan: &ReconcilePlan,
     snapshot: &LocalSnapshot,
-    now: DateTime<Utc>,
+    _now: DateTime<Utc>,
     checkpoint: &mut (dyn FnMut(&ApplyOutcome) -> Result<(), SyncError> + Send),
     options: ApplyOptions<'_>,
 ) -> ApplyOutcome {
@@ -529,7 +494,7 @@ pub(crate) async fn apply_with_progress(
         }
         if matches!(action, SyncAction::Download(_)) {
             // Fetch a small group concurrently, but apply it in plan order.
-            // Local writes, conflict copies, and their checkpoints must not
+            // Local writes and their checkpoints must not
             // race each other or a later destructive action.
             let mut batch = vec![action];
             let mut paths = std::collections::BTreeSet::from([action_path(action)]);
@@ -597,12 +562,10 @@ pub(crate) async fn apply_with_progress(
             while let Some((download, result)) = pending.next().await {
                 let result = result.and_then(|(previous, object)| {
                     apply_download(
-                        context,
                         local,
                         snapshot,
                         &download.path,
                         download.reason,
-                        now,
                         previous,
                         object,
                     )
@@ -803,12 +766,10 @@ async fn upload_one(
 }
 
 fn apply_download(
-    context: &ApplyContext<'_>,
     local: &dyn LocalStore,
     snapshot: &LocalSnapshot,
     key: &str,
     reason: DownloadReason,
-    now: DateTime<Utc>,
     previous: Option<LocalRead>,
     DownloadedObject { remote, bytes }: DownloadedObject,
 ) -> Result<PathState, SyncError> {
@@ -825,22 +786,21 @@ fn apply_download(
             "{key} failed its content-hash check; local data was left unchanged"
         )));
     }
-    let mut replacement = bytes.clone();
+    let replacement = bytes.clone();
     if matches!(reason, DownloadReason::Conflict) {
         if let Some(losing) = previous.as_ref() {
-            if keep_conflict_copy(&losing.bytes, &incoming_hash) {
-                replacement =
-                    resolve_conflict(context, local, &display, &losing.bytes, &bytes, now)?;
+            if should_archive_conflict(&losing.bytes, &incoming_hash) {
+                local.archive(&display, &losing.bytes, ArchiveReason::ConflictBackup)?;
             }
         }
     } else if matches!(reason, DownloadReason::RemoteNew) {
         // A clean local copy may still be the only remaining copy of the
         // version that was just replaced in the bucket (for example, another
         // device wrote after our previous upload completed). Keep it in the
-        // bounded path history before applying the remote value. This does not
-        // create a visible conflict file for ordinary remote edits.
+        // bounded path history before applying the remote value. It does not
+        // create a separate notebook file.
         if let Some(previous) = previous.as_ref() {
-            if keep_conflict_copy(&previous.bytes, &incoming_hash) {
+            if should_archive_conflict(&previous.bytes, &incoming_hash) {
                 local.archive(&display, &previous.bytes, ArchiveReason::RemoteReplacement)?;
             }
         }
@@ -852,73 +812,15 @@ fn apply_download(
             "{display} changed while the remote version was downloading; local data was left in place"
         )));
     };
-    // A merged file remains dirty until the next pass uploads its local edits.
     Ok(state_after_transfer(
         key,
         display,
         incoming_hash,
         stamp.size,
-        if replacement != bytes {
-            i64::MIN
-        } else {
-            stamp.mtime_millis
-        },
+        stamp.mtime_millis,
         remote.mtime_millis,
         remote.etag.clone(),
     ))
-}
-
-/// Resolve a conflict after the normal sync decision has selected a download.
-fn resolve_conflict(
-    context: &ApplyContext<'_>,
-    local: &dyn LocalStore,
-    path: &str,
-    previous: &[u8],
-    incoming: &[u8],
-    now: DateTime<Utc>,
-) -> Result<Vec<u8>, SyncError> {
-    let is_markdown = path.to_ascii_lowercase().ends_with(".md");
-    let merged = if is_markdown {
-        crate::blocking::run(|| flowix_core::text_merge::merge_markdown_two_way(previous, incoming))
-    } else {
-        flowix_core::text_merge::MergeOutcome::Unsupported
-    };
-    let replacement = match merged {
-        flowix_core::text_merge::MergeOutcome::Merged(bytes) => bytes,
-        _ => {
-            let conflict_at = now.with_timezone(&chrono::Local::now().offset().fix());
-            let mut created = false;
-            for attempt in 1..=100 {
-                let candidate = conflict_copy_path(path, context.device_id, conflict_at, attempt);
-                if local.create_exclusive(&candidate, previous)?.is_some() {
-                    created = true;
-                    break;
-                }
-            }
-            if !created {
-                return Err(SyncError::InvalidState(format!(
-                    "cannot find a free conflict name for {path}"
-                )));
-            }
-            incoming.to_vec()
-        }
-    };
-    local.archive(path, previous, ArchiveReason::ConflictBackup)?;
-    if is_markdown && frontmatter_differs(previous, incoming) {
-        local.archive(path, incoming, ArchiveReason::ConflictBackup)?;
-    }
-    Ok(replacement)
-}
-
-fn frontmatter_differs(first: &[u8], second: &[u8]) -> bool {
-    std::str::from_utf8(first)
-        .ok()
-        .zip(std::str::from_utf8(second).ok())
-        .is_some_and(|(first, second)| {
-            let header_len =
-                |text: &str| text.len() - flowix_core::memo_file::extract_body_content(text).len();
-            first[..header_len(first)] != second[..header_len(second)]
-        })
 }
 
 fn delete_one(

@@ -4,6 +4,7 @@ import { PlusIcon, SmileyIcon } from '@phosphor-icons/react';
 import { MousePointerClick } from 'lucide-react';
 
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { createLogger } from '@/lib/logger';
 
@@ -249,7 +250,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
       setOccupiedPropertyKeys((current) => new Set(current).add(key));
       closeAddPropertyForm(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('document.properties.add'));
+      toast.error(describeError(error, t, 'document.properties.add'));
     }
   }, [addPropertyName, addPropertyOptions, addPropertyType, closeAddPropertyForm, propertyTargetId, occupiedPropertyKeys, t]);
 
@@ -257,7 +258,11 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     if (useDocumentSelection) {
       const element = documentTitleRef.current;
       if (!element) return;
-      element.focus();
+      // 标题位于滚动容器最顶端，原生 focus 会把容器滚回顶部，
+      // 导致从正文回焦标题时视口跳动，这里显式阻止；若标题确实
+      // 不可见（如外部请求聚焦标题），再用 nearest 滚动补足可见性。
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'nearest' });
       const textNode = element.firstChild ?? element.appendChild(document.createTextNode(''));
       const caret = Math.max(0, Math.min(position, textNode.textContent?.length ?? 0));
       const selection = window.getSelection();
@@ -271,7 +276,8 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     }
     const element = textareaRef.current;
     if (!element) return;
-    element.focus();
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'nearest' });
     const caret = Math.max(0, Math.min(position, element.value.length));
     element.setSelectionRange(caret, caret);
   }, [useDocumentSelection]);

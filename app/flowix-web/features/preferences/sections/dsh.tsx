@@ -263,7 +263,7 @@ function DshSetupPage({
             <Button
               type="button"
               variant="outline"
-              title={t('preferences.agents.external.selectHint')}
+              tooltip={t('preferences.agents.external.selectHint')}
               disabled={selectingPath}
               onClick={() => void selectCliPath()}
             >

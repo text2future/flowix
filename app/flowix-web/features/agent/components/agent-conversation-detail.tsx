@@ -9,6 +9,7 @@ import type { SurfacePresentationUpdate } from '@features/workspace/model/surfac
 import { DEFAULT_AGENT_TYPE_KEY } from '@/lib/agent-types';
 import type { AgentTypeKey } from '@/types/agent';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { isWindowsPlatform } from '@/lib/path';
 import { toast } from '@/lib/toast';
 import { createLogger } from '@/lib/logger';
@@ -178,8 +179,7 @@ function AgentConversationDetailContent({
     if (messageFontMode === 'standard') return;
     const fontId = getTypographyFontId(messageFontMode);
     void ensureDownloadedFontRegistered(fontId).catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      toast.error(t('preferences.format.fontDownloadFailed', { message }));
+      toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
     });
   }, [messageFontMode, t]);
   const threadId = instance.threadId;
@@ -323,7 +323,7 @@ function AgentConversationDetailContent({
       await openSurfaceAtPosition({ index: 0, target: { kind: 'agent-conversation', instanceId: fork.instanceId, blankIfMissing: true } });
     } catch (error) {
       logger.error(`Failed to fork ${agentType} conversation`, { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.openFailed'));
     }
   }, []);
 
@@ -458,7 +458,7 @@ function AgentConversationDetailContent({
       onError: (error) => {
         if (error instanceof CloudAccessBlockedError) return;
         logger.error('Failed to submit Agent message', { error });
-        toast.error(error instanceof Error ? error.message : tRef.current('agent.chat.sendFailed'));
+        toast.error(describeError(error, tRef.current, 'agent.chat.sendFailed'));
       },
     });
     if (!isDisposed()) composer.focus();
@@ -514,7 +514,7 @@ function AgentConversationDetailContent({
     const handleMessageLinkClick = (event: MouseEvent): void => {
       handleAgentLinkClick(event, instanceRef.current?.runtimeConfig, (error, rawHref) => {
         logger.error('Failed to open conversation link', { error, rawHref });
-        toast.error(error instanceof Error ? error.message : String(error));
+        toast.error(describeError(error, tRef.current, 'errors.friendly.openFailed'));
       });
     };
     body.addEventListener('click', handleMessageLinkClick);
@@ -936,12 +936,12 @@ function AgentConversationDetailContent({
             onPromoteFollowUp={instance.agentType === 'pi' || instance.agentType === 'codex' ? (messageId) => {
               if (!threadId) return;
               void useAgentSessionStore.getState().promoteFollowUpToSteer(threadId, messageId)
-                .catch((error) => toast.error(error instanceof Error ? error.message : String(error)));
+                .catch((error) => toast.error(describeError(error, tRef.current, 'errors.friendly.generic')));
             } : undefined}
             onDeleteQueuedMessage={instance.agentType === 'pi' || instance.agentType === 'codex' ? (messageId) => {
               if (!threadId) return;
               void useAgentSessionStore.getState().deleteQueuedFollowUp(threadId, messageId)
-                .catch((error) => toast.error(error instanceof Error ? error.message : String(error)));
+                .catch((error) => toast.error(describeError(error, tRef.current, 'errors.friendly.generic')));
             } : undefined}
           />
           <div ref={composerMountRef} />

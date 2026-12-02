@@ -53,7 +53,6 @@ export function NotebookMoreSection({
           type="button"
           className="flex h-full items-center gap-0.5 text-[0.82rem] font-medium text-[var(--muted-foreground)] opacity-90 hover:text-[var(--foreground)] focus-visible:outline-none"
           aria-label={t(collapsed ? 'memo.fileTree.expandMore' : 'memo.fileTree.collapseMore')}
-          title={t(collapsed ? 'memo.fileTree.expandMore' : 'memo.fileTree.collapseMore')}
           onClick={() => setCollapsed((value) => !value)}
         >
           <span>{t('memo.fileTree.moreTitle')}</span>

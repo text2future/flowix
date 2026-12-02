@@ -36,7 +36,7 @@ export function useTableTitle({ session, filePath: currentFilePath, setFilePath:
     const currentTitle = document ? collectionDisplayName(currentFilePath, document.collection.placement) : displayTitleFromFilename(currentFilePath);
     if (!editable || saving || renamingTable || !notebookPath || !title || title === currentTitle) return;
     if (/[\\/]/.test(title)) {
-      toast.error('文件名不能包含路径分隔符');
+      toast.error(t('errors.ui.fileNameSeparator'));
       return;
     }
     const sequence = loadSequenceRef.current;

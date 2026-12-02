@@ -3,6 +3,7 @@ import { Play } from 'lucide-react';
 import type { MediaResource } from '@platform/tauri/client';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { Button } from '@shared/ui/button';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { requestMediaPreview } from '@features/surface/media-preview-tasks';
@@ -41,7 +42,7 @@ function PhotoWallItem({ item, height, notebookId, notebookPath }: { item: Prepa
     if (filePath) void openSurfaceAtPosition({
       index: 1,
       target: { kind: 'media', filePath, notebookId, notebookPath, resourceKind: resource.kind },
-    }).catch((reason) => toast.error(reason instanceof Error ? reason.message : '无法打开媒体资源'));
+    }).catch((reason) => toast.error(describeErrorNow(reason, 'errors.friendly.openFailed')));
   }} style={{ flexGrow: ratio, flexBasis: 0, height }} className="group relative min-w-0 overflow-hidden rounded-md bg-[var(--card)] text-left">
     <img src={!failed && preview ? preview : resource.kind === 'video' ? videoPlaceholder : imagePlaceholder} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-contain" />
     {resource.kind === 'video' && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white"><Play className="ml-0.5 h-4 w-4 fill-current" /></span></span>}
@@ -102,7 +103,7 @@ export function MediaLibraryPhotoWall({ resources, notebookId, notebookPath, has
       }
       if (!controller.signal.aborted) setPrepared(items);
     })().catch((reason) => {
-      if (!controller.signal.aborted) { setPrepared(resources.slice(0, 30).map((resource) => ({ resource, preview: null, ratio: resource.kind === 'video' ? 16 / 9 : 1 }))); toast.error(reason instanceof Error ? reason.message : '无法读取媒体预览'); }
+      if (!controller.signal.aborted) { setPrepared(resources.slice(0, 30).map((resource) => ({ resource, preview: null, ratio: resource.kind === 'video' ? 16 / 9 : 1 }))); toast.error(describeErrorNow(reason, 'errors.friendly.readFailed')); }
     });
     return () => { controller.abort(); tasks.forEach((task) => task.cancel()); };
   }, [resources, notebookPath]);

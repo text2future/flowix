@@ -8,6 +8,7 @@ import { useNewConversationAgentSelection } from '@features/agent/public/shell-a
 import { useShellSelectedNotebook } from '@features/memo/public/note-creation-api';
 import { getAgentType } from '@/lib/agent-types';
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import type { AgentTypeKey } from '@/types/agent';
 import { useCollectionAgentType } from '@features/collection/public/agent-api';
 
@@ -34,23 +35,26 @@ export function WorkspaceAgentHeaderAction({
   const canCreate = Boolean(notebookId && selection.options.length > 0);
 
   return (
-    <button
-      type="button"
-      className={iconButtonClass}
-      aria-label={t('collection.createConversation', { name: agentName })}
-      title={t('collection.createConversation', { name: agentName })}
-      disabled={!canCreate}
-      onClick={() => {
-        if (!canCreate || !notebookId) return;
-        const destination = columnAtIndex(0) === host ? 1 : 0;
-        if (reference) {
-          createAndOpenAgentConversationWithReference(agentType, notebookId, reference, destination);
-        } else {
-          createAndOpenAgentConversation(agentType, notebookId, destination);
-        }
-      }}
-    >
-      <AgentIcon typeKey={agentType} alt="" className="h-4 w-4" />
-    </button>
+    <Tooltip content={t('document.titlebar.useAiTooltip')}>
+      <span className="inline-flex" aria-disabled={!canCreate || undefined}>
+        <button
+          type="button"
+          className={iconButtonClass}
+          aria-label={t('collection.createConversation', { name: agentName })}
+          disabled={!canCreate}
+          onClick={() => {
+            if (!canCreate || !notebookId) return;
+            const destination = columnAtIndex(0) === host ? 1 : 0;
+            if (reference) {
+              createAndOpenAgentConversationWithReference(agentType, notebookId, reference, destination);
+            } else {
+              createAndOpenAgentConversation(agentType, notebookId, destination);
+            }
+          }}
+        >
+          <AgentIcon typeKey={agentType} alt="" className="h-4 w-4" />
+        </button>
+      </span>
+    </Tooltip>
   );
 }

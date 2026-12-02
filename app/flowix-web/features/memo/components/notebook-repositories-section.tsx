@@ -2,6 +2,7 @@ import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { Button } from '@shared/ui/button';
+import { Tooltip } from '@shared/ui/tooltip';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, ChevronRight, CircleMinus, Columns2, Download, FolderOpen, Package, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { useActiveFilePath } from '@features/workspace/public/active-file-path-api';
@@ -464,7 +465,6 @@ export function AgentRepositoriesSection({
             type="button"
             className="flex h-full items-center gap-0.5 text-[0.82rem] font-medium text-[var(--muted-foreground)] opacity-90 hover:text-[var(--foreground)] focus-visible:outline-none"
             aria-label={t(collapsed ? 'memo.fileTree.expandRepositories' : 'memo.fileTree.collapseRepositories')}
-            title={t(collapsed ? 'memo.fileTree.expandRepositories' : 'memo.fileTree.collapseRepositories')}
             onClick={() => setCollapsed((value) => !value)}
           >
             <span>{t('memo.fileTree.repositoriesTitle')}</span>
@@ -477,26 +477,28 @@ export function AgentRepositoriesSection({
           <div className="ml-auto flex items-center">
             {sectionActions}
             {viewMode === 'links' && (
+              <Tooltip content={t('memo.fileTree.viewAllTooltip')}>
+                <button
+                  type="button"
+                  onClick={() => onOpenRepositoryList?.()}
+                  aria-label={t('memo.fileTree.openAllRepositories')}
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                >
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip content={t('memo.fileTree.addRepositoryTooltip')}>
               <button
                 type="button"
-                onClick={() => onOpenRepositoryList?.()}
-                aria-label={t('memo.fileTree.openAllRepositories')}
-                title={t('memo.fileTree.openAllRepositories')}
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label={t('agent.workspace.addRepository')}
+                disabled={!canAddRepository}
+                onClick={onAddRepository}
               >
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            )}
-            <button
-              type="button"
-              className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label={t('agent.workspace.addRepository')}
-              title={t('agent.workspace.addRepository')}
-              disabled={!canAddRepository}
-              onClick={onAddRepository}
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </Tooltip>
           </div>
         </div>
       )}
@@ -527,16 +529,17 @@ export function AgentRepositoriesSection({
             />
           )}
           {repositories.length > 0 && onOpenRepositoryList && (
-            <button
-              type="button"
-              onClick={() => onOpenRepositoryList?.()}
-              aria-label={t('memo.fileTree.openAllRepositories')}
-              title={t('memo.fileTree.openAllRepositories')}
-              className="absolute bottom-1 z-10 mr-1 inline-flex h-6 w-6 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--document-bg)] text-[var(--muted-foreground)] opacity-0 shadow-[0_1px_4px_rgb(0_0_0_/_4.5%)] transition-[color,opacity] group-hover/repository-list:opacity-100 group-focus-within/repository-list:opacity-100 hover:text-[var(--foreground)]"
-              style={{ right: TREE_EDGE_GUTTER }}
-            >
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <Tooltip content={t('memo.fileTree.viewAllTooltip')}>
+              <button
+                type="button"
+                onClick={() => onOpenRepositoryList?.()}
+                aria-label={t('memo.fileTree.openAllRepositories')}
+                className="absolute bottom-1 z-10 mr-1 inline-flex h-6 w-6 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--document-bg)] text-[var(--muted-foreground)] opacity-0 shadow-[0_1px_4px_rgb(0_0_0_/_4.5%)] transition-[color,opacity] group-hover/repository-list:opacity-100 group-focus-within/repository-list:opacity-100 hover:text-[var(--foreground)]"
+                style={{ right: TREE_EDGE_GUTTER }}
+              >
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </Tooltip>
           )}
         </div>
       )}

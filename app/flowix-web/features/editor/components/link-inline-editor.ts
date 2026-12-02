@@ -58,7 +58,7 @@ function applyHref(editor: Editor, range: LinkInlineEditorRange, href: string): 
     // 光标处没有可包裹的文案: 用地址本身作为链接文案插入。
     editor
       .chain()
-      .focus()
+      .focus(null, { scrollIntoView: false })
       .insertContent({ type: 'text', marks: [{ type: 'link', attrs: { href } }], text: href })
       .run();
     return;
@@ -66,7 +66,7 @@ function applyHref(editor: Editor, range: LinkInlineEditorRange, href: string): 
 
   editor
     .chain()
-    .focus()
+    .focus(null, { scrollIntoView: false })
     .setTextSelection({ from, to })
     .extendMarkRange('link')
     .setLink({ href })

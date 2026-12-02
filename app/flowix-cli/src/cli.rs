@@ -540,11 +540,11 @@ pub(crate) fn cli_command() -> Command {
                 )
                 .subcommand(
                     Command::new("list")
-                        .about("List collections in a notebook")
+                        .about("List collections in a notebook; --query matches collection names and paths")
                         .arg(Arg::new("notebook").allow_hyphen_values(true).num_args(1))
                         .arg(Arg::new("collection-type").long("type").num_args(1))
                         .arg(Arg::new("domain").long("domain").num_args(1))
-                        .arg(Arg::new("query").long("query").num_args(1))
+                        .arg(Arg::new("query").long("query").help("Search collection display names and notebook-relative paths; does not search records or note bodies").num_args(1))
                         .arg(Arg::new("limit").long("limit").value_parser(clap::value_parser!(usize)).num_args(1))
                         .arg(Arg::new("offset").long("offset").value_parser(clap::value_parser!(usize)).num_args(1))
                         .arg(Arg::new("snapshot").long("snapshot").num_args(1)),

@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { runRenderedPage } from './chrome-page.mjs';
+import { readStyleGraph, STYLES_DIR } from './style-graph.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const web = join(root, 'app/flowix-web');
@@ -28,7 +29,13 @@ const CASES = [
   { name: 'save-pipeline', entry: 'scripts/smoke/fixtures/save-pipeline.js', budgetMs: 20_000 },
   { name: 'agent-markdown', entry: 'scripts/smoke/fixtures/agent-markdown.js', budgetMs: 20_000 },
   { name: 'editor-tables', entry: 'scripts/smoke/fixtures/editor-tables.js', budgetMs: 20_000, renderFrames: true,
-    styles: ['editor.css', 'editor-table-presentation.css', 'overlay-scrollbar.css', 'editor-table-layout.css', 'editor-table-reorder.css'] },
+    // 整张样式图而不是手写清单：探针必须看到和真实应用同一套级联，
+    // 否则新增一层 token 样式就会让断言静默失配（见 style-graph.mjs）。
+    styleGraph: 'index.css' },
+  { name: 'editor-layout-reads', entry: 'scripts/smoke/fixtures/editor-layout-reads.js', budgetMs: 20_000, renderFrames: true,
+    styleGraph: 'index.css' },
+  { name: 'component-block-measure', entry: 'scripts/smoke/fixtures/component-block-measure.js', budgetMs: 20_000, renderFrames: true,
+    styleGraph: 'index.css' },
 ];
 
 const chrome = process.env.CHROME_BIN ?? [
@@ -100,13 +107,19 @@ for (const testCase of selected) {
       logLevel: 'error',
     });
 
-    const styles = (await Promise.all((testCase.styles ?? []).map(name => readFile(join(web, 'styles', name), 'utf8')))).join('\n');
+    const styles = testCase.styleGraph
+      ? (await readStyleGraph(join(STYLES_DIR, testCase.styleGraph))).css
+      : (await Promise.all((testCase.styles ?? []).map(name => readFile(join(web, 'styles', name), 'utf8')))).join('\n');
+    // 样式进独立文件而不是内联 <style>：整张样式图有几十万字符，内联会把
+    // 探针页撑成一个大文档，拖慢解析并让 CDP 的就绪轮询更容易撞上导航未完成。
+    const stylesheet = join(folder, 'styles.css');
+    await writeFile(stylesheet, styles);
     const html = join(folder, 'index.html');
     await writeFile(
       html,
       `<!doctype html><meta charset="utf-8"><title>flowix smoke ${testCase.name}</title>
+<link rel="stylesheet" href="./styles.css">
 <style>html,body{margin:0;height:100%}#root,.app-shell{min-height:1px}</style>
-<style>${styles}</style>
 <script>globalThis.__flowixViteGlob = () => ({});</script>
 <div id="root"></div>
 <pre id="smoke-result">pending</pre>

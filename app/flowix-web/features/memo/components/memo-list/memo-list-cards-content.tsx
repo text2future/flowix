@@ -6,6 +6,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { joinNotebookMemoPath, samePath } from '@/lib/path';
 import { createLogger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { cn } from '@/lib/utils';
 import { useColumnNavigation } from '@features/workspace/public/column-navigation-api';
 import { useActiveFilePath } from '@features/workspace/public/active-file-path-api';
@@ -131,7 +132,7 @@ export function MemoListCardsContent({
       target: { kind: 'external', path, scopePath: currentNotebook.path, transitionId: null },
     }).catch((error) => {
       logger.warn('open memo in browser column failed', { error, path: memo.relativePath });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeErrorNow(error, 'errors.friendly.generic'));
     });
   }, []);
   const handleRequestDeleteMemo = useCallback((memo: NoteListItem) => {

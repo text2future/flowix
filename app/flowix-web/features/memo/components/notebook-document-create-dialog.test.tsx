@@ -78,7 +78,8 @@ describe('notebook document creation', () => {
     vi.mocked(createTableDocumentFile).mockRejectedValueOnce(new Error('disk full'));
     await render({ kind: 'table', notebook, parentFolder: () => '' });
     await submit();
-    expect(toast.error).toHaveBeenCalledWith('disk full');
+    // 原始错误只进日志：提示改用操作文案（这里的 t 返回 key）。
+    expect(toast.error).toHaveBeenCalledWith('memo.fileTree.createFailed');
     expect(onClose).not.toHaveBeenCalled();
     expect(openSurfaceAtPosition).not.toHaveBeenCalled();
     await submit();

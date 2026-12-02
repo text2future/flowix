@@ -86,7 +86,7 @@
 		--bgColor-muted: var(--muted);
 	}
 
-	.tiptap:not(.agent-composer__input-content):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+	.tiptap:not(.agent-composer__input-content) {
 		background: var(--background) !important;
 		overflow: hidden;
 	}

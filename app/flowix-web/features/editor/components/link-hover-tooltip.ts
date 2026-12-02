@@ -323,7 +323,7 @@ export function attachLinkHoverTooltip(
     hide();
     editor
       .chain()
-      .focus()
+      .focus(null, { scrollIntoView: false })
       .setTextSelection({ from: range.from, to: range.to })
       .unsetLink()
       .setTextSelection(range.to)

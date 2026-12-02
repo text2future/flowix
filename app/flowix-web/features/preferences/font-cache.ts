@@ -38,7 +38,12 @@ export function ensureDownloadedFontRegistered(fontId: string): Promise<boolean>
   if (pending) return pending;
   if (registeredFontIds.has(fontId)) return Promise.resolve(false);
 
-  const registration = ensureAndRegisterFont(fontId).finally(() => {
+  const registration = ensureAndRegisterFont(fontId).catch((error: unknown) => {
+    // Keep the raw download/parse failure in the log; the UI only shows
+    // "字体未能下载，请检查网络后重试" and must not repeat the backend wording.
+    logger.warn('font download failed', { fontId, error });
+    throw error;
+  }).finally(() => {
     registrationPromises.delete(fontId);
   });
   registrationPromises.set(fontId, registration);

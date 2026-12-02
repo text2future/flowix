@@ -443,7 +443,7 @@ export function PiSettingsSection() {
                     <div key={model.id} className="flex min-w-0 items-center gap-2 py-1 first:pt-0 last:pb-0">
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--foreground)]" title={model.name || model.id}>{model.name || model.id}</span>
                       {model.name && model.name !== model.id && <span className="min-w-0 flex-1 truncate text-right text-xs text-[var(--muted-foreground)]" title={model.id}>{model.id}</span>}
-                      <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--destructive)]" aria-label={`${t('preferences.pi.removeModel')}: ${model.name || model.id}`} title={t('preferences.pi.removeModel')} onClick={() => removeModel(model.id)}>
+                      <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--destructive)]" aria-label={`${t('preferences.pi.removeModel')}: ${model.name || model.id}`} tooltip={t('preferences.pi.removeModel')} onClick={() => removeModel(model.id)}>
                         <X className="size-3.5" />
                       </Button>
                     </div>
@@ -528,8 +528,8 @@ export function PiSettingsSection() {
                     <span className="block truncate text-base font-semibold text-[var(--foreground)]" title={provider.displayName}>{provider.displayName}</span>
                   </div>
                   <div className="flex gap-1">
-                    <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={t('preferences.pi.edit')} title={t('preferences.pi.edit')} onClick={() => beginEdit(provider)} disabled={busy || Boolean(draft)}><PencilSimpleIcon className="h-4 w-4" aria-hidden="true" /></Button>
-                    <Button type="button" variant="ghost" size="icon" className="size-7 hover:text-[var(--destructive)]" aria-label={t('preferences.pi.delete')} title={t('preferences.pi.delete')} disabled={busy || Boolean(draft)} onClick={() => void remove(provider.id)}><TrashSimpleIcon className="h-4 w-4" aria-hidden="true" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={t('preferences.pi.edit')} tooltip={t('preferences.pi.edit')} onClick={() => beginEdit(provider)} disabled={busy || Boolean(draft)}><PencilSimpleIcon className="h-4 w-4" aria-hidden="true" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="size-7 hover:text-[var(--destructive)]" aria-label={t('preferences.pi.delete')} tooltip={t('preferences.pi.delete')} disabled={busy || Boolean(draft)} onClick={() => void remove(provider.id)}><TrashSimpleIcon className="h-4 w-4" aria-hidden="true" /></Button>
                   </div>
                 </div>
                 <div className="mt-2">

@@ -1874,7 +1874,7 @@ function ConfiguredModelsList({
                     size="icon"
                     className="size-7"
                     aria-label={t('preferences.agent.provider.configuredModelEdit')}
-                    title={t('preferences.agent.provider.configuredModelEdit')}
+                    tooltip={t('preferences.agent.provider.configuredModelEdit')}
                     onClick={() => onEdit(model)}
                     disabled={busy}
                   >
@@ -1886,7 +1886,7 @@ function ConfiguredModelsList({
                     size="icon"
                     className="size-7 text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--destructive)]"
                     aria-label={t('preferences.agent.provider.configuredModelDelete')}
-                    title={t('preferences.agent.provider.configuredModelDelete')}
+                    tooltip={t('preferences.agent.provider.configuredModelDelete')}
                     onClick={() => {
                       if (window.confirm(t('preferences.agent.provider.configuredModelDeleteConfirm', { model: model.id }))) {
                         onDelete(model);

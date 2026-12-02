@@ -8,6 +8,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "memo.list.viewFoldersShort": "Space",
   "memo.list.viewCardsShort": "Notes",
   "memo.list.headerAll": "All",
+  "memo.list.notebookMenu.tooltip": "Menu",
 };
 
 export default enUS;

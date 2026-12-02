@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ChevronLeft, Plus } from 'lucide-react';
 
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import type { WorkspaceAgentRepository } from '@features/agent/public/workspace-api';
 import { AgentRepositoriesSection } from './notebook-repositories-section';
 
@@ -85,15 +86,16 @@ export function NotebookRepositoriesPage({
     >
       <div className="flex items-center justify-between gap-2 px-3 pt-2">
         <div className="flex min-w-0 flex-1 items-center">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t('memo.navigation.backToFileTree')}
-            title={t('memo.navigation.backToFileTree')}
-            className="group flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-xl bg-transparent p-0 text-sm text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-          >
-            <ChevronLeft className="-translate-x-[3px] h-4 w-4 transition-[filter] duration-150 group-hover:brightness-125" aria-hidden="true" />
-          </button>
+          <Tooltip content={t('memo.navigation.backToFileTree')}>
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t('memo.navigation.backToFileTree')}
+              className="group flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-xl bg-transparent p-0 text-sm text-[var(--foreground)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            >
+              <ChevronLeft className="-translate-x-[3px] h-4 w-4 transition-[filter] duration-150 group-hover:brightness-125" aria-hidden="true" />
+            </button>
+          </Tooltip>
           <span className="-ml-1 text-sm font-medium">{t('memo.fileTree.repositoriesListTitle')}</span>
           <span className="ml-2 text-xs text-[var(--muted-foreground)]">{repositories.length}</span>
         </div>

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { useShallow } from 'zustand/react/shallow';
 import { useMainColumnStore } from '@features/workspace/store/main-column-store';
 import { columnRequestId } from '@features/workspace/store/column-navigation';
@@ -63,7 +64,7 @@ export function useMainColumnTransferViewModel() {
       return Promise.resolve(null);
     }
     return openSurfaceAtPosition({ index: 1, target }).catch((error: unknown) => {
-      toast.error('无法在右栏打开', { description: error instanceof Error ? error.message : String(error) });
+      toast.error(describeErrorNow(error, 'errors.friendly.openFailed'));
       return null;
     });
   }, [target]);

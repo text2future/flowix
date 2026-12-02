@@ -27,6 +27,7 @@ import { findFileDisplayPath, isFileDisplayIdLive } from '@/lib/file-display-reg
 import { canonicalPath } from '@/lib/path';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { markDocumentOpenTrace } from '@/lib/document-open-perf';
+import { isMissingDocumentError, readFailureMessage } from './document-read-error';
 import {
   initialDocumentContainerState,
   type DocumentContainerState,
@@ -80,38 +81,6 @@ function logOpenDocPerf(label: string, startedAt: number, meta?: Record<string, 
       ...meta,
     });
   }
-}
-
-function isMissingDocumentError(error: unknown): boolean {
-  const reason = error instanceof Error ? error.message : String(error);
-  const normalized = reason.toLowerCase();
-  // Deliberately narrow. A bare "not found" also matches transport failures
-  // such as "Command open_document not found", which would show a live note as
-  // deleted. The backend names a missing file explicitly.
-  return normalized.includes('external document is unavailable')
-    || normalized.includes('no such file')
-    || normalized.includes('enoent');
-}
-
-function readFailureMessage(error: unknown, language: ReturnType<typeof getCurrentAppLanguage>): string {
-  const reason = error instanceof Error ? error.message : String(error);
-  const normalized = reason.toLowerCase();
-  if (normalized.includes('recovery draft read timed out')) {
-    return translate(language, 'document.load.recoveryTimeout');
-  }
-  if (normalized.includes('outside its authorized scope')) {
-    return translate(language, 'document.load.scopeDenied');
-  }
-  if (normalized.includes('document_read_permission_denied') || normalized.includes('permission denied')
-    || normalized.includes('access is denied')) {
-    return translate(language, 'document.load.permissionDenied');
-  }
-  if (isMissingDocumentError(error)) return translate(language, 'document.load.fileNotFound');
-  if (normalized.includes('not a supported text file') || normalized.includes('is a directory')
-    || normalized.includes('not a regular file') || normalized.includes('expected file')) {
-    return translate(language, 'document.load.notTextFile');
-  }
-  return `${translate(language, 'document.load.failed')}: ${reason}`;
 }
 
 export function useDocumentContent({

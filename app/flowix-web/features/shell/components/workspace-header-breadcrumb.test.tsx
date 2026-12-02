@@ -71,6 +71,27 @@ it('stays display-only when no column owns the destination', async () => {
   expect(node.querySelector('nav > span:not([aria-hidden])')!.textContent).toBe('flowix-maindocsguide');
 });
 
+it('keeps a detached root inert even when a column could open files', async () => {
+  const openFile = vi.fn();
+  // 外部文件：根是它自己的目录，不属于文件树 —— 有 opener 也不弹下拉。
+  const detached: WorkspaceHeaderBreadcrumbItem[] = [
+    { label: 'Desktop', path: '/Users/rop/Desktop', type: 'folder', detached: true },
+    { label: '会议记录', path: '/Users/rop/Desktop/会议记录.md', type: 'file' },
+  ];
+  plan.hiddenStart = 1;
+  await act(async () => root.render(<WorkspaceHeaderBreadcrumb items={detached} onOpenFile={openFile} />));
+
+  expect(folderTriggers()).toEqual([]);
+  expect(node.querySelector('[data-testid^="tree-"]')).toBeNull();
+  expect(node.querySelector('[aria-label="breadcrumb.showCollapsedFolders"]')).toBeNull();
+  expect(node.querySelector('nav > span:not([aria-hidden])')!.textContent).toBe('Desktop会议记录');
+  // 点不开的文件夹段给禁用光标（内联样式，避免被拖拽区的 cursor: default 盖掉）。
+  const visibleLayer = node.querySelector('nav > span:not([aria-hidden])')!;
+  const folderLabel = [...visibleLayer.querySelectorAll('span')]
+    .filter((span) => span.textContent === 'Desktop' && span.children.length === 0).at(-1)!;
+  expect(folderLabel.style.cursor).toBe('not-allowed');
+});
+
 it('opens the folded folders from the marker and opens the pick in the same column', async () => {
   const openFile = vi.fn();
   const deepItems: WorkspaceHeaderBreadcrumbItem[] = [

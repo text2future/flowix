@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { Check, GripVertical, Plus, X } from 'lucide-react';
 import { PencilSimpleIcon, TrashSimpleIcon } from '@phosphor-icons/react';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import type { PropertyFieldConfig, PropertyFieldType } from '@/lib/constants';
 import { createPropertyOptionId } from '@/lib/property-identity';
 import { getPropertyTypeDefinition } from '@/lib/property-types';
@@ -268,7 +269,7 @@ export function DocumentPropertiesSection({ hideSectionHeader = false }: { hideS
         const next = movePropertyField(fields, session.key, target.key, target.insertAfter);
         if (next) {
           captureFieldPositions();
-          void persistPropertyRegistry(next, properties.deletedFields ?? [], properties.systemFields ?? []).catch((error) => toast.error(error instanceof Error ? error.message : '保存预设顺序失败'));
+          void persistPropertyRegistry(next, properties.deletedFields ?? [], properties.systemFields ?? []).catch((error) => toast.error(describeError(error, t, 'errors.friendly.saveFailed')));
         }
       } else {
         captureFieldPositions();
@@ -353,7 +354,7 @@ export function DocumentPropertiesSection({ hideSectionHeader = false }: { hideS
         await persistPropertyRegistry(nextFields, properties.deletedFields ?? []);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '保存属性预设失败');
+      toast.error(describeError(error, t, 'errors.friendly.saveFailed'));
       return;
     }
     if (isAdding) {
@@ -385,7 +386,7 @@ export function DocumentPropertiesSection({ hideSectionHeader = false }: { hideS
       if (editingKey === field.key) cancelEdit();
       setDeletingPreset(null);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '删除属性预设失败');
+      toast.error(describeError(error, t, 'errors.friendly.deleteFailed'));
     } finally {
       setDeletingBusy(false);
     }

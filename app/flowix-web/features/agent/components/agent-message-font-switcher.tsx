@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { ensureDownloadedFontRegistered } from '@features/preferences/public/font-api';
 import { TypographyFontSwitcher } from '@shared/ui/typography-font-switcher';
@@ -36,8 +37,7 @@ export function useAgentMessageFontSwitch() {
       setFontMode(mode);
     } catch (error) {
       if (requestId.current !== request) return;
-      const message = error instanceof Error ? error.message : String(error);
-      toast.error(t('preferences.format.fontDownloadFailed', { message }));
+      toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
     } finally {
       if (requestId.current === request) {
         setDownloadingMode(null);

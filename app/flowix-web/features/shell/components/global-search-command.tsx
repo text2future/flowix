@@ -38,6 +38,7 @@ import { selectNotebook } from '@features/workspace/public/search-navigation-api
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { selectDocumentsToOpen } from '@features/workspace/public/document-open-api';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import {
   AgentIcon,
   getConversationRunSummary,
@@ -689,7 +690,7 @@ function StaticGroups({ onClose }: StaticGroupsProps) {
       <CommandGroup heading={t('shell.commandPalette.actionsGroup')}>
         <CommandItem value="action-open-documents" onSelect={() => {
           onClose();
-          void selectDocumentsToOpen().catch((error) => toast.error(String(error)));
+          void selectDocumentsToOpen().catch((error) => toast.error(describeError(error, t, 'errors.friendly.openFailed')));
         }}>
           <FileText />
           <span>{t('memo.externalOpen.directTitle')}</span>

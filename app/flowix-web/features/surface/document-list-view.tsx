@@ -15,6 +15,7 @@ import { Button } from '@shared/ui/button';
 import { CollectionAreaMenu } from '@shared/ui/collection-area-menu';
 import { assetAreaMenuItems } from '@shared/ui/collection-area-menu-items';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import type { MediaLibraryRecord } from '@features/media-library/public/model-api';
 import type { AssetFilterCondition, AssetFilterSaveOptions } from '@features/collection/public/folder-api';
 import { subscribeCollectionDatasetFilter } from '@features/collection/public/dataset-filter-api';
@@ -350,7 +351,7 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
     if (addingMedia || !onAddMedia) return;
     setAddingMedia(true);
     void onAddMedia().then((changed) => { if (changed) refresh(); }).catch((error) => {
-      toast.error(error instanceof Error ? error.message : t('mediaLibrary.addMediaFailed'));
+      toast.error(describeError(error, t, 'mediaLibrary.addMediaFailed'));
     }).finally(() => setAddingMedia(false));
   };
   const confirmDeleteMedia = useCallback(async () => {
@@ -362,7 +363,7 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
         refresh();
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('media.fileTree.deleteFailed'));
+      toast.error(describeError(error, t, 'media.fileTree.deleteFailed'));
     } finally {
       setDeletingMedia(false);
     }
@@ -386,11 +387,11 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
         target: { kind: 'external', path: created.path, scopePath: listContext.notebookPath, transitionId: null },
       });
     } catch {
-      toast.error('新建笔记失败');
+      toast.error(t('errors.ui.createNoteFailed'));
     } finally {
       setCreating(false);
     }
-  }, [creating, newTitle, listContext.folderPath, listContext.notebookId, listContext.notebookPath, refresh]);
+  }, [creating, newTitle, listContext.folderPath, listContext.notebookId, listContext.notebookPath, refresh, t]);
   const openItem = useCallback(async (item: DocumentPageItem) => {
     try {
       if (workDocuments) {
@@ -424,9 +425,9 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
         await openSurfaceInColumn({ columnId: workspaceHost, target });
       }
     } catch {
-      toast.error('打开文件失败');
+      toast.error(t('errors.ui.openFileFailed'));
     }
-  }, [listContext.notebookId, listContext.notebookPath, workDocuments, workspaceHost]);
+  }, [listContext.notebookId, listContext.notebookPath, workDocuments, workspaceHost, t]);
 
   const mode: DocumentListMode = mediaLibrary ? 'media' : workDocuments ? 'work' : 'documents';
   /**
@@ -437,7 +438,7 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
   const importFilesFromMenu = () => {
     if (!onImportFiles || libraryActionsDisabled) return;
     void onImportFiles().then((changed) => { if (changed) refresh(); }).catch((error) => {
-      toast.error(error instanceof Error ? error.message : t('mediaLibrary.addMediaFailed'));
+      toast.error(describeError(error, t, 'mediaLibrary.addMediaFailed'));
     });
   };
   const areaMenuItems = !actionsHost

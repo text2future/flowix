@@ -9,6 +9,7 @@ import {
   createStreamingBuffer,
   type StreamingScheduler,
 } from "@features/agent/store/streaming-buffer";
+import { isRunActiveHint } from "@features/agent/store/run-event-kinds";
 
 /**
  * Stream orchestration over an injected single-write port:
@@ -57,22 +58,6 @@ function isDataChunk(kind: AgentEvent["kind"]): boolean {
     kind === "final_message" ||
     kind === "tool_call" ||
     kind === "tool_result"
-  );
-}
-
-/**
- * 哪些 event 表明 thread 已经处于 "应当 active" 但 projection 还没记录
- * stream_start 的状态 ── 这种情况下 dispatcher 补丁式合成一个 stream_start
- * event, 通过注入的 dispatch port 应用, 然后 dispatch 原 event.
- */
-function shouldEnsureRunActive(event: AgentEvent): boolean {
-  return (
-    event.kind === "text_delta" ||
-    event.kind === "final_message" ||
-    event.kind === "reasoning_delta" ||
-    event.kind === "context_compaction" ||
-    event.kind === "tool_call" ||
-    event.kind === "tool_result"
   );
 }
 
@@ -137,7 +122,7 @@ export function createStreamEventDispatcher(
     }
 
     // ensureRunActive: data chunk 但 projection 还不是 running 状态.
-    if (shouldEnsureRunActive(event) && !isProjectionRunActive(current)) {
+    if (isRunActiveHint(event.kind) && !isProjectionRunActive(current)) {
       ports.dispatch(synthesizeStreamStart(event));
     }
 

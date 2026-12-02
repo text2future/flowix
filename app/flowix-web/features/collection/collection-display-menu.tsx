@@ -3,6 +3,7 @@
 /** Shared collection header menu: display preferences and content commands. */
 import { Ellipsis, Eye, EyeOff } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
+import { Tooltip } from '@shared/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import { useCollectionTitleVisibility } from '@/lib/collection-title-visibility';
 import { useCollectionBannerControl } from '@/lib/collection-banner-visibility';
@@ -45,14 +46,15 @@ export function CollectionDisplayMenu({ indexPath, iconButtonClass }: Collection
 
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <button
-        type="button"
-        className={`${iconButtonClass} [-webkit-app-region:no-drag]`}
-        aria-label={t('collection.display.more')}
-        title={t('collection.display.more')}
-      >
-        <Ellipsis className="h-4 w-4" />
-      </button>
+      <Tooltip content={t('collection.display.more')}>
+        <button
+          type="button"
+          className={`${iconButtonClass} [-webkit-app-region:no-drag]`}
+          aria-label={t('collection.display.more')}
+        >
+          <Ellipsis className="h-4 w-4" />
+        </button>
+      </Tooltip>
     </DropdownMenuTrigger>
     <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[180px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
       <CollectionDisplayMenuItems indexPath={indexPath} />

@@ -19,6 +19,7 @@ import type { SessionSurfaceTarget } from '@features/workspace/public/session-ap
 import { requireFileDisplayIdentity } from '@/lib/file-display-registry';
 import { resetCurrentCollectionView } from '@features/workspace/public/collection-navigation-api';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 
 function assertNever(value: never): never {
   throw new Error(`Unsupported plugin artifact renderer: ${String(value)}`);
@@ -141,7 +142,7 @@ function resolveSessionTarget(
         enabled: Boolean(target.filePath),
         run: async () => {
           try { await resetCurrentCollectionView(target.filePath, target.notebookPath, target.notebookId); }
-          catch (error) { toast.error(error instanceof Error ? error.message : '重置当前视图失败'); }
+          catch (error) { toast.error(describeErrorNow(error, 'errors.friendly.viewResetFailed')); }
         },
       }],
     };

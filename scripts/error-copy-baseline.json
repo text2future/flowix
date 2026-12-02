@@ -1,0 +1,10 @@
+{
+  "_notes": [
+    "Ratchet for scripts/check-error-copy.mjs: counts may only go down.",
+    "pi-mcp-settings.tsx: McpInputError carries copy written for the reader (validation of MCP fields), not a backend error string."
+  ],
+  "features/preferences/sections/pi-mcp-settings.tsx": {
+    "raw-error": 1,
+    "hardcoded-copy": 0
+  }
+}

@@ -95,6 +95,15 @@ jobs:
       - name: Frontend debt ratchets
         run: npm run check:frontend-debt
 
+      # NodeView 不得自建 React root：三个引用块已迁到 portal store，
+      # 这条脚本把「已修好的」和「新增的命令式挂载」都管住。
+      - name: NodeView React root boundary
+        run: npm run check:nodeview-roots
+
+      # 编辑器样式的 Agent 边界守卫在构建期施加，源码里一条都不许手写。
+      - name: Editor style scope
+        run: npm run check:editor-scope
+
       - name: Unit tests
         run: npm test
 

@@ -1,7 +1,9 @@
 import type { Editor } from '@tiptap/core'
+import { Maximize2, Minimize2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useI18n } from '@/lib/i18n'
+import { useHeadingOutlineStore } from '@features/editor/store/heading-outline-store'
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area'
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4'
@@ -91,6 +93,11 @@ function getScrollContainer(editor: Editor): HTMLElement | null {
   return editor.view.dom.closest<HTMLElement>('.editor-content')
 }
 
+function getEditorSurface(editor: Editor): HTMLElement | null {
+  if (editor.isDestroyed) return null
+  return editor.view.dom.closest<HTMLElement>('.markdown-editor')
+}
+
 function getActiveHeadingIndex(headings: HeadingItem[], scrollContainer: HTMLElement): number {
   const threshold = scrollContainer.getBoundingClientRect().top + 72
   let activeIndex = 0
@@ -160,14 +167,107 @@ export function calculateHeadingOutlinePopoverPosition(
   return { left, top, maxWidth, maxHeight }
 }
 
+interface HeadingOutlinePanelProps {
+  pinned: boolean
+  onTogglePin: () => void
+  headings: HeadingItem[]
+  activeElement: HTMLElement | null
+  onSelect: (heading: HeadingItem) => void
+}
+
+/** 浮层与钉住后的固定栏共用同一份标题和标题列表。 */
+function HeadingOutlinePanel({
+  pinned,
+  onTogglePin,
+  headings,
+  activeElement,
+  onSelect,
+}: HeadingOutlinePanelProps) {
+  const { t } = useI18n()
+  const pinLabel = t(pinned ? 'editor.headingOutline.unpin' : 'editor.headingOutline.pin')
+
+  return (
+    <>
+      <div className="heading-outline-navigation__panel-title">
+        <span>{t('editor.headingOutline.title')}</span>
+        <button
+          type="button"
+          className="heading-outline-navigation__pin-button"
+          aria-label={pinLabel}
+          aria-pressed={pinned}
+          title={pinLabel}
+          onClick={onTogglePin}
+        >
+          {pinned ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+        </button>
+      </div>
+      <PopupScrollArea
+        className="heading-outline-navigation__panel-list-frame"
+        scrollerClassName="heading-outline-navigation__panel-list"
+      >
+        {headings.map((heading, index) => (
+          <button
+            key={`${heading.level}-${index}`}
+            type="button"
+            className={`heading-outline-navigation__panel-item${heading.element === activeElement ? ' is-active' : ''}`}
+            data-level={heading.level}
+            aria-current={heading.element === activeElement ? 'location' : undefined}
+            onMouseDown={(event) => {
+              // 阻止条目按钮抢走编辑器的 DOM 焦点。编辑器失去焦点后再点击
+              // 正文会走 PM 的重聚焦路径：WebKit 重聚焦 contenteditable 时
+              // 会重置选区并触发滚动，随后 PM 把点击位置最小滚动拉回可视区，
+              // 表现为"点目录后再点正文，视口跳动、光标顶到上下边缘"。
+              event.preventDefault();
+            }}
+            onClick={() => onSelect(heading)}
+          >
+            {/* 文本单独成层：line-clamp 直接加在 button 上在部分浏览器不生效。 */}
+            <span className="heading-outline-navigation__panel-item-label">
+              {heading.text || `H${heading.level}`}
+            </span>
+          </button>
+        ))}
+      </PopupScrollArea>
+    </>
+  )
+}
+
 export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
   const { t } = useI18n()
+  // 钉住是全局标记（见 store）：切换文档后新编辑器同样保持目录展开。
+  const pinned = useHeadingOutlineStore((state) => state.pinned)
+  const togglePinned = useHeadingOutlineStore((state) => state.togglePinned)
   const [allHeadings, setAllHeadings] = useState<HeadingItem[]>([])
   const [activeElement, setActiveElement] = useState<HTMLElement | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const popoverOpen = expanded && !pinned
   const [visible, setVisible] = useState(false)
   const anchorRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
+  // hover 打开需要一点缓冲，避免鼠标从指示条移向弹层时中途收起。
+  const closeTimerRef = useRef<number | undefined>(undefined)
+
+  const cancelPopoverClose = useCallback(() => {
+    if (closeTimerRef.current !== undefined) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = undefined
+    }
+  }, [])
+
+  const openPopover = useCallback(() => {
+    cancelPopoverClose()
+    setExpanded(true)
+  }, [cancelPopoverClose])
+
+  const schedulePopoverClose = useCallback(() => {
+    cancelPopoverClose()
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = undefined
+      setExpanded(false)
+    }, 160)
+  }, [cancelPopoverClose])
+
+  useEffect(() => cancelPopoverClose, [cancelPopoverClose])
   const [popoverPosition, setPopoverPosition] = useState<HeadingOutlinePopoverPosition | null>(null)
   const allHeadingsRef = useRef<HeadingItem[]>([])
   const headings = filterHeadingsForOutline(allHeadings)
@@ -228,7 +328,8 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
   }, [allHeadings.length])
 
   useEffect(() => {
-    if (!expanded) return
+    // 钉住后走固定栏，不再有浮层的关闭监听。
+    if (!popoverOpen) return
 
     const closeOnPointerDown = (event: PointerEvent) => {
       const target = event.target
@@ -250,17 +351,15 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
       document.removeEventListener('pointerdown', closeOnPointerDown, true)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [expanded])
+  }, [popoverOpen])
 
   useLayoutEffect(() => {
-    if (!expanded) {
+    if (!popoverOpen) {
       setPopoverPosition(null)
       return
     }
 
-    const surface = editor.isDestroyed
-      ? null
-      : editor.view.dom.closest<HTMLElement>('.markdown-editor')
+    const surface = getEditorSurface(editor)
     if (!surface) return
 
     let frameId: number | null = null
@@ -303,7 +402,7 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
       window.visualViewport?.removeEventListener('resize', scheduleUpdate)
       if (frameId !== null) window.cancelAnimationFrame(frameId)
     }
-  }, [editor, expanded])
+  }, [editor, popoverOpen])
 
   useEffect(() => {
     const scrollContainer = getScrollContainer(editor)
@@ -355,20 +454,69 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     setActiveElement(heading.element)
-    setExpanded(false)
+    // 钉住时点击条目只跳转、不收起目录。
+    if (!pinned) setExpanded(false)
+    // 浏览器不会因 mousedown 打断 JS 发起的 smooth 滚动：若用户在动画期间
+    // 点击编辑器，视口会继续移动、把刚落下的光标甩到视口上/下边缘。监听
+    // 滚动容器内的 pointerdown，用一次 auto 滚动打断动画，停在点击时的位置。
+    const interruptSmoothScroll = () => {
+      scrollContainer.removeEventListener('pointerdown', interruptSmoothScroll, true)
+      scrollContainer.scrollTo({ top: scrollContainer.scrollTop, behavior: 'auto' })
+    }
+    scrollContainer.addEventListener('pointerdown', interruptSmoothScroll, true)
     scrollContainer.scrollTo({
       top,
       behavior: reduceMotion ? 'auto' : 'smooth',
     })
+    // 目录跳转只滚视口会让 PM 选区滞留在旧位置；一旦后续触发任何
+    // scroll-to-selection（焦点恢复、PM 的选区恢复启发式），视口会被拉回
+    // 旧光标处，表现为"跳转后再点正文，视口又跳了"。这里用纯选区事务把
+    // 光标同步到目标标题（不触发滚动），让光标与视口保持一致。
+    if (!editor.isDestroyed && editor.isEditable) {
+      try {
+        editor.commands.setTextSelection(editor.view.posAtDOM(heading.element, 0))
+      } catch {
+        // 标题节点可能已随文档更新失效，跳过光标同步。
+      }
+    }
   }
+
+  const handleTogglePin = () => {
+    // 取消钉住后先保留浮层展开态，下一次外部点击再按原行为收起。
+    if (pinned) setExpanded(true)
+    togglePinned()
+  }
+
+  // 钉住后目录变成编辑器内的右侧固定栏：portal 到编辑器根节点，
+  // 布局 CSS 为它让出宽度；不再使用跟随内容滚动的锚点和定位浮层。
+  if (pinned) {
+    const editorRoot = typeof document === 'undefined' ? null : getEditorSurface(editor)
+    if (!editorRoot) return null
+
+    return createPortal(
+      <aside
+        className="heading-outline-navigation__column"
+        aria-label={t('editor.headingOutline.fullOutlineAriaLabel')}
+      >
+        <HeadingOutlinePanel
+          pinned
+          onTogglePin={handleTogglePin}
+          headings={allHeadings}
+          activeElement={activeElement}
+          onSelect={scrollToHeading}
+        />
+      </aside>,
+      editorRoot,
+    )
+  }
+
+  if (allHeadings.length === 0 || !visible) return null
 
   const navigationActiveElement = getNavigationActiveElement(
     allHeadings,
     headings,
     activeElement,
   )
-
-  if (allHeadings.length === 0 || !visible) return null
 
   return (
     <div ref={anchorRef} className="heading-outline-navigation-anchor">
@@ -378,11 +526,18 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
         tabIndex={0}
         aria-label={t('editor.headingOutline.ariaLabel')}
         aria-expanded={expanded}
-        onClick={() => setExpanded(true)}
+        onPointerEnter={openPopover}
+        onPointerLeave={schedulePopoverClose}
+        onClick={openPopover}
+        onMouseDown={(event) => {
+          // 与目录条目一致：点击指示条不应抢走编辑器焦点，避免后续点击
+          // 正文时触发 WebKit 重聚焦滚动（见条目按钮处的注释）。
+          event.preventDefault();
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
-            setExpanded(true)
+            openPopover()
           }
         }}
       >
@@ -394,13 +549,15 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
           />
         ))}
       </nav>
-      {expanded && (
+      {popoverOpen && (
         typeof document !== 'undefined' && createPortal(
           <div
             ref={popoverRef}
             className="heading-outline-navigation__popover"
             role="dialog"
             aria-label={t('editor.headingOutline.fullOutlineAriaLabel')}
+            onPointerEnter={openPopover}
+            onPointerLeave={schedulePopoverClose}
             style={popoverPosition ? {
               left: `${popoverPosition.left}px`,
               top: `${popoverPosition.top}px`,
@@ -410,26 +567,13 @@ export function HeadingOutlineNavigation({ editor }: { editor: Editor }) {
               visibility: 'visible',
             } : { visibility: 'hidden' }}
           >
-            <div className="heading-outline-navigation__popover-title">
-              {t('editor.headingOutline.title')}
-            </div>
-            <PopupScrollArea
-              className="heading-outline-navigation__popover-list-frame"
-              scrollerClassName="heading-outline-navigation__popover-list"
-            >
-              {allHeadings.map((heading, index) => (
-                <button
-                  key={`${heading.level}-${index}`}
-                  type="button"
-                  className={`heading-outline-navigation__popover-item${heading.element === activeElement ? ' is-active' : ''}`}
-                  data-level={heading.level}
-                  aria-current={heading.element === activeElement ? 'location' : undefined}
-                  onClick={() => scrollToHeading(heading)}
-                >
-                  {heading.text || `H${heading.level}`}
-                </button>
-              ))}
-            </PopupScrollArea>
+            <HeadingOutlinePanel
+              pinned={pinned}
+              onTogglePin={handleTogglePin}
+              headings={allHeadings}
+              activeElement={activeElement}
+              onSelect={scrollToHeading}
+            />
           </div>,
           document.body,
         )

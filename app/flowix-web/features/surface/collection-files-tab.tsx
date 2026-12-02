@@ -24,6 +24,7 @@ import { openFolderCollectionFromFolder } from '@features/workspace/public/main-
 import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
 import { createLogger } from '@/lib/logger';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { formatUpdatedAt } from '@/lib/collection-updated-time';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -424,7 +425,7 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
         target: { kind: 'external', path: item.fullPath, scopePath: notebookPath, transitionId: null },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('collection.openFailed'));
+      toast.error(describeError(error, t, 'collection.openFailed'));
     }
   }, [host, notebookId, notebookPath, t]);
 
@@ -452,7 +453,7 @@ export function CollectionFilesTab({ rootPath, notebookId, notebookPath, collect
         options: { initialFocus: 'title', notebookId },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('memo.fileTree.createFailed'));
+      toast.error(describeError(error, t, 'memo.fileTree.createFailed'));
     }
   }, [host, notebookId, notebookPath, relativeRoot, reload, t]);
 

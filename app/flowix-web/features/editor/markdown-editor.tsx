@@ -6,6 +6,7 @@ import { useEditorBodyBoundary } from './use-editor-body-boundary';
 import { useComponentPicker } from './use-component-picker';
 import { useExternalContentApplication } from './use-external-content-application';
 import { useEditorPerfLogger } from './use-editor-perf-logger';
+import { EditorNodeViewPortalHost } from './public/node-view-portals/portal-host';
 import { Editor } from '@tiptap/core';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { useShortcutScope } from '@features/shortcuts';
@@ -13,6 +14,7 @@ import { useEditorShortcutHandlers } from './use-editor-shortcut-handlers';
 import { TableAxisMenu } from '@features/editor/extensions/table/table-axis-menu';
 import { SelectionBubbleMenu } from '@features/editor/components/selection-bubble-menu';
 import { HeadingOutlineNavigation } from '@features/editor/components/heading-outline-navigation';
+import { useHeadingOutlineStore } from '@features/editor/store/heading-outline-store';
 import { DragContextMenu } from '@features/editor/components/drag-context-menu';
 import { attachLinkHoverTooltip } from '@features/editor/components/link-hover-tooltip';
 import { navigateToHeadingAnchor } from '@features/editor/components/heading-anchor-navigation';
@@ -93,6 +95,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   documentKey,
 }, ref) {
   const { t } = useI18n();
+  const outlinePinned = useHeadingOutlineStore((state) => state.pinned);
   const resolvedPlaceholder = placeholder || t('editor.placeholder');
   // 常驻实例：按宿主列持有一个 Editor，文档切换只换内容与挂载点。
   // 扩展在构造期捕获的 getter 必须读到跨组件实例存活的 ref —— 否则切到第二篇
@@ -636,6 +639,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       {editorInstance && <HeadingOutlineNavigation editor={editorInstance} />}
       {header}
       <div ref={editorMountRef} />
+      {/* NodeView 的 React 内容出口：块自己不再持有 root，统一从这里 portal 进去。 */}
+      {editorInstance && <EditorNodeViewPortalHost editor={editorInstance} />}
       {editorInstance && <DragContextMenu editor={editorInstance} />}
       {/* 两个漂浮菜单常驻挂载: 元素的显隐与定位由它们自己按编辑器状态决定,
        * 不靠滚动时卸载 (旧实现会因为 React 门户与 tiptap 的 DOM 归属错位,
@@ -649,8 +654,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     </>
   );
 
+  const rootClassName = [
+    'markdown-editor',
+    outlinePinned ? 'markdown-editor--outline-pinned' : null,
+    className,
+  ].filter(Boolean).join(' ');
+
   return (
-    <div className={`markdown-editor ${className || ''}`}>
+    <div className={rootClassName}>
       {componentPickerRequest && (
         <CustomComponentPickerDialog
           open

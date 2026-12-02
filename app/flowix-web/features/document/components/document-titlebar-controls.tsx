@@ -209,7 +209,6 @@ export function MediaActions({
           <button
             type="button"
             aria-label={t('media.action.other')}
-            title={t('media.action.other')}
             className={iconButtonClass}
           >
             <Ellipsis className="h-4 w-4" />

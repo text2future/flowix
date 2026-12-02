@@ -10,6 +10,7 @@ import {
   type AppLanguage,
   type I18nKey,
 } from '@/lib/i18n/locales';
+import { setErrorCopyLanguage } from '@/lib/error-copy';
 
 export type I18nParams = Record<string, string | number>;
 
@@ -31,6 +32,13 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key, params) => interpolate(getMessages(DEFAULT_APP_LANGUAGE)[key], params),
 });
 
+/**
+ * 语言上下文，只在应用根部挂一次。
+ *
+ * 编辑器里的引用块曾经各自挂一层（独立 React root 拿不到 Context），并为此加了
+ * 一个「不要写 <html lang>」的开关；迁移到 portal 之后这些嵌套 Provider 全部
+ * 删除，这里重新成为唯一写入点 —— 不要再在编辑器子树里嵌套本组件。
+ */
 export function I18nProvider({
   language,
   children,
@@ -66,6 +74,8 @@ export function I18nProvider({
 
   useEffect(() => {
     document.documentElement.lang = normalizedLanguage;
+    // Non-React error outlets (stores, services) read their copy from here.
+    setErrorCopyLanguage(normalizedLanguage);
   }, [normalizedLanguage]);
 
   return (

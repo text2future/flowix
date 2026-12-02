@@ -8,6 +8,7 @@ import { canonicalDirectoryPath, canonicalPath, parentDirectoryPath } from '@/li
 import { createLogger } from '@/lib/logger';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { normalizeNotebookMoveFailure, type NotebookMoveFailure } from './notebook-move-failure-toast';
 import { resourceKindFromPath } from '@features/editor/public/code-file';
 import {
@@ -312,7 +313,7 @@ export const NotebookFolderView = memo(function NotebookFolderView({
         const opening = openFolderCollectionFromFolder(notebook.id, folderPath, columnAtIndex(0));
         void opening.catch((error) => {
           logger.warn('opening folder collection failed', { folderPath, error });
-          toast.error(error instanceof Error ? error.message : '无法打开文件夹集合');
+          toast.error(describeError(error, t, 'collection.openFailed'));
         });
       }}
       onNoteOpenInNewTab={(filePath) => { void openFileInNewTab(filePath); }}

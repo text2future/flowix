@@ -77,7 +77,6 @@ pub(super) async fn execute_pass_with_progress(
     let context = ApplyContext {
         credential_resolver: env.credential_resolver,
         notebook_id,
-        device_id: request.device_id,
     };
     let mut saved_states = 0;
     let mut saved_removals = 0;
@@ -237,6 +236,7 @@ pub(super) async fn execute_pass_with_progress(
         rebound: prepared.rebound,
         allows_deletes: prepared.allows_deletes,
         writable: prepared.writable,
+        quota_full: prepared.quota_full,
     })
 }
 

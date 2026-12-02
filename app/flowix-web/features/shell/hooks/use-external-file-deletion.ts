@@ -30,7 +30,7 @@ export function useExternalFileDeletion() {
       }
       if (outcome !== 'deleted') {
         if (!notebookPath) {
-          toast.error('无法确定多维表格所属的笔记本，无法删除。');
+          toast.error(t('errors.ui.tableNotebookUnknown'));
           return;
         }
         const deleted = await files.delete(expectedFilePath, notebookPath);

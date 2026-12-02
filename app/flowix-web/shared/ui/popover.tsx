@@ -329,12 +329,32 @@ function PopoverContent({
 		};
 	}, [open, present, side, sideOffset, offsetY, align, anchorRect, cellAnchorRect, anchorSelector, fitViewport, alignToAnchorOrigin, configuredMaxHeight, triggerRef]);
 
+	// 单元格浮层的统一滚动关闭规则：任何来自浮层外部的滚动（记录区滚动条、
+	// 页面、编辑器面板等任意容器）都直接关闭浮层，不依赖各容器自行派发事件；
+	// 浮层自身及后代弹层内部的滚动除外。保留自定义事件监听，兼容仍依赖它的
+	// 下拉菜单 / 选择器等组件。
 	React.useEffect(() => {
 		if (!open || !cellAnchorRect) return;
+		const closeOnScrollOutside = (e: Event) => {
+			const target = e.target;
+			if (!(target instanceof Node)) return;
+			if (
+				contentRef.current?.contains(target) ||
+				[...descendantContents.current].some((content) => content.contains(target)) ||
+				triggerRef.current?.contains(target)
+			) {
+				return;
+			}
+			setOpen(false);
+		};
+		window.addEventListener("scroll", closeOnScrollOutside, true);
 		const closeOnTableScroll = () => setOpen(false);
 		window.addEventListener("flowix:multidimensional-table-scroll", closeOnTableScroll);
-		return () => window.removeEventListener("flowix:multidimensional-table-scroll", closeOnTableScroll);
-	}, [open, cellAnchorRect, setOpen]);
+		return () => {
+			window.removeEventListener("scroll", closeOnScrollOutside, true);
+			window.removeEventListener("flowix:multidimensional-table-scroll", closeOnTableScroll);
+		};
+	}, [open, cellAnchorRect, setOpen, descendantContents, triggerRef]);
 
 	// Portaled child content is outside the parent's DOM subtree, but still
 	// belongs to the same interaction. Register it with each ancestor popover.

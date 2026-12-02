@@ -95,7 +95,7 @@ export function useTableKanban(input: UseTableKanbanInput) {
     const targetOption = groupField.options?.find((option) => option.id === targetGroupId);
     if (!targetIsUnassigned && !targetOption) return;
     if (!targetIsUnassigned && !groupField.property_key) {
-      toast.error('状态字段未配置属性键，无法创建任务');
+      toast.error(t('errors.ui.statusFieldNoKeyCreate'));
       return;
     }
 
@@ -150,7 +150,7 @@ export function useTableKanban(input: UseTableKanbanInput) {
     const targetOption = groupField.options?.find((option) => option.id === targetGroupId);
     if (!targetIsUnassigned && !targetOption) return;
     if (!targetIsUnassigned && !groupField.property_key) {
-      toast.error('状态字段未配置属性键，无法加入任务');
+      toast.error(t('errors.ui.statusFieldNoKeyAdd'));
       return;
     }
     const uniqueNotes = [...new Map(draggedNotes.map((note) => [canonicalPath(note.relativePath), note])).values()];
@@ -307,7 +307,7 @@ export function useTableKanban(input: UseTableKanbanInput) {
     }
 
     if (!propertyKey || !path) {
-      toast.error('无法定位笔记文件，无法更新分组属性');
+      toast.error(t('errors.ui.notePathMissing'));
       return;
     }
     const sequence = loadSequenceRef.current;

@@ -284,7 +284,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
         dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } },
       };
       if (!await save(next, true, sequence) || !isCurrentSession(sequence)) {
-        toast.error('日历关联未保存，请重试');
+        toast.error(t('errors.ui.calendarLinkFailed'));
         return;
       }
     } catch (error) {

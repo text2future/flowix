@@ -110,6 +110,35 @@ export function useExternalContentApplication({
     if (scrollEl) {
       scrollEl.scrollTop = scrollTop;
       scrollEl.scrollLeft = scrollLeft;
+      // 同步恢复后，重建 DOM 的异步内容（图片、字体、代码高亮）仍可能改变
+      // 上方高度，使恢复值失配。以光标位置为锚点，延迟两帧校正漂移
+      // （与 editor-view-recovery 的两帧策略一致），把光标钉在恢复时的视口位置。
+      const anchorPos = editor.state.selection.from;
+      let anchorTop: number;
+      try {
+        anchorTop = editor.view.coordsAtPos(anchorPos).top;
+      } catch {
+        anchorTop = NaN;
+      }
+      const reanchorCaret = () => {
+        if (editor.isDestroyed || !Number.isFinite(anchorTop)) return;
+        try {
+          // anchorTop 是固定的钉住目标：校正 scrollTop 后光标视口位置会
+          // 回到 anchorTop，不能把锚点更新为校正前的测量值，否则下一帧
+          // 会测出反向漂移并来回滚动。
+          const caretTop = editor.view.coordsAtPos(anchorPos).top;
+          const drift = caretTop - anchorTop;
+          if (Math.abs(drift) >= 1) {
+            scrollEl.scrollTop += drift;
+          }
+        } catch {
+          // 光标位置可能已失效（文档被再次替换），跳过本次校正。
+        }
+      };
+      requestAnimationFrame(() => {
+        reanchorCaret();
+        requestAnimationFrame(reanchorCaret);
+      });
     }
   }, [
     clearSerializeTimer,

@@ -196,7 +196,7 @@ export const DocumentCard = memo(function DocumentCard({ item, notebookPath, ope
       variant="ghost"
       size="sm"
       aria-label={deleteLabel}
-      title={deleteLabel}
+      tooltip={deleteLabel}
       disabled={deleteDisabled}
       onClick={() => onRequestDelete(item)}
       style={{ backgroundColor: 'color-mix(in srgb, var(--hover-bg) 36%, transparent)' }}

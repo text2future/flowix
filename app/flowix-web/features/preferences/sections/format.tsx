@@ -29,6 +29,7 @@ import {
 } from '@/lib/constants';
 import { FieldRow, SectionHeader } from '@features/preferences/sections/primitives';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { subscribe } from '@platform/tauri/event-bus';
 import type { FontDownloadProgress } from '@platform/tauri/client/general';
@@ -140,8 +141,7 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
       nativeSelectionId = await beginTypographyFontSelection();
     } catch (error) {
       if (fontSelectionId.current === selectionId) {
-        const message = error instanceof Error ? error.message : String(error);
-        toast.error(t('preferences.format.fontDownloadFailed', { message }));
+        toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
       }
       return;
     }
@@ -155,8 +155,7 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
         if (downloaded) toast.success(t('preferences.format.fontDownloaded'));
       } catch (error) {
         if (fontSelectionId.current !== selectionId) return;
-        const message = error instanceof Error ? error.message : String(error);
-        toast.error(t('preferences.format.fontDownloadFailed', { message }));
+        toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
         return;
       } finally {
         if (fontSelectionId.current === selectionId) {
@@ -170,8 +169,7 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
       await commitTypographyFontSelection(nativeSelectionId, font.id);
     } catch (error) {
       if (fontSelectionId.current !== selectionId) return;
-      const message = error instanceof Error ? error.message : String(error);
-      toast.error(t('preferences.format.fontDownloadFailed', { message }));
+      toast.error(describeError(error, t, 'preferences.format.fontDownloadFailed'));
     }
   }
 

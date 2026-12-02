@@ -6,7 +6,7 @@
  * plus 32px breathing space so the column button's right edge is not flush
  * with the rail's boundary. */
 /* Markdown tables share the product overlay scrollbar without reserving a gutter. */
-.markdown-editor .markdown-table-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-scrollbar {
   position: relative;
   min-width: 0;
   max-width: 100%;
@@ -14,20 +14,20 @@
 
 /* The column reorder grip straddles the table's top border. Let that control
  * extend above the frame while keeping every horizontal overflow clipped. */
-html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+html[data-platform] .markdown-editor .markdown-table-scrollbar {
   overflow: visible;
   clip-path: inset(-14px 0 0);
 }
 
 /* The shared component owns overflow; tables configure axis chaining through
  * its supported variables instead of competing with platform selectors. */
-.markdown-editor .markdown-table-scrollbar > .tableWrapper.overlay-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-scrollbar > .tableWrapper.overlay-scrollbar {
   --overlay-scrollbar-overscroll-x: contain;
   --overlay-scrollbar-overscroll-y: auto;
 }
 
 /* Horizontal-only frame: no vertical scrollbar corner to leave clear. */
-.markdown-editor .markdown-table-scrollbar[data-horizontal-scrollbar="true"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-scrollbar[data-horizontal-scrollbar="true"] {
   --overlay-scrollbar-horizontal-end: 0px;
 }
 
@@ -36,7 +36,7 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
  * scrollbar; 60px right = the same 28px plus 32px breathing space past the
  * column button's outer edge. The bottom also carries the horizontal
  * scrollbar, whose top is offset to stay 6px below the final row. */
-.markdown-editor .markdown-table-rail:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-rail {
   position: relative;
   box-sizing: border-box;
   width: max-content;
@@ -46,7 +46,7 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
 
 /* 28px bottom padding - 22px = 6px between the final table border and the
  * thumb; keep that gap while the row insert button occupies the same band. */
-.markdown-editor .markdown-table-scrollbar[data-horizontal-scrollable="true"] > :is(.overlay-scrollbar-track--horizontal, .overlay-scrollbar-thumb--horizontal):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-scrollbar[data-horizontal-scrollable="true"] > :is(.overlay-scrollbar-track--horizontal, .overlay-scrollbar-thumb--horizontal) {
   top: calc(100% - 22px);
   bottom: auto;
 }
@@ -58,7 +58,7 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
  * is macOS-only, while tables use this frame on both platforms. The full-width
  * row hover bridge sits below the track/thumb (see editor.css), so the band
  * belongs to the scrollbar; scrolling clears the edge controls entirely. */
-.markdown-editor .markdown-table-scrollbar[data-horizontal-track-hover="true"] > .overlay-scrollbar-thumb--horizontal:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .markdown-table-scrollbar[data-horizontal-track-hover="true"] > .overlay-scrollbar-thumb--horizontal {
   opacity: 1;
   pointer-events: auto;
 }
@@ -67,36 +67,36 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
  * inside the scrollable rail: it aligns the first column with prose initially,
  * then scrolls away so columns can enter the left margin. Nested tables retain
  * their local viewport and indentation. */
-.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar {
   width: var(--markdown-table-pane-width);
   max-width: none;
   margin-left: calc(-1 * var(--markdown-table-leading-space));
 }
 
-.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail {
   padding-left: var(--markdown-table-leading-space);
 }
 
 /* Auto-width imported tables must be measured at document width before their
  * widths are persisted, rather than expanding to the wider display viewport. */
-.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail > table:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail > table {
   width: var(--markdown-table-content-width);
 }
 
 @media print {
-  .markdown-editor .markdown-table-rail:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .markdown-table-rail {
     width: 100%;
     padding: 0;
   }
-  .markdown-editor .table-edge-insert-button:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-  .markdown-editor .table-edge-insert-hover-zone:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .table-edge-insert-button,
+  .markdown-editor .table-edge-insert-hover-zone {
     display: none !important;
   }
-  .markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar {
     width: 100%;
     margin-left: 0;
   }
-  .markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .ProseMirror[data-table-breakout="true"] > .markdown-table-scrollbar > .tableWrapper > .markdown-table-rail {
     width: 100%;
     padding: 0;
   }
@@ -106,7 +106,7 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
 /* One overlay spans the full table; cell borders cannot split the hover line.
  * Same info state color as the reorder drop marker, so both table drag hints
  * read as one family instead of competing with the brand accent. */
-.markdown-editor .table-resize-indicator:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-resize-indicator {
   position: absolute;
   z-index: 10;
   width: 2px;
@@ -114,14 +114,14 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar:where(:not(.agent
   opacity: 0.8;
   pointer-events: none;
 }
-.markdown-editor .table-resize-indicator[hidden]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-resize-indicator[hidden] {
   display: none;
 }
-.markdown-editor .ProseMirror[data-table-reordering="true"] .table-resize-indicator:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-reordering="true"] .table-resize-indicator {
   display: none;
 }
 @media print {
-  .markdown-editor .table-resize-indicator:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor .table-resize-indicator {
     display: none;
   }
 }

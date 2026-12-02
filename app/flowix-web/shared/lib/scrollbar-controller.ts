@@ -48,6 +48,9 @@ export function bindScrollbarController(
   let pendingReveal = false;
   let userIntentUntil = Number.NEGATIVE_INFINITY;
   let drag: { elements: AxisElements; pointerId: number; pointer: number; scroll: number; max: number; travel: number } | null = null;
+  /** 已写入 DOM 的值，用于跳过等值写入（等值写也会让样式失效）。 */
+  const appliedStyle = new Map<string, string>();
+  const appliedScrollable = new Map<string, boolean>();
   const removers: Array<() => void> = [];
   const listen = (target: EventTarget, type: string, handler: EventListener, options?: AddEventListenerOptions | boolean) => {
     target.addEventListener(type, handler, options);
@@ -84,16 +87,38 @@ export function bindScrollbarController(
   };
   const update = (options: OverlayScrollbarSyncOptions = {}) => {
     if (disposed) return;
-    for (const elements of axes) {
-      const { max, size, position } = geometry(elements);
+    // 两条轴必须先全部量完再写：`geometry()` 读 scrollHeight/clientWidth，而
+    // 写完一条轴的滑块属性就会让样式失效，另一条轴的读随即变成强制重排。
+    // 横向溢出（宽表格、组件块）时两条轴同时存在，正好踩在这上面。
+    const measured = axes.map((elements) => ({ elements, ...geometry(elements) }));
+    for (const { elements, max, size, position } of measured) {
       const scrollable = enabled(elements) && max > 1;
-      frame.dataset[elements.spec.scrollable] = String(scrollable);
+      // 滚动期间滑块尺寸与可滚动标记都不变，只有位置在变。等值写入同样会
+      // 让样式失效、并把这一帧里后续的几何读取变成强制重排，所以先比对。
+      if (appliedScrollable.get(elements.axis) !== scrollable) {
+        frame.dataset[elements.spec.scrollable] = String(scrollable);
+        appliedScrollable.set(elements.axis, scrollable);
+      }
       if (scrollable) {
-        frame.style.setProperty(elements.spec.size, `${size}px`);
-        frame.style.setProperty(elements.spec.position, `${position}px`);
+        const sizeValue = `${size}px`;
+        if (appliedStyle.get(elements.spec.size) !== sizeValue) {
+          frame.style.setProperty(elements.spec.size, sizeValue);
+          appliedStyle.set(elements.spec.size, sizeValue);
+        }
+        const positionValue = `${position}px`;
+        if (appliedStyle.get(elements.spec.position) !== positionValue) {
+          frame.style.setProperty(elements.spec.position, positionValue);
+          appliedStyle.set(elements.spec.position, positionValue);
+        }
       } else {
-        frame.style.removeProperty(elements.spec.size);
-        frame.style.removeProperty(elements.spec.position);
+        if (appliedStyle.has(elements.spec.size)) {
+          frame.style.removeProperty(elements.spec.size);
+          appliedStyle.delete(elements.spec.size);
+        }
+        if (appliedStyle.has(elements.spec.position)) {
+          frame.style.removeProperty(elements.spec.position);
+          appliedStyle.delete(elements.spec.position);
+        }
       }
     }
     reveal(options);

@@ -68,6 +68,10 @@ impl MassDeletion {
 #[derive(Debug, Clone)]
 pub(crate) struct PassSummary {
     pub writable: bool,
+    /// True when `writable` is false because the quota numbers said full, as
+    /// opposed to an unverified usage snapshot or a read-scoped credential.
+    /// The status bar uses it to pick between the two "sync paused" messages.
+    pub quota_full: bool,
     pub allows_deletes: bool,
     pub deletion_deferred: bool,
     pub mass_deletion: MassDeletion,
@@ -486,6 +490,7 @@ pub(crate) async fn run_passes(
                 notebook_id.clone(),
                 PassSummary {
                     writable: report.writable,
+                    quota_full: report.quota_full,
                     allows_deletes: report.allows_deletes,
                     // Either reason means "a deletion was deliberately not
                     // carried out": during the grace window, or because the
@@ -803,6 +808,7 @@ mod tests {
             rebound: false,
             allows_deletes: true,
             writable: true,
+            quota_full: false,
         };
         let scan_failures = vec![failure("unrepresentable/a")];
 
@@ -828,6 +834,7 @@ mod tests {
             "nb_scope".to_string(),
             PassSummary {
                 writable: true,
+                quota_full: false,
                 allows_deletes: true,
                 deletion_deferred: false,
                 mass_deletion: MassDeletion::default(),

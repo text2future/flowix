@@ -70,7 +70,7 @@ function CopyButton({ value, label, copiedLabel, failedLabel }: {
       size="sm"
       className="h-6 w-6 p-0"
       aria-label={copied ? copiedLabel : label}
-      title={copied ? copiedLabel : label}
+      tooltip={copied ? copiedLabel : label}
       onClick={() => void copy()}
     >
       {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}

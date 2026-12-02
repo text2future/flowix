@@ -367,6 +367,11 @@ pub struct PassPlan {
     /// False when the credential in hand has read scope only; every publish in
     /// `plan` was turned into `defer:read-only`.
     pub writable: bool,
+    /// True when the control plane's quota numbers were both present and said
+    /// `used >= limit`. Distinguishes "the account is genuinely full" from the
+    /// other read-only causes (unverified usage, read-scoped credential), which
+    /// need a different explanation in the UI.
+    pub quota_full: bool,
 }
 
 /// Rows to persist after a pass, computed without touching the database.
@@ -397,6 +402,9 @@ pub struct PassReport {
     /// False when the credential in hand has read scope only, so every publish
     /// was turned into `defer:read-only`. Downloads still happened.
     pub writable: bool,
+    /// True when the read-only downgrade came from exhausted quota numbers
+    /// rather than an unverified usage snapshot or a read-scoped credential.
+    pub quota_full: bool,
 }
 
 impl PassReport {

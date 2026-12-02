@@ -11,8 +11,8 @@
 //!
 //! * An absent key in a successfully listed directory is treated as deleted.
 //!   Eventually consistent listings can therefore cause a premature deletion.
-//! * A dirty local file is never overwritten without leaving the local bytes
-//!   behind under a conflict name (§5).
+//! * When a dirty local file loses to a newer remote object, the executor
+//!   archives the local bytes before applying the remote value (§5).
 //!
 //! A third one is the mirror image and was added once the executor existed:
 //! **a file that disappears from disk is a deletion to propagate, not a remote
@@ -90,7 +90,7 @@ pub struct LocalView {
     /// (path -> first pending at). The L1 gate uses these to re-list the
     /// containing directory even when its stamp has not changed.
     pub pending_deletions: BTreeMap<String, i64>,
-    /// Used to name conflict copies only; never to order changes.
+    /// Kept with conflict metadata; never used to order changes.
     pub device_id: String,
     /// False during the grace window after binding an account or switching
     /// buckets. Absence then carries no information, so nothing is deleted
@@ -286,8 +286,8 @@ pub enum UploadReason {
 pub struct Download {
     pub path: String,
     pub reason: DownloadReason,
-    /// Present when the local copy held unsynced edits. The caller writes
-    /// those bytes aside before overwriting.
+    /// Present when the local copy held unsynced edits. The executor archives
+    /// those bytes before overwriting.
     pub backup: Option<ConflictBackup>,
 }
 
@@ -300,8 +300,8 @@ pub enum DownloadReason {
     /// The device's copy was clean; the remote version wins after the local
     /// previous value is kept in bounded history.
     RemoteNew,
-    /// Both sides changed; remote's timestamp won and local bytes are kept
-    /// under a conflict name.
+    /// Both sides changed; remote wins and local bytes are archived before the
+    /// original path is replaced.
     Conflict,
 }
 
@@ -625,9 +625,9 @@ fn reconcile_present(
         }
         Comparison::Differs => {
             if !file.dirty {
-                // Nothing unpublished on this side, so no visible conflict
-                // copy is needed. The executor still saves the replaced local
-                // bytes into bounded history before applying the remote value.
+                // Nothing unpublished on this side. The executor saves the
+                // replaced local bytes into bounded history before applying
+                // the remote value.
                 download(plan, &file.path, DownloadReason::RemoteNew, None);
                 set_baseline(plan, &file.path, object.mtime_millis, false);
                 return;
@@ -729,10 +729,10 @@ fn normalise_hash(hash: &str) -> &str {
 /// When the hashes are unknown — which is the case for every `list`-derived
 /// object — the ETag answers the narrower question "was this key replaced since
 /// I left my bytes there?". If it was, the remote side wins and the local bytes
-/// are preserved as a conflict copy; that is the only branch where the loser of
-/// a same-second race keeps its edit. With a timestamp baseline but no ETag,
+/// are archived before overwrite. With a timestamp baseline but no ETag,
 /// the local writer wins when the remote timestamp has not advanced. Without
-/// any baseline, preserve the local bytes as a conflict copy.
+/// any baseline, choose the remote version; the executor archives local bytes
+/// before replacing the original path.
 fn remote_wins(
     file: &LocalFile,
     object: &RemoteObject,
@@ -740,8 +740,8 @@ fn remote_wins(
     baseline_etag: Option<&str>,
 ) -> bool {
     let Some(baseline) = baseline else {
-        // Without a shared baseline neither copy can be declared newer. Keep
-        // the local bytes as a conflict copy before taking the cloud version.
+        // Without a shared baseline neither copy can be declared newer. Choose
+        // the remote version and let the executor archive the local bytes.
         return true;
     };
     if same_object(object, baseline_etag) {

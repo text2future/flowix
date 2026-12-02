@@ -225,7 +225,7 @@ export function CustomComponentPickerDialog({
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t('memo.fileTree.componentDeleteLabel', { name: entry.component.name })}
-                      title={t('memo.fileTree.componentDeleteLabel', { name: entry.component.name })}
+                      tooltip={t('memo.fileTree.componentDeleteLabel', { name: entry.component.name })}
                       onClick={() => setDeleteTarget(entry)}
                       style={{
                         width: 28,

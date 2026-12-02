@@ -14,7 +14,6 @@ import {
   getAgentType,
   normalizeAgentTypeKey,
 } from "@/lib/agent-types";
-import { useAgentCloudAccessStore } from "@features/agent/store/agent-cloud-access-store";
 import { createStreamEventDispatcher } from "@features/agent/store/stream-event-dispatcher";
 import {
   createRunId,
@@ -475,11 +474,11 @@ export const useAgentSessionStore = create<AgentSessionStore>()(
               : null;
             if (reply) {
               runProviders.delete(event.runId);
-              if (useAgentCloudAccessStore.getState().entries[threadId] === "no_credits") {
-                void import("@features/agent/conversation/ui/cloud-access/cloud-credits-dialog")
-                  .then(({ openCloudCreditsDialog }) => openCloudCreditsDialog())
-                  .catch((error) => logger.error("Failed to open credits dialog", { error: String(error) }));
-              }
+              // Deliberately no dialog here: cloudAccessReplyForError already
+              // wrote the access entry, and CloudAccessNotice renders the
+              // actionable card as this turn's reply. Opening a second modal
+              // over the composer contradicts that design and would make the
+              // store depend on UI.
               clearPendingSteeringForLifecycleEvent(reply);
               streamDispatcher.dispatch(reply);
               return;

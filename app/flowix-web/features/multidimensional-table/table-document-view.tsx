@@ -446,7 +446,7 @@ function TableDocumentViewSession({
     if (!current || !editable || saving) return;
     const currentIds = current.dataset.schema.field_order;
     if (ids.length !== currentIds.length || new Set(ids).size !== currentIds.length || ids.some((id) => !currentIds.includes(id))) {
-      toast.warning('字段已发生变化，请重新调整顺序');
+      toast.warning(t('errors.ui.fieldOrderChanged'));
       return;
     }
     await save({ ...current, collection: reviseCollection(current.collection),
@@ -672,7 +672,7 @@ function TableDocumentViewSession({
   const saveAutoCollectCondition = useCallback(async (field: TableField, condition: TableAutoCollectCondition): Promise<boolean> => {
     if (!document || saving || field.type !== 'primary') return false;
     if (!canEditTableAutoCollectFilter(document)) {
-      toast.error('当前数据集包含编辑器不支持的规则，未保存以保留原筛选');
+      toast.error(t('errors.ui.unsupportedRules'));
       return false;
     }
     const previous = tableAutoCollectConfig(document);
@@ -699,7 +699,7 @@ function TableDocumentViewSession({
     if (!document || saving) return false;
     if (document.collection.placement === 'folder') return false;
     if (!canEditTableAutoCollectFilter(document)) {
-      toast.error('当前数据集包含编辑器不支持的规则，未保存以保留原筛选');
+      toast.error(t('errors.ui.unsupportedRules'));
       return false;
     }
     const previous = tableAutoCollectConfig(document);
@@ -1485,11 +1485,11 @@ function TableDocumentViewSession({
         addingNoteDate={calendarAddOpen ? calendarAddDate?.date : null}
         onDoubleClickDate={(date, anchorRect) => {
           if (!editable) {
-            toast.warning('当前多维表格为只读状态');
+            toast.warning(t('errors.ui.tableReadOnly'));
             return;
           }
           if (calendarDateMetadata && date !== isoDate(new Date())) {
-            toast.warning(`日历按${calendarDateMetadata.label}展示，仅支持在今天新建笔记`);
+            toast.warning(t('errors.ui.calendarDayOnly', { label: calendarDateMetadata.label }));
             return;
           }
           openCalendarNotePopover(date, anchorRect, calendarDateFieldId);

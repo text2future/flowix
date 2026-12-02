@@ -37,7 +37,7 @@ HEAD：`7b01b871`　构建产物：`.build/web-dist`（2026-12-01 10:19）
 | 分类 | 文件数 | 非测试 LOC | 说明 |
 | --- | ---: | ---: | --- |
 | 模块总计 | 755（ts/tsx） | 66,194 | 测试另计 17,957 行 |
-| 其中 vendored | — | 31,704 | `core/`（Tiptap 3.35.0）+ `pm/` + `extensions/markdown/` + `extensions/tiptap/` |
+| 其中 vendored | — | 31,704 | `core/`（Tiptap 3.35.0）+ `pm/` + `extensions/markdown/` + `extensions/`（已拍平） |
 | Flowix 自研 | — | 34,490 | 测试/自研 ≈ 0.52，比例健康 |
 
 关键载体：`markdown-editor.tsx` 936 行、`markdown-editor-extensions.ts` 557 行、`code-editor.tsx` 823 行（CodeMirror，另一套引擎）、`extensions/markdown/MarkdownManager.ts` 1766 行、`extensions/frontmatter/` 19 文件 4,714 行、`extensions/table/` 44 文件 7,709 行。
@@ -46,7 +46,7 @@ HEAD：`7b01b871`　构建产物：`.build/web-dist`（2026-12-01 10:19）
 
 | 目录 | 职责 | 观察 |
 | --- | --- | --- |
-| `core/` `pm/` `extensions/markdown/` `extensions/tiptap/` | fork 自 Tiptap 3.35.0 的运行时 | 全应用共用一套 ProseMirror 实例（`tiptap-resolution.test.ts` 守卫），代价是升级必须手工 re-sync，`core/README.md` 已记录本地改动 |
+| `core/` `pm/` `extensions/markdown/` `extensions/`（已拍平） | fork 自 Tiptap 3.35.0 的运行时 | 全应用共用一套 ProseMirror 实例（`tiptap-resolution.test.ts` 守卫），代价是升级必须手工 re-sync，`core/README.md` 已记录本地改动 |
 | `markdown-editor*.ts(x)` | 富文本编辑器装配、内容同步、序列化策略 | 装配点在单个函数里，见 2.3 |
 | `code-editor*.ts(x)` | CodeMirror 代码/纯文本编辑器 | 与富文本编辑器并行存在，搜索面板、shiki、滚动恢复各自实现一遍 |
 | `extensions/<feature>/` | 每个语法/交互一个目录，自带测试 | 组织一致；`frontmatter`、`table` 体量远大于其他 |
@@ -694,7 +694,7 @@ return input.index1Visible ? input.index1InstanceId : null;
 
 ### 15.2 后果
 
-1. 改仓库里的 `extensions/tiptap/*/src` **不生效**，跑的是 `dist`。改死代码还不报错，是这次最贵的一条。
+1. 改仓库里的 `extensions/extension-*/src` **不生效**，跑的是 `dist`。改死代码还不报错，是这次最贵的一条。
 2. `tiptap-resolution.test.ts` 的 `StarterKit === LocalStarterKit` 恒红 —— 它其实一直在正确报告安装树不对，被当成「环境噪声」忽略了。
 3. `markdown-editor.select-all.test.tsx` 的 `is-empty` 缺失同根：placeholder 扩展从仓库 `src` 加载，`Editor` 从 `dist` 来，两套 tiptap 实例下扩展根本没挂到同一个 registry。§14.10 当时把它记成「HEAD 就有」，结论错了。
 

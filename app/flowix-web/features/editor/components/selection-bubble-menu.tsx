@@ -507,7 +507,10 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
             // 锚点每次按 from/to 重算 (旧版链接弹窗的口径): 焦点交给输入框后
             // 浏览器选区已经塌陷, 不能缓存一个会失效的 Range。
             getAnchorRect: () => textRangeRect(editor, from, to) ?? posToDOMRect(editor.view, from, to),
-            onClose: () => editor.commands.focus(),
+            // 用户点击正文其他位置会先走 handleOutsidePointerDown 关闭链接编辑，
+            // 再触发这里的回焦；默认的 scrollIntoView 会把视口拉回旧选区，
+            // 造成"点击后文档跳动"，因此显式关闭。
+            onClose: () => editor.commands.focus(null, { scrollIntoView: false }),
           });
         }}
       />

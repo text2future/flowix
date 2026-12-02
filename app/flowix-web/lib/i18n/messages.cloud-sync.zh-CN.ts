@@ -61,6 +61,8 @@ const zhCN = {
   "cloudSync.readOnly.title": "云端同步已暂停",
   "cloudSync.readOnly.body":
     "云端存储空间已满，新改动只保存在这台设备上。清理空间或升级容量后会继续上传。",
+  "cloudSync.readOnly.unverified.body":
+    "暂时无法确认云端存储用量，稍后会自动重试；新改动会先保存在这台设备上。",
   "cloudSync.deletesPaused.badge": "删除暂缓",
   "cloudSync.deletesPaused.title": "删除操作已暂缓",
   "cloudSync.deletesPaused.body":

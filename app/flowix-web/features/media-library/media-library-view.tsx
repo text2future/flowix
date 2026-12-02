@@ -150,7 +150,7 @@ export function MediaLibraryView({ onSurfaceLifecycleReady, reportPresentation, 
       }
     }
     if (document && !canEditMediaLibraryFilter(document)) {
-      toast.error('当前媒体库包含编辑器不支持的筛选，未保存以保留原条件');
+      toast.error(t('errors.ui.unsupportedFilter'));
       return false;
     }
     // 独立媒体库文件：只落媒体类目子集。
@@ -180,7 +180,7 @@ export function MediaLibraryView({ onSurfaceLifecycleReady, reportPresentation, 
       : displayTitleFromFilename(previousPath);
     if (!editable || !title || title === currentTitle || saving || !notebookPath || !document || saveInFlightRef.current) return;
     if (/[\\/]/.test(title)) {
-      toast.error('文件名不能包含路径分隔符');
+      toast.error(t('errors.ui.fileNameSeparator'));
       return;
     }
     await runSaveLocked(async () => {

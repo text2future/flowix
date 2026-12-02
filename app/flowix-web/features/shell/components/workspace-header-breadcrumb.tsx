@@ -13,6 +13,8 @@ export interface WorkspaceHeaderBreadcrumbItem {
   isRepository?: boolean;
   /** 段对应的文件系统路径；文件夹段靠它打开文件树弹层。 */
   path?: string;
+  /** 根不归属任何工作区（外部文件）：整条路径只做展示，不开文件夹弹层。 */
+  detached?: boolean;
 }
 
 /**
@@ -121,8 +123,10 @@ export function WorkspaceHeaderBreadcrumb({ items, onOpenFile }: {
   const rootPath = items[0]?.path ?? null;
   const activeFilePath = items.reduce<string | null>(
     (current, item) => (item.type === 'file' && item.path ? item.path : current), null);
-  /** Column-local opener, or `null` when nothing owns the destination. */
-  const openFromPopover = onOpenFile && rootPath
+  /** Column-local opener, or `null` when nothing owns the destination. A
+   *  detached root (external file) has no file-tree anchor, so both the folder
+   *  popover and the `···` marker stay inert and the trail is display-only. */
+  const openFromPopover = onOpenFile && rootPath && !items[0]?.detached
     ? (filePath: string) => onOpenFile(filePath, rootPath)
     : null;
   const collapsedFolders: DocumentBreadcrumbCollapsedItem[] = collapsedItems.flatMap((item) => (item.path
@@ -158,6 +162,11 @@ export function WorkspaceHeaderBreadcrumb({ items, onOpenFile }: {
                 </DocumentBreadcrumbFolderPopover>
               ) : (
                 <span data-tauri-drag-region
+                  // 外部文件的父目录只是路径说明，点不开文件树：给禁用光标，不留「可点」的错觉。
+                  // 必须走内联样式 —— `styles/workspace-shell.css` 里
+                  // `[data-tauri-drag-region] { cursor: default }` 也声明在 utilities 层且更靠后，
+                  // 会把 `cursor-not-allowed` 工具类盖掉。
+                  style={item.type !== 'file' && item.detached ? { cursor: 'not-allowed' } : undefined}
                   className={item.type === 'file'
                     ? 'min-w-0 flex-1 truncate text-[var(--foreground)]'
                     : 'min-w-0 max-w-[180px] truncate'}>

@@ -117,7 +117,7 @@ fn decision_table() {
             expected: "upload:local-ahead",
         },
         Row {
-            name: "dirty local versus newer remote keeps a conflict copy",
+            name: "dirty local versus newer remote selects conflict download",
             file: dirty(),
             baseline: Some(NOW - MINUTE),
             remote: remote_file(NOW - 30_000, 100),
@@ -814,8 +814,8 @@ mod same_second {
         object
     }
 
-    /// Someone else replaced the key in the same second: the remote wins, and
-    /// the local bytes go to a conflict copy — that copy is the whole point.
+    /// Someone else replaced the key in the same second: the remote wins and
+    /// the executor preserves the local bytes in version history.
     #[test]
     fn a_replaced_object_beats_a_dirty_local() {
         let plan = plan(
@@ -892,7 +892,9 @@ fn differing_files_without_baseline_preserve_local_copy() {
     let view = local(vec![LocalFile::new("notes/a.md", 100).dirty()]);
     let remote = RemoteListing::with_dirs([RemoteObject::file("notes/a.md", NOW, 101)], ["notes"]);
     let result = plan(&view, &remote, &[], NOW);
-    let SyncAction::Download(download) = &result.actions[0] else { panic!("expected conflict download") };
+    let SyncAction::Download(download) = &result.actions[0] else {
+        panic!("expected conflict download")
+    };
     assert_eq!(download.reason, DownloadReason::Conflict);
     assert!(download.backup.is_some());
 }

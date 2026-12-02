@@ -2,6 +2,7 @@
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { Button } from '@shared/ui/button';
+import { Tooltip } from '@shared/ui/tooltip';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -167,33 +168,34 @@ export function NotebookIconMenu({
       }}
     >
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={t('memo.list.notebookMenu.open')}
-          title={t('memo.list.notebookMenu.open')}
-          className={cn('group relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center', buttonClassName)}
-        >
-          <img
-            src={productLogo}
-            alt=""
-            aria-hidden="true"
-            className={cn(
-              'product-icon h-[18px] w-[18px] shrink-0 rounded transition-opacity',
-              open ? 'opacity-100' : 'opacity-30 group-hover:opacity-100',
-              productIconClassName,
-            )}
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute bottom-[3px] right-[3px] h-0 w-0 border-b-[5px] border-l-[5px] border-l-transparent transition-opacity',
-              open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-            )}
-            style={{
-              borderBottomColor: 'color-mix(in oklch, var(--foreground) 30%, var(--bg-titlebar))',
-            }}
-          />
-        </button>
+        <Tooltip content={t('memo.list.notebookMenu.tooltip')}>
+          <button
+            type="button"
+            aria-label={t('memo.list.notebookMenu.open')}
+            className={cn('group relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center', buttonClassName)}
+          >
+            <img
+              src={productLogo}
+              alt=""
+              aria-hidden="true"
+              className={cn(
+                'product-icon h-[18px] w-[18px] shrink-0 rounded transition-opacity',
+                open ? 'opacity-100' : 'opacity-30 group-hover:opacity-100',
+                productIconClassName,
+              )}
+            />
+            <span
+              aria-hidden="true"
+              className={cn(
+                'pointer-events-none absolute bottom-[3px] right-[3px] h-0 w-0 border-b-[5px] border-l-[5px] border-l-transparent transition-opacity',
+                open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+              )}
+              style={{
+                borderBottomColor: 'color-mix(in oklch, var(--foreground) 30%, var(--bg-titlebar))',
+              }}
+            />
+          </button>
+        </Tooltip>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

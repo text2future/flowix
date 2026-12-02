@@ -51,6 +51,7 @@ import { clearWorkspaceDocument } from '@features/workspace/public/note-navigati
 import { selectNotebook } from '@features/workspace/public/main-window-api';
 import { openPaymentDialog } from '@features/cloud-billing/public/payment-dialog';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { cn } from '@/lib/utils';
 import { canonicalDirectoryPath, joinNotebookMemoPath } from '@/lib/path';
 import { filenameFromPath, sameDirectorySet, notebookStoragePaths } from './notebook-storage-paths';
@@ -500,7 +501,7 @@ export function MemoListServicesHost({
     try {
       created = await noteRepository.create(tagId ?? undefined, selectedNotebook.id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.generic'));
       return;
     }
     useNoteStore.getState().upsertCreatedNote(created);
@@ -540,7 +541,7 @@ export function MemoListServicesHost({
       if (!saved) {
         const status = await notes.pathStatus(path);
         if (status === 'present') {
-          toast.error(t('document.save.failed', { message: '当前页签保存失败，未删除笔记' }));
+          toast.error(t('document.save.currentTabFailed'));
           return;
         }
       }
@@ -549,7 +550,7 @@ export function MemoListServicesHost({
       if (outcome === 'missingCleaned') toast.success(t('memo.delete.missingCleaned'));
       else toast.success(t('status.deleteCompleted'));
     })().catch((error) => {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.generic'));
     });
   }, [deleteMemo, t, triggerRefresh]);
 
@@ -567,7 +568,7 @@ export function MemoListServicesHost({
       triggerRefresh();
       toast.success(t('status.deleteCompleted'));
     })().catch((error) => {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.generic'));
     });
   }, [deleteMedia, t, triggerRefresh]);
 

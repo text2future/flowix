@@ -6,6 +6,7 @@ import { Button } from '@shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@shared/ui/dialog';
 import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { cloud } from '@/platform/tauri/client/cloud';
 
 interface MassDeletionDialogProps {
@@ -82,7 +83,7 @@ export function MassDeletionDialog({ notebookId, localCount, remoteCount }: Mass
         // this dialog was open: closing it is the right answer, not an error.
         const message = error instanceof Error ? error.message : String(error);
         if (!message.includes('CLOUD_MASS_DELETION_GONE')) {
-          toast.error(message);
+          toast.error(describeError(error, t, 'errors.friendly.generic'));
         }
       } finally {
         setBusy(false);

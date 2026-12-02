@@ -62,6 +62,8 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "cloudSync.readOnly.title": "Cloud sync paused",
   "cloudSync.readOnly.body":
     "Your cloud storage is full, so new changes stay on this device. Uploading resumes once you free up space or upgrade.",
+  "cloudSync.readOnly.unverified.body":
+    "Cloud storage usage can't be confirmed right now; syncing retries automatically. New changes stay on this device in the meantime.",
   "cloudSync.deletesPaused.badge": "Deletes paused",
   "cloudSync.deletesPaused.title": "Deletions are paused",
   "cloudSync.deletesPaused.body":

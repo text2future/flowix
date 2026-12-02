@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 
 import { joinNotebookMemoPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import type { NoteListItem } from '@/types/note-item';
 import { noteListItemRelativePath } from '@/types/note-item';
 import { refreshIndexedMemo } from '@features/memo/services/memo-list-refresh-service';
@@ -47,7 +48,7 @@ export function useMemoListItemActions({
           if (loaded && useNoteStore.getState().memoListQueryKey === queryKey) scrollListToTop();
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
+        toast.error(describeError(error, t, 'errors.friendly.generic'));
       }
     })();
   }, [scrollListToTop, t]);

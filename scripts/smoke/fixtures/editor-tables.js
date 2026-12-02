@@ -13,12 +13,28 @@ import { TABLE_STYLE_IDS } from '@features/editor/extensions/table/table-present
 import { check, checkAsync, assert, assertEqual, installCrashGuard, report, sleep } from './harness.js';
 
 installCrashGuard();
+// The editor contract resolves --editor-* aliases on :root, so the probe palette
+// has to live there too: a custom property set on the host only feeds rules whose
+// var() is evaluated on a descendant, while `--editor-card-background: var(--card)`
+// is computed once on :root. Putting the palette anywhere else makes every alias
+// guaranteed-invalid and the assertions compare against transparent defaults.
+const probe = document.documentElement.style;
 // :root resolves var() on the root element itself, not on descendants, so the
 // theme token must also live on <html> for the table selection fill to compute.
-document.documentElement.style.setProperty('--info', '#0085e6');
+probe.setProperty('--brand', '#7651c7');
+probe.setProperty('--info', '#0085e6');
+probe.setProperty('--info-foreground', '#fff');
+probe.setProperty('--document-bg', '#fff');
+probe.setProperty('--foreground', '#222');
+probe.setProperty('--background', '#fff');
+probe.setProperty('--card', '#f7f7f7');
+probe.setProperty('--muted', '#eee');
+probe.setProperty('--border', '#ccc');
+probe.setProperty('--muted-foreground', '#777');
+probe.setProperty('--document-foreground', '#222');
 const host = document.createElement('div');
 host.className = 'markdown-editor';
-host.style.cssText = 'width:760px;height:520px;--brand:#7651c7;--info:#0085e6;--info-foreground:#fff;--document-bg:#fff;--foreground:#222;--background:#fff;--card:#f7f7f7;--muted:#eee;--border:#ccc;--muted-foreground:#777;--document-foreground:#222';
+host.style.cssText = 'width:760px;height:520px';
 host.innerHTML = '<div class="editor-content-frame overlay-scrollbar-frame overlay-scrollbar-frame--custom-mac"><div class="editor-content overlay-scrollbar"><div class="editor-document-body"></div></div></div>';
 document.body.append(host);
 const pane = host.querySelector('.editor-content');
@@ -376,8 +392,10 @@ check('plain right alignment stays distinct from financial amount styling', () =
 
 // Compare real computed colors against the existing text highlighter, not a
 // separately hard-coded palette. Row fill wins where a colored column crosses it.
-document.documentElement.style.setProperty('--flowix-text-yellow', '#e5bb25');
-document.documentElement.style.setProperty('--flowix-text-blue', '#3982df');
+// The annotation contract consumes the theme's --memo-color-* palette (the
+// --flowix-text-* names predate the token layer and resolve to nothing).
+document.documentElement.style.setProperty('--memo-color-yellow', '#e5bb25');
+document.documentElement.style.setProperty('--memo-color-blue', '#3982df');
 const highlightReference = document.createElement('div');
 highlightReference.className = 'markdown-editor';
 highlightReference.innerHTML = '<div class="tiptap"><mark data-flowix-bg="yellow">yellow</mark><mark data-flowix-bg="blue">blue</mark></div>';
@@ -407,8 +425,8 @@ highlightReference.remove();
 for (const styleId of ['minimal', 'literature', 'comparison']) {
   editor.commands.setContent(content([120, 150, 90], styleId));
   for (const dark of [false, true]) {
-    host.style.setProperty('--foreground', dark ? '#eee' : '#222');
-    host.style.setProperty('--background', dark ? '#222' : '#fff');
+    probe.setProperty('--foreground', dark ? '#eee' : '#222');
+    probe.setProperty('--background', dark ? '#222' : '#fff');
     check(`${styleId}, ${dark ? 'dark' : 'light'}: opaque consistent fine-line borders`, () => {
       const first = getComputedStyle(table().rows[0].cells[0]);
       const inner = getComputedStyle(table().rows[1].cells[0]);

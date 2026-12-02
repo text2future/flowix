@@ -42,6 +42,7 @@ const Frontmatter = Node.create({
   addNodeView() {
     return ({ node, view, getPos }) => new FrontmatterPropertyNodeView(
       node,
+      this.editor,
       view,
       getPos,
       this.options.propertyTargetId,

@@ -6,7 +6,9 @@ import { removeAgentConversation } from '@features/agent/use-cases/remove-conver
 import { useEffect, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { Tooltip } from '@shared/ui/tooltip';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import type { AgentConversationInstance } from '@features/agent/store/agent-conversation-types';
 import { AgentMessageFontSwitcher, useAgentMessageFontSwitch } from '@features/agent/components/agent-message-font-switcher';
 import {
@@ -37,14 +39,15 @@ export function AgentConversationMoreMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={t('document.agent.moreActions')}
-          title={t('document.agent.moreActions')}
-          className={`${iconButtonClass} [-webkit-app-region:no-drag]`}
-        >
-          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <Tooltip content={t('document.agent.moreActions')}>
+          <button
+            type="button"
+            aria-label={t('document.agent.moreActions')}
+            className={`${iconButtonClass} [-webkit-app-region:no-drag]`}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </Tooltip>
       </DropdownMenuTrigger>
       <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[202px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         <AgentConversationMoreMenuItems instance={instance} onRename={onRename} />
@@ -94,7 +97,7 @@ export function AgentConversationMoreMenuItems({
       <ConversationActionItems
         favorite={isFavorite}
         onOpen={() => void openSurfaceAtPosition({ index: 1, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) =>
-          toast.error(error instanceof Error ? error.message : String(error)))}
+          toast.error(describeError(error, t, 'errors.friendly.openFailed')))}
         onFavorite={() => setIsFavorite(toggleFavoriteConversation(instance.instanceId).has(instance.instanceId))}
         onRename={onRename}
         onArchive={() => void removeConversation('archive')}

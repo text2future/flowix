@@ -63,14 +63,20 @@ export async function runRenderedPage(chrome, url, folder, budgetMs) {
       socket.send(JSON.stringify({ id: requestId, method, params }));
     });
     const evaluate = async expression => {
-      const response = await call('Runtime.evaluate', { expression, returnByValue: true });
-      if (response.exceptionDetails) throw new Error(response.exceptionDetails.text);
+      const response = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (response.exceptionDetails) {
+        const details = response.exceptionDetails;
+        const reason = details.exception?.description ?? details.exception?.value ?? details.text;
+        throw new Error(`${reason}${details.url ? ` (at ${details.url}:${details.lineNumber + 1})` : ''}`);
+      }
       return response.result.value;
     };
     await call('Page.enable');
     await call('Page.navigate', { url });
     while (Date.now() < deadline) {
-      if (await evaluate('document.documentElement.dataset.smokeDone === "true"')) {
+      // documentElement is null while the navigation is still committing, so the
+      // readiness probe must tolerate it instead of aborting the whole run.
+      if (await evaluate('document.documentElement?.dataset.smokeDone === "true"')) {
         return await evaluate('document.documentElement.outerHTML');
       }
       await delay(50);

@@ -242,7 +242,7 @@ function ShortcutRow({
           onClick={onEdit}
           className="h-7 rounded-lg px-2 text-sm"
           aria-label={`${t('preferences.shortcuts.edit')} — ${actionTitle}`}
-          title={t('preferences.shortcuts.edit')}
+          tooltip={t('preferences.shortcuts.edit')}
         >
           <PencilSimpleIcon className="h-3.5 w-3.5" aria-hidden="true" />
           {t('preferences.shortcuts.edit')}

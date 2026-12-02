@@ -81,6 +81,11 @@ pub struct CloudSyncStatus {
     /// The path engine accepted writes. False means the account is over quota
     /// or its membership lapsed: downloads still happen, publishes wait.
     pub writable: Option<bool>,
+    /// When `writable` is false: true means the quota numbers reported the
+    /// account genuinely full; false means the downgrade came from something
+    /// else (unverified usage, read-scoped credential) and the sync will retry
+    /// on its own. Lets the UI avoid blaming a full disk that is not full.
+    pub quota_full: Option<bool>,
     /// The path engine was allowed to delete. False during the window after a
     /// fresh bind, after a bucket change, or when the server's clock is
     /// untrusted — a deletion needs all three to be trustworthy.
@@ -111,6 +116,7 @@ impl CloudSyncStatus {
             last_error: None,
             engine: None,
             writable: None,
+            quota_full: None,
             allows_deletes: None,
             deletion_deferred: None,
             mass_deletion_local: None,

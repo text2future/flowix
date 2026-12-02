@@ -1,4 +1,5 @@
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import type { AgentTypeKey } from '@/types/agent';
 import { createShellNote, createShellNoteFromTemplate, useShellSelectedNotebook } from '@features/memo/public/note-creation-api';
@@ -24,7 +25,7 @@ export function useWorkspaceHeaderCreation(columnId: WorkspaceColumnId, override
         target: { kind: 'external', path: created.path, scopePath: notebook.path },
         options: { initialFocus: 'title', notebookId: notebook.id } });
       if (result.status === 'cancelled') toast.error(t('tabWindow.switchFailed'));
-    } catch (error) { toast.error(error instanceof Error ? error.message : t(templateId ? 'memo.create.templateFailed' : 'memo.list.createFailed')); }
+    } catch (error) { toast.error(describeError(error, t, templateId ? 'memo.create.templateFailed' : 'memo.list.createFailed')); }
   };
   const createConversation = async (typeKey: AgentTypeKey) => {
     if (!notebook || !canCreate) return;
@@ -36,7 +37,7 @@ export function useWorkspaceHeaderCreation(columnId: WorkspaceColumnId, override
       if (result.status === 'cancelled') discardUnopenedBrowserColumnAgentConversation(instanceId);
     } catch (error) {
       if (instanceId) discardUnopenedBrowserColumnAgentConversation(instanceId);
-      toast.error(error instanceof Error ? error.message : t('tabWindow.switchFailed'));
+      toast.error(describeError(error, t, 'tabWindow.switchFailed'));
     }
   };
   return { canCreate, options: selection.options, createNote, createConversation };

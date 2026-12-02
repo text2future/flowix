@@ -61,6 +61,8 @@ export interface DocumentTitlebarBreadcrumbItem {
   isRepository?: boolean;
   /** Segment path; folder segments use it to open the file tree popover. */
   path?: string;
+  /** Root is not workspace-owned (external file): display-only, no folder popover. */
+  detached?: boolean;
 }
 
 export interface DocumentTitlebarProps {

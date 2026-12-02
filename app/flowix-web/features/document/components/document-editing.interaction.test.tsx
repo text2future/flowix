@@ -182,7 +182,10 @@ describe('live title and rich body during persistence', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     // The failure notice is an overlay; the editor content itself stays clean.
     expect(editor.getMarkdown()).not.toContain('disk busy');
-    expect(document.body.textContent).toContain('disk busy');
+    // 通知只说人话：原始错误（disk busy）只进日志，不进提示。测试根用 en-US，
+    // 但英文分片是异步加载的，加载完成前会回退到中文，两种文案都接受。
+    expect(document.body.textContent).toMatch(/Saving didn't finish|保存未完成/);
+    expect(document.body.textContent).not.toContain('disk busy');
     expect(editor.isEditable).toBe(true); expect(editor).toBe(originalEditor); expect(mounts).toBe(1);
     expect(editor.getMarkdown()).toContain('unsaved');
     act(() => { editor.commands.undo(); });

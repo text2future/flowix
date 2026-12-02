@@ -8,6 +8,7 @@ import { Button } from '@shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@shared/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { cloudSyncFailureKey } from './cloud-sync-error';
+import { degradedBodyKey, degradedTitleKey } from './sync-degradation';
 import { useCloudSyncIndicator } from './use-cloud-sync-indicator';
 
 interface CloudSyncStatusIndicatorProps {
@@ -115,16 +116,8 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
           side="bottom"
           content={(
             <span className="block max-w-[15rem] space-y-0.5">
-              <span className="block font-medium">
-                {degradedSync === 'readOnly'
-                  ? t('cloudSync.readOnly.title')
-                  : t('cloudSync.deletesPaused.title')}
-              </span>
-              <span className="block">
-                {degradedSync === 'readOnly'
-                  ? t('cloudSync.readOnly.body')
-                  : t('cloudSync.deletesPaused.body')}
-              </span>
+              <span className="block font-medium">{t(degradedTitleKey(degradedSync))}</span>
+              <span className="block">{t(degradedBodyKey(degradedSync))}</span>
             </span>
           )}
         >
@@ -132,11 +125,7 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
             className="inline-flex h-[22px] items-center px-0.5 text-xs leading-none text-[var(--warning)]"
             role="status"
             aria-live="polite"
-            aria-label={
-              degradedSync === 'readOnly'
-                ? t('cloudSync.readOnly.title')
-                : t('cloudSync.deletesPaused.title')
-            }
+            aria-label={t(degradedTitleKey(degradedSync))}
           >
             <SyncCloudIcon variant="alert" className="h-[18px] w-[18px] shrink-0 opacity-60" />
           </div>

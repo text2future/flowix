@@ -34,9 +34,11 @@ import { formatTimeAgo } from '@/lib/format-time-ago';
 import { cn } from '@/lib/utils';
 import { readFavoriteConversationIds, subscribeToFavoriteConversationChanges, toggleFavoriteConversation } from '@features/agent/conversation-favorites';
 import { toast } from '@/lib/toast';
+import { describeError } from '@/lib/friendly-error-message';
 import { createLogger } from '@/lib/logger';
 import { Input } from '@shared/ui/input';
 import { Button } from '@shared/ui/button';
+import { Tooltip } from '@shared/ui/tooltip';
 import { TreeSectionEmptyState } from '@shared/ui/tree-section-empty-state';
 import { TreeSectionIntroCard } from '@shared/ui/tree-section-intro-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@shared/ui/dialog';
@@ -216,7 +218,7 @@ export function AgentTasksSection({
     if (instance.threadId) useAgentSessionStore.getState().markThreadRead(instance.threadId);
     void openSurfaceAtPosition({ index: 0, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) => {
       logger.error('Failed to open conversation in work column', { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.openFailed'));
     });
   }, [prepareConversation, onConversationSelect]);
 
@@ -226,7 +228,7 @@ export function AgentTasksSection({
     if (instance.threadId) useAgentSessionStore.getState().markThreadRead(instance.threadId);
     void openSurfaceAtPosition({ index: 1, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) => {
       logger.error('Failed to open conversation in browser column', { error });
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(describeError(error, t, 'errors.friendly.openFailed'));
     });
   }, [prepareConversation]);
 
@@ -321,7 +323,6 @@ export function AgentTasksSection({
           type="button"
           className="flex h-full items-center gap-0.5 text-[0.82rem] font-medium text-[var(--muted-foreground)] opacity-90 hover:text-[var(--foreground)] focus-visible:outline-none"
           aria-label={t(collapsed ? 'memo.fileTree.expandAgents' : 'memo.fileTree.collapseAgents')}
-          title={t(collapsed ? 'memo.fileTree.expandAgents' : 'memo.fileTree.collapseAgents')}
           onClick={() => setCollapsed((value) => !value)}
         >
           <span>{t('memo.fileTree.agentsSectionTitle')}</span>
@@ -329,15 +330,16 @@ export function AgentTasksSection({
         </button>
         <div className="ml-auto flex items-center">
           {sectionActions}
-          <button
-            type="button"
-            onClick={onShowAllConversations}
-            aria-label={t('memo.fileTree.openAllConversations')}
-            title={t('memo.fileTree.openAllConversations')}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-          >
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <Tooltip content={t('memo.fileTree.viewAllTooltip')}>
+            <button
+              type="button"
+              onClick={onShowAllConversations}
+              aria-label={t('memo.fileTree.openAllConversations')}
+              className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            >
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </Tooltip>
           <DropdownMenu
             open={createMenuOpen}
             onOpenChange={(open) => {
@@ -355,15 +357,16 @@ export function AgentTasksSection({
             }}
           >
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                disabled={newConversationSelection.kind === 'none'}
-                aria-label={t('agent.chat.newThread')}
-                title={t('agent.chat.newThread')}
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content={t('agent.chat.newThreadShort')}>
+                <button
+                  type="button"
+                  disabled={newConversationSelection.kind === 'none'}
+                  aria-label={t('agent.chat.newThread')}
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
             </DropdownMenuTrigger>
             <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[200px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
               <DropdownMenuLabel className="flex items-center gap-1.5 px-[0.375rem] pb-[0.35rem] pt-[0.35rem] text-xs font-normal leading-[1.2] text-[var(--muted-foreground)]">
@@ -462,26 +465,27 @@ export function AgentTasksSection({
                       />
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <button
-                    type="button"
-                    aria-label={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
-                    aria-pressed={favoriteIds.has(instance.instanceId)}
-                    title={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleFavorite(instance.instanceId);
-                    }}
-                    className={cn(
-                      // 折叠态必须连内边距一起归零: w-0 只压内容盒, p-1 会把按钮
-                      // 撑回 8px, 行右侧就永远留着一段没有内容的空隙。
-                      'shrink-0 overflow-hidden rounded text-[var(--muted-foreground)] transition-[width,opacity,color,padding] duration-[37.5ms] hover:text-[var(--foreground)] focus-visible:opacity-100',
-                      favoriteIds.has(instance.instanceId)
-                        ? 'w-6 p-1 opacity-100'
-                        : 'w-0 p-0 opacity-0 group-focus-within:w-6 group-focus-within:p-1 group-focus-within:opacity-100 group-hover:w-6 group-hover:p-1 group-hover:opacity-100',
-                    )}
-                  >
-                    <StarIcon className="h-4 w-4" weight={favoriteIds.has(instance.instanceId) ? 'fill' : 'regular'} aria-hidden="true" />
-                  </button>
+                  <Tooltip content={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}>
+                    <button
+                      type="button"
+                      aria-label={favoriteIds.has(instance.instanceId) ? t('agent.chat.conversation.unfavorite') : t('agent.chat.conversation.favorite')}
+                      aria-pressed={favoriteIds.has(instance.instanceId)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleFavorite(instance.instanceId);
+                      }}
+                      className={cn(
+                        // 折叠态必须连内边距一起归零: w-0 只压内容盒, p-1 会把按钮
+                        // 撑回 8px, 行右侧就永远留着一段没有内容的空隙。
+                        'shrink-0 overflow-hidden rounded text-[var(--muted-foreground)] transition-[width,opacity,color,padding] duration-[37.5ms] hover:text-[var(--foreground)] focus-visible:opacity-100',
+                        favoriteIds.has(instance.instanceId)
+                          ? 'w-6 p-1 opacity-100'
+                          : 'w-0 p-0 opacity-0 group-focus-within:w-6 group-focus-within:p-1 group-focus-within:opacity-100 group-hover:w-6 group-hover:p-1 group-hover:opacity-100',
+                      )}
+                    >
+                      <StarIcon className="h-4 w-4" weight={favoriteIds.has(instance.instanceId) ? 'fill' : 'regular'} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
                 </div>
               </AgentConversationHoverCard>
             );

@@ -78,7 +78,7 @@ export function useTableCellWriter({ enabled, loadGeneration, notebookPath, load
     const sequence = loadSequenceRef.current;
     const path = note && notebookPath ? joinNotebookMemoPath(notebookPath, note.relativePath) : null;
     if (!note || !path) {
-      toast.error('找不到关联笔记，无法保存属性');
+      toast.error(t('errors.ui.linkedNoteMissing'));
       updateCellStatus(record.id, field.id, { saving: false, error: '找不到关联笔记，无法保存属性' });
       return;
     }

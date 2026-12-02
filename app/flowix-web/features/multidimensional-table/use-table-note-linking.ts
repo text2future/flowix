@@ -154,7 +154,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
       setNotePickerCalendarDate(null);
       const saved = await save(next, true, sequence);
       if (saved && isCurrentSession(sequence) && activeViewLayout === 'table' && (!targetRecord || !targetRecord.note_path)) setPendingTablePageRecordId(linkedRecord.id);
-      if (!saved && updatedNote && notePickerCalendarDate) toast.error('笔记日期已修改，但表格关联未保存，请重试关联');
+      if (!saved && updatedNote && notePickerCalendarDate) toast.error(t('errors.ui.noteDateLinkFailed'));
     } catch (error) {
       reportSaveFailure(sequence);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableLink'));
@@ -331,17 +331,17 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     if (!record.note_path || saving) return;
     const path = notebookPath ? joinNotebookMemoPath(notebookPath, record.note_path) : null;
     if (!path) {
-      toast.error('无法确认关联笔记');
+      toast.error(t('errors.ui.linkedNoteUnconfirmed'));
       return;
     }
     try {
       const result = await notesClient.pruneMissing(path);
       if (result === 'present') {
-        toast.error('笔记仍然存在，请刷新后重试');
+        toast.error(t('errors.ui.noteStillExists'));
         return;
       }
       await removeTableRow(record.id);
-      toast.error('操作笔记已不存在');
+      toast.error(t('errors.ui.linkedNoteGone'));
     } catch (error) {
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.notesLoad'));
     }

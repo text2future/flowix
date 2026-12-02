@@ -109,7 +109,7 @@ export function GeneralSection({ language, productInfo, afterGeneral, updateSett
             size="sm"
             className="h-6 w-6 shrink-0 p-0"
             aria-label={versionCopied ? t('preferences.general.versionCopied') : t('preferences.general.copyVersion')}
-            title={versionCopied ? t('preferences.general.versionCopied') : t('preferences.general.copyVersion')}
+            tooltip={versionCopied ? t('preferences.general.versionCopied') : t('preferences.general.copyVersion')}
             disabled={!productInfo}
             onClick={() => void handleCopyVersion()}
           >

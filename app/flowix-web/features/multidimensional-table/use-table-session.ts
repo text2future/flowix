@@ -305,13 +305,13 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     const lockKey = `${sequence}:${key}`;
     if (writeLocksRef.current.has(lockKey)) {
       logger.warn('save rejected', { reason: 'write-in-progress' });
-      toast.error('表格正在保存，请稍后重试');
+      toast.error(t('errors.ui.tableSaving'));
       return false;
     }
     const source = sourceContentRef.current;
     if (loadedSessionKeyRef.current !== key || source?.sessionKey !== key) {
       logger.warn('save rejected', { reason: 'not-loaded' });
-      toast.error('表格尚未加载完成');
+      toast.error(t('errors.ui.tableLoading'));
       return false;
     }
 
@@ -338,7 +338,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       setSaveFailed(true);
       if (result.status === 'conflict') {
         logger.warn('save rejected', { reason: 'content-conflict' });
-        toast.error('表格文件已被其他操作修改，正在同步最新内容');
+        toast.error(t('errors.ui.tableExternalChange'));
         pendingTableSyncRef.current = true;
         return false;
       }

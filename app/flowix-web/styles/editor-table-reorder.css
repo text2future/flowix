@@ -5,14 +5,14 @@
  * No selected-table or preview outline: the selection itself is framed in
  * editor.css, while the floating copy keeps a fill it has no frame to carry it.
  */
-.markdown-editor .table-reorder-handle--column:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .table-reorder-handle--column,
 .table-reorder-preview--column {
   --table-reorder-grip-width: 24px;
   --table-reorder-grip-height: 14px;
   --table-reorder-dots-width: 12px;
   --table-reorder-dots-height: 8px;
 }
-.markdown-editor .table-reorder-handle--row:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
+.markdown-editor .table-reorder-handle--row,
 .table-reorder-preview--row {
   --table-reorder-grip-width: 13px;
   --table-reorder-grip-height: 22px;
@@ -21,7 +21,7 @@
 }
 
 /* Quiet edge ticks expand to a grip only when the pointer reaches them. */
-.markdown-editor .table-reorder-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-reorder-handle {
   position: absolute;
   z-index: 6;
   display: flex;
@@ -38,11 +38,11 @@
   /* The quiet tick shade is centralized as --editor-table-reorder-tick;
    * the hover grip uses plain currentColor and stays darker. */
 }
-.markdown-editor .table-reorder-handle--column:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-reorder-handle--column {
   width: 44px;
   height: 26px;
 }
-.markdown-editor .table-reorder-handle--row:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-reorder-handle--row {
   width: 26px;
   height: 44px;
 }
@@ -52,7 +52,7 @@
  * instead. The gap is painted, not transparent: the table border runs behind it,
  * so a see-through gap would leave the line untouched. The fill and the gaps are
  * two background layers with separate clips, keeping the rounded caps. */
-.markdown-editor .table-reorder-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
+.markdown-editor .table-reorder-handle::before {
   content: '';
   display: block;
   box-sizing: content-box;
@@ -77,19 +77,19 @@
  * and still hides the border when nothing is selected. The 2px end gaps stay:
  * they are painted in the surface colour, so they notch the frame and the
  * border alike at both ends of the tick. */
-.markdown-editor .table-reorder-handle--column:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
+.markdown-editor .table-reorder-handle--column::before {
   width: 15px;
   height: 2px;
   padding: 0 2px;
   transform: translateY(1px);
 }
-.markdown-editor .table-reorder-handle--row:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
+.markdown-editor .table-reorder-handle--row::before {
   width: 2px;
   height: 15px;
   padding: 2px 0;
   transform: translateX(1px);
 }
-.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected]):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
+.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected])::after {
   content: '';
   position: absolute;
   box-sizing: border-box;
@@ -99,7 +99,7 @@
   border-radius: 5px;
   background: var(--editor-background);
 }
-.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected]):where(:not(.agent-conversation-surface, .agent-conversation-surface *))::before {
+.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected])::before {
   position: relative;
   z-index: 1;
   width: var(--table-reorder-dots-width);
@@ -115,23 +115,23 @@
   transform: none;
   background: radial-gradient(circle, currentColor 0.75px, transparent 1px) 0 0 / 4px 4px;
 }
-.markdown-editor .table-reorder-marker:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-reorder-marker {
   position: absolute;
   z-index: 7;
   background: var(--editor-info);
   pointer-events: none;
 }
-.markdown-editor :is(.table-reorder-handle, .table-reorder-marker)[hidden]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor :is(.table-reorder-handle, .table-reorder-marker)[hidden] {
   display: none;
 }
 @media print {
-  .markdown-editor :is(.table-reorder-handle, .table-reorder-marker):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .markdown-editor :is(.table-reorder-handle, .table-reorder-marker) {
     display: none;
   }
 }
 
 /* This pointer-transparent portal is attached to body, outside the editor. */
-.table-reorder-preview:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.table-reorder-preview {
   position: fixed;
   z-index: 10000;
   box-sizing: border-box;
@@ -174,10 +174,10 @@
   left: 0;
   top: 50%;
 }
-.table-reorder-preview--column > .table-reorder-preview-content:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.table-reorder-preview--column > .table-reorder-preview-content {
   flex-direction: column;
 }
-.table-reorder-preview-cell:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.table-reorder-preview-cell {
   box-sizing: border-box;
   flex: 0 0 auto;
   overflow: hidden;
@@ -197,32 +197,32 @@
 .table-reorder-preview--column .table-reorder-preview-cell:not(:last-child) {
   border-bottom: 1px solid var(--editor-border);
 }
-.table-reorder-preview[hidden]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.table-reorder-preview[hidden] {
   display: none;
 }
 @media print {
-  .table-reorder-preview:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+  .table-reorder-preview {
     display: none;
   }
 }
 
 /* Selected row/column controls share the cell selection frame color. */
-.markdown-editor .table-reorder-handle[data-selected]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .table-reorder-handle[data-selected] {
   /* The independent hover handle can occupy the same position. Keep its
    * quiet edge tick behind the selected grip. */
   z-index: 7;
   color: var(--editor-info-foreground);
 }
-.markdown-editor .table-reorder-handle[data-selected]:where(:not(.agent-conversation-surface, .agent-conversation-surface *))::after {
+.markdown-editor .table-reorder-handle[data-selected]::after {
   border-color: var(--editor-table-selection-frame);
   background: var(--editor-table-selection-frame);
 }
 
 /* Sorting owns the pointer; resize hover must not resemble a drop indicator. */
-.markdown-editor .ProseMirror[data-table-reordering="true"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .ProseMirror[data-table-reordering="true"] *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-reordering="true"],
+.markdown-editor .ProseMirror[data-table-reordering="true"] * {
   cursor: grabbing !important;
 }
-.markdown-editor .ProseMirror[data-table-reordering="true"] .column-resize-handle:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .ProseMirror[data-table-reordering="true"] .column-resize-handle {
   display: none;
 }

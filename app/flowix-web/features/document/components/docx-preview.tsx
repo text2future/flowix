@@ -219,7 +219,7 @@ export function DocxPreview({ filePath, scopePath, reportPresentation }: {
             size="sm"
             className="h-7 w-7 rounded-lg p-0"
             aria-label={t('document.file.openContainingFolder')}
-            title={t('document.file.openContainingFolder')}
+            tooltip={t('document.file.openContainingFolder')}
             onClick={() => { void revealContainingFolder(); }}
           >
             <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />

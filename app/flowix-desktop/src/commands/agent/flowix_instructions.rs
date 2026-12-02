@@ -16,14 +16,14 @@ const FLOWIX_INSTRUCTIONS: &str = r#"## Flowix CLI
 
 - Use `flowix` for note operations only when explicitly requested. Use `--json` for machine-readable output.
 - Note addresses are `<notebook-id>::<relative-path>` or absolute paths, not memo IDs. Read a note before editing or overwriting it. Include the current task tag in newly created notes when present.
-- For `list`, follow `next_offset` with `--offset` and the first page’s `--snapshot`; restart if data changed. Search returns `truncated`; narrow the query or increase the limit if true. For `write` and `delete`, pass `show --json`’s `version` via `--if-version` to detect changes since reading.
+- For `list`, follow `next_offset` with `--offset` and the first page’s `--snapshot`; restart if data changed. `flowix search` searches Markdown note text and returns `truncated`; narrow the query or increase the limit if true. It does not find collection definitions or search collection rows. For `write` and `delete`, pass `show --json`’s `version` via `--if-version` to detect changes since reading.
 - Commands: `flowix notebooks`; `flowix list [notebook] [--limit N] [--offset N] [--snapshot TOKEN]`; `flowix tags [notebook]`; `flowix show <address>`; `flowix search <query> [-b <notebook>] [--tag <tag-path>] [-l N]`; `flowix edit <address> --old <text> (--new <text> | --new-file <UTF-8-file> | --new-stdin) [--dry-run]`; `flowix write <address> --file <UTF-8-file> --if-version <version>`; `flowix create [notebook] --title <title> [--folder <relative-path>] --file <UTF-8-file>`; `flowix delete <address> --if-version <version>`.
 
 ## Databases (collections)
 
-Notebook databases are exposed as collections in the CLI. Use when the user explicitly asks to inspect or query a database, or add a note to one. List collections, then describe a collection to inspect its fields and views before querying it. Use `collection add-note` only when asked to add a note to a collection; it creates and links the note.
+Notebook databases are exposed as collections in the CLI. Use when the user explicitly asks to inspect or query a database, or add a note to one. To check whether a collection exists, use `collection list --query <name-or-path>` (optionally narrow with `--type` or `--domain`); do not use the Markdown-only `flowix search`. The list query matches collection display names and relative paths, not rows or note bodies. For rows, first identify the collection, then `describe` its schema and views, then use `collection query --query <text>` to match record titles and paths. Query results can include note addresses for `show`. Use `collection add-note` only when asked to add a note to a collection; it creates and links the note.
 
-- `flowix collection list [notebook]`
+- `flowix collection list [notebook] [--query <name-or-path>] [--type <type>] [--domain <domain>] [--limit N] [--offset N] [--snapshot TOKEN]`
 - `flowix collection describe --notebook <notebook> (--id <collection-id> | --path <path>)`
 - `flowix collection query --notebook <notebook> (--id <collection-id> | --path <path>) [--domain <domain>] [--view <view-id>] [--query <text>] [--fields <field,...>] [--sort <field>] [--limit N] [--offset N]`
 - `flowix collection read --notebook <notebook> (--id <collection-id> | --path <path>)`

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { applyEditorScope } from '../../../scripts/editor-css-scope.mjs';
 import { resolve } from 'node:path';
 import { parse } from 'postcss';
 import { expect, it } from 'vitest';
 
-const tableCss = readFileSync(resolve('app/flowix-web/styles/editor-table-presentation.css'), 'utf8');
+// 与构建期同一条管线：守卫在构建时施加，源码里没有。
+const tableCss = applyEditorScope(readFileSync(resolve('app/flowix-web/styles/editor-table-presentation.css'), 'utf8'));
 
 /**
  * Selectors whose subject is a `table` element, ignoring `table-style` in names.

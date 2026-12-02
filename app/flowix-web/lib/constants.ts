@@ -24,6 +24,7 @@ export const STORAGE_KEYS = {
   CUSTOM_FILTER: 'flowix-custom-filter-storage',
   BROWSER_COLUMN: 'flowix-browser-column-storage',
   WORKSPACE_RESTORE: 'flowix-workspace-restore-storage',
+  HEADING_OUTLINE: 'flowix-heading-outline-storage',
 } as const;
 
 /* ============================================================

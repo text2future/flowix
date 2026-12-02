@@ -15,7 +15,9 @@ import { renameCollectionAtPath } from '@features/collection/mutations';
 import { DocumentListView } from './document-list-view';
 import type { DocumentListViewContext } from './document-list-view-model';
 import type { FileDisplayIdentity } from '@/lib/file-display-registry';
+import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import type { SurfaceLifecycle, SurfacePresentationUpdate } from '@features/workspace/public/surface-api';
 import { WorkDocumentsLoadingSkeleton } from '@shared/ui/work-documents-loading-skeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -63,6 +65,7 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
   /** 使用底部按钮手动加载下一页。 */
   showLoadMoreButton?: boolean;
 }) {
+  const { t } = useI18n();
   const notebookPath = rawNotebookPath ? canonicalDirectoryPath(rawNotebookPath) : null;
   const notebooks = useNoteStore((state) => state.notebooks);
   const notebook = notebooks.find((candidate) => canonicalDirectoryPath(candidate.path) === (notebookPath ?? ''));
@@ -128,7 +131,7 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
         await setCollectionAssetFilter(currentFilePath, notebookPath, normalizeAssetFilterCondition(condition), options);
         return true;
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : '保存资料筛选失败');
+        toast.error(describeErrorNow(error, 'errors.friendly.saveFailed'));
         return false;
       }
     }
@@ -152,7 +155,7 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
   const renameCollection = useCallback(async (rawTitle: string) => {
     const title = rawTitle.trim();
     if (!editable || !title || saving || !notebookPath || !document || !resolvedNotebookId || saveInFlightRef.current) return;
-    if (/[\\/]/.test(title)) { toast.error('文件名不能包含路径分隔符'); return; }
+    if (/[\\/]/.test(title)) { toast.error(t('errors.ui.fileNameSeparator')); return; }
     await runSaveLocked(async () => {
       try {
         const result = await renameCollectionAtPath(currentFilePath, notebookPath, title, resolvedNotebookId, document.collection.id);
@@ -160,11 +163,11 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
         return true;
       } catch (reason) {
         reportSaveFailure();
-        toast.error(reason instanceof Error ? reason.message : '重命名列表集合失败');
+        toast.error(describeErrorNow(reason, 'errors.friendly.renameFailed'));
         return false;
       }
     });
-  }, [applyRename, currentFilePath, document, notebookPath, reportSaveFailure, resolvedNotebookId, runSaveLocked, saveInFlightRef, saving, editable]);
+  }, [applyRename, currentFilePath, document, notebookPath, reportSaveFailure, resolvedNotebookId, runSaveLocked, saveInFlightRef, saving, editable, t]);
 
   /**
    * 列表 tab 的「导入文件…」── 把外部文件复制到集合的保存目录。
@@ -186,7 +189,7 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
         defaultDirectory: parentDirectoryPath(currentFilePath, notebookPath),
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '集合保存目录无效');
+      toast.error(describeErrorNow(error, 'errorCode.invalidPath'));
       return false;
     }
     let imported = 0;
@@ -200,9 +203,9 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
         console.warn('[work-documents] importing file failed', error);
       }
     }
-    if (failed) toast.error(`${failed} 个文件导入失败`);
+    if (failed) toast.error(t('errors.ui.importPartialFailed', { failed }));
     return imported > 0;
-  }, [currentFilePath, document, editable, notebookPath, resolvedNotebookId, saveInFlightRef, saving]);
+  }, [currentFilePath, document, editable, notebookPath, resolvedNotebookId, saveInFlightRef, saving, t]);
 
   const collectionId = document?.collection.id;
   const collectionName = document ? collectionDisplayName(currentFilePath, document.collection.placement) : '工作文档';

@@ -381,7 +381,7 @@ fn a_directory_the_store_has_never_seen_can_still_receive_files() {
 }
 
 #[test]
-fn concurrent_edits_converge_and_the_loser_keeps_a_conflict_copy() {
+fn concurrent_edits_converge_and_the_loser_is_marked_for_archive() {
     let mut store = Store::new();
     let mut a = Device::new("mac-a");
     let mut b = Device::new("ipad-b");
@@ -401,7 +401,7 @@ fn concurrent_edits_converge_and_the_loser_keeps_a_conflict_copy() {
     assert_eq!(
         b.conflicts,
         vec!["notes/plan.md"],
-        "the loser's bytes are kept aside"
+        "the loser's local version is preserved before overwrite"
     );
     assert_eq!(sync(&mut a, &mut b, &mut store, 3), 0);
     assert_eq!(store.files()["notes/plan.md"], b"from-a");

@@ -69,7 +69,10 @@ export function cloudSyncErrorMessage(error: unknown, t: Translate, fallback: I1
   }
   const paymentErrorCode = /\b(?:WECHAT_[A-Z_0-9]+|CHECKOUT_RESULT_UNKNOWN|PAYMENTS_NOT_CONFIGURED)\b/.exec(message)?.[0];
   if (fallback === 'errors.friendly.checkout' && paymentErrorCode) {
-    return `${t('errors.friendly.checkout')} (${paymentErrorCode})`;
+    // The payment code is for support and logs, not for the checkout dialog:
+    // users can't act on `WECHAT_...` and it reads like a crash.
+    logger.warn('checkout failed', { code: paymentErrorCode, error });
+    return t('errors.friendly.checkout');
   }
   if (hasTauriErrorCode(error, 'STORAGE_PLAN_REQUIRED')) {
     return t('preferences.cloud.storagePlanRequired');

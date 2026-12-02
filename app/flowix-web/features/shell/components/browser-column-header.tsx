@@ -10,6 +10,7 @@ import { resolveWorkspaceFileSurfaceKind, type FileBrowserContext, type Workspac
 import type { AgentTypeKey } from '@/types/agent';
 import { notebookRelativeDirectoryPath } from '@/lib/path';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { WorkspaceHeader } from './workspace-header';
 import { WorkspaceHeaderContentActions } from './workspace-header-content-actions';
@@ -71,19 +72,20 @@ export function BrowserColumnHeader(props: BrowserColumnHeaderProps) {
     : path && props.activeSurfaceChrome === 'media' ? { filePath: path, notebookPath: target?.scopePath ?? null, notebookId: target?.notebookId ?? null } : null;
   // Same resolution chain as the work column (see resolveDocumentBreadcrumb):
   // the file-browser target often carries no scopePath, so ownership is derived
-  // from the notebook list before falling back to the tree root.
+  // from the notebook list before falling back to the tree root. Collections use
+  // it too — their header identity is hidden, so the breadcrumb is the only path
+  // context the column gets.
   const repositoryPaths = getWorkspaceAgentRepositories(target?.notebookId ?? selectedNotebook?.id ?? null)
     .map((repository) => repository.path);
   const breadcrumb = markRepositoryBreadcrumbItems(resolveDocumentBreadcrumb({
     filePath: path,
-    collectionIndexPath: collectionPath,
     scopeRoots: [target?.scopePath],
     notebookRoots: notebooks.map((notebook) => notebook.path),
     treeRoot: target?.folderPath,
   }), repositoryPaths);
   const navigate = async (direction: 'back' | 'forward') => {
     try { if (await navigation[direction]() === null) toast.error(t('tabWindow.switchFailed')); }
-    catch (error) { toast.error(error instanceof Error ? error.message : t('tabWindow.switchFailed')); }
+    catch (error) { toast.error(describeError(error, t, 'tabWindow.switchFailed')); }
   };
   return <WorkspaceHeader columnId="column-2"
     isWindows={typeof navigator !== 'undefined' && /Windows|Win32/.test(navigator.userAgent + navigator.platform)}

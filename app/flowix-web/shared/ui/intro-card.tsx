@@ -79,7 +79,7 @@ export function IntroCard({
             size="icon-sm"
             className="-mr-1 text-[var(--muted-foreground)] hover:bg-transparent hover:text-[var(--foreground)] active:bg-transparent"
             aria-label={t('common.close')}
-            title={t('common.close')}
+            tooltip={t('common.close')}
             disabled={isClosing}
             onClick={(event) => {
               event.stopPropagation();

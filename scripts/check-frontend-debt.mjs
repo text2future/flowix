@@ -28,7 +28,14 @@ function isImportedTiptap(file) {
   return rel.startsWith('features/editor/core/') || rel.startsWith('features/editor/extensions/markdown/');
 }
 function isImportedTiptapExtension(file) {
-  return relative(ROOT, file).replaceAll('\\', '/').startsWith('features/editor/extensions/tiptap/');
+  // Vendored Tiptap packages live flat under extensions/: extension-* dirs,
+  // starter-kit/, and the @tiptap/extensions package in extensions/.
+  const rel = relative(ROOT, file).replaceAll('\\', '/');
+  return (
+    rel.startsWith('features/editor/extensions/extension-') ||
+    rel.startsWith('features/editor/extensions/starter-kit/') ||
+    rel.startsWith('features/editor/extensions/extensions/')
+  );
 }
 
 // 千行文件"禁止增长"闸门（T4-0，见 docs/architecture-78-to-85-plan.md）。

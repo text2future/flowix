@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { files } from '@platform/tauri/client';
 import { parseHybridCollection } from '@features/collection/public/hybrid-api';
 import { assetConditionFromFilter, setCollectionAssetFilter, type AssetFilterCondition } from '@features/collection/public/folder-api';
@@ -27,7 +28,7 @@ export function CollectionAssetFilterMenu({ source, indexPath, notebookPath, edi
       setCondition(assetConditionFromFilter(storedFilter && typeof storedFilter === 'object' && !Array.isArray(storedFilter)
         ? storedFilter as Record<string, unknown> : undefined));
       setReady(true);
-    }).catch((error) => { if (active) toast.error(String(error)); });
+    }).catch((error) => { if (active) toast.error(describeErrorNow(error, 'errors.friendly.readFailed')); });
     return () => { active = false; };
   }, [source, indexPath, notebookPath]);
   const filter = useDatasetFilter({ condition, notebookPath, busy,
@@ -38,7 +39,7 @@ export function CollectionAssetFilterMenu({ source, indexPath, notebookPath, edi
         setCondition(next);
         return true;
       } catch (error) {
-        toast.error(String(error));
+        toast.error(describeErrorNow(error, 'errors.friendly.saveFailed'));
         return false;
       } finally { setBusy(false); }
     } : undefined,

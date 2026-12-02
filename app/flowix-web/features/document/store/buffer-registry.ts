@@ -12,6 +12,9 @@ import {
 import { clearRecoveryDraftThrough } from '@features/document/store/recovery-draft-store';
 import { pinFileDisplayId } from '@/lib/file-display-registry';
 import { perfCount, perfEnabled, perfMark } from '@/lib/perf-probe';
+import { createLogger } from '@/lib/logger';
+
+const logger = createLogger('document/buffer-registry');
 
 
 let currentPath: string | null = null;
@@ -299,6 +302,9 @@ export async function flushDocument(
       },
       onError: (written, failedRevision, err) => {
         if (buf.savingRevision === failedRevision) buf.savingRevision = null;
+        // The raw reason stays in the buffer for diagnostics (`revision` keyed
+        // notices) and in the log; the notice itself only shows operation copy.
+        logger.warn('save failed', { path: normalized.path, error: err });
         buf.saveError = err instanceof Error ? err.message : String(err);
         buf.saveState = 'error';
         callbacks?.onError?.(written, failedRevision, err);

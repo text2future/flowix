@@ -108,9 +108,7 @@ export function DocumentSaveStatus({ identity, scopePath }: {
         priority: 100,
         tone: 'warning',
         title: `${filename} · ${t('document.save.conflictPrompt')}`,
-        message: buffer.saveError
-          ? `${t('document.save.conflictHelp')}\n${buffer.saveError}`
-          : t('document.save.conflictHelp'),
+        message: t('document.save.conflictHelp'),
         revision: `${buffer.capturedRevision}:${buffer.conflictContent?.length ?? 0}`,
         actions: [
           { id: 'disk', label: t('document.save.useDisk'), variant: 'outline', run: () => resolve('disk') },
@@ -126,7 +124,7 @@ export function DocumentSaveStatus({ identity, scopePath }: {
         priority: 80,
         tone: 'error',
         title: filename,
-        message: t('document.save.failed', { message: buffer.saveError }),
+        message: t('document.save.failed'),
         revision: `${buffer.capturedRevision}:${buffer.saveError}`,
         actions: [{ id: 'retry', label: t('document.save.retry'), variant: 'default', run: () => resolve('retry') }],
       });

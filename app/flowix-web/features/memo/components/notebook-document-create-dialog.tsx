@@ -3,6 +3,7 @@ import { DialogFooter } from '@shared/ui/dialog-footer';
 import { Input } from '@shared/ui/input';
 import { useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { createTableDocumentFile, type TableViewType } from '@features/multidimensional-table/public/create-api';
@@ -72,7 +73,7 @@ export function NotebookDocumentCreateDialog({ request, onClose }: {
         options: { notebookId: notebook.id },
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('memo.fileTree.createFailed'));
+      toast.error(describeError(error, t, 'memo.fileTree.createFailed'));
     } finally {
       savingRef.current = false;
       setSaving(false);

@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import postcss from 'postcss';
 import { build } from 'esbuild';
+import { AGENT_SURFACE, applyEditorScope, editorScopeEsbuildPlugin, isEditorOwnedSelector } from './editor-css-scope.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const styles = join(root, 'app/flowix-web/styles');
@@ -21,14 +22,18 @@ const stripComments = css => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 // Require the exclusion on editor-owned rules; CSS files in the Agent tree
 // own their classes directly.
+//
+// 守卫本身在构建期施加（见 editor-css-scope.mjs），源码里已经是 0 条。
+// 这里检查的是**交付形态**：这条脚本自己的文件清单里，每条编辑器选择器都必须
+// 真的带上了边界 —— 用来兜住「某个样式表没进变换范围」的情况。
 for (const name of await readdir(styles)) {
   if (!name.endsWith('.css')) continue;
   if (!/^editor.*\.css$/.test(name) && !['index.css', 'code-editor.css', 'multidimensional-table.css', 'popup-list.css'].includes(name)) continue;
-  const css = postcss.parse(await readFile(join(styles, name), 'utf8'));
+  const css = postcss.parse(applyEditorScope(await readFile(join(styles, name), 'utf8')));
   css.walkRules(rule => {
     for (const selector of rule.selectors) {
-      if (!/\.(?:markdown-editor|tiptap|ProseMirror)(?![\w-])/.test(selector)) continue;
-      if (!/:where\(:not\([^)]*\.agent-conversation-surface,\s*\.agent-conversation-surface \*/.test(postcss.list.space(selector).at(-1))) boundaryErrors.push(`${name}: missing Agent boundary: ${selector}`);
+      if (!isEditorOwnedSelector(selector)) continue;
+      if (!selector.includes(AGENT_SURFACE)) boundaryErrors.push(`${name}: missing Agent boundary: ${selector}`);
     }
   });
 }
@@ -130,7 +135,7 @@ const chrome = process.env.CHROME_BIN ?? ['/Applications/Google Chrome.app/Conte
 assert(fixtureOnly || chrome, 'Set CHROME_BIN or use --fixture-only.');
 const folder = await mkdtemp(join(tmpdir(), 'flowix-agent-styles-'));
 try {
-  await build({ absWorkingDir: root, entryPoints: ['scripts/fixtures/agent-style-boundaries.js'], bundle: true, format: 'iife', platform: 'browser', alias: { '@': resolve(root, 'app/flowix-web') }, outfile: join(folder, 'probe.js') });
+  await build({ absWorkingDir: root, entryPoints: ['scripts/fixtures/agent-style-boundaries.js'], bundle: true, plugins: [editorScopeEsbuildPlugin()], format: 'iife', platform: 'browser', alias: { '@': resolve(root, 'app/flowix-web') }, outfile: join(folder, 'probe.js') });
   const html = join(folder, 'probe.html');
   await writeFile(html, `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="probe.css"><style>*,::before,::after { box-sizing:border-box; } .flex { display:flex; } .flex-col { flex-direction:column; } .min-h-0 { min-height:0; } .flex-1 { flex:1 1 0%; } :root { --font-sans: Arial; --font-size:15px; --font-line-height:1.8; --titlebar-gradient:linear-gradient(to bottom,var(--bg-titlebar),transparent); }</style><pre id="agent-style-result">Running</pre><script src="probe.js"></script>`);
   if (fixtureOnly) console.log(pathToFileURL(html).href);

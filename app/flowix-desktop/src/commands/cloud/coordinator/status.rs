@@ -35,6 +35,7 @@ pub(super) fn emit_activity_status(
             super::super::path_sync_runner::summary_since(&notebook_id, activity.started_at)
         {
             status.writable = Some(summary.writable);
+            status.quota_full = Some(summary.quota_full);
             status.allows_deletes = Some(summary.allows_deletes);
             status.deletion_deferred = Some(summary.deletion_deferred);
             status.mass_deletion_local = Some(summary.mass_deletion.local);

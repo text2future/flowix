@@ -36,7 +36,8 @@
       "description": "Notebook-relative note address (<notebook-id>::<path>) or an absolute note path. Use this with show, edit, write, or delete."
     },
     "query": {
-      "type": "string"
+      "type": "string",
+      "description": "Query text. search matches Markdown note text; collection.list matches collection display names and paths; collection.query matches record titles and paths."
     },
     "tag": {
       "type": "string",

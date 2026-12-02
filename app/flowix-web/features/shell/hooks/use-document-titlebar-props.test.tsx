@@ -44,11 +44,16 @@ it.each(['note', 'collection'] as const)('derives primary file-browser %s menus 
     await act(async () => root.render(<Probe />));
     expect(result!.document).toMatchObject({ isolated: true, target: { fileIdentity,
       scopePath, notebookId: 'other', isOutsideCurrentNotebook: false } });
-    // 集合有自己的 tab 外壳，标题栏保留集合标题，不出面包屑。
-    expect(result!.breadcrumb).toEqual(kind === 'collection' ? null : [
-      { label: 'repo', path: '/other/repo', type: 'folder' },
-      { label: 'note', path, type: 'file' },
-    ]);
+    // 集合文档与笔记同一套面包屑：集合名代替文件名（`.index.yaml` 无名字，取所在文件夹）。
+    expect(result!.breadcrumb).toEqual(kind === 'collection'
+      ? [
+        { label: 'other', path: '/other', type: 'folder' },
+        { label: 'folder', path: '/other/folder', type: 'file' },
+      ]
+      : [
+        { label: 'repo', path: '/other/repo', type: 'folder' },
+        { label: 'note', path, type: 'file' },
+      ]);
     if (kind === 'collection') {
       expect(result!.collectionDisplay).toMatchObject({ indexPath: path, notebookPath: '/other', notebookId: 'other' });
     } else {
@@ -96,6 +101,40 @@ it('falls back to the owning notebook when a file-browser surface has no scopePa
       { label: '小红书运营知识库', path: '/notebooks/小红书运营知识库', type: 'folder' },
       { label: '08 原则', path: '/notebooks/小红书运营知识库/08 原则', type: 'folder' },
       { label: '番茄笔记', path, type: 'file' },
+    ]);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it('describes an external note nobody owns by its own folder, without a tree anchor', async () => {
+  // Finder 直接打开的 .md：不在任何笔记本下、没有 scope、也没有文件树根。
+  // Markdown 从不上报标题，这条 detached 路径就是标题栏唯一的身份。
+  const path = '/Users/rop/Desktop/会议记录.md';
+  const fileIdentity = ensureFileDisplayIdentity(path);
+  const presentation = {
+    header: { kind: 'document', document: { externalFilePath: path } },
+    chrome: 'document', contentKind: 'file-markdown', capabilities: [],
+    content: { status: 'surface', surface: { kind: 'md', fileIdentity, externalFilePath: path } },
+  } as unknown as MainColumnPresentation;
+  const input: UseDocumentTitlebarPropsInput = {
+    mainColumnPresentation: presentation, mainRuntimePresentation: workspaceSurfaceContentPresentation('file-markdown'),
+    mainCapabilities: [], mainHeaderStyle: 'document', browserColumnVisible: false, mainEditorMode: 'rich',
+    handleSetMainEditorMode: vi.fn(), isMemoListHidden: false, handleToggleMemoList: vi.fn(), canNavigateBack: false,
+    canNavigateForward: false, handleNavigateBack: vi.fn(), handleNavigateForward: vi.fn(), handleCopyFullText: vi.fn(),
+    handleExportMarkdown: vi.fn(), handleSaveAsTemplate: vi.fn(), handleExportWord: vi.fn(), handleExportPdf: vi.fn(),
+    handleDeleteExternalFile: vi.fn().mockResolvedValue(undefined), mediaActions: undefined, activeExternalSession: null,
+    selectedNotebook: { id: 'other', path: '/notebooks/其他库' } as UseDocumentTitlebarPropsInput['selectedNotebook'],
+    notebooks: [{ id: 'other', path: '/notebooks/其他库' }],
+  };
+  let result: ReturnType<typeof useDocumentTitlebarProps> | undefined;
+  function Probe() { result = useDocumentTitlebarProps(input); return null; }
+  const node = document.createElement('div'); const root = createRoot(node);
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(result!.breadcrumb).toEqual([
+      { label: 'Users', path: '/Users', type: 'folder', detached: true },
+      { label: 'rop', path: '/Users/rop', type: 'folder', detached: true },
+      { label: 'Desktop', path: '/Users/rop/Desktop', type: 'folder', detached: true },
+      { label: '会议记录', path, type: 'file' },
     ]);
   } finally { await act(async () => root.unmount()); }
 });

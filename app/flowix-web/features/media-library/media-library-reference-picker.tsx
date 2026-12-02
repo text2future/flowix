@@ -4,7 +4,9 @@ import type { Editor } from '@tiptap/core';
 import { files, externalDocuments } from '@platform/tauri/client';
 import { useNotebookById } from '@features/memo/public/notebook-api';
 import { canonicalPath, joinNotebookMemoPath } from '@/lib/path';
+import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import { Plus } from 'lucide-react';
 import { createMediaLibraryFile, parseMediaLibrary } from './model';
 import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
@@ -28,6 +30,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
 }) {
   const ownerNotebook = useNotebookById(ownerNotebookId);
   const notebooks = useMemo(() => ownerNotebook ? [ownerNotebook] : [], [ownerNotebook]);
+  const { t } = useI18n();
   const [candidates, setCandidates] = useState<CollectionReferenceCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -82,7 +85,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
   const select = async (candidate: CollectionReferenceCandidate) => {
     if (openingPath || !current()) return;
     if (candidate.notebookId !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.warning('只能插入当前笔记本中的媒体库');
+      toast.warning(t('errors.ui.onlyCurrentNotebookMedia'));
       return;
     }
     setOpeningPath(candidate.relativePath);
@@ -99,7 +102,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
       if (document.collection.id !== candidate.collectionId) throw new Error('媒体库文件已更新，请重新选择');
       if (editor.isDestroyed || !editor.isEditable) {
         closeCollectionReferencePicker(generation);
-        if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入媒体库引用');
+        if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyMedia'));
         return;
       }
       const inserted = editor.chain().focus().insertContentAt(replaceRange, {
@@ -110,7 +113,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
       closeCollectionReferencePicker(generation);
     } catch (error) {
       if (!current()) return;
-      toast.error(error instanceof Error ? error.message : '读取媒体库失败');
+      toast.error(describeErrorNow(error, 'errors.friendly.readFailed'));
       setOpeningPath(null);
     }
   };
@@ -119,12 +122,12 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
     const name = query.trim();
     if (!name || creating || !current()) return;
     if (!ownerNotebook || ownerNotebook.id !== editor.storage.attachmentLink?.getNotebookId?.()) {
-      toast.error('无法确定当前笔记本');
+      toast.error(t('errors.ui.notebookUnknown'));
       return;
     }
     if (editor.isDestroyed || !editor.isEditable) {
       closeCollectionReferencePicker(generation);
-      if (!editor.isDestroyed) toast.error('当前笔记为只读，无法插入媒体库引用');
+      if (!editor.isDestroyed) toast.error(t('errors.ui.noteReadOnlyMedia'));
       return;
     }
     setCreating(true);
@@ -133,7 +136,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
       const { filePath, document } = await createMediaLibraryFile(ownerNotebook.path, preferences.defaultCreateFolder, name);
       if (!current()) return;
       if (editor.storage.attachmentLink?.getNotebookId?.() !== ownerNotebook.id) {
-        toast.warning('当前笔记本已切换，请在当前笔记本中重新插入媒体库');
+        toast.warning(t('errors.ui.notebookSwitchedMedia'));
         setCreating(false);
         return;
       }
@@ -149,7 +152,7 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
       closeCollectionReferencePicker(generation);
     } catch (error) {
       if (!current()) return;
-      toast.error(error instanceof Error ? error.message : '创建媒体库失败');
+      toast.error(describeErrorNow(error, 'errors.friendly.createFailed'));
       setCreating(false);
     }
   };

@@ -1,6 +1,7 @@
 'use client';
 
 import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
+import { Tooltip } from '@shared/ui/tooltip';
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { ChevronRight, FoldVertical, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -367,20 +368,21 @@ export function FolderFileTree({
                         asChild
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          aria-label={t('memo.fileTree.moreActions')}
-                          title={t('memo.fileTree.moreActions')}
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onKeyDown={(event) => event.stopPropagation()}
-                          className={cn(
-                            'absolute right-1 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md bg-[var(--muted)] text-[var(--muted-foreground)] transition-opacity hover:text-[var(--foreground)] group-hover:opacity-100 data-[state=open]:opacity-100',
-                            isActive ? 'opacity-100' : 'opacity-0',
-                          )}
-                        >
-                          <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
-                        </button>
+                        <Tooltip content={t('memo.fileTree.moreActions')}>
+                          <button
+                            type="button"
+                            aria-label={t('memo.fileTree.moreActions')}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                            className={cn(
+                              'absolute right-1 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md bg-[var(--muted)] text-[var(--muted-foreground)] transition-opacity hover:text-[var(--foreground)] group-hover:opacity-100 data-[state=open]:opacity-100',
+                              isActive ? 'opacity-100' : 'opacity-0',
+                            )}
+                          >
+                            <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+                          </button>
+                        </Tooltip>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" side="bottom" scrollerClassName="space-y-0.5" className={FOLDER_MENU_CLASS}>
                         <div className="select-text rounded-lg px-2 py-1 text-[11px] leading-[1.6] text-[var(--muted-foreground)]">
@@ -561,18 +563,19 @@ export function FolderFileTree({
           </div>
         </div>
         <div className="flex items-center gap-0 shrink-0">
-          <button
-            type="button"
-            aria-label={t('memo.fileTree.collapseAll')}
-            title={t('memo.fileTree.collapseAll')}
-            onClick={() => tree.collapseAll()}
-            className={cn(
-              'flex h-7 w-7 items-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]',
-              contentSized ? 'justify-end' : 'justify-center',
-            )}
-          >
-            <FoldVertical aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
+          <Tooltip content={t('memo.fileTree.collapseAll')}>
+            <button
+              type="button"
+              aria-label={t('memo.fileTree.collapseAll')}
+              onClick={() => tree.collapseAll()}
+              className={cn(
+                'flex h-7 w-7 items-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]',
+                contentSized ? 'justify-end' : 'justify-center',
+              )}
+            >
+              <FoldVertical aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
         </div>
       </div>
       {/* 与 AgentConversationList 同款分割线, 落在 root 文件夹标题与子级列表之间 */}

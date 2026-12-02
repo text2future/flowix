@@ -4,6 +4,7 @@ import { openCloudCreditsDialog } from "@features/agent/conversation/ui/cloud-ac
 import type { AgentTypeKey, RuntimeConfig } from "@/types/agent";
 import { createLogger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
+import { describeErrorNow } from "@/lib/error-copy";
 import { dialogs } from "@platform/tauri/client/desktop";
 import { useAgentSessionStore } from "@features/agent/store/agent-session-store";
 import { createAgentMessageAttachments } from "@features/agent/store/user-message";
@@ -73,7 +74,7 @@ export async function acceptComposerSubmission(
           toast[written ? "success" : "error"](written ? "DSH 会话已导出。" : "DSH 会话导出失败。");
         } catch (error) {
           logger.error("Failed to save DSH export", { error });
-          toast.error(error instanceof Error ? error.message : String(error));
+          toast.error(describeErrorNow(error, 'errors.friendly.generic'));
         }
       },
     });

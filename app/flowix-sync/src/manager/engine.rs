@@ -46,7 +46,7 @@ const LIFETIME_CLOUD_MAX_UPLOAD_FILE_BYTES: u64 = 100 * 1024 * 1024;
 /// What one pass needs from its caller.
 pub struct PassInput<'a> {
     pub notebook_id: &'a str,
-    /// Human-facing label used in stamp bodies and conflict-copy names.
+    /// Human-facing device label carried with conflict metadata.
     pub device_id: &'a str,
     /// `stat`-only view of the notebook (`§4.1`: hashing is the upload path's
     /// job, so the scan never reads file contents).
@@ -95,6 +95,26 @@ impl CredentialCache {
         let credentials = self.credentials.as_ref()?;
         if required_mode.is_some_and(|mode| credentials.mode != mode) {
             return None;
+        }
+        // A read-only grant is only worth reusing while it still explains
+        // itself as a genuinely full account: the control plane also hands out
+        // read scope when it cannot verify usage, and that state can clear
+        // within seconds. Reusing the cache there would pin a downgrade for
+        // the whole credential TTL even after the server has recovered — the
+        // user keeps seeing "sync paused" with plenty of space left. Letting
+        // the cache lapse makes the next pass ask for read-write again; a
+        // still-unverified account just gets downgraded once more, at the
+        // cost of one request per pass.
+        if required_mode.is_none() && credentials.mode != "read-write" {
+            let quota_says_full = self.quota.as_ref().is_some_and(|quota| {
+                matches!(
+                    (quota.used_bytes, quota.limit_bytes),
+                    (Some(used), Some(limit)) if limit > 0 && used >= limit,
+                )
+            });
+            if !quota_says_full {
+                return None;
+            }
         }
         if !credentials.is_fresh_within(now_millis, V4_CREDENTIAL_RENEWAL_MARGIN_MS) {
             return None;
@@ -480,7 +500,13 @@ impl SyncManager {
             return Ok(false);
         }
         let state = self.account.state()?;
-        if !state.authenticated || state.account.as_ref().map(|account| account.user.id.as_str()) != Some(user_id) {
+        if !state.authenticated
+            || state
+                .account
+                .as_ref()
+                .map(|account| account.user.id.as_str())
+                != Some(user_id)
+        {
             return Err(SyncError::NotAuthenticated);
         }
         self.store.restore_remote_notebook(notebook, user_id)
@@ -1137,6 +1163,51 @@ mod tests {
         // And an empty cache is never "usable", even at generation zero.
         cached = CredentialCache::default();
         assert!(cached.usable(0, now, None).is_none());
+    }
+
+    /// A read-only cache entry is only reused while the quota numbers explain
+    /// it as a full account. The control plane also downgrades to read scope
+    /// when usage cannot be verified — that state can clear within seconds,
+    /// and pinning it for the whole credential TTL keeps a user with plenty of
+    /// space stuck on "sync paused".
+    #[test]
+    fn an_unexplained_read_only_cache_is_not_reused_but_a_full_one_is() {
+        let now = 1_700_000_000_000;
+        let read_only = |quota: Option<StorageQuota>| CredentialCache {
+            generation: 1,
+            credentials: Some(ObjectStoreCredentials {
+                mode: "read".to_string(),
+                ..credentials(now + 10 * 60_000)
+            }),
+            quota,
+        };
+        // Unverified downgrade: the quota does not say full, so the cache must
+        // lapse and the next pass re-requests read-write.
+        let unverified = StorageQuota {
+            mode: "read".to_string(),
+            read_status: Some("unknown".to_string()),
+            used_bytes: Some(1_000),
+            limit_bytes: Some(10_000),
+            expires_at: None,
+        };
+        assert!(read_only(Some(unverified)).usable(1, now, None).is_none());
+        assert!(read_only(None).usable(1, now, None).is_none());
+        // Genuinely full: reuse is the quiet path — a re-request would only be
+        // downgraded again.
+        let full = StorageQuota {
+            mode: "read".to_string(),
+            read_status: Some("ok".to_string()),
+            used_bytes: Some(10_000),
+            limit_bytes: Some(10_000),
+            expires_at: None,
+        };
+        assert!(read_only(Some(full.clone())).usable(1, now, None).is_some());
+        // An explicit read-write requirement never accepts a read-only grant,
+        // quota or not — that check predates and survives this one.
+        let full_cache = read_only(Some(full));
+        assert!(full_cache.usable(1, now, Some("read-write")).is_none());
+        // And a read-write cache entry keeps working with no quota at all.
+        assert!(cache(1, now + 10 * 60_000).usable(1, now, None).is_some());
     }
 
     fn scope(notebook_id: &str) -> DirectoryScope {

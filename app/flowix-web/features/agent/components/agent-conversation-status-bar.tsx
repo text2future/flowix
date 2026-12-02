@@ -11,6 +11,7 @@ import { useWorkspaceRestoreStore } from '@features/workspace/store/workspace-re
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { getAgentType } from '@/lib/agent-types';
 import { useI18n } from '@/lib/i18n';
+import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { Tooltip } from '@shared/ui/tooltip';
 import { AgentIcon } from '@features/agent/components/agent-icon';
@@ -88,7 +89,7 @@ export function AgentConversationStatusBar() {
   const openConversation = useCallback((instance: AgentConversationInstance) => {
     if (instance.threadId) markThreadRead(instance.threadId);
     void openSurfaceAtPosition({ index: 0, target: { kind: 'agent-conversation', instanceId: instance.instanceId } }).catch((error) => {
-      toast.error(error instanceof Error ? error.message : t('status.agent.conversationNotFound'));
+      toast.error(describeError(error, t, 'status.agent.conversationNotFound'));
     });
   }, [markThreadRead, t]);
 

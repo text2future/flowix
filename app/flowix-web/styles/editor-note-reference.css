@@ -16,11 +16,11 @@
  * 按引用节点自身的 presentation class 排除 composer，避免嵌套输入框
  * 通过外层正文 .tiptap 祖先匹配到这些规则（全屏卡片仍留在正文 DOM 内）。 */
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference):where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) {
   display: inline;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card {
   /* inline 而非 inline-flex: 行盒允许在子节点之间换行,
    * 长标题换行后, 图标不会孤立. icon 与 __name 之间的
    * 间距由 __icon 的 margin-right 替代原 gap: 4px. */
@@ -38,12 +38,12 @@
 /* hover 时整组切到手型 cursor, 跟 __card 自身的 cursor: pointer 一致。
  * 默认态 __name 仍是 default (避免光标在文字上从箭头变 I 形后再变 pointer 的
  * 三态闪烁), 仅在用户主动 hover 卡片时统一发出"可点"的视觉信号。 */
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover,
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover * {
   cursor: pointer;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__icon:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__icon {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
@@ -53,16 +53,16 @@
   transition: color 0.15s ease;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference):where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)),
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card *:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference),
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card,
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card * {
   -webkit-user-drag: none;
   -moz-user-drag: none;
   -ms-user-drag: none;
   user-drag: none;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__name:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__name {
   /* 名称与图标统一使用主题前景色。 */
   color: var(--editor-ui-foreground);
   /* 与 __title 保持一致: @ 引用和正文链接同权重 */
@@ -76,7 +76,7 @@
   transition: color 0.15s ease;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__title:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__title {
   /* 标题与正文保持相同的前景色和字重。 */
   color: var(--editor-ui-foreground);
   font-weight: 400;
@@ -84,7 +84,7 @@
 
 /* hover: 整卡给一层 --editor-info 12% 的淡底 (与文件/图片附件卡片同一档"可点"信号),
  * 而不是把文字染成品牌色 —— 引用本身已经是文字, 底色比色块文字更克制。 */
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card:hover {
   background-color: color-mix(in oklch, var(--editor-info) 12%, transparent);
 }
 
@@ -92,7 +92,7 @@
  * 单击现在直接打开文档, 不再顺手选中节点, 所以这个状态只剩键盘导航
  * (方向键 / 拖动后) 会命中 —— 保留和 hover 同一档的 --editor-info 淡底作为"当前
  * 焦点在这个原子节点上"的提示, 不再用品牌色铺底。 */
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference).is-selected .note-reference__card:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference).is-selected .note-reference__card {
   background-color: color-mix(in oklch, var(--editor-info) 12%, transparent);
 }
 
@@ -101,14 +101,14 @@
  * 视觉上: 整卡片 50% 透明度 + 末尾 "（已失效）" 标签, 跨主题一致.
  * 失效只表达视觉状态, 交互与正常卡片保持一致。 */
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card[data-stale="true"]:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__card[data-stale="true"] {
   /* 整卡片半透明形成"明显已失效但仍占位"的视觉信号;
    * 透明度而非 color-mix 灰化是为了保留 --editor-ui-foreground 颜色信号,
    * 跨主题行为一致. */
   opacity: 0.5;
 }
 
-.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__stale-mark:where(:not(.agent-conversation-surface, .agent-conversation-surface *)) {
+.markdown-editor .editor-note-reference:not(.agent-composer__note-reference) .note-reference__stale-mark {
   /* 失效标签: 跟 __name 同色同源 (--editor-ui-foreground), 不加粗;
    * 跟名称字段保持间距, 作为状态注解显示. */
   color: var(--editor-ui-foreground);

@@ -38,6 +38,7 @@ import { resolveDocumentRelativeHref } from '@/lib/document-relative-path';
 import { formatDocumentPathReference } from '@/lib/document-resource-context';
 import { createNoteContentIconElement } from '@features/content/public/content-api';
 import { toast } from '@/lib/toast';
+import { describeErrorNow } from '@/lib/error-copy';
 import {
   NoteReferencePreviewController,
   type NoteReferencePreviewData,
@@ -161,7 +162,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
           await openNoteByPhysicalPath(data.filePath, data.heading, { destination: 1 });
         },
         t: (key) => tKey(key),
-        onError: (error) => toast.error(error instanceof Error ? error.message : String(error)),
+        onError: (error) => toast.error(describeErrorNow(error, 'errors.friendly.openFailed')),
       });
     }
   }
@@ -427,7 +428,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
       this.applyAttrs({ stale: true });
 
       console.warn('[note-reference] open failed:', err);
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(describeErrorNow(err, 'errors.friendly.openFailed'));
     }
   }
 

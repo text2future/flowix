@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { editorScopeEsbuildPlugin } from './editor-css-scope.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const chrome = process.env.CHROME_BIN ?? [
@@ -23,7 +24,7 @@ try {
   await build({
     absWorkingDir: root,
     entryPoints: ['scripts/fixtures/editor-indent-layout.js'],
-    bundle: true, format: 'iife', platform: 'browser',
+    bundle: true, plugins: [editorScopeEsbuildPlugin()], format: 'iife', platform: 'browser',
     alias: { '@': resolve(root, 'app/flowix-web') },
     outfile: join(folder, 'probe.js'),
   });
