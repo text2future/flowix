@@ -141,10 +141,10 @@ if (startupGrammarKeys.length > 0) {
 // 2026-11-29 的编辑器语义色 token 收口把实测推到约 601 KB raw / 89.4 KB gzip；
 // 入口 CSS 为约 526.7 KB。保留 gzip 上限，并把 raw 上限调整到实测值上方约 1.5%。
 // 收紧时要先合并同类规则，而不是继续加选择器。
-// 2026-11-30 1.6.5 adds five theme palettes and their editor token maps.
-// The measured bundle is 620,809 raw / 92,478 gzip (entry CSS: 546,541);
+// 2026-12-02 1.6.6 grows CSS slightly (error-copy i18n messages and editor
+// fixes). The measured bundle is 628,475 raw (entry CSS: 554,207);
 // keep a small margin above that intentional growth while retaining the gate.
-const CSS_RAW_BUDGET = 628_000;
+const CSS_RAW_BUDGET = 632_000;
 const CSS_GZIP_BUDGET = 94_000;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
@@ -197,7 +197,7 @@ function referencedAsset(pattern, label, maxBytes) {
 referencedAsset(/<script[^>]+src="([^"]+\.js)"/, 'entry JavaScript', 700_000);
 // 2026-11-29 实测 526,704 raw；语义色 token 别名让 editor styles 更易维护，
 // 保留约 1% 余量，继续拦截大幅样式回退。
-referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 554_000);
+referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 556_000);
 
 const interFonts = readdirSync(join(DIST, 'assets')).filter((name) =>
   /^inter-.*\.(?:woff2?|ttf)$/i.test(name),
