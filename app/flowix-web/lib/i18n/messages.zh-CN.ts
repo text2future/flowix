@@ -1908,6 +1908,7 @@ const zhCN = {
     "editor.headingOutline.title": "目录",
     "editor.headingOutline.pin": "展开目录",
     "editor.headingOutline.unpin": "收起目录",
+    "editor.headingOutline.empty": "目录为空",
     "editor.slash.label.quote": "引文",
     "editor.slash.label.codeBlock": "代码块",
     "editor.slash.label.table": "表格",

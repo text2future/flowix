@@ -284,6 +284,20 @@ html[data-platform="mac"] .markdown-editor .editor-content {
   overflow-y: auto;
 }
 
+/* 目录为空时的占位提示（仅钉住侧栏会出现：浮层在无标题时不展示）。 */
+.heading-outline-navigation__panel-empty {
+  margin: 0;
+  padding: 0 0.5rem 0.5rem;
+  color: var(--editor-muted-foreground);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.heading-outline-navigation__column .heading-outline-navigation__panel-empty {
+  /* 与列表一致：上下 auto margin 让占位文案在侧栏垂直居中。 */
+  margin-block: auto;
+}
+
 .heading-outline-navigation__panel-item {
   display: block;
   flex: none;

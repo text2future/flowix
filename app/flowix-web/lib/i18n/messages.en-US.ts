@@ -1928,6 +1928,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "editor.headingOutline.title": "Contents",
     "editor.headingOutline.pin": "Expand outline",
     "editor.headingOutline.unpin": "Collapse outline",
+    "editor.headingOutline.empty": "No headings yet",
     "editor.slash.label.quote": "Quote",
     "editor.slash.label.codeBlock": "Code block",
     "editor.slash.label.table": "Table",

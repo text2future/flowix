@@ -264,35 +264,41 @@ function HeadingOutlinePanel({
           {pinned ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
         </button>
       </div>
-      <PopupScrollArea
-        className="heading-outline-navigation__panel-list-frame"
-        scrollerClassName="heading-outline-navigation__panel-list"
-        scrollerRef={listScrollerRef}
-      >
-        {headings.map((heading, index) => (
-          <button
-            key={`${heading.level}-${index}`}
-            ref={heading.element === activeElement ? activeItemRef : undefined}
-            type="button"
-            className={`heading-outline-navigation__panel-item${heading.element === activeElement ? ' is-active' : ''}`}
-            data-level={heading.level}
-            aria-current={heading.element === activeElement ? 'location' : undefined}
-            onMouseDown={(event) => {
-              // 阻止条目按钮抢走编辑器的 DOM 焦点。编辑器失去焦点后再点击
-              // 正文会走 PM 的重聚焦路径：WebKit 重聚焦 contenteditable 时
-              // 会重置选区并触发滚动，随后 PM 把点击位置最小滚动拉回可视区，
-              // 表现为"点目录后再点正文，视口跳动、光标顶到上下边缘"。
-              event.preventDefault();
-            }}
-            onClick={() => onSelect(heading)}
-          >
-            {/* 文本单独成层：line-clamp 直接加在 button 上在部分浏览器不生效。 */}
-            <span className="heading-outline-navigation__panel-item-label">
-              {heading.text || `H${heading.level}`}
-            </span>
-          </button>
-        ))}
-      </PopupScrollArea>
+      {headings.length === 0 ? (
+        <p className="heading-outline-navigation__panel-empty">
+          {t('editor.headingOutline.empty')}
+        </p>
+      ) : (
+        <PopupScrollArea
+          className="heading-outline-navigation__panel-list-frame"
+          scrollerClassName="heading-outline-navigation__panel-list"
+          scrollerRef={listScrollerRef}
+        >
+          {headings.map((heading, index) => (
+            <button
+              key={`${heading.level}-${index}`}
+              ref={heading.element === activeElement ? activeItemRef : undefined}
+              type="button"
+              className={`heading-outline-navigation__panel-item${heading.element === activeElement ? ' is-active' : ''}`}
+              data-level={heading.level}
+              aria-current={heading.element === activeElement ? 'location' : undefined}
+              onMouseDown={(event) => {
+                // 阻止条目按钮抢走编辑器的 DOM 焦点。编辑器失去焦点后再点击
+                // 正文会走 PM 的重聚焦路径：WebKit 重聚焦 contenteditable 时
+                // 会重置选区并触发滚动，随后 PM 把点击位置最小滚动拉回可视区，
+                // 表现为"点目录后再点正文，视口跳动、光标顶到上下边缘"。
+                event.preventDefault();
+              }}
+              onClick={() => onSelect(heading)}
+            >
+              {/* 文本单独成层：line-clamp 直接加在 button 上在部分浏览器不生效。 */}
+              <span className="heading-outline-navigation__panel-item-label">
+                {heading.text || `H${heading.level}`}
+              </span>
+            </button>
+          ))}
+        </PopupScrollArea>
+      )}
     </>
   )
 }
