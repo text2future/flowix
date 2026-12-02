@@ -14,6 +14,8 @@ const HEADING_REFRESH_DEBOUNCE_MS = 200
 const SCROLL_OFFSET_PX = 16
 const POPOVER_WIDTH_PX = 253
 const VIEWPORT_PADDING_PX = 8
+/** 活动条目与列表视口上下边缘之间留出的余量，避免贴边显得被裁切。 */
+const ACTIVE_ITEM_SCROLL_MARGIN_PX = 4
 
 export interface HeadingItem {
   element: HTMLElement
@@ -64,6 +66,28 @@ export function getNavigationActiveElement(
   }
 
   return null
+}
+
+/**
+ * 目录列表比可视区高时，保证当前活动条目留在视口内：只做最小幅度滚动
+ * （贴近上/下边缘），不做居中，避免文档滚动时列表反复大幅跳动。
+ */
+export function calculateActiveItemScrollTop(
+  currentScrollTop: number,
+  itemTop: number,
+  itemHeight: number,
+  viewportHeight: number,
+): number {
+  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return currentScrollTop
+
+  const visibleTop = currentScrollTop
+  const visibleBottom = currentScrollTop + viewportHeight
+  const paddedTop = itemTop - ACTIVE_ITEM_SCROLL_MARGIN_PX
+  const paddedBottom = itemTop + itemHeight + ACTIVE_ITEM_SCROLL_MARGIN_PX
+
+  if (paddedTop < visibleTop) return Math.max(0, paddedTop)
+  if (paddedBottom > visibleBottom) return Math.max(0, paddedBottom - viewportHeight)
+  return currentScrollTop
 }
 
 function readHeadings(editor: Editor): HeadingItem[] {
@@ -185,6 +209,45 @@ function HeadingOutlinePanel({
 }: HeadingOutlinePanelProps) {
   const { t } = useI18n()
   const pinLabel = t(pinned ? 'editor.headingOutline.unpin' : 'editor.headingOutline.pin')
+  const listScrollerRef = useRef<HTMLDivElement | null>(null)
+  const activeItemRef = useRef<HTMLButtonElement | null>(null)
+  // 面板首次定位（浮层打开 / 刚钉住）直接跳到活动条目，不做动画；
+  // 之后的跟随滚动才平滑过渡。
+  const hasPositionedRef = useRef(false)
+
+  // 目录条目较多时，活动条目会滚出列表视口（浮层刚打开时更是停在顶部）。
+  // 面板一出现、或文档滚动导致活动条目变化时，把它拉回视口内。
+  useLayoutEffect(() => {
+    const scroller = listScrollerRef.current
+    const activeItem = activeItemRef.current
+    if (!scroller || !activeItem) return
+
+    const scrollerRect = scroller.getBoundingClientRect()
+    if (scrollerRect.height <= 0) return
+
+    const itemRect = activeItem.getBoundingClientRect()
+    const itemTop = itemRect.top - scrollerRect.top + scroller.scrollTop
+    const nextScrollTop = calculateActiveItemScrollTop(
+      scroller.scrollTop,
+      itemTop,
+      itemRect.height,
+      scroller.clientHeight,
+    )
+
+    const firstPosition = !hasPositionedRef.current
+    hasPositionedRef.current = true
+    // 亚像素误差不处理，避免无意义的滚动写入。
+    if (Math.abs(nextScrollTop - scroller.scrollTop) < 1) return
+
+    const prefersReducedMotion = typeof window !== 'undefined'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // 浮层打开属于一次性定位，动画会先停在顶部再滑下去，反而像卡顿。
+    if (pinned && !firstPosition && !prefersReducedMotion) {
+      scroller.scrollTo({ top: nextScrollTop, behavior: 'smooth' })
+      return
+    }
+    scroller.scrollTop = nextScrollTop
+  }, [activeElement, headings, pinned])
 
   return (
     <>
@@ -204,10 +267,12 @@ function HeadingOutlinePanel({
       <PopupScrollArea
         className="heading-outline-navigation__panel-list-frame"
         scrollerClassName="heading-outline-navigation__panel-list"
+        scrollerRef={listScrollerRef}
       >
         {headings.map((heading, index) => (
           <button
             key={`${heading.level}-${index}`}
+            ref={heading.element === activeElement ? activeItemRef : undefined}
             type="button"
             className={`heading-outline-navigation__panel-item${heading.element === activeElement ? ' is-active' : ''}`}
             data-level={heading.level}

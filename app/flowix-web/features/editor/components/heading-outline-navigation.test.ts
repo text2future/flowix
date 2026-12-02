@@ -3,6 +3,7 @@ import {
   extractHeadings,
   filterHeadingsForOutline,
   getNavigationActiveElement,
+  calculateActiveItemScrollTop,
   calculateHeadingOutlinePopoverPosition,
   type HeadingItem,
 } from './heading-outline-navigation'
@@ -95,6 +96,28 @@ describe('filterHeadingsForOutline', () => {
     const allHeadings = [h2, h3, h4]
 
     expect(getNavigationActiveElement(allHeadings, [h2], h4.element)).toBe(h2.element)
+  })
+})
+
+describe('calculateActiveItemScrollTop', () => {
+  it('keeps the current scroll offset when the active item is already visible', () => {
+    expect(calculateActiveItemScrollTop(100, 150, 28, 300)).toBe(100)
+  })
+
+  it('scrolls up just enough when the active item sits above the viewport', () => {
+    expect(calculateActiveItemScrollTop(200, 120, 28, 300)).toBe(116)
+  })
+
+  it('scrolls down just enough when the active item sits below the viewport', () => {
+    expect(calculateActiveItemScrollTop(0, 400, 28, 300)).toBe(132)
+  })
+
+  it('never scrolls above the start of the list', () => {
+    expect(calculateActiveItemScrollTop(40, 2, 28, 300)).toBe(0)
+  })
+
+  it('ignores a collapsed viewport', () => {
+    expect(calculateActiveItemScrollTop(80, 400, 28, 0)).toBe(80)
   })
 })
 
