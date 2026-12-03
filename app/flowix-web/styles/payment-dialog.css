@@ -92,6 +92,15 @@
   background: #fff;
 }
 
+/* 云会员卡在浅色主题下刻意用白卡突出; 深色主题 (dark / mist / ayu-mirage)
+ * 里白底会成为整块刺眼的亮斑, 且卡内文字走 --foreground (浅色) 会白字
+ * 白底不可读。换成 card 表面色, 文字随主题 token 自动翻转。
+ * "立即开通"按钮 (purchase--white) 保留白底深字, 在暗卡上作强调反色。 */
+:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"])
+  .payment-dialog__product--storage {
+  background: var(--card);
+}
+
 .payment-dialog__product-main {
   min-width: 0;
   flex: 1;
