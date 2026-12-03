@@ -547,6 +547,56 @@ fn normalize_search_tag_filter_accepts_optional_hash() {
     assert_eq!(normalize_search_tag_filter("项目//Flowix"), None);
 }
 
+/// 两端共用同一份测试向量, 防止 Rust / TypeScript 的色值规则漂移。
+#[test]
+fn hex_color_test_vectors_are_shared_with_frontend() {
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("tag_color_test_vectors.json")).unwrap();
+
+    for value in vectors["excluded"].as_array().unwrap() {
+        let raw = value.as_str().unwrap();
+        assert_eq!(normalize_tag_path(raw), None, "{raw} 应作为色值被排除");
+    }
+    for value in vectors["kept"].as_array().unwrap() {
+        let raw = value.as_str().unwrap();
+        assert!(
+            normalize_tag_path(raw).is_some(),
+            "{raw} 不是色值, 应保留为合法 tag"
+        );
+    }
+}
+
+#[test]
+fn hex_color_values_in_body_are_not_extracted_as_tags() {
+    let md = "#111 #111111 #abc #aabbcc\n#fff #ff00ff #1234 #11223344\n#12345 #gggggg #tag-111 #设计/111";
+    assert_eq!(
+        extract_tags_from_body(md),
+        vec![
+            "12345".to_string(),
+            "gggggg".to_string(),
+            "tag-111".to_string(),
+            "设计/111".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn rewrite_body_tag_path_does_not_touch_hex_color_values() {
+    let content = "背景 #111111 和 #abc\n#keep 文字";
+    assert_eq!(
+        rewrite_body_tag_path(content, "111111", Some("renamed")),
+        content
+    );
+    assert_eq!(
+        rewrite_body_tag_path(content, "abc", Some("renamed")),
+        content
+    );
+    assert_eq!(
+        rewrite_body_tag_path(content, "keep", Some("renamed")),
+        "背景 #111111 和 #abc\n#renamed 文字"
+    );
+}
+
 /// 路径式 tag 复用生产代码的围栏与行内代码预处理, NUL 占位不影响。
 /// 围栏外紧邻的 `#a/b` 仍正确提取, 不被前一行围栏内的 orphan
 /// `//#c` 串错位。

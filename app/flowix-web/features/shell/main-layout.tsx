@@ -367,6 +367,7 @@ export function MainLayout({
             notebookPath: activeExternalSession.notebookPath ?? null,
             transitionId: documentTransitionId,
             initialFocus: activeExternalSession.initialFocus,
+            initialPage: activeExternalSession.initialPage,
             isExternalDocument: true,
             documentSessionMode: 'isolated',
             workspaceHost: 'column-1',
@@ -430,7 +431,11 @@ export function MainLayout({
 
   return (
     <div
-      className="flowix-main-layout relative flex h-screen w-screen overflow-hidden"
+      // 用 100%（#root 已撑满 html/body）而不是 100vw/100vh：应用把
+      // ::-webkit-scrollbar 改成了占布局的原生滚动条，一旦文档级滚动条出现过一次，
+      // 100vw/100vh 就永久比可用区域多出滚动条宽度，横竖两根滚动条会互相"续命"，
+      // 看起来就是整个窗体冒出了左右上下滚动条。100% 跟随内容盒，不会自锁。
+      className="flowix-main-layout relative flex h-full w-full overflow-hidden"
       data-tauri-drag-region={!interactive || undefined}
       data-agent-conversation-view={isAgentConversationView || undefined}
       data-agent-conversation-detail={isAgentConversationDetail || undefined}

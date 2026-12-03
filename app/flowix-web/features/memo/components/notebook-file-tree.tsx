@@ -117,6 +117,8 @@ interface NotebookFileTreeProps {
   onCreateFolder?: () => void;
   onNoteSelect: (filePath: string) => void;
   onFolderSelect?: (folderPath: string) => void;
+  /** Browse the folder in the note list (location filter) instead of opening it. */
+  onOpenFolderInList?: (folderPath: string) => void;
   onNoteOpenInNewTab?: (filePath: string) => void;
   onCreateNote: (parentPath?: string, title?: string) => Promise<void> | void;
   onMoveNote: (
@@ -148,6 +150,7 @@ export function NotebookFileTree({
   onCreateFolder,
   onNoteSelect,
   onFolderSelect,
+  onOpenFolderInList,
   onNoteOpenInNewTab,
   onCreateNote,
   onMoveNote,
@@ -727,6 +730,7 @@ export function NotebookFileTree({
           cut={clipboard.isCut(item.fullPath)}
           onToggle={handleTogglePath}
           onSelectFolder={handleOpenPath}
+          onOpenFolderInList={onOpenFolderInList}
           onOpen={handleOpenPath}
           onOpenInNewTab={onNoteOpenInNewTab ? handleOpenPathInNewTab : undefined}
           onCreateNote={handleCreateNoteAtPath}

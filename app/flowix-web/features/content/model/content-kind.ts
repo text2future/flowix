@@ -72,6 +72,7 @@ function isCodeFileName(path: string): boolean {
 }
 export function isImageFilePath(path: string): boolean { return IMAGE_EXTENSIONS.has(fileExtension(path)); }
 export function isVideoFilePath(path: string): boolean { return VIDEO_EXTENSIONS.has(fileExtension(path)); }
+export function isPdfFilePath(path: string): boolean { return fileExtension(path) === 'pdf'; }
 // Preserve the renderer's established HTML extension set; XHTML still gets the factual HTML icon.
 export function isHtmlFilePath(path: string): boolean { return ['htm', 'html'].includes(fileExtension(path)); }
 

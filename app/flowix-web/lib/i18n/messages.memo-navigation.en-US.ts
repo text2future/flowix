@@ -9,6 +9,9 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "memo.navigation.notebookNavigation": "Notebook navigation",
   "memo.navigation.collapsePanelTooltip": "Collapse panel",
   "memo.navigation.collapsePanel": "Collapse panel",
+  "memo.navigation.clearValue": "Clear",
+  "memo.navigation.defaultCreateFolderTitle": "New notes are created in",
+  "memo.navigation.creationLocationNotice": "Filtered by folder; new notes are created in {path}",
 };
 
 export default enUS;

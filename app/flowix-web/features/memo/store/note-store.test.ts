@@ -52,6 +52,7 @@ describe('note store list loading', () => {
     useNoteStore.setState({
       notes: [],
       dataConditionsByNotebook: {},
+      memoListLocationByNotebook: {},
       memoListQueryKey: null,
       memoListQuery: null,
       memoListNextCursor: null,
@@ -542,6 +543,33 @@ describe('note store list loading', () => {
     expect(mocks.listByPath).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'page-5', limit: 50 }));
     expect(useNoteStore.getState().notes.map((note) => note.relativePath)).toEqual(['note-6.md']);
     expect(useNoteStore.getState().memoListHasMore).toBe(false);
+  });
+
+  it('narrows the list to a folder location and reloads when the location changes', async () => {
+    useNoteStore.setState({
+      selectedNotebook: { id: 'notebook-1', name: 'Book', path: '/book', createdAt: 0, updatedAt: 0, isDefault: false },
+      activeFilter: 'all',
+      memoListLocationByNotebook: {},
+    });
+    const note = (relativePath: string) => ({ ...entry(0), relativePath, title: relativePath });
+    mocks.listByPath.mockResolvedValue({ notes: [
+      note('projects/alpha.md'),
+      note('projects/deep/beta.md'),
+      note('projects-archive/gamma.md'),
+      note('other.md'),
+    ], nextCursor: null, hasMore: false });
+
+    useNoteStore.getState().setMemoListLocation('notebook-1', '/projects/');
+    await useNoteStore.getState().loadNotes();
+    expect(useNoteStore.getState().notes.map((item) => item.relativePath))
+      .toEqual(['projects/alpha.md', 'projects/deep/beta.md']);
+    const locatedKey = useNoteStore.getState().memoListQueryKey;
+    expect(locatedKey).toContain('projects');
+
+    useNoteStore.getState().setMemoListLocation('notebook-1', null);
+    await useNoteStore.getState().loadNotes();
+    expect(useNoteStore.getState().notes).toHaveLength(4);
+    expect(useNoteStore.getState().memoListQueryKey).not.toBe(locatedKey);
   });
 
 });

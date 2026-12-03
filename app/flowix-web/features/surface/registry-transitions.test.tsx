@@ -45,7 +45,7 @@ function externalSurface(
   transitionId: number,
 ): MainColumnSurface {
   const filePath = kind === 'image-file' ? '/notebook/photo.png'
-    : kind === 'video-file' ? '/notebook/movie.mp4' : '/notebook/report.pdf';
+    : kind === 'video-file' ? '/notebook/movie.mp4' : '/notebook/archive.bin';
   const base = {
     instanceKey: `${kind}:${filePath}`,
     fileIdentity: { path: filePath, displayId: `display:${filePath}` },
@@ -94,7 +94,7 @@ describe('work column external-file transition completion', () => {
         if (kind === 'unavailable-file') {
           await vi.waitFor(async () => {
             await act(async () => {});
-            expect(element.querySelector('[data-file-path]')?.getAttribute('data-file-path')).toBe('/notebook/report.pdf');
+            expect(element.querySelector('[data-file-path]')?.getAttribute('data-file-path')).toBe('/notebook/archive.bin');
           }, { timeout: 5000 });
           expect(element.querySelector('[data-open-folder]')?.getAttribute('data-open-folder')).toBe('true');
         }

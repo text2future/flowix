@@ -96,6 +96,7 @@ const rendererImplementations = {
   'file-work-documents': implementRenderer('file-work-documents', () => import('./workspace-surface-renderers').then((module) => ({ default: module.WorkDocumentsCollectionRenderer }))),
   'file-html': implementRenderer('file-html', () => import('./workspace-surface-renderers').then((module) => ({ default: module.HtmlRenderer }))),
   'file-docx': implementRenderer('file-docx', () => import('./workspace-surface-renderers').then((module) => ({ default: module.DocxRenderer }))),
+  'file-pdf': implementRenderer('file-pdf', () => import('./workspace-surface-renderers').then((module) => ({ default: module.PdfRenderer }))),
   'file-unavailable': implementRenderer('file-unavailable', () => import('./workspace-surface-renderers').then((module) => ({ default: module.UnavailableRenderer }))),
   media: implementRenderer('media', () => import('./workspace-surface-renderers').then((module) => ({ default: module.MediaResourceRenderer }))),
   'agent-conversation': implementRenderer('agent-conversation', () => import('./workspace-surface-renderers').then((module) => ({ default: module.AgentConversationRenderer }))),

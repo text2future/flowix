@@ -85,7 +85,9 @@ fn note_entry_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteEntry> {
 
 const SCHEMA_VERSION: i64 = 4;
 // Version 12 removes wiki reference syntax from derived titles and previews.
-const PARSER_VERSION: i64 = 12;
+// Version 13 drops 3/4/6/8-digit hex color tokens from derived tags, so all
+// notebooks must re-parse their Markdown once to prune stale hex tags.
+const PARSER_VERSION: i64 = 13;
 const NOTE_SEARCH_FTS_VERSION: i64 = 2;
 const NOTE_INDEX_REFRESH_PENDING: &str = "note-index-refresh-pending";
 const NOTE_INDEX_REFRESH_PENDING_DIR: &str = "note-index-refresh-pending.d";

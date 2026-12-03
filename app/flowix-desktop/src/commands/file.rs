@@ -4,7 +4,8 @@
 //!
 //! - [`tree`]：磁盘列举 + 索引元数据补水，只有读；
 //! - [`view`]：`.flowix/view-preferences.json` 的读写与随目录移动 rebase；
-//! - [`read`]：文本、DOCX 预览、DOCX 转 Markdown；
+//! - [`read`]：文本、DOCX / PDF 预览、DOCX 转 Markdown；
+//! - [`annotations`]：PDF 批注 sidecar 的读写；
 //! - [`media`]：图片/视频/文档缩略图的解码与缓存；
 //! - [`mutate`]：新建、保存、删除、建目录；
 //! - [`transfer`]：改名、移动、外部导入。
@@ -18,6 +19,7 @@
 //! 之后要改默认笔记目录）。反向没有——`tree` 不认识任何写命令，`view` 不认识
 //! `DocTreeItem`。
 
+pub mod annotations;
 pub mod editor_components;
 pub mod folder_import;
 pub mod media;
@@ -34,6 +36,7 @@ mod tests;
 // 命令与类型整体再导出。用通配而不是逐项列举是必需的：`#[tauri::command]` 会在
 // 定义处一并生成 `__cmd__<name>` 宏，`generate_handler!` 查的是这条宏而不是函数，
 // 逐个列名字会稳定漏掉它。
+pub use annotations::*;
 pub use editor_components::*;
 pub use media::*;
 pub use mutate::*;

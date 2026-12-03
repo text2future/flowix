@@ -8,6 +8,7 @@ import { LinkSelectionHighlight, MarkdownLink } from '@features/editor/extension
 import { MathBlock } from '@features/editor/extensions/math-block/math-block';
 import { WebCard } from '@features/editor/extensions/web-card/web-card';
 import { VideoEmbed } from '../extensions/video-embed/node';
+import { PdfEmbed } from '../extensions/pdf-embed/node';
 import { TableReference } from '@features/multidimensional-table/public/reference-node-api';
 import { MediaLibraryReference } from '@features/media-library/public/reference-node-api';
 import { WorkDocumentsReference } from '@features/work-documents/public/reference-api';
@@ -54,6 +55,10 @@ export function createBlockMediaExtensions(
     MathBlock,
     WebCard,
     VideoEmbed,
+    PdfEmbed.configure({
+      getImageContext: context.getImageContext,
+      getLinkContext: context.getLinkContext,
+    }),
     TableReference,
     MediaLibraryReference,
     WorkDocumentsReference,

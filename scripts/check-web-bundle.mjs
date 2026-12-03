@@ -142,10 +142,11 @@ if (startupGrammarKeys.length > 0) {
 // 入口 CSS 为约 526.7 KB。保留 gzip 上限，并把 raw 上限调整到实测值上方约 1.5%。
 // 收紧时要先合并同类规则，而不是继续加选择器。
 // 2026-12-02 1.6.6 grows CSS slightly (error-copy i18n messages and editor
-// fixes). The measured bundle is 628,475 raw (entry CSS: 554,207);
-// keep a small margin above that intentional growth while retaining the gate.
-const CSS_RAW_BUDGET = 632_000;
-const CSS_GZIP_BUDGET = 94_000;
+// fixes). The measured bundle is 628,475 raw (entry CSS: 554,207).
+// 2026-12-03 PDF 阅读器自带一份懒加载 CSS（文本层 + 侧栏），实测总量
+// 633,974 raw / 94,370 gzip；只在打开 PDF 时下载，但仍计入这一口径。
+const CSS_RAW_BUDGET = 640_000;
+const CSS_GZIP_BUDGET = 96_000;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
   for (const css of chunk.css ?? []) cssFiles.add(css);

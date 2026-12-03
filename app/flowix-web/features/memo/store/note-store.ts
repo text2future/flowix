@@ -172,7 +172,10 @@ export interface NoteLibraryStore {
   activeCustomFilterId: string | null;
   activeSort: SortType;
   dataConditionsByNotebook: Record<string, NoteFilterCondition>;
+  /** 列表当前浏览的文件夹（notebook 相对路径）；缺该键表示未按位置过滤。 */
+  memoListLocationByNotebook: Record<string, string>;
   setDataCondition: (notebookId: string, condition: NoteFilterCondition) => void;
+  setMemoListLocation: (notebookId: string, path: string | null) => void;
   // 'color' 二级弹窗用的具体颜色值。'any'/'none'/具体颜色 (NOTE_COLORS)。
   // 当 activeFilter !== 'color' 时此值仍然保留, 切回颜色筛选时恢复。
   colorFilter: ColorFilterValue;
@@ -266,13 +269,36 @@ const listSession = new NoteListSession<NoteListChange>(
   (change) => `${change.notebookId}\u0000${change.kind}\u0000${change.relativePath}`,
 );
 
+/**
+ * Saved property filters plus the folder location the list is browsing. The
+ * location is a mandatory `path` prefix, so it narrows any filter combination.
+ */
+export function composeMemoListCondition(
+  condition: NoteFilterCondition | null | undefined,
+  location: string | undefined | null,
+): NoteFilterCondition | null {
+  if (!location) return condition ?? null;
+  return { ...(condition ?? {}), path: location };
+}
+
+function memoListDataCondition(
+  state: NoteLibraryStore,
+  notebookId: string | undefined,
+): NoteFilterCondition | null {
+  if (!notebookId) return null;
+  return composeMemoListCondition(
+    state.dataConditionsByNotebook?.[notebookId],
+    state.memoListLocationByNotebook?.[notebookId],
+  );
+}
+
 function currentNoteQueryKey(state: NoteLibraryStore): string {
   return getNoteQueryKey(
     state.selectedNotebook?.id, state.activeFilter, state.activeSort,
     state.activeFilter === 'tagged' ? useTagStore.getState().selectedTagId : null,
     state.colorFilter, state.activePluginId,
     state.activeFilter === 'custom' ? state.activeCustomFilterId : null,
-    state.dataConditionsByNotebook?.[state.selectedNotebook?.id ?? ''],
+    memoListDataCondition(state, state.selectedNotebook?.id),
   );
 }
 
@@ -294,7 +320,7 @@ function currentListQuery(
     color: filter === 'color' ? state.colorFilter : undefined,
     pluginId: state.activePluginId,
     customFilterId: filter === 'custom' ? state.activeCustomFilterId : null,
-    dataCondition: state.dataConditionsByNotebook?.[notebookId] ?? null,
+    dataCondition: memoListDataCondition(state, notebookId),
   };
 }
 
@@ -453,7 +479,7 @@ export const useNoteStore = create<NoteLibraryStore>()(
       activeSort: 'createdAt',
       dataConditionsByNotebook: {},
       setDataCondition: (notebookId, condition) => {
-        // Location is stored separately by the navigation entry point.
+        // 位置条件单独存在 memoListLocationByNotebook，这里只保留属性 / 文件名条件。
         const normalized: NoteFilterCondition = normalizeNoteFilterCondition({ ...condition, path: null });
         delete normalized.path;
         const properties = normalized.property_conditions ?? [];
@@ -467,6 +493,20 @@ export const useNoteStore = create<NoteLibraryStore>()(
           if (JSON.stringify(state.dataConditionsByNotebook?.[notebookId]) === JSON.stringify(conditions[notebookId])) return state;
           if (state.selectedNotebook?.id === notebookId) invalidatePendingMemoLoads();
           return { dataConditionsByNotebook: conditions, memoListLoadingMore: false };
+        });
+      },
+      memoListLocationByNotebook: {},
+      /** 设置 / 清空“列表当前浏览的文件夹”；路径统一规范化为 notebook 相对路径。 */
+      setMemoListLocation: (notebookId, path) => {
+        // 复用筛选条件的路径规范化（分隔符 / 首尾斜杠），空串视为未过滤。
+        const normalized = normalizeNoteFilterCondition({ path }).path || null;
+        set((state) => {
+          if ((state.memoListLocationByNotebook?.[notebookId] ?? null) === normalized) return state;
+          const locations = { ...state.memoListLocationByNotebook };
+          if (normalized) locations[notebookId] = normalized;
+          else delete locations[notebookId];
+          if (state.selectedNotebook?.id === notebookId) invalidatePendingMemoLoads();
+          return { memoListLocationByNotebook: locations, memoListLoadingMore: false };
         });
       },
       colorFilter: 'any',
@@ -597,6 +637,7 @@ export const useNoteStore = create<NoteLibraryStore>()(
           const tagId = params?.tagId
             ?? (filter === 'tagged' ? useTagStore.getState().selectedTagId ?? undefined : undefined);
           const color = filter === 'color' ? state.colorFilter : undefined;
+          const dataCondition = memoListDataCondition(state, notebookId);
           const queryKey = getNoteQueryKey(
             notebookId,
             filter,
@@ -605,9 +646,8 @@ export const useNoteStore = create<NoteLibraryStore>()(
             color ?? state.colorFilter,
             pluginId,
             customFilterId,
-            state.dataConditionsByNotebook?.[notebookId],
+            dataCondition,
           );
-          const dataCondition = state.dataConditionsByNotebook?.[notebookId] ?? null;
           const customFilter = getCustomFilter(notebookId, customFilterId);
           const query: MemoListPageQuery & { notebookId: string } = {
             notebookId,

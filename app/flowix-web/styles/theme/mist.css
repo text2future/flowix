@@ -13,7 +13,9 @@
 
 	--background: oklch(0.173 0.009 var(--neutral-hue));
 	--frame-bg: #F4F3F1;
-	--foreground: oklch(0.68 0.013 265);
+	/* 主文字: 较原版 (0.68) 适当提亮一档 ── 材质激活后背景混入壁纸透光,
+	 * 中灰字偏糊; 0.775 保持柔和中灰气质, 仍低于 secondary (0.865) 保层级。 */
+	--foreground: oklch(0.775 0.013 265);
 	--card: oklch(0.240 0.013 var(--neutral-hue));
 	/* Memo 列表独立于 card, 保持比编辑区更深一档的层次。 */
 	--list-bg: oklch(0.200 0.013 265);
@@ -29,7 +31,7 @@
 	--secondary-foreground: oklch(0.865 0.008 var(--neutral-hue));
 	--muted: oklch(0.292 0.016 var(--neutral-hue));
 	--hover-bg: oklch(0.380 0.016 var(--neutral-hue));
-	--muted-foreground: oklch(0.716 0.015 var(--neutral-hue) / 0.58);
+	--muted-foreground: oklch(0.760 0.015 var(--neutral-hue) / 0.62);
 	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
 	--accent: oklch(0.310 0.022 var(--neutral-hue));
 

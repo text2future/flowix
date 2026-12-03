@@ -68,6 +68,7 @@ export interface OpenExternalTargetOptions {
   notebookId?: string | null;
   markdownLocation?: MarkdownLocation | null;
   initialFocus?: 'title' | 'body';
+  initialPage?: number;
   treeReveal?: 'created-note';
 }
 
@@ -680,6 +681,7 @@ async function restoreDocumentSnapshot(snapshot: DocumentSnapshot): Promise<void
         relativePath: snapshot.activeExternalSession.relativePath,
         indexable: snapshot.activeExternalSession.indexable,
         initialFocus: snapshot.activeExternalSession.initialFocus,
+        initialPage: snapshot.activeExternalSession.initialPage,
       },
     );
     return;
@@ -889,6 +891,7 @@ export async function openExternalTarget(
           relativePath: markdownLocation?.relativePath,
           indexable: markdownLocation?.indexable,
           initialFocus: options?.initialFocus,
+          initialPage: options?.initialPage,
         },
       );
       if (!useMainColumnStore.getState().isCurrentNavigation(requestId)) return;

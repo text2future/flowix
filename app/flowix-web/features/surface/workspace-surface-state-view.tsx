@@ -4,6 +4,7 @@ import { Component, createContext, Fragment, lazy, useContext, type ComponentTyp
 import { CenteredLoadingSpinner } from '@shared/ui/centered-loading-spinner';
 import { WorkspaceEmptyState } from '@shared/ui/workspace-empty-state';
 import { useI18n } from '@/lib/i18n';
+import { createErrorReport, reportUncaughtError } from '@/lib/global-error';
 import type { I18nKey } from '@/lib/i18n/locales';
 import type { SurfaceAppearance, SurfaceMessage, SurfacePresentationUpdate, SurfaceState } from '@features/workspace/public/surface-api';
 
@@ -167,6 +168,9 @@ export class WorkspaceSurfaceErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[WorkspaceSurface] Renderer failed:', error, info);
+    // 渲染器崩溃原本只打 console：WebView 控制台没有任何捕获通道，用户截图之外
+    // 拿不到堆栈。走统一错误通道落进应用日志，事后可直接定位。
+    reportUncaughtError(createErrorReport('boundary', error, 'workspace-surface'), { notify: false });
     this.props.reportPresentation?.({ state: {
       status: 'error',
       message: { key: 'error.unexpected' },

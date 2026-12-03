@@ -31,6 +31,7 @@ export interface SurfaceHostViewProps {
   focused: boolean;
   readOnly: boolean;
   initialFocus?: 'title' | 'body';
+  initialPage?: number;
   /** Memo scope of the presentation owner; must change when the presented content changes. */
   presentationScope: string;
   policy: SurfaceRenderPolicy;
@@ -66,6 +67,7 @@ export function SurfaceHostView({
   focused,
   readOnly,
   initialFocus,
+  initialPage,
   presentationScope,
   policy,
   transitionId = null,
@@ -112,10 +114,10 @@ export function SurfaceHostView({
   }), [presentationOwner, retainInitialContent, silentLoading, viewId]);
 
   const context = useMemo(() => ({
-    sessionEntryId, host: columnId, viewId, focused, readOnly, initialFocus, policy,
+    sessionEntryId, host: columnId, viewId, focused, readOnly, initialFocus, initialPage, policy,
     reportPresentation, registerLifecycle, onRendererError: handleRendererError,
     webNavigation, webAddressBarVisible, onCollectionActiveViewChange, wrapInFileBrowser,
-  }), [sessionEntryId, columnId, viewId, focused, readOnly, initialFocus, policy, reportPresentation,
+  }), [sessionEntryId, columnId, viewId, focused, readOnly, initialFocus, initialPage, policy, reportPresentation,
     registerLifecycle, handleRendererError, webNavigation, webAddressBarVisible,
     onCollectionActiveViewChange, wrapInFileBrowser]);
 

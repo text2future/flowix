@@ -50,6 +50,7 @@ export const workspaceSurfaceRegistry = Object.freeze({
   'file-work-documents': { rendererId: 'file-work-documents', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
   'file-html': { rendererId: 'file-html', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
   'file-docx': { rendererId: 'file-docx', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
+  'file-pdf': { rendererId: 'file-pdf', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
   'file-unavailable': { rendererId: 'file-unavailable', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
   'file-browser': { rendererId: 'file-browser', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
   collection: { rendererId: 'collection', columns: [0, 1], capabilities: [], appearance: DOCUMENT_APPEARANCE },
@@ -102,6 +103,7 @@ export function resolveWorkspaceFileSurfaceKind(
     case 'video': return 'video';
     case 'html': return 'html';
     case 'docx': return 'docx';
+    case 'pdf': return 'pdf';
     case 'unavailable': return 'unavailable';
   }
 }

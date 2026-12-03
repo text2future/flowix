@@ -1,0 +1,70 @@
+.editor-pdf-embed {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--editor-border, var(--border));
+  border-radius: 8px;
+  background: var(--editor-block-background, var(--background));
+  cursor: pointer;
+}
+
+.editor-pdf-embed__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--editor-border, var(--border));
+  color: var(--editor-muted-foreground, var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.editor-pdf-embed__bar::before {
+  content: 'PDF';
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--destructive) 18%, transparent);
+  color: var(--destructive);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.editor-pdf-embed__status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-pdf-embed__stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: var(--pdf-embed-height, 320px);
+  max-height: var(--pdf-embed-height, 320px);
+  padding: 12px;
+  overflow: auto;
+  background: color-mix(in oklch, var(--muted) 30%, var(--background));
+}
+
+.editor-pdf-embed__canvas {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+
+.editor-pdf-embed[data-state='loading'] .editor-pdf-embed__stage,
+.editor-pdf-embed[data-state='error'] .editor-pdf-embed__stage {
+  align-items: center;
+  color: var(--editor-muted-foreground, var(--muted-foreground));
+  font-size: 12px;
+}
+
+.ProseMirror-selectednode .editor-pdf-embed {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

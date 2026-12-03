@@ -4,12 +4,14 @@ import { NotebookDocumentCreateDialog, type NotebookDocumentCreateRequest } from
 
 import { useColumnNavigation, columnTarget } from '@features/workspace/public/column-navigation-api';
 import {
+  fileNameFromPath,
   notebookRelativeDirectoryPath,
   parentDirectoryPath,
 } from '@/lib/path';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  composeMemoListCondition,
   useNoteStore,
 } from '@features/memo/store/note-store';
 import { useCustomFilterStore } from '@features/memo/store/custom-filter-store';
@@ -86,7 +88,12 @@ export function MemoList({
   const activeFilter = useNoteStore((s) => s.activeFilter);
   const activePluginId = useNoteStore((s) => s.activePluginId);
   const activeCustomFilterId = useNoteStore((s) => s.activeCustomFilterId);
-  const dataCondition = useNoteStore(s => s.dataConditionsByNotebook?.[selectedNotebook?.id ?? ''] ?? null);
+  const dataConditionBase = useNoteStore(s => s.dataConditionsByNotebook?.[selectedNotebook?.id ?? ''] ?? null);
+  const locationPath = useNoteStore(s => s.memoListLocationByNotebook?.[selectedNotebook?.id ?? ''] ?? null);
+  const dataCondition = useMemo(
+    () => composeMemoListCondition(dataConditionBase, locationPath),
+    [dataConditionBase, locationPath],
+  );
   const loadNotebookFilters = useCustomFilterStore((s) => s.loadNotebookFilters);
   const activeSort = useNoteStore((s) => s.activeSort);
   const colorFilter = useNoteStore((s) => s.colorFilter);
@@ -255,6 +262,8 @@ export function MemoList({
     activeCustomFilter,
     folderMode: memoListView === 'folders',
     mainTargetParentPath,
+    dataCondition,
+    colorFilter,
     loadNotebookFilters,
     setActiveFilter,
     setSelectedTagId,
@@ -290,12 +299,14 @@ export function MemoList({
   // 与 memo-card 的 `tagMap[tagId] || tagId` 同模式。
   const activeTagName = activeTagId ? (tagMap[activeTagId] ?? activeTagId) : null;
 
-  // 顶部标题文案: 有筛选条件时只展示筛选后缀 (如 "#云存储" / "待办"), 不再带
-  // 笔记本名或"全部"前缀; 无任何筛选时展示"全部"。thisWeek/thisMonth 同样计入
-  // 筛选条件, 避免选了"只看本周"顶部却仍显示"全部"的误导。tagged 但无具体 tag
-  // (activeTagName 为空) 时退回"全部"。
+  // 顶部标题：有筛选时只拼筛选值（位置文件夹名 / #标签 / 待办 / 颜色 / 时间范围），
+  // 不带笔记本名；无筛选时展示「笔记」。thisWeek/thisMonth 也算筛选，避免选了
+  // 时间范围却仍显示「笔记」。tagged 但无具体 tag（activeTagName 为空）时视为无筛选。
   const { headerLabel, hasActiveFilter } = (() => {
     const parts: string[] = [];
+    if (locationPath) {
+      parts.push(fileNameFromPath(locationPath));
+    }
     if (activePluginId) {
       return {
         headerLabel: activePluginId === 'mindmap'
@@ -349,7 +360,10 @@ export function MemoList({
     setColorFilter('any');
     setActiveFilter('all');
     const state = useNoteStore.getState();
-    if (state.selectedNotebook) state.setDataCondition(state.selectedNotebook.id, {});
+    if (state.selectedNotebook) {
+      state.setDataCondition(state.selectedNotebook.id, {});
+      state.setMemoListLocation(state.selectedNotebook.id, null);
+    }
     setNotebookDropdownOpen(false);
   }, [setActiveFilter, setColorFilter, setSelectedTagId]);
 
@@ -466,7 +480,8 @@ export function MemoList({
           folderViewVisible: showFolderView,
           title: headerLabel,
           hasActiveFilter,
-          hasDataCondition: Boolean(dataCondition),
+          // 只表示属性 / 文件名条件；位置等其他筛选由 hasActiveFilter 覆盖。
+          hasDataCondition: Boolean(dataConditionBase),
           activeFilter,
           activeSort,
           notebookPath: selectedNotebook?.path,

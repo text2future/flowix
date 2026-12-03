@@ -63,6 +63,7 @@ function resolveExternalDocumentSurface(
     case 'csv':
       return { kind: 'csv-file', instanceKey, fileIdentity, scopePath, transitionId: document.documentProps.transitionId };
     case 'docx':
+    case 'pdf':
       return { kind: 'unavailable-file', instanceKey, fileIdentity, scopePath, props: document.documentProps };
     case 'unavailable':
       return { kind: 'unavailable-file', instanceKey, fileIdentity, scopePath, props: document.documentProps };

@@ -45,6 +45,12 @@ function initialFocusForSurface(surface: MainColumnSurface): 'title' | 'body' | 
   return value === 'title' || value === 'body' ? value : undefined;
 }
 
+function initialPageForSurface(surface: MainColumnSurface): number | undefined {
+  if (!('props' in surface) || !surface.props || !('initialPage' in surface.props)) return undefined;
+  const value = surface.props.initialPage;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? value : undefined;
+}
+
 export function surfaceSupports(
   surface: MainColumnSurface,
   capability: MainColumnSurfaceCapability,
@@ -105,6 +111,7 @@ function MainColumnSurfaceMount({ surface, focused, webAddressBarVisible }: { su
     focused={focused}
     readOnly={'props' in surface && 'readOnly' in surface.props ? Boolean(surface.props.readOnly) : false}
     initialFocus={initialFocusForSurface(surface)}
+    initialPage={initialPageForSurface(surface)}
     presentationScope={`${surface.kind}:${surface.instanceKey}:${'fileIdentity' in surface ? surface.fileIdentity?.path ?? '' : ''}`}
     policy={surfaceRenderPolicy('column-1', viewId)}
     transitionId={transition?.id ?? null}

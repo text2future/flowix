@@ -37,6 +37,7 @@ export type WorkspaceSurfaceRendererData =
   | { kind: 'file-work-documents'; fileIdentity: FileDisplayIdentity; notebookPath: string | null; notebookId: string | null; expectedCollectionId?: string | null }
   | { kind: 'file-html'; fileIdentity: FileDisplayIdentity; scopePath: string | null; documentProps: ExternalDocumentProps }
   | { kind: 'file-docx'; fileIdentity: FileDisplayIdentity; scopePath: string | null }
+  | { kind: 'file-pdf'; fileIdentity: FileDisplayIdentity; scopePath: string | null; initialPage?: number }
   | { kind: 'file-unavailable'; fileIdentity: FileDisplayIdentity; scopePath: string | null; documentProps?: ExternalDocumentProps }
   | { kind: 'media'; fileIdentity: FileDisplayIdentity; notebookPath: string | null; notebookId: string | null; resourceKind: 'image' | 'video' }
   | { kind: 'agent-conversation'; instanceId: string }
@@ -48,7 +49,7 @@ export type WorkspaceSurfaceRendererData =
   | { kind: 'plugin-workbench'; props: PluginWorkbenchProps };
 
 export interface WorkspaceSurfaceRenderContext extends Pick<SurfaceViewContext,
-  'host' | 'viewId' | 'focused' | 'readOnly' | 'initialFocus'> {
+  'host' | 'viewId' | 'focused' | 'readOnly' | 'initialFocus' | 'initialPage'> {
   /** Per-column render decisions. Renderers read this instead of branching on `host`. */
   policy: SurfaceRenderPolicy;
   sessionEntryId?: string | null;

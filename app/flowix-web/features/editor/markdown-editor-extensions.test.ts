@@ -33,6 +33,7 @@ const EXPECTED_EXTENSION_ORDER = [
   'mathBlock',
   'webCard',
   'videoEmbed',
+  'pdfEmbed',
   'tableReference',
   'mediaLibraryReference',
   'workDocumentsReference',

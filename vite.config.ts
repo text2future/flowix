@@ -71,6 +71,10 @@ export default defineConfig(({ command }) => {
     // public 閮藉湪鍚屼竴鐩綍, 閬垮厤 Tauri / Vite 璺緞浜掔浉绌胯秺銆?
     root: frontendRoot,
     publicDir: resolve(frontendRoot, "public"),
+    // PDF.js 的 CMap 是二进制 `.bcmap`。默认按 JS 解析会直接报语法错误；
+    // 声明为资产后 `import.meta.glob(..., { query: '?inline' })` 才能把它编成
+    // data URI，从而不依赖打包后 WKWebView 无法 fetch 的 asset: 协议。
+    assetsInclude: ["**/*.bcmap"],
     // Module workers need ES output so lazy Shiki grammars and WASM can stay
     // in separate chunks instead of forcing every language into one bundle.
     worker: {

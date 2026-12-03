@@ -18,7 +18,8 @@ import {
   type NotebookMoveSource,
 } from '@features/memo/components/notebook-file-tree';
 import { useFolderTree } from '@features/memo/components/use-folder-tree';
-import { useSpaceTreeVisibility } from '@features/preferences/public/runtime-api';
+import { relativeFolderPath } from '@features/memo/components/use-notebook-tree-creation';
+import { setMemoListViewPreference, useSpaceTreeVisibility } from '@features/preferences/public/runtime-api';
 import { updateNoteLinksAfterMove } from '@features/memo/services/note-link-rewriter';
 import { openNotebookNote } from '@features/memo/use-cases/open-notebook-note';
 import { openFolderCollectionFromFolder } from '@features/workspace/public/main-window-api';
@@ -36,7 +37,7 @@ import {
 } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
 import { subscribeNotebookMetadata } from '../services/note-metadata-service';
-import { type Notebook } from '@features/memo/store';
+import { type Notebook, useNoteStore } from '@features/memo/store';
 
 const FILE_BROWSER_DIRECTORIES_CHANGED_EVENT = 'file-browser-directories-changed';
 const logger = createLogger('notebook-folder-view');
@@ -164,6 +165,17 @@ export const NotebookFolderView = memo(function NotebookFolderView({
       toast.error(t('memo.fileTree.openFailed'));
     }
   }, [notebook, t, tree.nodes]);
+
+  // 文件树文件夹行的 ↗ 入口：切到笔记列表，并把该文件夹作为位置条件过滤。
+  const openFolderInList = useCallback((folderPath: string) => {
+    const store = useNoteStore.getState();
+    const relativePath = relativeFolderPath(notebook.path, folderPath);
+    store.setMemoListLocation(notebook.id, relativePath || null);
+    store.setMiddleColumnView('notes');
+    void setMemoListViewPreference('detailed').catch((error) => {
+      logger.warn('switching to the note list failed', { error, folderPath });
+    });
+  }, [notebook.id, notebook.path]);
 
   const openFileInNewTab = useCallback(async (filePath: string) => {
     try {
@@ -309,6 +321,7 @@ export const NotebookFolderView = memo(function NotebookFolderView({
       createFolderRequest={createFolderRequest}
       onCreateFolder={onCreateFolder}
       onNoteSelect={(filePath) => { void openFile(filePath); }}
+      onOpenFolderInList={openFolderInList}
       onFolderSelect={(folderPath) => {
         const opening = openFolderCollectionFromFolder(notebook.id, folderPath, columnAtIndex(0));
         void opening.catch((error) => {

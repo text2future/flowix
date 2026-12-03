@@ -214,6 +214,19 @@ export const folderIndex = {
   ) => invoke<FolderIndexEntry>('set_folder_index', { notebookPath, relativePath, properties }),
 };
 
+export interface PdfAnnotation {
+  id: string;
+  page: number;
+  kind: 'highlight' | 'note' | 'rect';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  color: string;
+  createdAt: number;
+}
+
 export interface DocxMarkdownImage {
   marker: string;
   contentType: string;
@@ -283,6 +296,14 @@ export interface DocxMarkdownImage {
   read: (filePath: string, spacePath?: string) => invoke<string | null>('read_file', { filePath, spacePath }),
   readDocxFile: (filePath: string, spacePath?: string) =>
     invoke<string>('read_docx_file', { filePath, spacePath }),
+  // PDF 与 DOCX 一样按 base64 回传：WKWebView 不支持对 asset: 自定义协议发起
+  // fetch，PDF.js 也就无法 range 请求，只能整份读进内存。
+  readPdfFile: (filePath: string, spacePath?: string) =>
+    invoke<string>('read_pdf_file', { filePath, spacePath }),
+  readPdfAnnotations: (filePath: string, spacePath?: string) =>
+    invoke<PdfAnnotation[]>('read_pdf_annotations', { filePath, spacePath }),
+  writePdfAnnotations: (filePath: string, spacePath: string | undefined, annotations: PdfAnnotation[]) =>
+    invoke<PdfAnnotation[]>('write_pdf_annotations', { filePath, spacePath, annotations }),
   createDocxMarkdown: (filePath: string, spacePath: string, content: string, images: DocxMarkdownImage[] = []) =>
     invoke<string>('create_docx_markdown', { filePath, spacePath, content, images }),
   readImage: (filePath: string, spacePath?: string) => invoke<string | null>('read_image_file', { filePath, spacePath }),

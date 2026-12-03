@@ -2079,6 +2079,8 @@ const zhCN = {
     "shell.commandPalette.filterValue": "筛选值",
     "shell.commandPalette.removeFilter": "移除筛选条件",
     "shell.commandPalette.searchResults": "搜索结果",
+    "shell.commandPalette.pdfResults": "PDF 结果",
+    "shell.commandPalette.pdfPage": "第 {page} 页",
     "shell.commandPalette.tagsGroup": "标签",
     "shell.commandPalette.filterGroup": "筛选",
     "shell.commandPalette.notebooksGroup": "笔记本",

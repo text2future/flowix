@@ -34,10 +34,17 @@ export function workspaceSurfaceRendererDataFromMainColumnSurface(surface: MainC
     case 'media-library-file': return { kind: 'file-media-library', fileIdentity: surface.fileIdentity, notebookPath: surface.notebookPath, notebookId: surface.notebookId };
     case 'work-documents-file': return { kind: 'file-work-documents', fileIdentity: surface.fileIdentity, notebookPath: surface.notebookPath, notebookId: surface.notebookId, expectedCollectionId: surface.expectedCollectionId };
     case 'html-file': return { kind: 'file-html', fileIdentity: surface.fileIdentity, scopePath: surface.scopePath, documentProps: surface.props };
-    case 'unavailable-file':
-      return externalFileViewKind(surface.fileIdentity.path) === 'docx'
-        ? { kind: 'file-docx', fileIdentity: surface.fileIdentity, scopePath: surface.scopePath }
-        : { kind: 'file-unavailable', fileIdentity: surface.fileIdentity, scopePath: surface.scopePath, documentProps: surface.props };
+    case 'unavailable-file': {
+      const fileKind = externalFileViewKind(surface.fileIdentity.path);
+      if (fileKind === 'docx') return { kind: 'file-docx', fileIdentity: surface.fileIdentity, scopePath: surface.scopePath };
+      if (fileKind === 'pdf') return {
+        kind: 'file-pdf',
+        fileIdentity: surface.fileIdentity,
+        scopePath: surface.scopePath,
+        initialPage: surface.props.initialPage,
+      };
+      return { kind: 'file-unavailable', fileIdentity: surface.fileIdentity, scopePath: surface.scopePath, documentProps: surface.props };
+    }
     case 'web': return { kind: 'web', url: surface.url };
   }
 }

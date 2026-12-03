@@ -26,9 +26,12 @@ import {
 } from './note-filter-draft';
 
 const EMPTY_FILTER_FIELDS: NoteFilterEditorField[] = [];
+/** 文件夹选择弹窗的高度预算：标题占 36px，底部清除条再占 36px（h-8 + mt-1）。 */
+const FOLDER_LIST_MAX_HEIGHT_CLASS = 'max-h-[calc(min(60vh,280px)_-_36px)]';
+const FOLDER_LIST_WITH_CLEAR_MAX_HEIGHT_CLASS = 'max-h-[calc(min(60vh,280px)_-_72px)]';
 const autoCollectValueFrameClassName = 'min-w-0 flex-1 rounded-lg px-2 ring-1 ring-inset ring-[var(--border)]';
 
-export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields = EMPTY_FILTER_FIELDS, config: autoCollectConfig = null, notebookId, notebookPath, fixedFolderPath, saving, t, onSave, onSavePath, open: controlledOpen, onOpenChange, children, assetFilter, ignoreOutside = false, filterOnly = false, embedded = false, showLocation = true, folderLabel, folderPickerTitle, folderIcon, filterIcon, filterLabel, filterOpen, onFilterOpenChange }: {
+export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields = EMPTY_FILTER_FIELDS, config: autoCollectConfig = null, notebookId, notebookPath, fixedFolderPath, saving, t, onSave, onSavePath, open: controlledOpen, onOpenChange, children, assetFilter, ignoreOutside = false, filterOnly = false, embedded = false, showLocation = true, folderLabel, folderPickerTitle, clearLabel, folderPickerBanner, folderIcon, filterIcon, filterLabel, filterOpen, onFilterOpenChange }: {
   defaultFieldId?: string;
   fields?: NoteFilterEditorField[];
   config?: NoteFilterConfig | null;
@@ -51,6 +54,10 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
   showLocation?: boolean;
   folderLabel?: string;
   folderPickerTitle?: string;
+  /** 二级菜单底部的清除文案；未提供时不渲染该操作。 */
+  clearLabel?: string;
+  /** 文件夹列表顶部的提示条（如当前按文件夹筛选时的创建落点）。 */
+  folderPickerBanner?: ReactNode;
   folderIcon?: ReactNode;
   filterIcon?: ReactNode;
   filterLabel?: string;
@@ -123,6 +130,9 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
       : autoCollectDraft.path ?? '空';
   const canClearFolderPath = fixedFolderPath === undefined
     && autoCollectDraft.path !== null && autoCollectDraft.path !== undefined;
+  const folderListHeightClass = clearLabel
+    ? FOLDER_LIST_WITH_CLEAR_MAX_HEIGHT_CLASS
+    : FOLDER_LIST_MAX_HEIGHT_CLASS;
   const notebook = notebookId && notebookPath ? { id: notebookId, path: notebookPath } : undefined;
   const setValuePickerOpen = (conditionIndex: number, nextOpen: boolean) => {
     setOpenValuePickerIds((current) => {
@@ -253,17 +263,6 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
           </span>
         </button>
       </PopoverTrigger>
-      {canClearFolderPath && <button
-        type="button"
-        disabled={saving}
-        aria-label="清空路径"
-        title="清空路径"
-        onClick={(event) => {
-          event.stopPropagation();
-          void savePathImmediately('');
-        }}
-        className="inline-flex h-6 w-4 shrink-0 items-center justify-center rounded-md pl-1 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] disabled:opacity-50"
-      ><X className="h-3 w-3" aria-hidden="true" /></button>}
       <PopoverTrigger asChild>
         <button type="button" aria-label={resolvedFolderLabel} disabled={saving || !notebookPath || fixedFolderPath !== undefined} className="inline-flex h-6 w-5 shrink-0 items-center justify-center text-[var(--muted-foreground)] disabled:opacity-50">
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -282,9 +281,10 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
         className="max-h-[min(60vh,280px)] w-[260px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]"
       >
         <div className="mention-note-header">{resolvedFolderPickerTitle}</div>
-        <PopupScrollArea className="mention-note-items-frame max-h-[calc(min(60vh,280px)_-_36px)]" scrollerClassName="mention-note-items max-h-[calc(min(60vh,280px)_-_36px)] ">
+        <PopupScrollArea className={`mention-note-items-frame ${folderListHeightClass}`} scrollerClassName={`mention-note-items ${folderListHeightClass}`}>
           {folderOptionsLoading ? <p className="px-2 py-2 text-xs text-[var(--muted-foreground)]">{t('multidimensionalTable.autoCollect.loadingFolders')}</p>
             : <div className="space-y-0.5">
+                {folderPickerBanner}
                 <button
                   type="button"
                   aria-pressed={autoCollectDraft.path === ''}
@@ -337,6 +337,17 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                 })}
               </div>}
         </PopupScrollArea>
+        {/* 底部通栏操作：与筛选面板的「应用 / 重置」同款样式。 */}
+        {clearLabel && <button
+          type="button"
+          disabled={!canClearFolderPath}
+          onClick={() => {
+            void savePathImmediately('').then((saved) => {
+              if (saved) setFolderPickerOpen(false);
+            });
+          }}
+          className="mt-1 flex h-8 w-full shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-sm text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+        >{clearLabel}</button>}
       </PopoverContent>
     </Popover>;
 
@@ -346,13 +357,16 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
   const propertyMatchAll = (autoCollectDraft.match ?? 'all') === 'all';
   const hasMultiplePropertyConditions = (autoCollectDraft.property_conditions ?? [])
     .filter((condition) => condition.field_id.trim()).length > 1;
-  const resetDataSelection = () => setAutoCollectDraft((current) => {
-    const reset = readNoteFilterDraft(defaultFieldId, autoCollectFields, null, propertyOptions);
-    return {
-      ...reset,
-      path: current.path,
+  const resetDataSelection = async () => {
+    // 重置要立刻落盘：只清本地 draft 的话，列表仍按旧条件筛选，重新打开还会读回旧值。
+    const reset = {
+      ...readNoteFilterDraft(defaultFieldId, autoCollectFields, null, propertyOptions),
+      path: autoCollectDraft.path,
     };
-  });
+    setAutoCollectDraft(reset);
+    const saved = await onSave(normalizeNoteFilterCondition(resolveNoteFilterDraft(reset, autoCollectFields)));
+    if (saved) closeMenu();
+  };
   const filterMenu = <div
     onMouseEnter={openFilterOnHover}
     onMouseLeave={(event) => handleHoverLeave(event, () => changeFilterOpen(false))}
@@ -560,7 +574,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                 <button type="button" disabled={saving} className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--inverse-background)] px-2 text-sm text-[var(--inverse-foreground)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" onClick={async () => {
                   if (await onSave(normalizeNoteFilterCondition(resolveNoteFilterDraft(autoCollectDraft, autoCollectFields)))) closeMenu();
                 }}>应用</button>
-                <button type="button" disabled={saving} className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-sm text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:cursor-not-allowed disabled:opacity-50" onClick={resetDataSelection}>{t('multidimensionalTable.autoCollect.reset')}</button>
+                <button type="button" disabled={saving} className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-sm text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { void resetDataSelection(); }}>{t('multidimensionalTable.autoCollect.reset')}</button>
               </div>
             </div>
           </PopoverContent>

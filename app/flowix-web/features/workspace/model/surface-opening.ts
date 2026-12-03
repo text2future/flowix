@@ -22,6 +22,8 @@ export interface WorkspaceSurfaceOpenOptions extends WorkspaceOpenNavigationOpti
   notebookId?: string | null;
   markdownLocation?: MarkdownLocation | null;
   initialFocus?: 'title' | 'body';
+  /** One-shot PDF page to reveal after the document opens (1-based). */
+  initialPage?: number;
 }
 export type WorkspaceNavigationSource = 'notebook-tree' | 'notebook-tree-new-tab' | 'agent-message' | 'html-link';
 

@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import type { NoteFilterCondition } from '@features/collection/public/note-filter-api';
 import { getMemoListQueryKey, shouldShowMemoListLoading } from '@features/memo/components/memo-list-loading-state';
 import {
+  composeMemoListCondition,
   type ColorFilterValue,
   type ExtendedFilterType,
   type NoteLibraryStartupPhase,
@@ -33,7 +34,10 @@ function getCurrentStoreQueryKey(): string {
     state.colorFilter,
     state.activePluginId,
     state.activeCustomFilterId,
-    state.dataConditionsByNotebook?.[state.selectedNotebook?.id ?? ''],
+    composeMemoListCondition(
+      state.dataConditionsByNotebook?.[state.selectedNotebook?.id ?? ''],
+      state.memoListLocationByNotebook?.[state.selectedNotebook?.id ?? ''],
+    ),
   );
 }
 

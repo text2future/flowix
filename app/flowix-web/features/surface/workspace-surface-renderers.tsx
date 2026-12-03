@@ -83,6 +83,7 @@ function publishDocumentContentState(
 const DocumentContainer = lazy(() => import('@features/document/components/document-container').then((module) => ({ default: module.DocumentContainer })));
 const UnavailableFileView = lazy(() => import('@features/document/components/document-container').then((module) => ({ default: module.UnavailableFileView })));
 const DocxPreview = lazy(() => import('@features/document/components/docx-preview').then((module) => ({ default: module.DocxPreview })));
+const PdfPreview = lazy(() => import('@features/document/public/pdf-preview-api').then((module) => ({ default: module.PdfPreview })));
 const CsvPreview = lazy(() => import('@features/document/components/csv-preview').then((module) => ({ default: module.CsvPreview })));
 const MediaResourceView = lazy(() => import('./media-resource-view').then((module) => ({ default: module.MediaResourceView })));
 const MarkdownDocumentSurface = lazy(() => import('./markdown-document-surface').then((module) => ({ default: module.MarkdownDocumentSurface })));
@@ -232,6 +233,16 @@ export function DocxRenderer({ surface, context }: RendererProps<'file-docx'>) {
   return wrapInColumnFileShell(context, preview);
 }
 
+export function PdfRenderer({ surface, context }: RendererProps<'file-pdf'>) {
+  const preview = <PdfPreview
+    filePath={surface.fileIdentity.path}
+    scopePath={surface.scopePath}
+    initialPage={surface.initialPage ?? context.initialPage}
+    reportPresentation={context.reportPresentation}
+  />;
+  return wrapInColumnFileShell(context, preview);
+}
+
 export function UnavailableRenderer({ surface, context }: RendererProps<'file-unavailable'>) {
   const onContentStateChange = useCallback((state: DocumentContentStatus) => {
     publishDocumentContentState(context.reportPresentation, state);
@@ -249,7 +260,7 @@ export function UnavailableRenderer({ surface, context }: RendererProps<'file-un
   const resolvedFileKind = externalFileViewKind(filePath, null, isTextContent);
   const hasDocumentProps = Boolean(surface.documentProps);
   useEffect(() => {
-    if (baseFileKind === 'docx' || baseFileKind === 'csv') return;
+    if (baseFileKind === 'docx' || baseFileKind === 'pdf' || baseFileKind === 'csv') return;
     if (contentDetectionLoading) {
       reportPresentation?.({ state: {
         status: 'loading', loadingMode: 'blocking', retainContent: false,
@@ -260,6 +271,15 @@ export function UnavailableRenderer({ surface, context }: RendererProps<'file-un
   }, [baseFileKind, filePath, reportPresentation, hasDocumentProps, contentDetectionLoading, resolvedFileKind]);
   if (baseFileKind === 'docx') {
     const preview = <DocxPreview filePath={filePath} scopePath={surface.scopePath} reportPresentation={context.reportPresentation} />;
+    return wrapInColumnFileShell(context, preview);
+  }
+  if (baseFileKind === 'pdf') {
+    const preview = <PdfPreview
+      filePath={filePath}
+      scopePath={surface.scopePath}
+      initialPage={context.initialPage ?? surface.documentProps?.initialPage}
+      reportPresentation={context.reportPresentation}
+    />;
     return wrapInColumnFileShell(context, preview);
   }
   if (baseFileKind === 'csv') return <CsvPreview filePath={filePath} scopePath={surface.scopePath}

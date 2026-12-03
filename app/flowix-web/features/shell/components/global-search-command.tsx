@@ -51,8 +51,10 @@ import {
   notes,
   tags,
   windows,
+  searchPdfs,
   type NoteSearchHit,
   type NoteTemplate,
+  type PdfSearchHit,
 } from '@platform/tauri/client';
 import { ShortcutKbd } from '@shared/ui/shortcut-kbd';
 import { useI18n } from '@/lib/i18n';
@@ -116,6 +118,7 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<NoteSearchHit[]>([]);
+  const [pdfHits, setPdfHits] = useState<PdfSearchHit[]>([]);
   const [indexReady, setIndexReady] = useState(true);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [propertyFilters, setPropertyFilters] = useState<PropertyFilterCondition[]>([]);
@@ -129,6 +132,7 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
     if (!open) {
       setQuery('');
       setHits([]);
+      setPdfHits([]);
       setIndexReady(true);
       setFilterPanelOpen(false);
       setPropertyFilters([]);
@@ -139,6 +143,7 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
   useEffect(() => {
     setQuery('');
     setHits([]);
+    setPdfHits([]);
   }, [selectedNotebook?.id]);
 
   // 防抖搜索: 150ms 后拉后端
@@ -149,24 +154,24 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
     const q = query.trim();
     if (!q) {
       setHits([]);
+      setPdfHits([]);
       setIndexReady(true);
       return;
     }
     const myReq = ++reqIdRef.current;
     debounceRef.current = setTimeout(async () => {
-      try {
-        const res = selectedNotebook
-          ? await notes.search(selectedNotebook.id, q, 30)
-          : [];
-        // 期间用户可能又改了 query / 切了 notebook, 旧请求直接丢弃
-        if (myReq !== reqIdRef.current) return;
-        setHits(res);
-        setIndexReady(true);
-      } catch (err) {
-        logger.error('search failed', { error: err });
-        if (myReq !== reqIdRef.current) return;
-        setHits([]);
-      }
+      // 笔记与 PDF 并行检索；任一失败不影响另一侧结果。
+      const [notesResult, pdfResult] = await Promise.allSettled([
+        selectedNotebook ? notes.search(selectedNotebook.id, q, 30) : Promise.resolve([]),
+        selectedNotebook ? searchPdfs(selectedNotebook.id, q, 20) : Promise.resolve([]),
+      ]);
+      // 期间用户可能又改了 query / 切了 notebook, 旧请求直接丢弃
+      if (myReq !== reqIdRef.current) return;
+      const res = notesResult.status === 'fulfilled' ? notesResult.value : [];
+      if (notesResult.status === 'rejected') logger.error('search failed', { error: notesResult.reason });
+      setHits(res);
+      setPdfHits(pdfResult.status === 'fulfilled' ? pdfResult.value : []);
+      setIndexReady(true);
     }, 150);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -321,17 +326,29 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
         <CommandList>
           <RunningAgentConversationsGroup onClose={() => onOpenChange(false)} />
           {showResults ? (
-            <SearchResultsGroup
-              hits={hits}
-              indexReady={indexReady}
-              onPick={(hit) => {
-                if (selectedNotebook?.id === hit.notebookId) {
-                  const path = joinNotebookMemoPath(selectedNotebook.path, hit.relativePath);
-                  if (path) void openNotebookNote(path, selectedNotebook);
-                }
-                onOpenChange(false);
-              }}
-            />
+            <>
+              <SearchResultsGroup
+                hits={hits}
+                indexReady={indexReady}
+                onPick={(hit) => {
+                  if (selectedNotebook?.id === hit.notebookId) {
+                    const path = joinNotebookMemoPath(selectedNotebook.path, hit.relativePath);
+                    if (path) void openNotebookNote(path, selectedNotebook);
+                  }
+                  onOpenChange(false);
+                }}
+              />
+              <PdfSearchResultsGroup
+                hits={pdfHits}
+                onPick={(hit) => {
+                  if (selectedNotebook?.id === hit.notebookId) {
+                    const path = joinNotebookMemoPath(selectedNotebook.path, hit.relativePath);
+                    if (path) void openNotebookNote(path, selectedNotebook, { initialPage: hit.page });
+                  }
+                  onOpenChange(false);
+                }}
+              />
+            </>
           ) : (
             <StaticGroups onClose={() => onOpenChange(false)} />
           )}
@@ -446,11 +463,45 @@ function SearchResultsGroup({ hits, indexReady, onPick }: SearchResultsGroupProp
   );
 }
 
+interface PdfSearchResultsGroupProps {
+  hits: PdfSearchHit[];
+  onPick: (hit: PdfSearchHit) => void;
+}
+
+/** 跨 PDF 全文搜索命中：文件名 + 页码 + 片段，点击直达对应页。 */
+function PdfSearchResultsGroup({ hits, onPick }: PdfSearchResultsGroupProps) {
+  const { t } = useI18n();
+  if (hits.length === 0) return null;
+  return (
+    <CommandGroup heading={t('shell.commandPalette.pdfResults')}>
+      {hits.map((hit) => (
+        <CommandItem
+          key={`${hit.notebookId}:${hit.relativePath}:${hit.page}`}
+          value={`pdf-${hit.notebookId}:${hit.relativePath}:${hit.page}`}
+          onSelect={() => onPick(hit)}
+        >
+          <FileText />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate">{hit.relativePath.split('/').pop() ?? hit.relativePath}</span>
+            {hit.snippet && (
+              <span className="truncate text-xs text-[var(--muted-foreground)]">
+                {renderSnippet(hit.snippet)}
+              </span>
+            )}
+          </div>
+          <CommandShortcut className="shrink-0 text-right">
+            {t('shell.commandPalette.pdfPage').replace('{page}', String(hit.page))}
+          </CommandShortcut>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+}
+
 /**
  * 把后端 snippet (用 \x01...\x02 包裹命中) 切分成 <span>…<mark>…</mark>…</span>.
  * 控制字符 \x01 / \x02 不会出现在 memo 正文里, 是安全的边界标记.
- */
-function renderSnippet(snippet: string) {
+ */function renderSnippet(snippet: string) {
   const parts: React.ReactNode[] = [];
   const START = '\x01';
   const END = '\x02';

@@ -122,7 +122,7 @@ export function PreferencesView({ initialTab }: PreferencesViewProps) {
 	}, [title]);
 
 	return (
-		<div className="flex h-screen w-screen select-none flex-col overflow-hidden bg-[var(--background)]">
+		<div className="flex h-full w-full select-none flex-col overflow-hidden bg-[var(--background)]">
 			<WindowsTitlebarControls showBottomBorder />
 			{isWindowsPlatform() ? <PreferencesTitlebarWin /> : <PreferencesTitlebarMac />}
 			<div className="flex-1 flex min-h-0">

@@ -19,10 +19,19 @@ import {
   DropdownMenuTrigger,
 } from '@shared/ui/dropdown-menu';
 import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
-import { TagIcon, TagSvgIcon } from '@shared/ui/tag-icon';
+import { TagSvgIcon } from '@shared/ui/tag-icon';
+
+/** 标题旁的“清除筛选”：与改造前保持一致。 */
+const CLEAR_BUTTON_CLASS =
+  'inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-md text-[var(--foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]';
+
+// 比原来的 190px 略宽，给「标签 值 × >」这一行留出空间。
+/** 二级菜单底部的通栏操作：与筛选面板的「重置」同款。 */
+const SUBMENU_FOOTER_ACTION_CLASS =
+  'mt-1 flex h-8 w-full shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-sm text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const MEMO_NAVIGATION_MENU_CLASS =
-  'w-[190px] space-y-0.5 rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]';
+  'w-[210px] space-y-0.5 rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]';
 const MEMO_NAVIGATION_MENU_ITEM_CLASS =
   'group flex h-7 cursor-pointer items-center justify-between rounded-lg py-0 pl-[6px] pr-2 text-left hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)]';
 
@@ -165,9 +174,9 @@ export function MemoNavigationSubmenu({
           <span className="truncate">{label}</span>
           {labelAdornment}
         </span>
-        <span className="flex shrink-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5">
           {valueAdornment}
-          <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]" />
         </span>
       </button>
       {open && (
@@ -276,6 +285,9 @@ export function MemoNavigationDropdown({
   const [openSubmenu, setOpenSubmenu] = useState<'tags' | null>(null);
   const dataCondition = useNoteStore(state => state.dataConditionsByNotebook?.[selectedNotebookId ?? ''] ?? null);
   const setDataCondition = useNoteStore(state => state.setDataCondition);
+  const locationPath = useNoteStore(state => state.memoListLocationByNotebook?.[selectedNotebookId ?? ''] ?? null);
+  // 这里交给 NoteFilterMenu 的 path 是「位置」行的取值（默认笔记文件夹），
+  // 不是列表的位置筛选；位置筛选只用于新建落点与顶部提示条。
   const datasetConfig = useMemo<NoteFilterConfig>(() => ({
     condition: {
       ...(dataCondition ?? {}),
@@ -283,6 +295,13 @@ export function MemoNavigationDropdown({
     },
   }), [dataCondition, defaultCreateFolder]);
   const menuOpen = open ?? internalOpen;
+
+  // 按文件夹筛选时，新建笔记落在筛选文件夹而不是这里的默认落点。
+  const folderPickerBanner = locationPath ? (
+    <div className="break-words rounded-lg border border-[var(--border)] px-2 py-2 text-xs leading-4 text-[var(--muted-foreground)]">
+      {t('memo.navigation.creationLocationNotice', { path: locationPath })}
+    </div>
+  ) : undefined;
 
   const handleMenuOpenChange = useCallback((nextOpen: boolean) => {
     if (open === undefined) {
@@ -320,6 +339,11 @@ export function MemoNavigationDropdown({
   const selectedTagName = selectedTagId
     ? (tags.find((tag) => tag.id === selectedTagId)?.name ?? selectedTagId)
     : null;
+  const hasSelectedTag = activeFilter === 'tagged' && Boolean(selectedTagName);
+  const clearTagFilter = () => {
+    setSelectedTagId(null);
+    setActiveFilter('all');
+  };
 
   return (
     <DropdownMenu open={menuOpen} onOpenChange={handleMenuOpenChange}>
@@ -346,7 +370,7 @@ export function MemoNavigationDropdown({
             type="button"
             aria-label={t('memo.navigation.clearFilter')}
             title={t('memo.navigation.clearFilter')}
-            className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-md text-[var(--foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            className={CLEAR_BUTTON_CLASS}
             onClick={onClear}
           >
             <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -363,7 +387,9 @@ export function MemoNavigationDropdown({
           saving={false}
           embedded
           folderLabel={t('memo.navigation.saveLocation')}
-          folderPickerTitle={t('multidimensionalTable.autoCollect.writeLocation')}
+          folderPickerTitle={t('memo.navigation.defaultCreateFolderTitle')}
+          clearLabel={t('memo.navigation.clearValue')}
+          folderPickerBanner={folderPickerBanner}
           folderIcon={<MapPinSimpleAreaIcon className="h-4 w-4 shrink-0" aria-hidden="true" />}
           filterIcon={<ListFilter className="h-4 w-4 shrink-0" aria-hidden="true" />}
           t={(key: I18nKey) => t(key)}
@@ -392,20 +418,32 @@ export function MemoNavigationDropdown({
             submenuClassName="memo-navigation-tag-tree-submenu"
             hideHeader
             submenuContent={(
-              <PopupScrollArea
-                className="mention-note-items-frame memo-navigation-tag-tree-frame"
-                scrollerClassName="mention-note-items"
-              >
-                <TagTree
-                  selectedNotebook={selectedNotebook}
-                  onSelectTag={closeMenu}
-                  variant="menu"
-                />
-              </PopupScrollArea>
+              <>
+                <PopupScrollArea
+                  className="mention-note-items-frame memo-navigation-tag-tree-frame"
+                  scrollerClassName="mention-note-items"
+                >
+                  <TagTree
+                    selectedNotebook={selectedNotebook}
+                    onSelectTag={closeMenu}
+                    variant="menu"
+                  />
+                </PopupScrollArea>
+                <button
+                  type="button"
+                  disabled={!hasSelectedTag}
+                  onClick={() => {
+                    clearTagFilter();
+                    closeMenu();
+                  }}
+                  className={SUBMENU_FOOTER_ACTION_CLASS}
+                >
+                  {t('memo.navigation.clearValue')}
+                </button>
+              </>
             )}
-            valueAdornment={activeFilter === 'tagged' && selectedTagName ? (
-              <span className="inline-flex max-w-[100px] items-center truncate text-xs text-[var(--muted-foreground)]">
-                <TagIcon prefix />
+            valueAdornment={hasSelectedTag ? (
+              <span className="inline-flex min-w-0 max-w-[120px] items-center text-xs text-[var(--muted-foreground)]">
                 <span className="truncate">{selectedTagName}</span>
               </span>
             ) : undefined}

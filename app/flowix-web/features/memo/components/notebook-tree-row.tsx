@@ -16,7 +16,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { ChevronRight, Columns2, Copy, FolderOpen, Loader2, MapPin, MoreHorizontal, Pencil, Pin, Share2, Trash2 } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Columns2, Copy, FolderOpen, Loader2, MapPin, MoreHorizontal, Pencil, Pin, Share2, Trash2 } from 'lucide-react';
 
 import { toast } from '@/lib/toast';
 import { describeError } from '@/lib/friendly-error-message';
@@ -51,6 +51,10 @@ const TREE_MENU_CLASS =
 
 const TREE_MENU_ITEM_CLASS =
   'h-7 items-center justify-start rounded-lg px-2 py-0 text-left transition-colors hover:bg-[var(--hover-bg)]';
+
+/** 行末操作按钮（↗ / 更多）共用同一套 hover 渐显尺寸，避免两处样式漂移。 */
+const TREE_ROW_ACTION_CLASS =
+  'pointer-events-none ml-0 flex h-6 w-0 shrink-0 items-center justify-center overflow-hidden rounded-md text-[var(--muted-foreground)] opacity-0 transition-[width,margin,opacity,color] duration-[37.5ms] group-hover:pointer-events-auto group-hover:ml-1 group-hover:w-6 group-hover:opacity-100 hover:text-[var(--foreground)] focus-visible:pointer-events-auto focus-visible:ml-1 focus-visible:w-6 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--brand)]';
 
 const noDocumentToFlush = async () => true;
 
@@ -111,6 +115,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
   selected,
   onToggle,
   onSelectFolder,
+  onOpenFolderInList,
   onOpen,
   onOpenInNewTab,
   onCreateNote,
@@ -159,6 +164,8 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
   selected: boolean;
   onToggle: (path: string) => void;
   onSelectFolder?: (path: string, modifiers?: TreeRowClickModifiers) => void;
+  /** Browse this folder in the note list instead of opening its collection. */
+  onOpenFolderInList?: (path: string) => void;
   onOpen: (path: string, event?: ReactMouseEvent<HTMLDivElement>) => void;
   onOpenInNewTab?: (path: string) => void;
   onCreateNote: (parentPath: string) => void;
@@ -697,10 +704,33 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
         </span>
       )}
       {!renaming && !moveStatus && (
-        <NotebookTreeMoreButton
-          label={t('memo.fileTree.moreActions')}
-          active={contextMenuOpen}
-        />
+        <>
+          {isFolder && onOpenFolderInList && (
+            <button
+              type="button"
+              aria-label={t('memo.fileTree.openFolderInList')}
+              title={t('memo.fileTree.openFolderInList')}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                cancelPendingFolderClick();
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (event.detail > 1) return;
+                onOpenFolderInList(item.fullPath);
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              className={TREE_ROW_ACTION_CLASS}
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <NotebookTreeMoreButton
+            label={t('memo.fileTree.moreActions')}
+            active={contextMenuOpen}
+          />
+        </>
       )}
         </div>
       </ContextMenuTrigger>
@@ -918,7 +948,7 @@ function NotebookTreeMoreButton({ label, active }: { label: string; active: bool
       }}
       onKeyDown={(event) => event.stopPropagation()}
       className={cn(
-        'pointer-events-none ml-0 flex h-6 w-0 shrink-0 items-center justify-center overflow-hidden rounded-md text-[var(--muted-foreground)] opacity-0 transition-[width,margin,opacity,color] duration-[37.5ms] group-hover:pointer-events-auto group-hover:ml-1 group-hover:w-6 group-hover:opacity-100 hover:text-[var(--foreground)] focus-visible:pointer-events-auto focus-visible:ml-1 focus-visible:w-6 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--brand)]',
+        TREE_ROW_ACTION_CLASS,
         active && 'pointer-events-auto ml-1 w-6 opacity-100 text-[var(--foreground)]',
       )}
     >

@@ -1,0 +1,476 @@
+/* PDF 阅读器：工具栏 + 目录/缩略图侧栏 + 虚拟滚动页面。
+   文本层样式照搬 pdf.js 的排版约定（绝对定位 span + --total-scale-factor），
+   只保留选择/高亮需要的那部分，避免引入整份 pdf_viewer.css。 */
+
+.flowix-pdf-preview {
+	min-height: 0;
+	max-width: 100%;
+	overflow: hidden;
+}
+
+/* 工具栏按钮多、列宽可能很窄：允许换行而不是把内容顶出列宽，
+   否则横向溢出会一路冒到窗口级滚动条。 */
+.flowix-pdf-toolbar {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	/* 多行时按 flex-start 堆叠，不让行被拉伸均分容器高度。 */
+	align-content: flex-start;
+	gap: 4px 10px;
+	min-height: 38px;
+	min-width: 0;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--border);
+	/* 与下方页面滚动区同一底色，工具条和纸张背景连成一片；
+	   --document-bg 未定义的主题退回 --background。 */
+	background: var(--document-bg, var(--background));
+	color: var(--foreground);
+}
+
+/* 行高节奏固定为 29px：单行时 min-height 38px 减去上下 padding 8px 和底边框 1px，
+   正是按钮居中后所占的那一行高。展开搜索条会给工具栏加出第二行，此时容器高度
+   改由内容决定，行高会回落到按钮自身的 26px——第一行矮 3px、按钮贴边，看起来
+   像工具栏被"抽"了一下。显式锁 29px 让两行都保持同一节奏，单行时总高仍是 38px。 */
+.flowix-pdf-toolbar > *:not(.flowix-pdf-search) {
+	height: 29px;
+}
+
+.flowix-pdf-icon-button {
+	height: 26px;
+	width: 26px;
+	min-width: 26px;
+	padding: 0;
+	border-radius: 6px;
+}
+
+.flowix-pdf-icon-button[aria-pressed="true"] {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+
+.flowix-pdf-zoom-value {
+	min-width: 52px;
+	height: 24px;
+	padding: 0 6px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted-foreground);
+}
+
+.flowix-pdf-zoom-value:hover {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+
+.flowix-pdf-page-input {
+	width: 44px;
+	height: 22px;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--background);
+	color: var(--foreground);
+	text-align: center;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	outline: none;
+}
+
+.flowix-pdf-page-input:focus {
+	border-color: var(--ring);
+}
+
+/* 搜索条是工具栏的一个子项（固定折到第二行），不再单独占一条带边框的横杠：
+   底色、padding、折行都交给 .flowix-pdf-toolbar。高度与第一行同为 29px。 */
+.flowix-pdf-search {
+	display: flex;
+	flex: 1 1 100%;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	height: 29px;
+}
+
+.flowix-pdf-search-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 24px;
+	padding: 0 8px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 12px;
+	outline: none;
+}
+
+.flowix-pdf-search-input:focus {
+	border-color: var(--ring);
+}
+
+.flowix-pdf-search-count {
+	flex: none;
+	font-size: 12px;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.flowix-pdf-search-snippet {
+	flex: none;
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--border);
+	font-size: 12px;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.flowix-pdf-sidebar {
+	flex: none;
+	min-width: 0;
+	height: 100%;
+	overflow: auto;
+	border-right: 1px solid var(--border);
+	background: var(--background);
+}
+
+.flowix-pdf-sidebar-empty {
+	padding: 12px;
+	font-size: 12px;
+	color: var(--muted-foreground);
+}
+
+.flowix-pdf-outline {
+	display: flex;
+	flex-direction: column;
+	padding: 4px 0;
+}
+
+.flowix-pdf-outline-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 5px 10px;
+	border-radius: 5px;
+	font-size: 12px;
+	line-height: 1.35;
+	text-align: left;
+	color: var(--foreground);
+}
+
+.flowix-pdf-outline-row:hover {
+	background: var(--accent);
+}
+
+.flowix-pdf-outline-row:disabled {
+	cursor: default;
+	color: var(--muted-foreground);
+	background: transparent;
+}
+
+.flowix-pdf-outline-row[aria-current="true"] {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+
+.flowix-pdf-outline-page {
+	margin-left: auto;
+	flex: none;
+	font-size: 11px;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.flowix-pdf-thumbs {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 8px;
+}
+
+.flowix-pdf-thumb {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	padding: 2px;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	background: var(--muted);
+	overflow: hidden;
+}
+
+.flowix-pdf-thumb--active {
+	border-color: var(--ring);
+	box-shadow: 0 0 0 1px var(--ring);
+}
+
+.flowix-pdf-thumb-canvas {
+	display: block;
+	max-width: 100%;
+	background: #fff;
+}
+
+.flowix-pdf-thumb-number {
+	position: absolute;
+	right: 4px;
+	bottom: 2px;
+	padding: 0 4px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--background) 82%, transparent);
+	font-size: 10px;
+	color: var(--muted-foreground);
+}
+
+.flowix-pdf-scroll {
+	position: relative;
+	min-width: 0;
+	flex: 1 1 auto;
+	overflow: auto;
+	overscroll-behavior: contain;
+	outline: none;
+	background: var(--document-bg, var(--background));
+}
+
+.flowix-pdf-pages {
+	min-height: 100%;
+}
+
+.flowix-pdf-page-slot {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	padding-bottom: 16px;
+}
+
+/* 首页贴住滚动区顶边时，纸张上方的投影会被容器裁掉，看起来像被切了一刀。
+   只在最顶上那一格留出与页间距同宽的余量，翻页 / 跳页时页面依然紧贴顶部。
+   这一格的高度由 measureElement 实测，虚拟列表会跟着更新。 */
+.flowix-pdf-page-slot[data-index="0"] {
+	padding-top: 16px;
+}
+
+.flowix-pdf-page {
+	position: relative;
+	margin: 0 auto;
+	background: #fff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), 0 6px 20px rgb(0 0 0 / 0.08);
+	overflow: hidden;
+}
+
+.flowix-pdf-canvas {
+	display: block;
+}
+
+.flowix-pdf-page-failed {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	color: var(--muted-foreground);
+	background: color-mix(in srgb, var(--background) 88%, transparent);
+}
+
+/* ── 文本层 ───────────────────────────────────────────────── */
+
+.flowix-pdf-text-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	overflow: clip;
+	line-height: 1;
+	letter-spacing: normal;
+	word-spacing: normal;
+	text-align: initial;
+	-webkit-text-size-adjust: none;
+	text-size-adjust: none;
+	forced-color-adjust: none;
+	transform-origin: 0 0;
+	--min-font-size: 1;
+	--text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+	--min-font-size-inv: calc(1 / var(--min-font-size));
+	/* pdf.js 用这两个变量在 round() 里对齐文本层尺寸，缺省会让宽度声明失效。 */
+	--scale-round-x: 1px;
+	--scale-round-y: 1px;
+}
+
+.flowix-pdf-text-layer span,
+.flowix-pdf-text-layer br {
+	position: absolute;
+	color: transparent;
+	white-space: pre;
+	cursor: text;
+	transform-origin: 0% 0%;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.flowix-pdf-text-layer > :not(.markedContent),
+.flowix-pdf-text-layer .markedContent span:not(.markedContent) {
+	z-index: 1;
+	--font-height: 0;
+	font-size: calc(var(--text-scale-factor) * var(--font-height));
+	--scale-x: 1;
+	--rotate: 0deg;
+	transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.flowix-pdf-text-layer .markedContent {
+	display: contents;
+}
+
+.flowix-pdf-text-layer ::selection {
+	background: color-mix(in srgb, var(--ring) 35%, transparent);
+	color: transparent;
+}
+
+.flowix-pdf-hit {
+	margin: -1px;
+	padding: 1px;
+	border-radius: 3px;
+	background: rgb(255 210 0 / 0.4);
+	color: transparent;
+}
+
+.flowix-pdf-hit--active {
+	background: rgb(255 145 0 / 0.65);
+}
+
+.flowix-pdf-quote-button {
+	position: absolute;
+	z-index: 20;
+	transform: translate(-50%, -100%);
+	padding: 5px 11px;
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: var(--popover, var(--background));
+	color: var(--foreground);
+	box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.flowix-pdf-quote-button:hover {
+	background: var(--accent, var(--muted));
+}
+
+.flowix-pdf-annotation-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 5;
+	pointer-events: none;
+}
+
+.flowix-pdf-annotation-layer--drawing {
+	pointer-events: auto;
+	cursor: crosshair;
+	touch-action: none;
+}
+
+.flowix-pdf-annotation {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: auto;
+}
+
+.flowix-pdf-annotation--highlight {
+	background: color-mix(in srgb, var(--annotation-color, yellow) 40%, transparent);
+	mix-blend-mode: multiply;
+}
+
+.flowix-pdf-annotation--rect {
+	border: 2px solid var(--annotation-color, red);
+	background: color-mix(in srgb, var(--annotation-color, red) 12%, transparent);
+}
+
+.flowix-pdf-annotation--note {
+	border: 1px solid var(--annotation-color, yellow);
+	background: color-mix(in srgb, var(--annotation-color, yellow) 25%, transparent);
+}
+
+.flowix-pdf-annotation--draft {
+	border: 1px dashed var(--annotation-color, red);
+	background: color-mix(in srgb, var(--annotation-color, red) 18%, transparent);
+	pointer-events: none;
+}
+
+.flowix-pdf-annotation--selected {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+
+.flowix-pdf-annotation__delete {
+	position: absolute;
+	top: -8px;
+	right: -8px;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--destructive);
+	color: #fff;
+	font-size: 12px;
+	line-height: 18px;
+	cursor: pointer;
+}
+
+.flowix-pdf-note-popover {
+	position: absolute;
+	z-index: 30;
+	width: 220px;
+	padding: 8px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--popover, var(--background));
+	box-shadow: 0 6px 20px rgb(0 0 0 / 20%);
+	pointer-events: auto;
+}
+
+.flowix-pdf-note-popover textarea {
+	width: 100%;
+	min-height: 64px;
+	resize: vertical;
+	padding: 6px;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 12px;
+}
+
+.flowix-pdf-note-popover__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.flowix-pdf-note-popover__actions button {
+	padding: 3px 10px;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--muted);
+	color: var(--foreground);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.flowix-pdf-annotation-color {
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 2px solid var(--border);
+	border-radius: 50%;
+	cursor: pointer;
+}

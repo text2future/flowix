@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import vectors from '../../flowix-core/src/memo_file/derivation/tag_color_test_vectors.json';
 import { isValidTagPath, isValidTagPathQuery } from './tag-path';
 
 describe('tag path grammar', () => {
@@ -21,5 +22,15 @@ describe('tag path grammar', () => {
     expect(isValidTagPathQuery('project/')).toBe(true);
     expect(isValidTagPathQuery('project/phase_')).toBe(true);
     expect(isValidTagPathQuery('project.phase')).toBe(false);
+  });
+
+  it('excludes hex color values with the same vectors as flowix-core', () => {
+    for (const value of vectors.excluded) {
+      expect(isValidTagPath(value), `${value} should be excluded`).toBe(false);
+      expect(isValidTagPathQuery(value), `${value} should be excluded in queries`).toBe(false);
+    }
+    for (const value of vectors.kept) {
+      expect(isValidTagPath(value), `${value} should stay a valid tag`).toBe(true);
+    }
   });
 });

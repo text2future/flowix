@@ -25,6 +25,7 @@ pub mod creates;
 pub mod deletes;
 pub(crate) mod helpers;
 pub mod links;
+pub mod pdf_search;
 pub mod reads;
 pub mod versions;
 

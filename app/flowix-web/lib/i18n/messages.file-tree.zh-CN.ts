@@ -9,6 +9,8 @@ const zhCN = {
   "memo.fileTree.invalidNameReplaced": "文件名称格式非法，已自动替换",
   // 文件树的对话行 / 仓库文档默认在右栏（Browser）打开，行菜单保留回左栏（Work）的入口。
   "memo.fileTree.openInLeft": "在左栏打开",
+  // 文件夹行的「在列表中打开」快捷入口（右上箭头）：复用 folder-collection 视图，按该文件夹作为位置过滤。
+  "memo.fileTree.openFolderInList": "在列表中打开文件夹",
   // 分区（对话 / 视图 / 仓库）内容为空时的一行空状态：左侧提示 + 右侧「隐藏」。
   "memo.fileTree.sectionEmpty": "列表为空",
   "memo.fileTree.sectionEmptyHide": "隐藏",

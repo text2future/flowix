@@ -462,6 +462,10 @@ pub(crate) fn rewrite_body_tag_path(
                     continue;
                 }
                 let tag = tag_match.as_str();
+                // 色值不是 tag: 重命名/删除历史标签时不能改到正文里的颜色值。
+                if normalize_tag_path(tag).is_none() {
+                    continue;
+                }
                 let suffix = if tag == old_path {
                     Some("")
                 } else {
@@ -517,8 +521,16 @@ fn inline_code_ranges(line: &str) -> Vec<(usize, usize)> {
     ranges
 }
 
+/// 判断 tag 候选整体是否是 CSS 形态的 16 进制色值。
+/// 覆盖 #RGB / #RGBA / #RRGGBB / #RRGGBBAA 四种长度, 大小写不敏感。
+/// 只检查整个候选 (不含 `#`), 因此 `abc/def` 这类路径仍按 tag 处理。
+fn is_hex_color_token(value: &str) -> bool {
+    matches!(value.len(), 3 | 4 | 6 | 8)
+        && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 /// 把 regex 抓到的原始 tag 字符串规范化为合法路径。返回 `None` 表示该
-/// 候选不应作为 tag 入库 (空串、含 `//`、首尾 `/`、存在空段)。
+/// 候选不应作为 tag 入库 (空串、色值形态、含 `//`、首尾 `/`、存在空段)。
 ///
 /// 设计动机: TAG_RE 是宽松匹配 ── 末段尾部多余的 `/` 触发回溯并被
 /// 吞掉 (例如 `#a/b/c/` 捕获为 `a/b/c`), 这种情况 normalize 一定能
@@ -531,6 +543,9 @@ pub fn normalize_tag_path(raw: &str) -> Option<String> {
         Lazy::new(|| Regex::new(r"^(?:[-_]|[^/\s\p{P}])+$").unwrap());
 
     let s = raw.trim();
+    if is_hex_color_token(s) {
+        return None;
+    }
     if s.is_empty() || s.contains("//") {
         return None;
     }

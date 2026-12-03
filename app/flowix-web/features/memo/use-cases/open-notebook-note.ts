@@ -8,7 +8,7 @@ import { beginDocumentOpenJourney } from '@/lib/document-open-perf';
 export async function openNotebookNote(
   path: string,
   notebook: Notebook,
-  options: { source?: WorkspaceNavigationSource; destination?: 0 | 1; history?: 'push' | 'skip'; initialFocus?: 'title' | 'body'; mayBePlugin?: boolean; treeReveal?: 'created-note' } = {},
+  options: { source?: WorkspaceNavigationSource; destination?: 0 | 1; history?: 'push' | 'skip'; initialFocus?: 'title' | 'body'; initialPage?: number; mayBePlugin?: boolean; treeReveal?: 'created-note' } = {},
 ): Promise<WorkspaceContentLocation | null> {
   // Start the perf trace at the user action so the click → transitionId gap
   // (surface open, browser flush, location resolve) is measurable. A journey
@@ -18,7 +18,7 @@ export async function openNotebookNote(
     index: options.destination ?? 0,
     ...(options.source ? { source: options.source } : {}),
     target: { kind: 'external', path, scopePath: notebook.path, transitionId: null, ...(options.treeReveal ? { treeReveal: options.treeReveal } : {}) },
-    options: { history: options.history, initialFocus: options.initialFocus },
+    options: { history: options.history, initialFocus: options.initialFocus, initialPage: options.initialPage },
   });
   return result.status === 'cancelled' ? null : result.location;
 }

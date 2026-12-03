@@ -2100,6 +2100,8 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "shell.commandPalette.filterValue": "Filter value",
     "shell.commandPalette.removeFilter": "Remove filter",
     "shell.commandPalette.searchResults": "Search results",
+    "shell.commandPalette.pdfResults": "PDF results",
+    "shell.commandPalette.pdfPage": "Page {page}",
     "shell.commandPalette.tagsGroup": "Tags",
     "shell.commandPalette.filterGroup": "Filters",
     "shell.commandPalette.notebooksGroup": "Notebooks",

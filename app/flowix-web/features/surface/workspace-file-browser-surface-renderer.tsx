@@ -149,6 +149,9 @@ export function FileBrowserRenderer({ surface: data, context }: {
     case 'docx':
       fileSurface = { kind: 'file-docx', fileIdentity, scopePath: surface.scopePath };
       break;
+    case 'pdf':
+      fileSurface = { kind: 'file-pdf', fileIdentity, scopePath: surface.scopePath };
+      break;
     case 'unavailable':
       fileSurface = { kind: 'file-unavailable', fileIdentity, scopePath: surface.scopePath, documentProps: surface.documentProps };
       break;

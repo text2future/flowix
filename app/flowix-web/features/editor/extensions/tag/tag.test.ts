@@ -40,6 +40,21 @@ describe('tag decorations', () => {
     host.remove();
   });
 
+  it('does not render hex color values as tags', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const editor = new Editor({
+      element: host,
+      extensions: [StarterKit, Tag],
+      content: '<p>#111 #111111 #abc #aabbcc #ff00ff #11223344</p>',
+    });
+
+    expect(host.querySelectorAll('.tag-node')).toHaveLength(0);
+
+    editor.destroy();
+    host.remove();
+  });
+
   it('splits each editable tag into live prefix and content fragments', () => {
     const host = document.createElement('div');
     document.body.append(host);

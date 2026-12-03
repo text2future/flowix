@@ -4,6 +4,7 @@ import {
   isEditableTextFilePath,
   isImageFilePath,
   isVideoFilePath,
+  isPdfFilePath,
   isHtmlFilePath,
   isTextMimeType,
 } from '@features/content/model/content-kind';
@@ -15,6 +16,7 @@ export {
   isEditableTextFilePath,
   isImageFilePath,
   isVideoFilePath,
+  isPdfFilePath,
   isHtmlFilePath,
   isNotebookResourcePath,
   resourceKindFromPath,
@@ -22,7 +24,7 @@ export {
 
 export type { ResourceKind } from '@features/content/model/content-kind';
 
-export type ExternalFileViewKind = 'code' | 'csv' | 'markdown' | 'image' | 'video' | 'html' | 'docx' | 'unavailable';
+export type ExternalFileViewKind = 'code' | 'csv' | 'markdown' | 'image' | 'video' | 'pdf' | 'html' | 'docx' | 'unavailable';
 
 /** Renderer choice belongs to the opening Surface, separate from factual content classification. */
 export function externalFileViewKind(
@@ -35,6 +37,7 @@ export function externalFileViewKind(
   if (extension === 'csv') return 'csv';
   if (isImageFilePath(path)) return 'image';
   if (isVideoFilePath(path)) return 'video';
+  if (isPdfFilePath(path)) return 'pdf';
   if (isHtmlFilePath(path)) return 'html';
   if (isMarkdownFilePath(path)) return 'markdown';
   if (isEditableTextFilePath(path, mimeType) || detectedTextContent) return 'code';

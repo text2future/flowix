@@ -70,4 +70,5 @@ describe('memo navigation dropdown', () => {
 
     expect(document.body.textContent).toContain('Custom action');
   });
+
 });

@@ -337,6 +337,7 @@ async function performWorkspaceSurfaceOpen(
         notebookId: options?.notebookId,
         markdownLocation: options?.markdownLocation,
         initialFocus: options?.initialFocus,
+        initialPage: options?.initialPage,
         treeReveal: target.treeReveal,
         destination: 'column-1',
       });

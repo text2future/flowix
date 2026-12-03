@@ -22,6 +22,8 @@ export interface ExternalDocumentSession {
   relativePath?: string | null;
   indexable?: boolean;
   initialFocus?: 'title' | 'body';
+  /** One-shot PDF page to reveal (1-based); cleared when the session closes. */
+  initialPage?: number;
   openedAt: number;
   transitionId: number;
 }
@@ -56,6 +58,7 @@ interface DocumentStore {
     relativePath?: string | null;
     indexable?: boolean;
     initialFocus?: 'title' | 'body';
+    initialPage?: number;
   }) => Promise<void>;
   openAgentConversation: (instanceId: string) => Promise<void>;
   closeAgentConversation: () => void;
@@ -155,7 +158,7 @@ export const useDocumentStore = create<DocumentStore>()(
       });
     },
     openExternalDocument: async (path, {
-      scopePath = null, notebookId = null, notebookPath = null, relativePath = null, indexable = false, initialFocus,
+      scopePath = null, notebookId = null, notebookPath = null, relativePath = null, indexable = false, initialFocus, initialPage,
     } = {}) => {
       const canonicalNewPath = path ? canonicalPath(path) : null;
       const canonicalScopePath = scopePath ? canonicalPath(scopePath) : null;
@@ -216,6 +219,7 @@ export const useDocumentStore = create<DocumentStore>()(
                 relativePath,
                 indexable,
                 initialFocus,
+                initialPage,
                 openedAt,
                 transitionId,
               },

@@ -3349,3 +3349,49 @@ fn tag_union_index_upgrade_rebuilds_index_without_touching_markdown() {
         0
     );
 }
+
+// =====================================================================
+// PDF 全文索引：指纹驱动的按需重建
+// =====================================================================
+
+#[test]
+fn pdf_index_freshness_follows_source_fingerprint() {
+    use super::pdf_index::{PdfPageText, PdfSourceFingerprint};
+
+    let (mf, _tmp) = fresh_memo_file();
+    let flag = PdfSourceFingerprint {
+        mtime_ms: 1_700_000_000_000,
+        size: 4096,
+    };
+
+    // 没建过索引 → 不新鲜，前端必须抽全文。
+    assert!(!mf.pdf_index_is_fresh("nb_test", "book/a.pdf", flag).unwrap());
+
+    let pages = vec![PdfPageText { page: 1, text: "会员流程".to_string() }];
+    mf.index_pdf_pages("nb_test", "book/a.pdf", &pages, flag).unwrap();
+    assert!(mf.pdf_index_is_fresh("nb_test", "book/a.pdf", flag).unwrap());
+
+    // 文件改过（mtime 或体积任一变化）就要重抽。
+    assert!(!mf
+        .pdf_index_is_fresh(
+            "nb_test",
+            "book/a.pdf",
+            PdfSourceFingerprint { mtime_ms: flag.mtime_ms + 1, ..flag },
+        )
+        .unwrap());
+    assert!(!mf
+        .pdf_index_is_fresh(
+            "nb_test",
+            "book/a.pdf",
+            PdfSourceFingerprint { size: flag.size + 1, ..flag },
+        )
+        .unwrap());
+
+    // 扫描件抽不出文字，也要落指纹 —— 否则每次打开都会把同样的空白页重抽一遍。
+    mf.index_pdf_pages("nb_test", "book/scan.pdf", &[], flag).unwrap();
+    assert!(mf.pdf_index_is_fresh("nb_test", "book/scan.pdf", flag).unwrap());
+
+    // 删除索引必须连指纹一起清掉，否则重建的同名同尺寸文件会被当成最新。
+    mf.remove_pdf_index("nb_test", "book/a.pdf").unwrap();
+    assert!(!mf.pdf_index_is_fresh("nb_test", "book/a.pdf", flag).unwrap());
+}

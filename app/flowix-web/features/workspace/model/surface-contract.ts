@@ -9,7 +9,7 @@ export type WorkspaceSurfaceCapability =
 
 export type WorkspaceFileSurfaceKind =
   | 'markdown' | 'code' | 'csv' | 'image' | 'video' | 'table'
-  | 'media-library' | 'work-documents' | 'html' | 'docx' | 'unavailable';
+  | 'media-library' | 'work-documents' | 'html' | 'docx' | 'pdf' | 'unavailable';
 
 /** Canonical surface kinds shared by the Work and Browser hosts. */
 export type WorkspaceSurfaceKind =
@@ -63,6 +63,8 @@ export interface SurfaceViewContext {
   focused: boolean;
   readOnly: boolean;
   initialFocus?: 'title' | 'body';
+  /** One-shot PDF page to reveal after open (1-based). */
+  initialPage?: number;
 }
 export interface SurfaceLifecycle {
   status: 'ready';

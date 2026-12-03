@@ -67,6 +67,8 @@ export interface DocumentContainerProps {
   readOnly?: boolean;
   /** One-shot focus requested by the memo creation/open transaction. */
   initialFocus?: 'title' | 'body';
+  /** One-shot PDF page to reveal after open (1-based). */
+  initialPage?: number;
   /** Expose the active rich-text editor to document-level exporters. */
   onEditorReady?: (editor: Editor | null) => void;
   /** Publish the loaded view's lifecycle; null releases this editor's registration. */

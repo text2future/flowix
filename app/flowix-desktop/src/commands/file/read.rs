@@ -43,35 +43,86 @@ pub async fn read_file(
 }
 
 const MAX_DOCX_PREVIEW_BYTES: u64 = 50 * 1024 * 1024;
+/// PDF 页数多、扫描件常见，上限比 DOCX 放宽；base64 跨 IPC 仍是单次拷贝，
+/// 所以不做无上限读取。
+const MAX_PDF_PREVIEW_BYTES: u64 = 100 * 1024 * 1024;
 
-fn authorized_docx_path(
+/// 二进制预览（DOCX / PDF）共用的授权口径：绝对路径、真实文件、指定扩展名，
+/// 且要么窗口持有单文件授权，要么文件在当前访问空间内。
+/// `code` 是前端匹配的错误前缀（`DOCX_` / `PDF_`）。
+fn authorized_preview_path(
     file_path: &str,
     space_path: Option<&str>,
     window_label: &str,
     state: &State<'_, AppState>,
+    extension: &str,
+    code: &str,
 ) -> Result<PathBuf, String> {
     let requested = Path::new(file_path);
     if !requested.is_absolute() {
-        return Err("DOCX_PATH_INVALID: DOCX path must be absolute".to_string());
+        return Err(format!("{code}_PATH_INVALID: path must be absolute"));
     }
     let path = dunce::canonicalize(requested)
-        .map_err(|error| format!("DOCX_UNAVAILABLE: could not open file: {error}"))?;
+        .map_err(|error| format!("{code}_UNAVAILABLE: could not open file: {error}"))?;
     if !path.is_file() {
-        return Err("DOCX_UNAVAILABLE: path is not a file".to_string());
+        return Err(format!("{code}_UNAVAILABLE: path is not a file"));
     }
     if !path
         .extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("docx"))
+        .is_some_and(|value| value.eq_ignore_ascii_case(extension))
     {
-        return Err("DOCX_UNSUPPORTED: only .docx files are supported".to_string());
+        return Err(format!("{code}_UNSUPPORTED: only .{extension} files are supported"));
     }
     if !can_access_document_path(&path, window_label, state)
         && !can_access_scoped_file(&path, space_path, state)
     {
-        return Err("DOCX_FORBIDDEN: file is outside its authorized space".to_string());
+        return Err(format!("{code}_FORBIDDEN: file is outside its authorized space"));
     }
     Ok(path)
+}
+
+/// 读取已授权的二进制文件并按 base64 回传。预览不授予通用 fs 权限，
+/// WebView 只在内存里解码，不落盘。
+fn read_preview_base64(path: &Path, limit: u64, code: &str) -> Result<String, String> {
+    let metadata = fs::metadata(path).map_err(|error| format!("{code}_READ_FAILED: {error}"))?;
+    if metadata.len() > limit {
+        return Err(format!(
+            "{code}_TOO_LARGE: file is larger than {} MB",
+            limit / (1024 * 1024)
+        ));
+    }
+    let bytes = fs::read(path).map_err(|error| format!("{code}_READ_FAILED: {error}"))?;
+    if bytes.len() as u64 > limit {
+        return Err(format!("{code}_TOO_LARGE: file grew beyond the preview limit"));
+    }
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+async fn read_binary_preview(
+    window: WebviewWindow,
+    file_path: String,
+    space_path: Option<String>,
+    app: AppHandle,
+    job: &'static str,
+    extension: &'static str,
+    code: &'static str,
+    limit: u64,
+) -> Result<String, String> {
+    let window_label = window.label().to_owned();
+    crate::document_io::run(job, move || {
+        let state = app.state::<AppState>();
+        let path = authorized_preview_path(
+            &file_path,
+            space_path.as_deref(),
+            &window_label,
+            &state,
+            extension,
+            code,
+        )?;
+        read_preview_base64(&path, limit, code)
+    })
+    .await?
 }
 
 /// Read an authorized DOCX for the in-app preview. Binary bytes cross IPC as
@@ -83,24 +134,40 @@ pub async fn read_docx_file(
     space_path: Option<String>,
     app: AppHandle,
 ) -> Result<String, String> {
-    let window_label = window.label().to_owned();
-    crate::document_io::run("read_docx", move || {
-        let state = app.state::<AppState>();
-        let path = authorized_docx_path(&file_path, space_path.as_deref(), &window_label, &state)?;
-        let metadata = fs::metadata(&path).map_err(|error| error.to_string())?;
-        if metadata.len() > MAX_DOCX_PREVIEW_BYTES {
-            return Err(format!(
-                "DOCX_TOO_LARGE: file is larger than {} MB",
-                MAX_DOCX_PREVIEW_BYTES / (1024 * 1024)
-            ));
-        }
-        let bytes = fs::read(&path).map_err(|error| format!("DOCX_READ_FAILED: {error}"))?;
-        if bytes.len() as u64 > MAX_DOCX_PREVIEW_BYTES {
-            return Err("DOCX_TOO_LARGE: file grew beyond the preview limit".to_string());
-        }
-        Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
-    })
-    .await?
+    read_binary_preview(
+        window,
+        file_path,
+        space_path,
+        app,
+        "read_docx",
+        "docx",
+        "DOCX",
+        MAX_DOCX_PREVIEW_BYTES,
+    )
+    .await
+}
+
+/// Read an authorized PDF for the in-app PDF.js viewer. The WebView receives the
+/// bytes instead of an `asset:` URL: WKWebView refuses `fetch()` on custom
+/// schemes, so the viewer could not range-request the file anyway.
+#[tauri::command]
+pub async fn read_pdf_file(
+    window: WebviewWindow,
+    file_path: String,
+    space_path: Option<String>,
+    app: AppHandle,
+) -> Result<String, String> {
+    read_binary_preview(
+        window,
+        file_path,
+        space_path,
+        app,
+        "read_pdf",
+        "pdf",
+        "PDF",
+        MAX_PDF_PREVIEW_BYTES,
+    )
+    .await
 }
 
 /// Create a sibling Markdown file without replacing an existing document.
@@ -363,7 +430,14 @@ pub async fn create_docx_markdown(
     let window_label = window.label().to_owned();
     crate::document_io::run("create_docx_markdown", move || {
         let state = app.state::<AppState>();
-        let source = authorized_docx_path(&file_path, Some(&space_path), &window_label, &state)?;
+        let source = authorized_preview_path(
+            &file_path,
+            Some(&space_path),
+            &window_label,
+            &state,
+            "docx",
+            "DOCX",
+        )?;
         // Creating a sibling requires an explicit browsable-space grant. A
         // one-file open grant is sufficient for preview, but not for writing.
         if !can_access_scoped_file(&source, Some(&space_path), &state) {

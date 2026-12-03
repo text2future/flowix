@@ -31,6 +31,7 @@ mod internal_migration;
 mod local_migrations;
 mod media_resource;
 mod migration;
+pub mod pdf_index;
 mod note_index;
 mod note_links;
 mod notebook;
