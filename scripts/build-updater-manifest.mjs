@@ -5,6 +5,7 @@
 //   FLOWIX_VERSION            Flowix version this release advertises
 //   FLOWIX_ARTIFACT_PUBLIC_BASE public origin for artifact URLs (no trailing slash)
 //   FLOWIX_ARTIFACT_PREFIX     object prefix under which artifacts were uploaded
+//   FLOWIX_ARTIFACT_REV        optional `?rev=<value>` suffix for artifact URLs
 //   FLOWIX_RELEASE_OUT        artifact staging directory
 //   FLOWIX_RELEASE_NOTES      optional human-facing release notes
 //   FLOWIX_UPDATE_NOTIFY      whether clients should show update prompts
@@ -30,6 +31,11 @@ const prefix = process.env.FLOWIX_ARTIFACT_PREFIX?.replace(/^\/+|\/+$/gu, '');
 const releaseOut = process.env.FLOWIX_RELEASE_OUT;
 const releaseNotes = process.env.FLOWIX_RELEASE_NOTES?.trim() || `Flowix ${version}`;
 const notifyValue = process.env.FLOWIX_UPDATE_NOTIFY?.trim().toLowerCase() || 'true';
+const artifactRev = process.env.FLOWIX_ARTIFACT_REV?.trim() || '';
+// Objects are cached with `max-age=31536000, immutable`; a republished release
+// keeps its versioned key, so the URL needs a distinct query string to reach
+// the new bytes instead of the stale edge copy.
+const revSuffix = artifactRev ? `?rev=${encodeURIComponent(artifactRev)}` : '';
 const rows = process.argv.slice(1);
 
 if (!out || !version || !publicBase || prefix === undefined || !releaseOut) {
@@ -54,7 +60,7 @@ for (const row of rows) {
     throw new Error(`build-updater-manifest: updater signature is missing: ${signaturePath}`);
   }
   platforms[platform] = {
-    url: `${publicBase}/${prefix}/${name}`,
+    url: `${publicBase}/${prefix}/${name}${revSuffix}`,
     signature: fs.readFileSync(signaturePath, 'utf8').trim(),
   };
 }

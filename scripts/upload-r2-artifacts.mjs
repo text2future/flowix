@@ -11,6 +11,12 @@
 // After every PUT the object is fetched back from the public origin and its
 // SHA-256 is compared with the local file, which is what the release checklist
 // requires before a manifest may reference it.
+//
+// FLOWIX_ARTIFACT_REV appends `?rev=<value>` to the public URL used for that
+// read-back. Objects are cached with `max-age=31536000, immutable`, so
+// republishing the same version (same key) would otherwise be verified against
+// the stale edge copy. The query string changes the cache key without changing
+// the R2 object key, and the manifest embeds the same suffix.
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -26,6 +32,8 @@ if (!releaseDir || !bucket || prefix === undefined || !publicBase || fileNames.l
 const wrangler = process.env.WRANGLER?.trim() || 'wrangler';
 const normalizedPrefix = prefix.replace(/^\/+|\/+$/gu, '');
 const normalizedPublicBase = publicBase.replace(/\/+$/u, '');
+const artifactRev = process.env.FLOWIX_ARTIFACT_REV?.trim() || '';
+const revSuffix = artifactRev ? `?rev=${encodeURIComponent(artifactRev)}` : '';
 
 function contentTypeFor(fileName) {
   if (fileName.endsWith('.dmg')) return 'application/x-apple-diskimage';
@@ -73,7 +81,7 @@ for (const fileName of fileNames) {
     throw new Error(`wrangler r2 object put failed for ${key}:\n${result.stdout ?? ''}${result.stderr ?? ''}`);
   }
 
-  const publicUrl = `${normalizedPublicBase}/${key.split('/').map(encodeURIComponent).join('/')}`;
+  const publicUrl = `${normalizedPublicBase}/${key.split('/').map(encodeURIComponent).join('/')}${revSuffix}`;
   const response = await fetch(publicUrl);
   if (!response.ok) {
     throw new Error(`Public download check failed for ${key}: HTTP ${response.status}`);

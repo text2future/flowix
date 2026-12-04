@@ -8,6 +8,9 @@
 #   FLOWIX_ARTIFACT_STORE    where installers and updater archives go: r2 (default) or cos
 #   FLOWIX_R2_ARTIFACT_PREFIX
 #                            object prefix for versioned artifacts on R2 (default: versions)
+#   FLOWIX_ARTIFACT_REV       append `?rev=<value>` to public artifact URLs; needed
+#                            only when republishing a version whose artifacts are
+#                            still cached as immutable at the edge
 #   FLOWIX_COS_BUCKET        Tencent COS bucket name, legacy store only (default: flowix-downloads-1307208156)
 #   FLOWIX_COS_REGION        COS region, legacy store only (default: ap-guangzhou)
 #   FLOWIX_COS_PREFIX        object prefix for versioned artifacts, legacy store only (default: versions)
@@ -58,6 +61,11 @@ FLOWIX_R2_BUCKET="${FLOWIX_R2_BUCKET:-flowix-downloads}"
 FLOWIX_R2_UPDATER_PREFIX="${FLOWIX_R2_UPDATER_PREFIX:-updater}"
 FLOWIX_R2_PUBLIC_BASE="${FLOWIX_R2_PUBLIC_BASE:-https://download.flowix.cc}"
 FLOWIX_R2_ARTIFACT_PREFIX="${FLOWIX_R2_ARTIFACT_PREFIX:-versions}"
+# Artifacts are cached `immutable` for a year, so re-publishing the same version
+# would keep serving the first upload. Setting FLOWIX_ARTIFACT_REV appends
+# `?rev=<value>` to the public artifact URLs (manifests and read-back checks)
+# without touching the R2 object keys.
+FLOWIX_ARTIFACT_REV="${FLOWIX_ARTIFACT_REV:-}"
 case "$FLOWIX_ARTIFACT_STORE" in
   r2)
     FLOWIX_ARTIFACT_PREFIX="$FLOWIX_R2_ARTIFACT_PREFIX"
@@ -187,6 +195,7 @@ write_manifest() {
   FLOWIX_VERSION="$VERSION" \
   FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_ARTIFACT_PUBLIC_BASE" \
   FLOWIX_ARTIFACT_PREFIX="$FLOWIX_ARTIFACT_PREFIX" \
+  FLOWIX_ARTIFACT_REV="$FLOWIX_ARTIFACT_REV" \
   node "$REPO_ROOT/scripts/build-updater-manifest.mjs" "${rows[@]}"
 }
 
@@ -302,6 +311,7 @@ export FLOWIX_RELEASE_OUT="$RELEASE_OUT"
 export FLOWIX_VERSION="$VERSION"
 export FLOWIX_ARTIFACT_PUBLIC_BASE
 export FLOWIX_ARTIFACT_PREFIX
+export FLOWIX_ARTIFACT_REV
 
 # 收集有产出的 group (顺序固定为 macos -> windows -> linux, 方便日志比对)
 declare -a ACTIVE_GROUPS=()
