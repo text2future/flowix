@@ -10,7 +10,7 @@ import {
 } from '@features/editor/components/drag-context-menu/items'
 import type { ImageAlignment } from '@features/editor/components/drag-context-menu/items'
 import { useI18n } from '@/lib/i18n'
-import { getTablePresentationSelection, setTableStyle } from '@features/editor/extensions/table/table-style-commands'
+import { getTablePresentationSelection, duplicateTable, setTableStyle } from '@features/editor/extensions/table/table-style-commands'
 import { TABLE_TEMPLATE_OPTIONS } from '@features/editor/extensions/table/table-templates'
 import { TableStyleIcon } from '@features/editor/extensions/table/table-style-icon'
 
@@ -94,13 +94,21 @@ export function useBlockMenuActions(
           label: t('editor.table.headerRow'), checked: selected?.rowHeader ?? false,
           disabled: !selected?.canToggleHeaderRow,
           disabledReason: selected?.headerRowLocked ? t('editor.table.headerRowRequired') : undefined,
-          onSelect: () => onTableAction?.(() => { editor?.chain().focus(null, { scrollIntoView: false }).toggleHeaderRow().run() }, true),
+          // keepOpen 开关刻意不链 focus: tiptap 的 focus 会在 rAF 里把焦点抢回
+          // 编辑器, 之后下一次点击菜单项就会让编辑器 blur 并把弹窗关掉。
+          onSelect: () => onTableAction?.(() => { editor?.chain().toggleHeaderRow().run() }, true),
         },
         {
           id: 'header-column', group: 'table', icon: null, switch: true,
           label: t('editor.table.headerColumn'), checked: selected?.columnHeader ?? false,
           disabled: !selected?.canToggleHeaderColumn,
-          onSelect: () => onTableAction?.(() => { editor?.chain().focus(null, { scrollIntoView: false }).toggleHeaderColumn().run() }, true),
+          onSelect: () => onTableAction?.(() => { editor?.chain().toggleHeaderColumn().run() }, true),
+        },
+        {
+          id: 'duplicate', group: 'table', icon: null,
+          label: t('editor.table.duplicate'),
+          disabled: !editor?.isEditable,
+          onSelect: () => onTableAction?.(() => { if (editor) duplicateTable(editor) }),
         },
         {
           id: 'delete',

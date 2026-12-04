@@ -20,6 +20,7 @@ const editorTablesEnUS: Record<keyof typeof editorTablesZhCN, string> = {
   'editor.table.columnStyle': 'Column style',
   'editor.table.alignment': 'Alignment',
   'editor.table.headerRowRequired': 'This theme requires a header row and it cannot be turned off.',
+  'editor.table.duplicate': 'Duplicate table',
   'editor.table.rowColumnOperations': 'Row and column operations',
   'editor.table.borderStyle': 'Border style',
   'editor.table.rowColumnStyle': 'Row and column style',

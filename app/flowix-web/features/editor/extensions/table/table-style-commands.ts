@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import type { Node as PMNode } from 'prosemirror-model';
 import type { FlowixTextColor } from '../shared/flowix-text-colors';
 import { TextSelection } from '@tiptap/pm/state';
 import { DEFAULT_APP_LANGUAGE, type AppLanguage } from '@/lib/i18n/locales';
@@ -120,6 +121,42 @@ export function setTableCellBorder(editor: Editor, edge: 'top' | 'bottom', style
     });
     return true;
   }).run();
+}
+
+export function duplicateTable(editor: Editor): boolean {
+  if (editor.isDestroyed || !editor.isEditable || !isInTable(editor.state)) return false;
+  let clonePos: number | null = null;
+  const ran = editor.chain().focus(null, { scrollIntoView: false }).command(({ tr, state }) => {
+    const { table, tableStart } = selectedRect(state);
+    const afterTable = tableStart - 1 + table.nodeSize;
+    const next = tr.doc.nodeAt(afterTable);
+    const insertions: PMNode[] = [table.copy(table.content)];
+    // 两个相邻 table 之间没有可落光标的缝隙，之后几乎无法分开编辑，
+    // 所以副本与下一个表格之间补一个空段落。
+    if (next?.type.name === 'table') {
+      insertions.unshift(state.schema.nodes.paragraph!.create());
+    }
+    const insertAt = afterTable;
+    tr.insert(insertAt, insertions);
+    // 光标落进副本第一个单元格，让副本成为下一步操作的对象。
+    const cloneStart = insertAt + insertions.length - 1;
+    tr.setSelection(TextSelection.near(tr.doc.resolve(cloneStart + 1)));
+    clonePos = cloneStart;
+    return true;
+  }).run();
+  // 菜单关闭 / 焦点恢复与事务内的 scrollIntoView 存在竞态，不保证滚到副本；
+  // 视图更新后在 rAF 里直接把副本的 DOM 滚进可视区，确保副本一定展示出来。
+  if (ran && clonePos !== null) {
+    const targetPos: number = clonePos;
+    window.requestAnimationFrame(() => {
+      if (editor.isDestroyed || editor.view.isDestroyed) return;
+      const dom = editor.view.nodeDOM(targetPos);
+      if (dom instanceof HTMLElement && typeof dom.scrollIntoView === 'function') {
+        try { dom.scrollIntoView({ block: 'nearest' }); } catch { /* jsdom 等环境未实现, 忽略 */ }
+      }
+    });
+  }
+  return ran;
 }
 
 export function setTableStyle(editor: Editor, styleId: TableStyleId, language: AppLanguage = DEFAULT_APP_LANGUAGE): boolean {

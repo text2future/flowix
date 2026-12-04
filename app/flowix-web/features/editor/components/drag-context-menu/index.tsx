@@ -60,6 +60,8 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
   const menuTargetRef = useRef<CurrentBlockInfo | null>(null)
   const menuAnchorRectRef = useRef<DOMRect | null>(null)
   const openMenuRef = useRef<(anchorRect?: DOMRect) => void>(() => {})
+  // keepOpen 表格开关动作后的 scroll 关闭屏蔽窗口截止时间戳。
+  const keepOpenScrollGuardUntilRef = useRef(0)
   const state = useDragHandlePosition(editor, fontSize, lineHeight, ignoreBlur, menuOpenRef, menuTargetRef)
   const handleTap = useCallback((anchorRect: DOMRect) => openMenuRef.current(anchorRect), [])
 
@@ -163,6 +165,9 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     const scrollContainer = editorDom.closest('.editor-content') as HTMLElement | null
     const scrollTarget = scrollContainer || editorDom
     const closeOnScroll = (event: Event) => {
+      // keepOpen 开关动作触发的布局性 scroll (scroll anchoring / 表格内部
+      // 滚动条) 不是用户滚动, 窗口内不关闭弹窗。
+      if (Date.now() < keepOpenScrollGuardUntilRef.current) return
       const target = event.target
       if (target instanceof Node && menuRef.current?.contains(target)) return
       if (target instanceof Element && target.closest('.block-action-submenu')) return
@@ -182,6 +187,28 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
 
   // Click outside both the handle and the portalled menu dismisses the menu
   // and drops the pin.
+  useEffect(() => {
+    if (!showMenu) return
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target
+      if (!(target instanceof Node)) return
+      const insideMenu = menuRef.current?.contains(target)
+      const insideSubmenu = target instanceof Element && !!target.closest('.block-action-submenu')
+      if (!insideMenu && !insideSubmenu) return
+      // 在菜单/子菜单里按下时, 浏览器会把焦点从编辑器拿走并触发 blur。
+      // 那是菜单交互, 不是用户离开编辑器 — 用一个 tick 的 ignoreBlur 挡住它,
+      // 否则 keepOpen 的开关(标题行/标题列)第二次点击就会直接把弹窗关掉。
+      ignoreBlur.current = true
+      window.setTimeout(() => {
+        ignoreBlur.current = false
+      }, 0)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true)
+  }, [showMenu])
+
   useEffect(() => {
     if (!showMenu) return
 
@@ -239,6 +266,12 @@ export function DragContextMenu({ editor }: DragContextMenuProps) {
     setMenuTarget(null)
   }, [editor, menuTarget])
   const onTableAction = useCallback((action: () => void, keepOpen = false) => {
+    if (keepOpen) {
+      // 标题行/标题列等就地开关只改属性、弹窗保持打开。但真实浏览器里行高 /
+      // 列宽变化会触发 scroll anchoring 或表格内部滚动条发出 scroll 事件,
+      // 那不是用户滚动, 不能因此关闭弹窗 — 在窗口内屏蔽 scroll 关闭。
+      keepOpenScrollGuardUntilRef.current = Date.now() + 300
+    }
     action()
     if (!keepOpen) {
       closeMenu()

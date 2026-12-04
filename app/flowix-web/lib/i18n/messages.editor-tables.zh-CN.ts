@@ -16,6 +16,7 @@ const editorTablesZhCN = {
   'editor.table.columnStyle': '列样式',
   'editor.table.alignment': '对齐',
   'editor.table.headerRowRequired': '当前主题需要保留标题行，无法关闭。',
+  'editor.table.duplicate': '复制为副本',
   'editor.table.rowColumnOperations': '行列操作',
   // 表格气泡触发按钮的 tooltip 产品文案。与菜单 label 分开: label 仍作
   // aria-label (会带当前值), tooltip 只说明这个按钮管什么。

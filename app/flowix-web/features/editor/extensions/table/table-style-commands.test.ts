@@ -5,7 +5,7 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTableTemplate } from './table-templates';
 import { createTablePlugin } from './table-plugin';
-import { getBorderExtendsHint, getTablePresentationSelection, setTableCellBorder, setTableColumnRole, setTableRowRole, setTableStyle } from './table-style-commands';
+import { getBorderExtendsHint, getTablePresentationSelection, duplicateTable, setTableCellBorder, setTableColumnRole, setTableRowRole, setTableStyle } from './table-style-commands';
 
 const editors: Editor[] = [];
 const table: JSONContent = {
@@ -148,6 +148,7 @@ describe('table presentation commands', () => {
     expect(setTableStyle(editor, 'three-line')).toBe(false);
     expect(setTableRowRole(editor, 'group')).toBe(false);
     expect(setTableColumnRole(editor, 'note')).toBe(false);
+    expect(duplicateTable(editor)).toBe(false);
     expect(editor.getJSON()).toEqual(original);
   });
 
@@ -163,6 +164,41 @@ describe('table presentation commands', () => {
     setTableRowRole(editor, 'total');
     setTableColumnRole(editor, 'amount');
     expect(getTablePresentationSelection(editor)).toMatchObject({ style: 'default', row: 'total', column: 'amount' });
+  });
+
+  it('duplicates the current table below itself, separates adjacent copies, and supports undo', () => {
+    const editor = createEditor();
+    const original = editor.getJSON();
+    editor.commands.setTextSelection(cellPosition(editor, 1, 1) + 2);
+    expect(duplicateTable(editor)).toBe(true);
+    const doc = editor.state.doc;
+    // StarterKit 的 TrailingNode 会在文档末尾自动补一个段落, 因此比原 doc 多出一项。
+    expect(doc.childCount).toBe(5);
+    expect(doc.child(1).eq(doc.child(0))).toBe(true);
+    expect(doc.child(2).type.name).toBe('paragraph');
+    expect(doc.child(3).toJSON()).toEqual(original.content![2]);
+    expect(doc.child(4).type.name).toBe('paragraph');
+    expect(editor.state.selection.$from.node(1)?.type.name).toBe('table');
+    expect(editor.commands.undo()).toBe(true);
+    // undo 恢复的文档仍会被 TrailingNode 补一个尾段落, 只比对原有内容。
+    const undone = editor.getJSON();
+    expect(undone.content!.slice(0, original.content!.length)).toEqual(original.content);
+
+    // 与下一个表格直接相邻时, 副本和下一个表格之间要补一个空段落。
+    editor.commands.setContent({ type: 'doc', content: [table, table] });
+    editor.commands.setTextSelection(cellPosition(editor, 1, 1) + 2);
+    expect(duplicateTable(editor)).toBe(true);
+    const adjacent = editor.state.doc;
+    expect(adjacent.childCount).toBe(5);
+    // 分隔段落紧贴原表格之后, 副本再其后, 保证副本与下一个表格不相邻。
+    expect(adjacent.child(1).type.name).toBe('paragraph');
+    expect(adjacent.child(2).eq(adjacent.child(0))).toBe(true);
+    expect(adjacent.child(3).type.name).toBe('table');
+    expect(adjacent.child(4).type.name).toBe('paragraph');
+
+    editor.setEditable(false);
+    expect(duplicateTable(editor)).toBe(false);
+    expect(editor.state.doc.toJSON()).toEqual(adjacent.toJSON());
   });
 });
 
