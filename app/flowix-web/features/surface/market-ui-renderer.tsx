@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { cloud, files, listenToCloudStateChanges, skillMarketUi, type CloudState } from '@platform/tauri/client';
-import { useI18n, useRegionStore } from '@/lib/i18n';
+import { files, skillMarketUi } from '@platform/tauri/client';
+import { useI18n } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
 import { marketUiAssetUrl, type MarketUiView } from '@shared/lib/market-ui-url';
 import { connectWebFrameScrollbar } from '@shared/ui/web-frame-scrollbar';
@@ -11,28 +11,16 @@ import type { WorkspaceSurfaceRenderContext } from './workspace-surface-renderer
 
 const logger = createLogger('market-ui');
 
+/**
+ * 市场目录统一走海外（non_mainland）：mainland 目录暂未发布知识库模板，
+ * 资源下载走 download.flowix.cc（R2）。网页端静态市场页已同步此默认。
+ */
+const MARKET_REGION = 'non_mainland' as const;
+
 /** The view opens before native resource preparation; its loading belongs to the content area. */
 export function MarketUiRenderer({ view, context }: { view: MarketUiView; context: WorkspaceSurfaceRenderContext }) {
   const { t, language } = useI18n();
-  const clientRegion = useRegionStore(state => state.region);
-  const [cloudState, setCloudState] = useState<CloudState | null | undefined>(undefined);
-  useEffect(() => {
-    let active = true;
-    let revision = -1;
-    const receive = (next: CloudState) => {
-      if (!active || next.revision < revision) return;
-      revision = next.revision;
-      setCloudState(next);
-    };
-    const refresh = () => { void cloud.getState().then(receive).catch(() => { if (active && revision < 0) setCloudState(null); }); };
-    const unlisten = listenToCloudStateChanges(receive, { onListenerReady: refresh });
-    refresh();
-    return () => { active = false; unlisten(); };
-  }, []);
-  const userRegion = cloudState?.authenticated ? cloudState.account?.user.region : null;
-  const cloudReady = cloudState !== undefined;
-  const marketRegion = userRegion === 'mainland' || userRegion === 'non_mainland'
-    ? userRegion : clientRegion === 'mainland' ? 'mainland' : 'non_mainland';
+  const marketRegion = MARKET_REGION;
   const [attempt, setAttempt] = useState(0);
   const requestKey = `${language}:${view}:${marketRegion}:${attempt}`;
   const [page, setPage] = useState<{ key: string; url: string | null; ready: boolean; loaded: boolean; failed: boolean }>({ key: requestKey, url: null, ready: false, loaded: false, failed: false });
@@ -45,7 +33,6 @@ export function MarketUiRenderer({ view, context }: { view: MarketUiView; contex
   const retry = useCallback(() => setAttempt(value => value + 1), []);
 
   useEffect(() => {
-    if (!cloudReady) return;
     let active = true;
     setPage({ key: requestKey, url: null, ready: false, loaded: false, failed: false });
     void skillMarketUi.ensure(language).then(result => {
@@ -61,7 +48,7 @@ export function MarketUiRenderer({ view, context }: { view: MarketUiView; contex
       setPage({ key: requestKey, url: null, ready: false, loaded: false, failed: true });
     });
     return () => { active = false; };
-  }, [requestKey, language, view, marketRegion, cloudReady]);
+  }, [requestKey, language, view, marketRegion]);
 
   const markReady = useCallback(() => {
     setPage(value => value.key === requestKey ? { ...value, ready: true, failed: false } : value);

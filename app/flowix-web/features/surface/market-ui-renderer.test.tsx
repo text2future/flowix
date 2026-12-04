@@ -58,12 +58,12 @@ it('opens a cached page without showing a loading overlay', async () => {
   expect(host.querySelector('[role="status"]')).toBeNull();
 });
 
-it('prefers the signed-in account region and falls back to client region', async () => {
-  regionMocks.client = 'overseas';
+it('always uses the non_mainland catalog region regardless of account or client region', async () => {
+  regionMocks.client = 'mainland';
   vi.mocked(skillMarketUi.ensure).mockResolvedValue(installedPage);
   await act(async () => root.render(<MarketUiRenderer view="skills" context={context} />));
   expect(new URL(host.querySelector('iframe')!.src).searchParams.get('marketRegion')).toBe('non_mainland');
   regionMocks.account = 'mainland';
   await act(async () => { root.unmount(); root = createRoot(host); root.render(<MarketUiRenderer view="skills" context={context} />); });
-  expect(new URL(host.querySelector('iframe')!.src).searchParams.get('marketRegion')).toBe('mainland');
+  expect(new URL(host.querySelector('iframe')!.src).searchParams.get('marketRegion')).toBe('non_mainland');
 });
