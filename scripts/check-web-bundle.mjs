@@ -145,6 +145,8 @@ if (startupGrammarKeys.length > 0) {
 // fixes). The measured bundle is 628,475 raw (entry CSS: 554,207).
 // 2026-12-03 PDF 阅读器自带一份懒加载 CSS（文本层 + 侧栏），实测总量
 // 633,974 raw / 94,370 gzip；只在打开 PDF 时下载，但仍计入这一口径。
+// 2026-12-04 1.6.7 的登录/注册入口改版把入口 CSS 推到 556,286（v1.6.6 为
+// 554,207），按实测值上方约 1.7% 记录新基线；总量口径不变。
 const CSS_RAW_BUDGET = 640_000;
 const CSS_GZIP_BUDGET = 96_000;
 const cssFiles = new Set();
@@ -197,8 +199,9 @@ function referencedAsset(pattern, label, maxBytes) {
 
 referencedAsset(/<script[^>]+src="([^"]+\.js)"/, 'entry JavaScript', 700_000);
 // 2026-11-29 实测 526,704 raw；语义色 token 别名让 editor styles 更易维护，
-// 保留约 1% 余量，继续拦截大幅样式回退。
-referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 556_000);
+// 保留约 1% 余量，继续拦截大幅样式回退。2026-12-04 登录/注册改版实测
+// 556,286，按实测 + 1.7% 记录。
+referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 566_000);
 
 const interFonts = readdirSync(join(DIST, 'assets')).filter((name) =>
   /^inter-.*\.(?:woff2?|ttf)$/i.test(name),
