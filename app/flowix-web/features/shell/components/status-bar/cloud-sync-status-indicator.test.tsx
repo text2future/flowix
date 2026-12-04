@@ -9,12 +9,14 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(), state: vi.fn(), notebook: vi.fn(), enable: vi.fn(), sync: vi.fn(),
   refresh: vi.fn(), login: vi.fn(), preferences: vi.fn(), error: vi.fn(),
   onStatus: undefined as ((status: TestStatus) => void) | undefined,
+  onCloudState: undefined as (() => void) | undefined,
 }));
 vi.mock('@platform/tauri/client', () => ({
   cloud: { getStorageAccess: mocks.access, getState: mocks.state, getNotebookState: mocks.notebook,
     setNotebookEnabled: mocks.enable, syncNow: mocks.sync, refreshMembership: mocks.refresh },
   windows: { openPreferences: mocks.preferences },
-  listenToCloudStateChanges: () => () => {}, listenToCloudStorageAccessChanges: () => () => {},
+  listenToCloudStateChanges: (callback: () => void) => { mocks.onCloudState = callback; return () => {}; },
+  listenToCloudStorageAccessChanges: () => () => {},
   listenToCloudSyncStatusChanges: (callback: (status: TestStatus) => void) => { mocks.onStatus = callback; return () => {}; },
 }));
 vi.mock('@features/preferences/public/cloud-login-dialog', () => ({ openCloudLoginDialog: mocks.login }));
@@ -92,8 +94,7 @@ it('does not enable the previous notebook if it changed during login', async () 
 });
 
 
-it('keeps one indicator through a brief transfer gap and removes it after fading', async () => {
-  mocks.access.mockResolvedValue({ target: 'customS3', canUpload: true });
+it('keeps one indicator through a brief transfer gap and removes it after fading', async () => {  mocks.access.mockResolvedValue({ target: 'customS3', canUpload: true });
   await openPrompt(); await clickEnable();
   vi.useFakeTimers();
   const status = { notebookId: 'first', runId: 'run', startedAt: 1, state: 'syncing', phase: 'upload' };
@@ -109,4 +110,43 @@ it('keeps one indicator through a brief transfer gap and removes it after fading
   await act(async () => { vi.advanceTimersByTime(300); });
   expect(host.querySelectorAll('svg')).toHaveLength(0);
   vi.useRealTimers();
+});
+
+async function flush() {
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+}
+
+const UNSYNCED_LABEL = 'cloudSync.disabled.title';
+const SIGNED_OUT_LABEL = 'cloudSync.disabled.signedOut';
+
+it('shows the signed-out tooltip for a linked notebook whose cloud is unreachable', async () => {
+  mocks.notebook.mockResolvedValue({ notebookId: 'signed-out', enabled: true });
+  mocks.access.mockResolvedValue({ target: 'official', canUpload: false });
+  mocks.state.mockResolvedValue({ authenticated: false });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="signed-out" />); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
+  expect(host.querySelector(`button[aria-label="${UNSYNCED_LABEL}"]`)).toBeNull();
+});
+
+it('stays quiet while a linked notebook can still reach its storage', async () => {
+  mocks.notebook.mockResolvedValue({ notebookId: 's3', enabled: true });
+  mocks.access.mockResolvedValue({ target: 'customS3', canUpload: true });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="s3" />); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${UNSYNCED_LABEL}"]`)).toBeNull();
+});
+
+it('shows the signed-out tooltip when the account signs out while the notebook stays linked', async () => {
+  mocks.notebook.mockResolvedValue({ notebookId: 'linked', enabled: true });
+  mocks.access.mockResolvedValueOnce({ target: 'official', canUpload: true })
+    .mockResolvedValue({ target: 'official', canUpload: false });
+  mocks.state.mockResolvedValue({ authenticated: false });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="linked" />); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).toBeNull();
+
+  await act(async () => { mocks.onCloudState?.(); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
 });

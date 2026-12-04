@@ -16,6 +16,14 @@ import { degradedSyncState, selectedNotebookSyncStatuses, stabilizeTransferPhase
 export function useCloudSyncIndicator(notebookId: string) {
   const { t } = useI18n();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  /**
+   * Storage reachability for an enabled notebook. A notebook keeps its `enabled`
+   * flag after the account signs out, so the flag alone cannot tell whether the
+   * notebook is actually syncing right now.
+   */
+  const [storageReachable, setStorageReachable] = useState<boolean | null>(null);
+  /** True when the block is a signed-out account rather than missing storage. */
+  const [storageSignedOut, setStorageSignedOut] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [enabling, setEnabling] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -50,6 +58,36 @@ export function useCloudSyncIndicator(notebookId: string) {
     const unlistenStorage = listenToCloudStorageAccessChanges(refresh);
     return () => { cancelled = true; unlistenState(); unlistenStorage(); };
   }, [notebookId]);
+
+  // Only an enabled notebook needs the extra check; skipping it for local
+  // notebooks keeps the off icon from waiting on storage it will never use.
+  useEffect(() => {
+    setStorageReachable(null);
+    setStorageSignedOut(false);
+    if (enabled !== true) return;
+    let cancelled = false;
+    const check = () => {
+      void cloud.getStorageAccess().then(async (access) => {
+        if (cancelled) return;
+        if (!access.canUpload) {
+          try {
+            const state = await cloud.getState();
+            if (!cancelled) setStorageSignedOut(!state.authenticated);
+          } catch {
+            if (!cancelled) setStorageSignedOut(false);
+          }
+        } else if (!cancelled) setStorageSignedOut(false);
+        if (!cancelled) setStorageReachable(access.canUpload);
+      }).catch((error) => {
+        if (!cancelled) setStorageReachable(false);
+        console.warn('[CloudSync] Failed to check storage access:', error);
+      });
+    };
+    check();
+    const unlistenState = listenToCloudStateChanges(check);
+    const unlistenStorage = listenToCloudStorageAccessChanges(check);
+    return () => { cancelled = true; unlistenState(); unlistenStorage(); };
+  }, [enabled, notebookId]);
 
   const enableSync = async () => {
     const targetId = notebookId;
@@ -126,6 +164,11 @@ export function useCloudSyncIndicator(notebookId: string) {
     }
   };
 
-  return { enabled, promptOpen, setPromptOpen, enabling, retrying, enableSync,
+  // Signing out keeps the notebook linked but drops storage access; the notebook
+  // is not syncing any more, so report it as unsynced instead of showing nothing.
+  const syncEnabled = enabled === true && storageReachable === false ? false : enabled;
+  const syncBlockedBySignOut = syncEnabled === false && storageSignedOut;
+
+  return { enabled: syncEnabled, syncBlockedBySignOut, promptOpen, setPromptOpen, enabling, retrying, enableSync,
     handleUseLocally, transferDirection, degradedSync, failedSync, retrySync };
 }

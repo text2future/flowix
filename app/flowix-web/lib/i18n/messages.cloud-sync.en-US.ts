@@ -6,6 +6,7 @@ import type zhCN from './messages.cloud-sync.zh-CN';
  */
 const enUS: Record<keyof typeof zhCN, string> = {
   "cloudSync.disabled.title": "Cloud sync is off for this notebook",
+  "cloudSync.disabled.signedOut": "Sign in to sync notes",
   "cloudSync.disabled.prompt": "Enable cloud sync?",
   "cloudSync.disabled.description": "Sync this notebook across devices using cloud storage. Available cloud storage must be configured first.",
   "cloudSync.disabled.local": "Use locally",

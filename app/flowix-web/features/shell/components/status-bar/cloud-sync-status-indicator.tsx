@@ -47,8 +47,9 @@ function FadingStatus({ active, children, fallback }: { active: boolean; childre
 /** Cloud sync status displayed beside the search icon in the list title bar. */
 export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicatorProps) {
   const { t } = useI18n();
-  const { enabled, promptOpen, setPromptOpen, enabling, retrying, enableSync,
+  const { enabled, syncBlockedBySignOut, promptOpen, setPromptOpen, enabling, retrying, enableSync,
     handleUseLocally, transferDirection, degradedSync, failedSync, retrySync } = useCloudSyncIndicator(notebookId);
+  const unsyncedKey = syncBlockedBySignOut ? 'cloudSync.disabled.signedOut' : 'cloudSync.disabled.title';
 
   const active = enabled === false || !!transferDirection || !!failedSync || !!degradedSync;
   const fallback = (
@@ -64,10 +65,10 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
     <div className="flex h-6 shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
       <FadingStatus key={notebookId} active={active} fallback={fallback}>
         {enabled === false && (
-          <Tooltip side="bottom" content={t('cloudSync.disabled.title')}>
+          <Tooltip side="bottom" content={t(unsyncedKey)}>
             <button type="button" onClick={() => setPromptOpen(true)}
               className="inline-flex h-[22px] items-center px-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              aria-label={t('cloudSync.disabled.title')}>
+              aria-label={t(unsyncedKey)}>
               <SyncCloudIcon variant="off" className="h-[18px] w-[18px] opacity-60" />
             </button>
           </Tooltip>

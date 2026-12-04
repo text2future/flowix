@@ -5,6 +5,7 @@
  */
 const zhCN = {
   "cloudSync.disabled.title": "当前笔记本未同步",
+  "cloudSync.disabled.signedOut": "登录后同步笔记",
   "cloudSync.disabled.prompt": "开启云同步？",
   "cloudSync.disabled.description": "开启云同步可方便多设备共享，云数据永久备份保存，需先配置可用的存储空间。",
   "cloudSync.disabled.local": "本地使用",
