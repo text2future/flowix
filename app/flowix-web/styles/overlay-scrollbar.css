@@ -81,8 +81,13 @@ html[data-platform="mac"] *::-webkit-scrollbar-thumb:active {
 html[data-platform="non-mac"] .overlay-scrollbar,
 html[data-platform="mac"] .overlay-scrollbar-frame--custom-mac .overlay-scrollbar {
 	overflow: auto;
-	overscroll-behavior-x: var(--overlay-scrollbar-overscroll-x, contain);
-	overscroll-behavior-y: var(--overlay-scrollbar-overscroll-y, contain);
+	/* 全局默认不保留本层弹性回弹 ── `contain` 只挡滚动链传导、回弹照旧，所以在
+	 * macOS 上滚到底会把容器连同里面吸顶的东西一起拖着晃（集合整页的头图 /
+	 * 标题 / tab 条、编辑器、备忘列表都中招）。需要「滚轮继续交给外层」的容器
+	 * 仍可覆盖成 auto（看板泳道、日历、文件树横滚），`none` 与 `contain` 在
+	 * 传导语义上一致，区别只在于本层不再回弹。 */
+	overscroll-behavior-x: var(--overlay-scrollbar-overscroll-x, none);
+	overscroll-behavior-y: var(--overlay-scrollbar-overscroll-y, none);
 	scrollbar-width: none;
 }
 
@@ -288,17 +293,6 @@ html[data-platform="mac"] .overlay-scrollbar-frame--custom-mac.collection-page-s
 	z-index: 39;
 }
 
-/* 集合整页滚动的弹性回弹 ── 头图 / 标题 / tab 条与列表同处一个滚动容器
- * （见 features/surface/collection-shell.tsx），容器一弹它们就跟着晃。
- * 默认的 `contain` 只挡滚动链传导、**保留本层回弹**，所以这里显式改成 `none`
- * 才真的关掉橡皮筋。横向同样要关：宽表整页横滚时，sticky 的头图 / 标题 / thead
- * 会被横向回弹带偏。内层容器（文件树横滚、看板泳道）各自声明 auto / contain，
- * 在它们自己的 frame 上覆盖本变量，不受这里影响。 */
-.collection-page-scroll-frame {
-	--overlay-scrollbar-overscroll-x: none;
-	--overlay-scrollbar-overscroll-y: none;
-}
-
 /* In columns that sit immediately left of a splitter, the draggable thumb
  * wins hit-testing where its narrow edge overlaps the divider. Keep the track
  * at its normal layer so it does not consume the full-height resize target. */
@@ -332,6 +326,8 @@ html[data-platform] .popup-scroll-area > .popup-scroll-area__viewport {
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  /* 浮层自己滚到底不该把背后的页面拖着回弹。 */
+  overscroll-behavior: none;
   scrollbar-gutter: auto;
 }
 

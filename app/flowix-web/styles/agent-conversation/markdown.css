@@ -202,7 +202,7 @@
   padding: 4px 0 0;
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior-x: contain;
+  overscroll-behavior-x: none;
   scrollbar-width: thin;
 }
 
@@ -1292,7 +1292,7 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   padding: 4px 4px 4px 1px;
   scrollbar-width: none;
   scroll-behavior: smooth;
