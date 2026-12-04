@@ -9,15 +9,24 @@ Flowix ships per-platform update manifests and static website downloads:
 - **Per-platform updater manifests** under stable R2 paths, served directly to
   the in-app updater. Each one advertises exactly one release platform
   group's binaries and pins its own top-level `version`.
-- **Tencent COS artifacts** (`versions/...`) that the manifests point at. Their
+- **Cloudflare R2 artifacts** (`versions/...`) that the manifests point at. Their
   filenames include the release version. Flowix updater archives are signed with
   the Tauri updater key; the client verifies the `.sig` value from the HTTPS
   manifest before installation. The standalone DSH runtime is also checked
   with SHA-256 and the same Tauri/Minisign signature before installation.
 
-Signed updater archives and installer downloads live in Tencent COS under `${FLOWIX_COS_PUBLIC_BASE}/${FLOWIX_COS_PREFIX}/` (default: `/versions/`). Per-platform updater manifests remain on Cloudflare R2 under `${FLOWIX_R2_PUBLIC_BASE}/${FLOWIX_R2_UPDATER_PREFIX}/`; installed clients keep using the stable `download.flowix.cc` manifest endpoint, while the package URLs inside those manifests point directly to COS. macOS, Windows, and Linux can ship on independent cadences —
+Signed updater archives and installer downloads live in the same Cloudflare R2
+bucket under `${FLOWIX_R2_PUBLIC_BASE}/${FLOWIX_R2_ARTIFACT_PREFIX}/` (default:
+`https://download.flowix.cc/versions/`), next to the per-platform updater
+manifests under `${FLOWIX_R2_PUBLIC_BASE}/${FLOWIX_R2_UPDATER_PREFIX}/`. Both the
+manifest and the package URLs it lists resolve through `download.flowix.cc`, so
+installed clients and website downloads share one origin and one store. macOS,
+Windows, and Linux can ship on independent cadences —
 macOS can publish `1.3.0` while Windows stays on `1.2.4` without confusing
 either client into a self-install loop.
+
+Tencent COS remains available through `FLOWIX_ARTIFACT_STORE=cos` only to
+reproduce an older release; it is no longer part of the production path.
 
 Manifests include `notify: true` by default. On startup, clients automatically
 download a newer release with notifications enabled, then show the status-bar
@@ -52,7 +61,7 @@ group manifest will fail the update check rather than silently offering nothing.
 
 `scripts/release.sh` infers the release scope from `FLOWIX_TARGETS`:
 
-- **Full release** — uploads covered artifacts to COS, publishes per-platform
+- **Full release** — uploads covered artifacts to R2, publishes per-platform
   manifests to R2, and rebuilds/deploys flowix-home when macOS is included.
 - **Partial release** — uploads only the covered artifacts and manifests; a
   macOS release that includes both architectures also rebuilds/deploys
@@ -62,19 +71,21 @@ group manifest will fail the update check rather than silently offering nothing.
 
 | Variable                            | Default                                              | Notes |
 | ----------------------------------- | ---------------------------------------------------- | ----- |
-| `FLOWIX_COS_BUCKET`                 | `flowix-downloads-1307208156`                        | Tencent COS bucket for installers and updater archives |
-| `FLOWIX_COS_REGION`                 | `ap-guangzhou`                                       | COS bucket region |
-| `FLOWIX_COS_PREFIX`                 | `versions`                                           | COS key prefix for installers and signed updater artifacts |
-| `FLOWIX_COS_PUBLIC_BASE`            | `https://flowix-downloads-1307208156.cos.ap-guangzhou.myqcloud.com` | Public COS object origin |
-| `TENCENT_COS_SECRET_ID` / `TENCENT_COS_SECRET_KEY` | —                                  | CAM credentials with `PutObject` access to the bucket; uploads use the Tencent COS Node SDK without multipart permissions |
+| `FLOWIX_ARTIFACT_STORE`             | `r2`                                                 | Artifact backend: `r2` (production) or `cos` (legacy reproduction only) |
+| `FLOWIX_R2_ARTIFACT_PREFIX`         | `versions`                                           | R2 key prefix for signed updater archives and installers |
 | `FLOWIX_R2_UPDATER_PREFIX`          | `updater`                                            | R2 key prefix for per-platform manifests |
-| `FLOWIX_R2_BUCKET`                  | `flowix-downloads`                                   | Existing Cloudflare R2 bucket serving updater manifests |
-| `FLOWIX_R2_PUBLIC_BASE`             | `https://download.flowix.cc`                         | Stable updater manifest origin |
+| `FLOWIX_R2_BUCKET`                  | `flowix-downloads`                                   | Cloudflare R2 bucket serving artifacts and manifests |
+| `FLOWIX_R2_PUBLIC_BASE`             | `https://download.flowix.cc`                         | Public origin for artifacts and manifests |
+| `FLOWIX_COS_BUCKET`                 | `flowix-downloads-1307208156`                        | Legacy COS bucket, `FLOWIX_ARTIFACT_STORE=cos` only |
+| `FLOWIX_COS_REGION`                 | `ap-guangzhou`                                       | Legacy COS bucket region |
+| `FLOWIX_COS_PREFIX`                 | `versions`                                           | Legacy COS key prefix |
+| `FLOWIX_COS_PUBLIC_BASE`            | `https://flowix-downloads-1307208156.cos.ap-guangzhou.myqcloud.com` | Legacy COS object origin |
+| `TENCENT_COS_SECRET_ID` / `TENCENT_COS_SECRET_KEY` | —                                  | Required only for the legacy COS backend |
 
 ## Publish flow
 
 ```bash
-# Full release from a freshly built matrix; set the COS credentials in the environment.
+# Full release from a freshly built matrix; R2 uploads use the logged-in wrangler session.
 FLOWIX_SKIP_BUILD=1 \
 FLOWIX_TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc x86_64-unknown-linux-gnu" \
 FLOWIX_PUBLISH=1 \
@@ -89,7 +100,7 @@ FLOWIX_PUBLISH=1 \
 bash scripts/release.sh
 ```
 
-Both flows upload packages to COS and the per-group manifest to the matching
+Both flows upload packages to R2 and the per-group manifest to the matching
 stable R2 path, so the in-app updater picks up the new version immediately.
 macOS releases also deploy the website's download links through flowix-home.
 

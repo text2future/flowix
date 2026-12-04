@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Build signed Tauri updater artifacts, publish them to Tencent COS, and deploy the
+# Build signed Tauri updater artifacts, publish them to Cloudflare R2, and deploy the
 # stable updater manifest through the flowix-home Pages site.
 #
 # Useful overrides:
 #   FLOWIX_HOME_DIR          local flowix-home checkout
 #   FLOWIX_TARGETS           space-separated Rust targets to collect
-#   FLOWIX_COS_BUCKET        Tencent COS bucket name (default: flowix-downloads-1307208156)
-#   FLOWIX_COS_REGION        COS region (default: ap-guangzhou)
-#   FLOWIX_COS_PREFIX        object prefix for versioned artifacts (default: versions)
-#   FLOWIX_COS_PUBLIC_BASE   public package origin
+#   FLOWIX_ARTIFACT_STORE    where installers and updater archives go: r2 (default) or cos
+#   FLOWIX_R2_ARTIFACT_PREFIX
+#                            object prefix for versioned artifacts on R2 (default: versions)
+#   FLOWIX_COS_BUCKET        Tencent COS bucket name, legacy store only (default: flowix-downloads-1307208156)
+#   FLOWIX_COS_REGION        COS region, legacy store only (default: ap-guangzhou)
+#   FLOWIX_COS_PREFIX        object prefix for versioned artifacts, legacy store only (default: versions)
+#   FLOWIX_COS_PUBLIC_BASE   public package origin, legacy store only
 #   TENCENT_COS_SECRET_ID / TENCENT_COS_SECRET_KEY
-#                            CAM credentials with PutObject permission
-#   FLOWIX_R2_BUCKET         Cloudflare R2 bucket for updater manifests (default: flowix-downloads)
+#                            CAM credentials; only required when FLOWIX_ARTIFACT_STORE=cos
+#   FLOWIX_R2_BUCKET         Cloudflare R2 bucket for updater manifests and artifacts (default: flowix-downloads)
 #   FLOWIX_R2_UPDATER_PREFIX stable per-platform updater manifest prefix (default: updater)
 #   TAURI_SIGNING_PRIVATE_KEY           Tauri updater private key (or use PATH)
 #   TAURI_SIGNING_PRIVATE_KEY_PATH      path to the Tauri updater private key
@@ -41,6 +44,11 @@ export CARGO_TARGET_DIR
 
 VERSION="$(awk -F'"' '/^version *=/{print $2; exit}' "$REPO_ROOT/app/Cargo.toml")"
 FLOWIX_HOME_DIR="${FLOWIX_HOME_DIR:-$REPO_ROOT/../flowix-home}"
+# Artifacts ship to R2 by default: the same bucket that already serves the
+# updater manifests and download.flowix.cc, so one store owns both the
+# installer and the manifest that points at it. COS stays available for
+# reproducing an older release.
+FLOWIX_ARTIFACT_STORE="${FLOWIX_ARTIFACT_STORE:-r2}"
 FLOWIX_COS_BUCKET="${FLOWIX_COS_BUCKET:-flowix-downloads-1307208156}"
 FLOWIX_COS_REGION="${FLOWIX_COS_REGION:-ap-guangzhou}"
 FLOWIX_COS_PREFIX="${FLOWIX_COS_PREFIX:-versions}"
@@ -49,6 +57,21 @@ FLOWIX_COS_PUBLIC_BASE="${FLOWIX_COS_PUBLIC_BASE%/}"
 FLOWIX_R2_BUCKET="${FLOWIX_R2_BUCKET:-flowix-downloads}"
 FLOWIX_R2_UPDATER_PREFIX="${FLOWIX_R2_UPDATER_PREFIX:-updater}"
 FLOWIX_R2_PUBLIC_BASE="${FLOWIX_R2_PUBLIC_BASE:-https://download.flowix.cc}"
+FLOWIX_R2_ARTIFACT_PREFIX="${FLOWIX_R2_ARTIFACT_PREFIX:-versions}"
+case "$FLOWIX_ARTIFACT_STORE" in
+  r2)
+    FLOWIX_ARTIFACT_PREFIX="$FLOWIX_R2_ARTIFACT_PREFIX"
+    FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_R2_PUBLIC_BASE"
+    ;;
+  cos)
+    FLOWIX_ARTIFACT_PREFIX="$FLOWIX_COS_PREFIX"
+    FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_COS_PUBLIC_BASE"
+    ;;
+  *)
+    echo "release.sh: FLOWIX_ARTIFACT_STORE must be r2 or cos, got '$FLOWIX_ARTIFACT_STORE'" >&2
+    exit 1
+    ;;
+esac
 FLOWIX_HOME_PROJECT="${FLOWIX_HOME_PROJECT:-flowix-home}"
 FLOWIX_HOME_BRANCH="${FLOWIX_HOME_BRANCH:-main}"
 RELEASE_OUT="${RELEASE_OUT:-$CARGO_TARGET_DIR/release/updater}"
@@ -162,8 +185,8 @@ write_manifest() {
   FLOWIX_MANIFEST_OUT="$output" \
   FLOWIX_RELEASE_OUT="$RELEASE_OUT" \
   FLOWIX_VERSION="$VERSION" \
-  FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_COS_PUBLIC_BASE" \
-  FLOWIX_ARTIFACT_PREFIX="$FLOWIX_COS_PREFIX" \
+  FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_ARTIFACT_PUBLIC_BASE" \
+  FLOWIX_ARTIFACT_PREFIX="$FLOWIX_ARTIFACT_PREFIX" \
   node "$REPO_ROOT/scripts/build-updater-manifest.mjs" "${rows[@]}"
 }
 
@@ -174,7 +197,7 @@ verify_manifest() {
   local required_platforms=("$@")
   node "$REPO_ROOT/scripts/verify-updater-release.mjs" \
     --release-dir "$RELEASE_OUT" \
-    "$manifest" "$VERSION" "$FLOWIX_COS_PREFIX" "${required_platforms[@]}"
+    "$manifest" "$VERSION" "$FLOWIX_ARTIFACT_PREFIX" "${required_platforms[@]}"
 }
 
 append_group_row() {
@@ -277,8 +300,8 @@ done
 
 export FLOWIX_RELEASE_OUT="$RELEASE_OUT"
 export FLOWIX_VERSION="$VERSION"
-export FLOWIX_ARTIFACT_PUBLIC_BASE="$FLOWIX_COS_PUBLIC_BASE"
-export FLOWIX_ARTIFACT_PREFIX="$FLOWIX_COS_PREFIX"
+export FLOWIX_ARTIFACT_PUBLIC_BASE
+export FLOWIX_ARTIFACT_PREFIX
 
 # 收集有产出的 group (顺序固定为 macos -> windows -> linux, 方便日志比对)
 declare -a ACTIVE_GROUPS=()
@@ -315,7 +338,7 @@ for group in "${ACTIVE_GROUPS[@]}"; do
 done
 
 if [[ "${FLOWIX_PUBLISH:-0}" != "1" ]]; then
-  echo "==> publish skipped (set FLOWIX_PUBLISH=1 to publish COS artifacts and updater manifests)"
+  echo "==> publish skipped (set FLOWIX_PUBLISH=1 to publish artifacts and updater manifests)"
   exit 0
 fi
 
@@ -323,15 +346,17 @@ WRANGLER="${WRANGLER:-$(command -v wrangler || true)}"
 if [[ -z "$WRANGLER" && -x "$FLOWIX_HOME_DIR/node_modules/.bin/wrangler" ]]; then
   WRANGLER="$FLOWIX_HOME_DIR/node_modules/.bin/wrangler"
 fi
-if [[ -z "${TENCENT_COS_SECRET_ID:-}" || -z "${TENCENT_COS_SECRET_KEY:-}" ]]; then
+if [[ "$FLOWIX_ARTIFACT_STORE" == "cos" ]] \
+  && [[ -z "${TENCENT_COS_SECRET_ID:-}" || -z "${TENCENT_COS_SECRET_KEY:-}" ]]; then
   echo "release.sh: TENCENT_COS_SECRET_ID and TENCENT_COS_SECRET_KEY are required to publish to Tencent COS" >&2
   exit 1
 fi
 
 if [[ -z "$WRANGLER" ]]; then
-  echo "release.sh: wrangler is required to publish updater manifests and deploy flowix-home" >&2
+  echo "release.sh: wrangler is required to publish artifacts, updater manifests and deploy flowix-home" >&2
   exit 1
 fi
+export WRANGLER
 
 HAS_MACOS_RELEASE=0
 HAS_COMPLETE_MACOS_RELEASE=0
@@ -347,12 +372,21 @@ if [[ "$HAS_COMPLETE_MACOS_RELEASE" -eq 1 && ! -d "$FLOWIX_HOME_DIR" ]]; then
   exit 1
 fi
 
-# Versioned artifacts are immutable COS objects. Publish both updater archives
-# and human-facing installers (DMG/NSIS/AppImage) before the R2 manifests.
-echo "==> uploading ${#UPLOAD_FILES[@]} artifacts to Tencent COS"
-node "$REPO_ROOT/scripts/upload-cos-artifacts.mjs" \
-  "$RELEASE_OUT" "$FLOWIX_COS_BUCKET" "$FLOWIX_COS_REGION" \
-  "$FLOWIX_COS_PREFIX" "$FLOWIX_COS_PUBLIC_BASE" "${UPLOAD_FILES[@]}"
+# Versioned artifacts are immutable objects. Publish both updater archives and
+# human-facing installers (DMG/NSIS/AppImage) before the R2 manifests, and read
+# each one back from the public origin to compare SHA-256 before a manifest is
+# allowed to reference it.
+if [[ "$FLOWIX_ARTIFACT_STORE" == "r2" ]]; then
+  echo "==> uploading ${#UPLOAD_FILES[@]} artifacts to Cloudflare R2 ($FLOWIX_R2_BUCKET)"
+  node "$REPO_ROOT/scripts/upload-r2-artifacts.mjs" \
+    "$RELEASE_OUT" "$FLOWIX_R2_BUCKET" "$FLOWIX_ARTIFACT_PREFIX" \
+    "$FLOWIX_R2_PUBLIC_BASE" "${UPLOAD_FILES[@]}"
+else
+  echo "==> uploading ${#UPLOAD_FILES[@]} artifacts to Tencent COS"
+  node "$REPO_ROOT/scripts/upload-cos-artifacts.mjs" \
+    "$RELEASE_OUT" "$FLOWIX_COS_BUCKET" "$FLOWIX_COS_REGION" \
+    "$FLOWIX_COS_PREFIX" "$FLOWIX_COS_PUBLIC_BASE" "${UPLOAD_FILES[@]}"
+fi
 
 # Publish manifests only after every referenced artifact has uploaded.
 # Production 1.5.0/1.5.1 bundled Pi and embedded updater/pi/<group>/latest.json.
@@ -384,4 +418,4 @@ echo "==> published Flowix ${VERSION}"
 for group in "${ACTIVE_GROUPS[@]}"; do
   echo "    updater[$group]: $FLOWIX_R2_PUBLIC_BASE/$FLOWIX_R2_UPDATER_PREFIX/$group/latest.json"
 done
-echo "    artifacts: $FLOWIX_COS_PUBLIC_BASE/$FLOWIX_COS_PREFIX/"
+echo "    artifacts: $FLOWIX_ARTIFACT_PUBLIC_BASE/$FLOWIX_ARTIFACT_PREFIX/"
