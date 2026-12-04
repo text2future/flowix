@@ -41,14 +41,16 @@ it.each(['skills', 'templates'] as const)('shows a content spinner before prepar
   expect(host.querySelector('[role="status"]')).toBeNull();
 });
 
-it('replaces the spinner with a retry when first download fails', async () => {
+it('falls back to the online market page when the local bundle cannot be prepared', async () => {
   vi.mocked(skillMarketUi.ensure).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(installedPage);
   await act(async () => root.render(<MarketUiRenderer view="skills" context={context} />));
   expect(host.querySelector('[role="status"]')).toBeNull();
-  expect(host.textContent).toContain('页面加载失败');
-  await act(async () => host.querySelector('button')!.click());
-  expect(skillMarketUi.ensure).toHaveBeenCalledTimes(2);
-  expect(host.querySelector('iframe')).not.toBeNull();
+  const frame = host.querySelector('iframe')!;
+  expect(new URL(frame.src).origin).toBe('https://skills.flowix.cc');
+  expect(new URL(frame.src).searchParams.get('marketRegion')).toBe('non_mainland');
+  expect(new URL(frame.src).pathname).toBe('/i/index');
+  await act(async () => frame.dispatchEvent(new Event('load')));
+  expect(host.querySelector('[role="status"]')).toBeNull();
 });
 
 it('opens a cached page without showing a loading overlay', async () => {

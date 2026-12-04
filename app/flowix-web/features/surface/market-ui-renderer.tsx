@@ -17,6 +17,17 @@ const logger = createLogger('market-ui');
  */
 const MARKET_REGION = 'non_mainland' as const;
 
+/**
+ * 本地 UI bundle 准备失败（例如云端 market-ui 包尚未上传）时，直接内嵌
+ * 线上静态市场页。该页面同样读取市场目录，安装桥接 origin 已在白名单内。
+ */
+function onlineMarketPageUrl(language: 'zh-CN' | 'en-US', view: MarketUiView, marketRegion: 'mainland' | 'non_mainland'): string {
+  const entry = new URL(language === 'en-US' ? 'https://skills.flowix.cc/i/en/index' : 'https://skills.flowix.cc/i/index');
+  entry.searchParams.set('marketRegion', marketRegion);
+  if (view === 'templates') entry.searchParams.set('view', 'templates');
+  return entry.href;
+}
+
 /** The view opens before native resource preparation; its loading belongs to the content area. */
 export function MarketUiRenderer({ view, context }: { view: MarketUiView; context: WorkspaceSurfaceRenderContext }) {
   const { t, language } = useI18n();
@@ -44,8 +55,8 @@ export function MarketUiRenderer({ view, context }: { view: MarketUiView; contex
       setPage({ key: requestKey, url: entry.href, ready: result.cached, loaded: false, failed: false });
     }).catch(error => {
       if (!active) return;
-      logger.warn('Failed to prepare market UI', { error: String(error) });
-      setPage({ key: requestKey, url: null, ready: false, loaded: false, failed: true });
+      logger.warn('Failed to prepare market UI; falling back to the online page', { error: String(error) });
+      setPage({ key: requestKey, url: onlineMarketPageUrl(language, view, marketRegion), ready: true, loaded: false, failed: false });
     });
     return () => { active = false; };
   }, [requestKey, language, view, marketRegion]);
