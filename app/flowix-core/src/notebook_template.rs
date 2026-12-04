@@ -4,7 +4,8 @@
 //! a whitelist of characters and reserved Windows names, links and device files
 //! are rejected, expanded size is capped, and publication into the notebook is
 //! staged behind an exclusive lock so an interrupted install can resume instead
-//! of leaving a half-written notebook behind.
+//! of leaving a half-written notebook behind. The one internal directory a
+//! package may target is `.flowix/database/<collection id>/` (record notes).
 //!
 //! The Tauri commands in `flowix-desktop::commands::notebook_template` are thin
 //! adapters: they resolve the registered notebook root, download the archive,
@@ -18,9 +19,11 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-const MAX_TEMPLATE_PACKAGE_BYTES: usize = 24 * 1024 * 1024;
+// A knowledge-base template ships the collection definitions plus every record
+// note, so the ceiling has to cover a whole notebook rather than a few chapters.
+const MAX_TEMPLATE_PACKAGE_BYTES: usize = 48 * 1024 * 1024;
 const MAX_TEMPLATE_FILE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_TEMPLATE_FILES: usize = 300;
+const MAX_TEMPLATE_FILES: usize = 5000;
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotebookTemplateArchive {
@@ -66,6 +69,40 @@ pub fn validate_template_archive_request(
     Ok(url)
 }
 
+/// 模板唯一允许写入的内部路径：`.flowix/database/<集合 id>/<记录>.md`。
+///
+/// 集合的记录笔记本来就住在 `.flowix/database/<id>/`（见
+/// `collection_store::add_note`：standalone 集合的 `parent` 就是这个目录）。
+/// 不放开这一格，任何「带数据的知识库」都装不进去，只能把记录挪到用户可见目录。
+/// 其余 `.flowix/**`（`notebook.db`、`notebook_settings.json`、`template-installs/`、
+/// `versions/`、`archives/`）仍然整体拒绝：那些是设备本地元数据，不能被云端包覆盖。
+fn is_collection_record_path(segments: &[&str]) -> bool {
+    if segments.len() != 4 {
+        return false;
+    }
+    let (internal, database, collection, note) = (
+        segments[0],
+        segments[1],
+        segments[2],
+        segments[3],
+    );
+    if !internal.eq_ignore_ascii_case(".flowix") || database != "database" {
+        return false;
+    }
+    let Some(hex) = collection.strip_prefix("col_") else {
+        return false;
+    };
+    if hex.len() != 32
+        || !hex
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return false;
+    }
+    // 记录是扁平笔记文件，不允许再嵌套目录，也不接受 markdown 之外的体积/类型。
+    note.len() > 3 && note.to_ascii_lowercase().ends_with(".md")
+}
+
 fn validate_template_path(value: &str) -> Result<PathBuf, String> {
     if value.is_empty() || value.len() > 512 || value.starts_with('/') || value.contains('\\') {
         return Err("Notebook template contains an invalid file path".to_string());
@@ -84,7 +121,7 @@ fn validate_template_path(value: &str) -> Result<PathBuf, String> {
                         || matches!(character, ':' | '*' | '?' | '"' | '<' | '>' | '|')
                 })
         })
-        || segments[0].eq_ignore_ascii_case(".flowix")
+        || (segments[0].eq_ignore_ascii_case(".flowix") && !is_collection_record_path(&segments))
         || value.eq_ignore_ascii_case(".flowix-template.json")
     {
         return Err("Notebook template contains an unsafe file path".to_string());
@@ -726,6 +763,54 @@ mod template_install_tests {
         ] {
             assert!(decode_template_zip(&package_with(&[(name, b"unsafe")])).is_err());
         }
+    }
+
+    const RECORD_ID: &str = "col_01a23c2f82e97fe2a4d12444a71df024";
+
+    #[test]
+    fn collection_record_paths_are_the_only_internal_path_a_template_may_write() {
+        let accepted = format!(".flowix/database/{RECORD_ID}/春节团聚.md");
+        let files =
+            decode_template_zip(&package_with(&[(accepted.as_str(), b"record")])).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].path, PathBuf::from(&accepted));
+
+        for name in [
+            // 内部元数据：永远不可写。
+            ".flowix/database/notebook_settings.json".to_string(),
+            ".flowix/notebook.db".to_string(),
+            ".flowix/versions/x.md".to_string(),
+            // 记录目录下只允许扁平 markdown。
+            format!(".flowix/database/{RECORD_ID}/nested/record.md"),
+            format!(".flowix/database/{RECORD_ID}/record.txt"),
+            format!(".flowix/database/{RECORD_ID}/.md"),
+            format!(".flowix/database/{RECORD_ID}"),
+            // 集合 ID 必须是小写 32 位十六进制。
+            ".flowix/database/col_01A23C2F82E97FE2A4D12444A71DF024/record.md".to_string(),
+            ".flowix/database/col_short/record.md".to_string(),
+            ".flowix/database/collections/record.md".to_string(),
+            ".flowix/records/col_01a23c2f82e97fe2a4d12444a71df024/record.md".to_string(),
+        ] {
+            assert!(
+                decode_template_zip(&package_with(&[(name.as_str(), b"unsafe")])).is_err(),
+                "{name} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn install_publishes_collection_records_into_the_internal_database() {
+        let root = tempfile::tempdir().unwrap();
+        let record = format!(".flowix/database/{RECORD_ID}/春节团聚.md");
+        let collection = "数据/影像索引.index.yaml";
+        let bytes = package_with(&[(record.as_str(), b"body"), (collection, b"collection")]);
+        install_template_zip(root.path(), "self-media-management", &bytes, &archive()).unwrap();
+        assert_eq!(fs::read_to_string(root.path().join(&record)).unwrap(), "body");
+        assert!(root.path().join(collection).exists());
+        assert!(root
+            .path()
+            .join(".flowix/template-installs/self-media-management/installed.json")
+            .exists());
     }
 
     #[cfg(unix)]
