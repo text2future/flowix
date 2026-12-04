@@ -39,7 +39,7 @@ const zhCN = {
   "preferences.cloud.auth.hidePassword": "隐藏密码",
   "preferences.cloud.registration.createAccount": "创建新账户",
   "preferences.cloud.registration.noAccount": "还没有帐户？",
-  "preferences.cloud.registration.startRegister": "开始注册",
+  "preferences.cloud.registration.startRegister": "注册账号",
   "preferences.cloud.registration.continueRegisterLegal": "继续注册即同意",
   "preferences.cloud.registration.agreementConjunction": "和",
   "preferences.cloud.registration.privacyPolicy": "隐私",

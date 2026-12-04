@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { ChevronLeft, Eye, EyeOff, Loader2, Mail, UserPlus } from 'lucide-react';
 import googleLogo from '@/assets/google.svg';
 import { useI18n, useRegionStore } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -53,6 +53,7 @@ export function AccountAuthFlow({
   const rememberAccountEmail = useSettingsStore((current) => current.setLastAccountEmail);
   const rememberedEmail = useSettingsStore.getState().lastAccountEmail;
   const [view, setView] = useState<AccountAuthView>('choices');
+  const [registerBackView, setRegisterBackView] = useState<'choices' | 'login'>('choices');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [restoreAccountOpen, setRestoreAccountOpen] = useState(false);
@@ -333,9 +334,14 @@ export function AccountAuthFlow({
 
   const disabled = loading || busy || registrationBusy || passwordResetBusy || googleBusy;
   const isDialog = layout === 'dialog';
+  const openRegister = (from: 'choices' | 'login') => {
+    setRegistrationError(null);
+    setRegisterBackView(from);
+    setView('register');
+  };
   const backFromAuthStep = () => setView(
     view === 'login' ? 'choices'
-      : view === 'register' ? 'login'
+      : view === 'register' ? registerBackView
         : view === 'verify' ? 'register'
           : view === 'password-reset' ? 'login'
             : 'password-reset',
@@ -439,38 +445,31 @@ export function AccountAuthFlow({
         ) : null}
         {view === 'choices' ? (
           <div className="space-y-4">
-            <Button variant="outline" size="lg" className="relative h-10 w-full gap-2 rounded-xl bg-[var(--card)]" disabled={disabled} onClick={() => setView('login')}>
+            <Button variant="outline" size="lg" className="relative h-10 w-full gap-2 rounded-xl bg-[var(--card)] text-[var(--foreground)]" disabled={disabled} onClick={() => openRegister('choices')}>
+              <UserPlus className="absolute left-4 size-5" aria-hidden="true" />
+              {t('preferences.cloud.registration.startRegister')}
+            </Button>
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
+              <span className="text-xs text-[var(--muted-foreground)]">{t('preferences.cloud.auth.or')}</span>
+              <span aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
+            </div>
+            <Button variant="outline" size="lg" className="relative h-10 w-full gap-2 rounded-xl bg-[var(--card)] text-[var(--foreground)]" disabled={disabled} onClick={() => setView('login')}>
               <Mail className="absolute left-4 size-5" aria-hidden="true" />
               {t('preferences.cloud.existingAccount')}
             </Button>
-            <Button variant="outline" size="lg" className="relative h-10 w-full gap-2 rounded-xl bg-[var(--card)]" disabled={disabled} onClick={() => void startGoogleSignIn()}>
+            <Button variant="outline" size="lg" className="relative h-10 w-full gap-2 rounded-xl bg-[var(--card)] text-[var(--foreground)]" disabled={disabled} onClick={() => void startGoogleSignIn()}>
               {googleBusy
                 ? <Loader2 className="absolute left-4 size-4 animate-spin" aria-hidden="true" />
                 : <img src={googleLogo} alt="" aria-hidden="true" className="absolute left-4 h-5 w-5 object-contain" />}
               {googleBusy ? t('preferences.cloud.loggingIn') : t('preferences.cloud.googleSignIn')}
             </Button>
-            <div aria-hidden="true" className="py-1">
-              <span className="block h-px w-full bg-[var(--border)]" />
-            </div>
-            <div className="flex items-center justify-between gap-4 px-1">
-              <div className="flex shrink-0 items-center text-xs">
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto px-0 text-xs text-[var(--foreground)] hover:text-[var(--foreground)]"
-                  disabled={disabled}
-                  onClick={() => { setRegistrationError(null); setView('register'); }}
-                >
-                  {t('preferences.cloud.registration.startRegister')}
-                </Button>
-              </div>
-              <p className="min-w-0 flex-1 text-right text-xs text-[var(--muted-foreground)]">
-                {t('preferences.cloud.registration.continueLegal')}{' '}
-                <a href={legalUrls.privacy} className="text-[var(--primary)] underline" onClick={(event) => { event.preventDefault(); void openUrl(legalUrls.privacy); }}>{t('preferences.cloud.registration.privacyPolicy')}</a>
-                {' '}{t('preferences.cloud.registration.agreementConjunction')}{' '}
-                <a href={legalUrls.terms} className="text-[var(--primary)] underline" onClick={(event) => { event.preventDefault(); void openUrl(legalUrls.terms); }}>{t('preferences.cloud.registration.termsOfService')}</a>.
-              </p>
-            </div>
+            <p className="min-w-0 px-1 text-right text-xs leading-4 text-[var(--muted-foreground)]">
+              {t('preferences.cloud.registration.continueLegal')}{' '}
+              <a href={legalUrls.privacy} className="text-[var(--primary)] underline" onClick={(event) => { event.preventDefault(); void openUrl(legalUrls.privacy); }}>{t('preferences.cloud.registration.privacyPolicy')}</a>
+              {' '}{t('preferences.cloud.registration.agreementConjunction')}{' '}
+              <a href={legalUrls.terms} className="text-[var(--primary)] underline" onClick={(event) => { event.preventDefault(); void openUrl(legalUrls.terms); }}>{t('preferences.cloud.registration.termsOfService')}</a>.
+            </p>
           </div>
         ) : view === 'login' ? (
           <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void loginWithCredentials(); }}>
@@ -494,7 +493,7 @@ export function AccountAuthFlow({
             <div className="flex items-center justify-start gap-2 pt-3 text-xs">
               <p className="whitespace-nowrap text-[var(--muted-foreground)]">
                 {t('preferences.cloud.registration.noAccount')}{' '}
-                <Button type="button" variant="link" className="h-auto px-0 text-xs text-[var(--foreground)] hover:text-[var(--foreground)]" disabled={disabled} onClick={() => { setRegistrationError(null); setView('register'); }}>
+                <Button type="button" variant="link" className="h-auto px-0 text-xs text-[var(--foreground)] hover:text-[var(--foreground)]" disabled={disabled} onClick={() => openRegister('login')}>
                   {t('preferences.cloud.registration.startRegister')}
                 </Button>
               </p>
@@ -542,7 +541,7 @@ export function AccountAuthFlow({
               <label htmlFor="cloud-registration-code" className="sr-only">{t('preferences.cloud.registration.code')}</label>
               <div className="flex items-center gap-2">
                 <Input id="cloud-registration-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="h-10 min-w-0 flex-1 rounded-xl bg-[var(--card)] text-left font-mono text-lg tracking-[0.35em]" value={registrationCode} onChange={(event) => setRegistrationCode(event.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus required />
-                <Button type="button" variant="outline" className="h-10 shrink-0 rounded-xl bg-[var(--card)] px-3 hover:bg-[var(--card)] dark:bg-[var(--card)] dark:hover:bg-[var(--card)]" disabled={registrationBusy || registrationResendSeconds > 0} onClick={() => void resendRegistrationCode()}>
+                <Button type="button" variant="outline" className="h-10 shrink-0 rounded-xl bg-[var(--card)] px-3 text-[var(--foreground)] hover:bg-[var(--card)] dark:bg-[var(--card)] dark:hover:bg-[var(--card)]" disabled={registrationBusy || registrationResendSeconds > 0} onClick={() => void resendRegistrationCode()}>
                   {registrationResendSeconds > 0 ? t('preferences.cloud.registration.resendIn', { seconds: registrationResendSeconds }) : t('preferences.cloud.registration.resendCode')}
                 </Button>
               </div>

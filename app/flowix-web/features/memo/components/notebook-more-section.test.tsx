@@ -18,9 +18,9 @@ it('opens each market view without putting loading on sidebar items', async () =
     await act(async () => root.render(<NotebookMoreSection order={0} onHeightChange={() => {}} />));
     const buttons = host.querySelectorAll('button');
     await act(async () => buttons[1].click());
-    expect(openSkillMarketUi).toHaveBeenLastCalledWith('skills');
-    await act(async () => buttons[2].click());
     expect(openSkillMarketUi).toHaveBeenLastCalledWith('templates');
+    await act(async () => buttons[2].click());
+    expect(openSkillMarketUi).toHaveBeenLastCalledWith('skills');
     expect(host.querySelector('[role="status"]')).toBeNull();
     expect(buttons[1].disabled).toBe(false);
     expect(buttons[2].disabled).toBe(false);
