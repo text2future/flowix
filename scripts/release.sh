@@ -23,6 +23,11 @@
 #   TAURI_SIGNING_PRIVATE_KEY_PATH      path to the Tauri updater private key
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  optional Tauri updater key password
 #   FLOWIX_SKIP_BUILD=1       collect artifacts already present in CARGO_TARGET_DIR
+#   FLOWIX_ALLOW_UNNOTARIZED=1
+#                            publish a macOS DMG without checking for a stapled
+#                            notarization ticket; Gatekeeper refuses such a DMG
+#                            on user machines, so only use it for a deliberate
+#                            internal build
 #   FLOWIX_PUBLISH=1          upload COS artifacts, publish R2 manifests and deploy flowix-home
 #   FLOWIX_UPDATE_NOTIFY     whether installed clients show update prompts
 #                            (default: true; set false for silent releases)
@@ -297,6 +302,18 @@ for target in $FLOWIX_TARGETS; do
     if [[ -z "$installer_path" || ! -f "$installer_path" ]]; then
       echo "release.sh: no macOS DMG found for $target" >&2
       exit 1
+    fi
+    if [[ "${FLOWIX_ALLOW_UNNOTARIZED:-0}" == "1" ]]; then
+      echo "==> WARN: skipping notarization verification (FLOWIX_ALLOW_UNNOTARIZED=1)" >&2
+    else
+      # `tauri:build:prod` signs the app but never notarizes it; that only
+      # happens through scripts/apple-signing/sign-and-notarize.sh. Shipping a
+      # DMG without a stapled ticket means Gatekeeper refuses to launch Flowix
+      # on a user's machine, so block the publish here instead of finding out
+      # from an install report afterwards.
+      echo "==> verifying notarization ticket: $(basename "$installer_path")"
+      APPLE_TEAM_ID="${APPLE_TEAM_ID:-}" \
+        bash "$REPO_ROOT/scripts/verify-macos-release.sh" --notarized "$installer_path" "$target"
     fi
     installer_name="Flowix_${VERSION}_${platform}.dmg"
     cp "$installer_path" "$RELEASE_OUT/$installer_name"
