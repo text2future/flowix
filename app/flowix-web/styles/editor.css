@@ -1295,9 +1295,10 @@ html[data-platform="mac"] .markdown-editor .editor-content {
  * contenteditable=false 的行内 atom（笔记引用、附件引用等卡片）前后插入一个
  * 没有 src 的 0×0 hack <img>，只为给浏览器一个光标落点。它一旦套上这里的
  * 1px 边框 + 1rem padding-bottom，就变成 2px × 18px、圆角、--editor-border
- * 色的浅灰胶囊——视觉上就是引用卡片各自悬着一条竖线，而且鼠标点不进去
- * （它不是文本）。上游 prosemirror.css 用 !important 把它归零，本仓库那份
- * 基础样式 features/editor/core/style.ts 已无人引用，所以在这里显式兜住。 */
+ * 色的浅灰胶囊——视觉上就是引用卡片上下各悬着一条竖线，鼠标还点不进去
+ * （它不是文本）。它的宽高完全由这条规则的边框和下内边距决定（2 = 1px×2,
+ * 18 = 1rem + 1px×2）, 所以必须在这里排掉, 不能指望 tiptap 运行期注入的
+ * 基础样式(features/editor/core/style.ts, 经 Editor.injectCSS)来兜住。 */
 .markdown-editor .tiptap:not(.agent-composer__input-content) > img:not(.ProseMirror-separator),
 .markdown-editor .tiptap:not(.agent-composer__input-content) > p > img:not(.ProseMirror-separator),
 .markdown-editor .tiptap:not(.agent-composer__input-content) li > img:not(.ProseMirror-separator),
