@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigationMocks = vi.hoisted(() => ({
   openNoteByNotebookPath: vi.fn(async () => undefined),
@@ -16,6 +16,7 @@ vi.mock('@platform/tauri/client', async importOriginal => {
 vi.mock('@features/memo/public/note-navigation-api', () => navigationMocks);
 
 import { toast } from '@/lib/toast';
+import { files } from '@platform/tauri/client';
 import { createNoteReferenceExtension } from './view-note';
 
 const notebooks = [
@@ -26,6 +27,12 @@ const NoteReference = createNoteReferenceExtension('document', {
   getReferenceContext: () => ({ documentPath: '/work/source.md', notebooks }),
 });
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => {
+  // 个别用例会改写路径解析, 恢复本文件默认的"路径原样返回"实现。
+  vi.mocked(files.resolveLocation).mockImplementation(async (path: string) => ({
+    path, isDirectory: false, notebookId: null, notebookPath: null, relativePath: null, indexable: false,
+  }));
+});
 
 function createEditorWithReference(): Editor {
   const editor = new Editor({
@@ -189,5 +196,26 @@ it('opens a Wiki attachment through the local file navigation callback', async (
     await vi.waitFor(() => expect(openLocalPath).toHaveBeenCalledWith({
       path: '/work/attachments/报告.pdf', anchor: null, fallbackPath: '/work/attachments/报告.pdf',
     }));
+  } finally { editor.destroy(); }
+});
+
+it('routes a Wiki file target through the notebook dispatcher when no local link host is set', async () => {
+  vi.mocked(files.resolveLocation).mockImplementation(async (path: string) => ({
+    path, notebookId: 'work', relativePath: path.replace(/^\/work\//, ''),
+    notebookPath: '/work', indexable: false, isDirectory: false,
+  }));
+  const editor = new Editor({ extensions: [StarterKit, createNoteReferenceExtension('document', {
+    getReferenceContext: () => ({ documentPath: '/work/source.md', notebookId: 'work', notebooks }),
+  })], content: '<p></p>' });
+  try {
+    editor.commands.insertContent({ type: 'noteReference', attrs: {
+      title: '.index.yaml', linkStyle: 'wiki', linkTarget: './数据库/.index.yaml',
+    } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    cardOf(editor).click();
+    // 非 Markdown 目标走外部分发器, `openNoteByPhysicalPath` 只认笔记。
+    await vi.waitFor(() => expect(navigationMocks.openNoteByNotebookPath)
+      .toHaveBeenCalledWith('work', '数据库/.index.yaml', null));
+    expect(navigationMocks.openNoteByPhysicalPath).not.toHaveBeenCalled();
   } finally { editor.destroy(); }
 });

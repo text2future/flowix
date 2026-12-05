@@ -9,6 +9,16 @@ describe('localLinkReference', () => {
       .toMatchObject({ href: '../%E8%B5%84%E6%96%99/%E8%AF%B4%E6%98%8E.md', label: '说明' });
     expect(localLinkReference('/book/项目/report.pdf', context)).toMatchObject({ href: './report.pdf', label: 'report.pdf' });
   });
+  it('offers a Wiki target for every file inside the notebook', () => {
+    expect(localLinkReference('/book/项目/记录 说明.md', context)?.wiki)
+      .toEqual({ target: './记录 说明.md', heading: null });
+    expect(localLinkReference('/book/项目/report.pdf', context)?.wiki)
+      .toEqual({ target: './report.pdf', heading: null });
+    // 文件夹与跨盘符目标没有可跟随移动的相对写法, 只能保持 Markdown 链接。
+    expect(localLinkReference('/book/项目/', context)?.wiki).toBeNull();
+    expect(localLinkReference('flowix://open?b=Book&f=a.md&heading=Hello', context)?.wiki)
+      .toEqual({ target: '../a.md', heading: 'Hello' });
+  });
   it('accepts same-notebook and ID-addressed links inside the current notebook', () => {
     expect(localLinkReference('flowix://open?f=资料%2F说明.md', context)?.href)
       .toBe('../%E8%B5%84%E6%96%99/%E8%AF%B4%E6%98%8E.md');

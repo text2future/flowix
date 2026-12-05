@@ -10,6 +10,7 @@ import { runTrackedUpload } from '@features/editor/extensions/attachment-link/up
 import { handleFileUpload } from '@features/editor/extensions/attachment-link/upload/plugin';
 import { filterFilesByMimeTypes } from '@features/editor/extensions/attachment-link/upload/file-source';
 import { localLinkReference } from '@/lib/local-link-reference';
+import { referenceBasename } from '@features/editor/extensions/note-link/note-reference-title';
 import { containsLooseCodeBlock } from '@features/editor/extensions/paste-rules/code-block-detector';
 import {
   containsMarkdownTable,
@@ -180,6 +181,19 @@ export function createManagedPasteRules(options: {
           }
           return insertPastedContent({ type: 'image', attrs: { src: reference.href, alt: reference.label } }, editor)
             ? 'handled' : 'continue';
+        }
+        // 笔记本内的普通文件 (PDF、数据库 `.index.yaml`、表格集合等) 与笔记一样
+        // 落成 Wiki 引用 `[[相对路径]]`, 而不是一条普通 Markdown 链接。
+        if (reference.wiki && editor.schema.nodes.noteReference) {
+          const content: JSONContent = { type: 'noteReference', attrs: {
+            notebookId: null, notebookName: '',
+            // 与 `[[路径]]` 解析出来的标题保持一致: 存文件名原文, 展示名在渲染时
+            // 再按后缀规则推导 (数据库显示文件夹名, 不带 `.index.yaml`)。
+            title: referenceBasename(reference.wiki.target),
+            originalPath: null, linkStyle: 'wiki', linkTarget: reference.wiki.target,
+            heading: reference.wiki.heading, stale: false,
+          } };
+          return insertPastedContent(content, editor) ? 'handled' : 'continue';
         }
         return insertPastedContent({ type: 'text', text: reference.label,
           marks: [{ type: 'link', attrs: { href: reference.href } }] }, editor) ? 'handled' : 'continue';

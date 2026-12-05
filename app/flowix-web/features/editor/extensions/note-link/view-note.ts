@@ -6,9 +6,10 @@ import type { NodeView as ProseMirrorNodeView, EditorView } from '@tiptap/pm/vie
 import { Node, nodeInputRule, nodePasteRule, type InputRuleMatch, type JSONContent, type PasteRuleMatch } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 
-import { openNoteByPhysicalPath } from '@features/memo/public/note-navigation-api';
+import { openNoteByNotebookPath, openNoteByPhysicalPath } from '@features/memo/public/note-navigation-api';
 import { listNoteReferenceCandidates } from '@features/editor/extensions/note-mention/note-mention-data';
 import { stripMdSuffix } from '@features/editor/extensions/note-link/markdown';
+import { noteReferenceTitle } from '@features/editor/extensions/note-link/note-reference-title';
 import {
   attrsFromMarkdownNoteLink, attrsFromWikiNoteLink, attrsFromLegacyNoteTag,
   parseMarkdownNoteLinkAtStart, parseWikiNoteLinkAtStart, noteReferenceMarkdownSpec,
@@ -33,7 +34,6 @@ import type { NoteEntry } from '@platform/tauri/client/notes';
 import { useNoteStore } from '@features/memo/store/note-store';
 import { resolveNoteReference, resolveNoteReferenceTarget, renderNoteReferenceMarkdown, noteReferenceMarkdownNode, wikiReferencePath, type NoteReferenceContext } from './note-reference-path';
 import { prepareLocalLinkNavigation } from '@features/editor/local-link-navigation';
-import { displayTitleFromFilename } from '@/lib/utils';
 import { resolveDocumentRelativeHref } from '@/lib/document-relative-path';
 import { formatDocumentPathReference } from '@/lib/document-resource-context';
 import { createNoteContentIconElement } from '@features/content/public/content-api';
@@ -47,11 +47,8 @@ import {
 
 // ─── Attrs ────────────────────────────────────────────────────────────────────
 
-function noteReferenceDisplayTitle(attrs: NoteReferenceAttrs): string {
-  if (attrs.relativePath) return displayTitleFromFilename(attrs.relativePath);
-  if (attrs.originalPath) return displayTitleFromFilename(attrs.originalPath);
-  return stripMdSuffix(attrs.title || '');
-}
+/** 卡片标题: 目标路径优先, 作者别名优先于文件名 (`数据库/.index.yaml` → `数据库`)。 */
+const noteReferenceDisplayTitle = noteReferenceTitle;
 
 function tKey(key: I18nKey, params?: Record<string, string | number>): string {
   return translate(getCurrentAppLanguage(), key, params);
@@ -121,6 +118,9 @@ function findWikiNotePasteMatches(text: string): PasteRuleMatch[] {
 
 /** 双击会连发两次 click, 这个窗口内的重复"打开"只认第一次。 */
 const OPEN_BURST_GUARD_MS = 400;
+
+/** 只有 Markdown 走笔记打开通道; 其它后缀由外部分发器接管。 */
+const NOTE_SUFFIX = /\.(?:md|markdown)$/i;
 
 class NoteReferenceView implements ProseMirrorNodeView {
   dom: HTMLElement;
@@ -388,6 +388,7 @@ class NoteReferenceView implements ProseMirrorNodeView {
       if (!isCurrentTarget()) return;
       if (target) {
         let path = target.path;
+        let location: { notebookId?: string | null; relativePath?: string | null } | null = null;
         if (this.presentation === 'document') {
           const context = this.referenceContext();
           const fallbackPath = attrs.linkStyle === 'wiki' && attrs.linkTarget
@@ -404,6 +405,13 @@ class NoteReferenceView implements ProseMirrorNodeView {
           if (!prepared || !isCurrentTarget()) return;
           if (prepared.isCurrentDocument && !target.heading) return;
           path = prepared.location.path;
+          location = prepared.location;
+        }
+        // 非 Markdown 目标 (PDF、数据库、集合文件) 由外部分发器按后缀打开;
+        // `openNoteByPhysicalPath` 只认笔记, 在这些后缀上会抛 "Unsupported note target"。
+        if (location?.notebookId && location.relativePath && !NOTE_SUFFIX.test(path)) {
+          await openNoteByNotebookPath(location.notebookId, location.relativePath, target.heading);
+          return;
         }
         await openNoteByPhysicalPath(path, target.heading);
       } else if (sameDocumentHeading) {

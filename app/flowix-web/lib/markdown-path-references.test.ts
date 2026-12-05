@@ -105,3 +105,11 @@ it('keeps extensionless Wiki references pointed at the Markdown note during move
   expect(await rewriteDocumentPathLinks('[[target]]', '/book/sub/source.md', '/book/sub/source.md',
     [{ oldPath: '/book/sub/target.md', newPath: '/book/sub/renamed.md', folder: false }], roots)).toBe('[[./renamed.md]]');
 });
+
+it('keeps Wiki references to other notebook files (PDF, collection index) during moves', async () => {
+  const roots = [{ id: 'book', path: '/book' }];
+  expect(await rewriteDocumentPathLinks('[[./报告.pdf]] [[../数据库/.index.yaml]]', '/book/sub/n.md', '/book/n.md', [], roots))
+    .toBe('[[./sub/报告.pdf]] [[./数据库/.index.yaml]]');
+  expect(await rewriteDocumentPathLinks('[[./报告.pdf]]', '/book/sub/n.md', '/book/sub/n.md',
+    [{ oldPath: '/book/sub/报告.pdf', newPath: '/book/sub/年度报告.pdf' }], roots)).toBe('[[./年度报告.pdf]]');
+});

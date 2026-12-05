@@ -4,12 +4,19 @@ import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import ManagedPasteRules, { pasteClipboardSnapshot } from './index';
 import { AttachmentLink } from '../attachment-link';
+import { createNoteReferenceExtension } from '../note-link/view-note';
+
+const notebooks = [{ id: 'a', name: 'Book', path: '/book' }];
 
 function setup() {
-  const editor = new Editor({ extensions: [StarterKit, AttachmentLink, Markdown, ManagedPasteRules.configure({
-    ownerPath: '/book/sub/current.md',
-    getLinkContext: (documentPath) => documentPath ? { documentPath, notebooks: [{ id: 'a', name: 'Book', path: '/book' }] } : undefined,
-  })], content: '<p></p>' });
+  const editor = new Editor({ extensions: [StarterKit, AttachmentLink, Markdown,
+    createNoteReferenceExtension('document', {
+      getReferenceContext: () => ({ documentPath: '/book/sub/current.md', notebooks }),
+    }),
+    ManagedPasteRules.configure({
+      ownerPath: '/book/sub/current.md',
+      getLinkContext: (documentPath) => documentPath ? { documentPath, notebooks } : undefined,
+    })], content: '<p></p>' });
   const paste = (text: string, html = '') => {
     const event = new Event('paste', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'clipboardData', { value: {
@@ -21,14 +28,61 @@ function setup() {
   return { editor, paste };
 }
 describe('local address native paste', () => {
-  it.each(['', '<a href="flowix://open?b=Book&f=report.pdf">flowix://open?b=Book&amp;f=report.pdf</a>'])('inserts a relative link with clipboard HTML %s', html => {
+  it.each(['', '<a href="flowix://open?b=Book&f=report.pdf">flowix://open?b=Book&amp;f=report.pdf</a>'])('pastes a notebook file as a Wiki reference with clipboard HTML %s', html => {
     const { editor, paste } = setup();
     try {
       paste('flowix://open?b=Book&f=report.pdf', html);
-      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({ type: 'text', text: 'report.pdf', marks: [{ type: 'link', attrs: { href: '../report.pdf' } }] });
-      expect(editor.getMarkdown()).toContain('[report.pdf](../report.pdf)');
+      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+        type: 'noteReference',
+        attrs: { linkStyle: 'wiki', linkTarget: '../report.pdf' },
+      });
+      expect(editor.getMarkdown()).toContain('[[../report.pdf]]');
       editor.commands.undo();
       expect(editor.getText()).toBe('');
+    } finally { editor.destroy(); }
+  });
+  it('hides the collection index suffix on a pasted database reference', () => {
+    const { editor, paste } = setup();
+    try {
+      paste('/book/数据库/.index.yaml');
+      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+        type: 'noteReference',
+        attrs: { linkStyle: 'wiki', linkTarget: '../数据库/.index.yaml' },
+      });
+      // 落盘保持原路径, 卡片只展示文件夹名, 不带 `.index.yaml`。
+      expect(editor.getMarkdown()).toBe('[[../数据库/.index.yaml]]');
+      expect(editor.view.dom.querySelector('.note-reference__title')?.textContent).toBe('数据库');
+    } finally { editor.destroy(); }
+  });
+  it('pastes a notebook note as a Wiki reference too', () => {
+    const { editor, paste } = setup();
+    try {
+      paste('/book/note.md');
+      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+        type: 'noteReference',
+        attrs: { linkStyle: 'wiki', linkTarget: '../note.md' },
+      });
+      expect(editor.getMarkdown()).toBe('[[../note.md]]');
+      expect(editor.view.dom.querySelector('.note-reference__title')?.textContent).toBe('note');
+    } finally { editor.destroy(); }
+  });
+  it('keeps spaces and CJK readable and round trips a copied note path', () => {
+    const { editor, paste } = setup();
+    try {
+      paste('/book/00 开发项目记忆/未命名的笔记 1.md');
+      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+        type: 'noteReference',
+        attrs: { linkStyle: 'wiki', linkTarget: '../00 开发项目记忆/未命名的笔记 1.md' },
+      });
+      const saved = editor.getMarkdown();
+      expect(saved).toBe('[[../00 开发项目记忆/未命名的笔记 1.md]]');
+      expect(editor.view.dom.querySelector('.note-reference__title')?.textContent).toBe('未命名的笔记 1');
+      // 存盘后重新解析回来仍是同一个卡片, 不会退化成普通链接。
+      editor.commands.setContent(saved, { contentType: 'markdown' });
+      expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+        type: 'noteReference', attrs: { linkStyle: 'wiki', linkTarget: '../00 开发项目记忆/未命名的笔记 1.md' },
+      });
+      expect(editor.getMarkdown()).toBe(saved);
     } finally { editor.destroy(); }
   });
   it.each(['/book/picture.PNG', 'file:///book/picture.PNG', 'flowix://open?b=Book&f=picture.PNG'])('embeds a local image address %s', address => {

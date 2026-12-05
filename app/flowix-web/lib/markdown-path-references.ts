@@ -94,9 +94,10 @@ export async function rewriteDocumentPathLinks(content: string, sourceBefore: st
       const owner = notebookForPath(sourceAfter, roots);
       const targetOwner = notebookForPath(path, roots);
       const sameNotebook = roots.length ? owner && targetOwner?.id === owner.id : /^\.{1,2}\//.test(href);
-      return { ...link, wiki: Boolean(sameNotebook && /\.(md|markdown)$/i.test(path)),
+      // 同笔记本内的文件都保留 `[[…]]` (PDF、数据库等不是笔记也照样引用);
+      // 只有文件夹目标没有可寻址的 Wiki 写法, 退回 Markdown 链接。
+      return { ...link, wiki: Boolean(sameNotebook && !destination.isDirectory),
         href: sameNotebook ? wikiDocumentHref(href) : href };
-
     }
     let updated: string;
     if (!absolute) {

@@ -18,6 +18,7 @@ vi.mock('@features/memo/public/note-navigation-api', () => navigation);
 import { createNoteReferenceExtension } from './view-note';
 import { noteReferenceWikiMarkdown, wikiReferencePath, normalizeNoteReferenceDocument, renderNoteReferenceMarkdown } from './note-reference-path';
 import { attrsFromWikiNoteLink, parseWikiNoteLinkAtStart, type NoteReferenceAttrs } from './note-reference-markdown';
+import { noteReferenceTitle } from './note-reference-title';
 import { samePath } from '@/lib/path';
 import { MarkdownLink } from '../markdown-link/markdown-link';
 import { toNoteReferenceAttrs } from '../note-mention/note-mention-data';
@@ -47,6 +48,15 @@ describe('wiki note path persistence', () => {
     const normalized = normalizeNoteReferenceDocument({ type: 'noteReference', attrs }, context);
     expect(renderNoteReferenceMarkdown(normalized.attrs as NoteReferenceAttrs, context))
       .toBe('[[./attachments/report.pdf|年度报告]]');
+  });
+  it('keeps a collection index destination and derives its folder title', () => {
+    const context = { documentPath: '/book/sub/source.md', notebooks: [{ id: 'book', name: 'Book', path: '/book' }] };
+    const markdown = '[[../数据库/.index.yaml]]';
+    const attrs = attrsFromWikiNoteLink(parseWikiNoteLinkAtStart(markdown)!);
+    // 标题是解析器回填的文件名, 展示时换成文件夹名, 落盘仍是原路径, 不补别名。
+    expect(noteReferenceTitle(attrs)).toBe('数据库');
+    expect(renderNoteReferenceMarkdown(attrs, context)).toBe(markdown);
+    expect(attrsFromWikiNoteLink(parseWikiNoteLinkAtStart(markdown)!)).toEqual(attrs);
   });
   it.each(cases)('round trips %s → %s', (documentPath, path, root, destination) => {
     const context = { documentPath, notebooks: [{ id: 'book', name: 'Book', path: root }] };

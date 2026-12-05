@@ -11,6 +11,7 @@ import {
 } from '@/lib/document-relative-path';
 import { joinNotebookMemoPath, notebookForPath, samePath } from '@/lib/path';
 import { escapeHtml, stripMdSuffix } from './markdown';
+import { hasAuthoredReferenceTitle } from './note-reference-title';
 import type { NoteReferenceAttrs } from './note-reference-markdown';
 
 export interface NoteReferenceContext {
@@ -193,8 +194,9 @@ export function renderNoteReferenceMarkdown(attrs: NoteReferenceAttrs, context: 
     return `[${escapeLinkText(link.text!)}](${href})`;
   }
   if (attrs.linkStyle === 'wiki' && attrs.linkTarget) {
-    const defaultTitle = stripMdSuffix(decodeDocumentHref(attrs.linkTarget).replace(/\\/g, '/').split('/').pop() || '');
-    const alias = attrs.title && attrs.title !== defaultTitle ? `|${attrs.title}` : '';
+    // 只在作者真写了别名时才落 `|别名`: 解析器回填的文件名不算别名, 否则
+    // `[[../数据库/.index.yaml]]` 会被改写成带 `.index.yaml` 尾巴的形式.
+    const alias = hasAuthoredReferenceTitle(attrs) ? `|${attrs.title.trim()}` : '';
     return `[[${attrs.linkTarget}${attrs.heading ? `#${encodeURIComponent(attrs.heading)}` : ''}${alias}]]`;
   }
   const wiki = noteReferenceWikiMarkdown(attrs, context);
