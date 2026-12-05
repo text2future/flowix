@@ -249,3 +249,16 @@ body.is-image-resizing {
    * 反馈落在"被指到的那条线"上, 整段文字不会跟着跳亮, 密集链接段落更稳。 */
   text-decoration-color: var(--editor-ui-foreground);
 }
+
+/* 下划线标记 + 链接叠加时只保留一条线。
+ *
+ * 上面 a 的规则把链接下划线做成「1px、下沉 0.18em、60% 前景色」; 若这段文字
+ * 同时还带有 underline 标记 (`++…++` / <u>), <u> 会按浏览器默认再画一条
+ * 「贴基线、正文色、更粗」的实线 —— 两条线颜色与偏移都不同, 读起来就是一段
+ * 文字顶着一深一浅两道下划线 (例如标题里写成 `++[Agent.md](...)++`)。
+ * 链接的装饰会透过子元素继续绘制, 所以关掉 <u> 那一条后仍然是有下划线的链接,
+ * 只是不再重复。ProseMirror 按 mark 顺序嵌套, 两种结构都要覆盖。 */
+.markdown-editor .tiptap:not(.agent-composer__input-content) a u,
+.markdown-editor .tiptap:not(.agent-composer__input-content) u:has(a) {
+  text-decoration: none;
+}
