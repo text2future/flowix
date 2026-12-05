@@ -1291,14 +1291,32 @@ html[data-platform="mac"] .markdown-editor .editor-content {
   color: var(--editor-list-marker-foreground);
 }
 
-.markdown-editor .tiptap:not(.agent-composer__input-content) > img,
-.markdown-editor .tiptap:not(.agent-composer__input-content) > p > img,
-.markdown-editor .tiptap:not(.agent-composer__input-content) li > img,
-.markdown-editor .tiptap:not(.agent-composer__input-content) li > p > img {
+/* 文档图片的装饰盒。必须排除 `.ProseMirror-separator`：ProseMirror 会在
+ * contenteditable=false 的行内 atom（笔记引用、附件引用等卡片）前后插入一个
+ * 没有 src 的 0×0 hack <img>，只为给浏览器一个光标落点。它一旦套上这里的
+ * 1px 边框 + 1rem padding-bottom，就变成 2px × 18px、圆角、--editor-border
+ * 色的浅灰胶囊——视觉上就是引用卡片各自悬着一条竖线，而且鼠标点不进去
+ * （它不是文本）。上游 prosemirror.css 用 !important 把它归零，本仓库那份
+ * 基础样式 features/editor/core/style.ts 已无人引用，所以在这里显式兜住。 */
+.markdown-editor .tiptap:not(.agent-composer__input-content) > img:not(.ProseMirror-separator),
+.markdown-editor .tiptap:not(.agent-composer__input-content) > p > img:not(.ProseMirror-separator),
+.markdown-editor .tiptap:not(.agent-composer__input-content) li > img:not(.ProseMirror-separator),
+.markdown-editor .tiptap:not(.agent-composer__input-content) li > p > img:not(.ProseMirror-separator) {
   border-radius: 8px;
   border: 1px solid var(--editor-border);
   margin-bottom: 0;
   padding-bottom: 1rem;
+}
+
+/* 与上游 prosemirror.css 同形：占位图不占任何盒子，只留 inline 落点。 */
+.markdown-editor .ProseMirror img.ProseMirror-separator {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
 }
 
 .markdown-editor .tiptap:not(.agent-composer__input-content) > img.error,

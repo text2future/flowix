@@ -493,14 +493,26 @@
     page-break-inside: avoid;
   }
 
-  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror > img,
-  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror > p > img,
-  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror li > img,
-  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror li > p > img {
+  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror > img:not(.ProseMirror-separator),
+  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror > p > img:not(.ProseMirror-separator),
+  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror li > img:not(.ProseMirror-separator),
+  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror li > p > img:not(.ProseMirror-separator) {
     border-radius: 8px;
     border: 1px solid var(--editor-border);
     margin-bottom: 0;
     padding-bottom: 1rem;
+  }
+
+  /* ProseMirror 的 0×0 占位图不是图片内容，导出时同样不能带边框和内边距
+   * （见 editor.css 同名规则上的注释）。 */
+  html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror img.ProseMirror-separator {
+    display: inline !important;
+    width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
   }
 
   html.flowix-pdf-printing .flowix-pdf-print-scope .markdown-editor .ProseMirror .editor-image-attachment {

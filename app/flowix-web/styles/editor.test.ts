@@ -76,6 +76,50 @@ it('build-time guarding is what keeps editor typography out of a nested conversa
   expect(unguarded.some((selector) => messageHeading.matches(selector))).toBe(true);
 });
 
+it('never gives a ProseMirror separator image a decorative box', () => {
+  document.body.innerHTML = `
+    <div class="markdown-editor">
+      <div class="tiptap ProseMirror">
+        <p><img id="photo" alt=""></p>
+        <p id="card-line">
+          <img class="ProseMirror-separator" alt="">
+          <span class="editor-note-reference" contenteditable="false">欢迎文档</span>
+          <img class="ProseMirror-separator" alt=""><br class="ProseMirror-trailingBreak">
+        </p>
+      </div>
+    </div>
+  `;
+  const boxyDeclarations = (element: Element) => {
+    const hits: string[] = [];
+    parse(editorCss).walkRules((rule) => {
+      for (const selector of rule.selectors) {
+        // jsdom 的选择器引擎对伪元素/部分伪类会直接抛错, 它们本来也打不到 <img> 上。
+        let matched = false;
+        try {
+          matched = !selector.includes('::') && element.matches(selector);
+        } catch {
+          matched = false;
+        }
+        if (!matched) continue;
+        rule.walkDecls(/^(border|border-\w+|padding|padding-[\w-]+|border-radius)$/, (declaration) => {
+          if (!/^0(px|rem|em)?$/i.test(declaration.value.trim())) {
+            hits.push(`${selector} { ${declaration.prop}: ${declaration.value} }`);
+          }
+        });
+      }
+    });
+    return hits;
+  };
+
+  // 文档图片的装饰盒（1px 边框 + 1rem 下内边距）仍然生效。
+  expect(boxyDeclarations(document.getElementById('photo')!)).not.toEqual([]);
+  // 占位图是 ProseMirror 在行内 atom 前后插入的 0×0 hack <img>，一旦套上同一个
+  // 装饰盒就变成 2px×18px 的浅灰胶囊，看起来像卡片上下各悬着一条竖线。
+  const separators = [...document.querySelectorAll('img.ProseMirror-separator')];
+  expect(separators).toHaveLength(2);
+  for (const separator of separators) expect(boxyDeclarations(separator)).toEqual([]);
+});
+
 it('uses ProseMirror list spacing marks instead of relational list selectors', () => {
   const listSpacingRules: Array<{ selector: string; paddingBottom: string | undefined }> = [];
   parse(editorCss).walkRules((rule) => {
