@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::app::state::AppState;
 use crate::commands::helpers::can_access_scoped_file;
@@ -97,13 +97,27 @@ pub fn read_pdf_annotations(
 
 /// 用完整批注列表覆盖写入（前端做增删改后回传整份）。
 #[tauri::command]
-pub fn write_pdf_annotations(
+pub async fn write_pdf_annotations(
     file_path: String,
     space_path: Option<String>,
     annotations: Vec<PdfAnnotation>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<Vec<PdfAnnotation>, String> {
-    let path = annotation_path(&file_path, space_path.as_deref(), &state)?;
+    // Annotations live beside the PDF, so every save is a real write.
+    crate::document_io::run("write_pdf_annotations", move || {
+        let state = app.state::<AppState>();
+        write_pdf_annotations_blocking(&file_path, space_path.as_deref(), annotations, &state)
+    })
+    .await?
+}
+
+fn write_pdf_annotations_blocking(
+    file_path: &str,
+    space_path: Option<&str>,
+    annotations: Vec<PdfAnnotation>,
+    state: &State<'_, AppState>,
+) -> Result<Vec<PdfAnnotation>, String> {
+    let path = annotation_path(file_path, space_path, state)?;
     let payload = AnnotationFile { version: 1, annotations: annotations.clone() };
     let bytes = serde_json::to_vec_pretty(&payload)
         .map_err(|error| format!("PDF_ANNOTATION_SERIALIZE_FAILED: {error}"))?;

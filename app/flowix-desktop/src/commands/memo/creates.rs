@@ -529,7 +529,13 @@ fn next_template_filename(dir: &Path, title: &str) -> String {
 }
 
 #[tauri::command]
-pub fn list_memo_templates() -> Vec<MemoTemplate> {
+pub async fn list_memo_templates() -> Vec<MemoTemplate> {
+    crate::document_io::run("list_memo_templates", list_memo_templates_blocking)
+        .await
+        .unwrap_or_default()
+}
+
+fn list_memo_templates_blocking() -> Vec<MemoTemplate> {
     let Some(dir) = memo_template_dir() else {
         return vec![];
     };
@@ -555,7 +561,14 @@ pub fn list_memo_templates() -> Vec<MemoTemplate> {
 }
 
 #[tauri::command]
-pub fn save_memo_template(title: String, content: String) -> Result<MemoTemplate, String> {
+pub async fn save_memo_template(title: String, content: String) -> Result<MemoTemplate, String> {
+    crate::document_io::run("save_memo_template", move || {
+        save_memo_template_blocking(&title, &content)
+    })
+    .await?
+}
+
+fn save_memo_template_blocking(title: &str, content: &str) -> Result<MemoTemplate, String> {
     let dir = memo_template_dir().ok_or_else(|| "template directory not available".to_string())?;
     fs::create_dir_all(&dir)
         .map_err(|error| format!("create template directory failed: {error}"))?;
@@ -572,8 +585,15 @@ pub fn save_memo_template(title: String, content: String) -> Result<MemoTemplate
 }
 
 #[tauri::command]
-pub fn delete_memo_template(template_id: String) -> Result<bool, String> {
-    let template_name = Path::new(&template_id)
+pub async fn delete_memo_template(template_id: String) -> Result<bool, String> {
+    crate::document_io::run("delete_memo_template", move || {
+        delete_memo_template_blocking(&template_id)
+    })
+    .await?
+}
+
+fn delete_memo_template_blocking(template_id: &str) -> Result<bool, String> {
+    let template_name = Path::new(template_id)
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or_else(|| "invalid template id".to_string())?;
@@ -593,7 +613,22 @@ pub fn delete_memo_template(template_id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn create_path_from_template(
+pub async fn create_path_from_template(
+    template_id: String,
+    notebook_id: String,
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+) -> Result<CreatedPathDocumentResult, String> {
+    // Reads the template from disk and creates the note through the index.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        create_path_from_template_blocking(template_id, notebook_id, state, window, app.clone())
+    })
+    .await
+    .map_err(|error| format!("CREATE_PATH_FROM_TEMPLATE_TASK_FAILED: {error}"))?
+}
+
+fn create_path_from_template_blocking(
     template_id: String,
     notebook_id: String,
     state: State<AppState>,

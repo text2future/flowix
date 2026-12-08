@@ -39,24 +39,32 @@ pub enum NotePathStatus {
 
 /// Report absence separately from permission and I/O errors for stale-note actions.
 #[tauri::command]
-pub fn note_path_status(
+pub async fn note_path_status(
     file_path: String,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Result<NotePathStatus, String> {
-    let path = Path::new(&file_path);
-    if !path.is_absolute() {
-        return Err("absolute note path required".into());
-    }
-    let memo_file = read_lock(&state.memo_file, "memo_file");
-    super::helpers::notebook_note_address(&memo_file, path)?
-        .ok_or_else(|| "note path is outside a notebook or is not Markdown".to_string())?;
-    drop(memo_file);
-    match fs::metadata(path) {
-        Ok(metadata) if metadata.is_file() => Ok(NotePathStatus::Present),
-        Ok(_) => Err("note path is not a file".into()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(NotePathStatus::Missing),
-        Err(error) => Err(format!("cannot access note path: {error}")),
-    }
+    // Even this one `metadata()` call is disk I/O on a stale-note path that the
+    // list can hit once per row, so it goes through the bounded blocking pool.
+    crate::document_io::run("note_path_status", move || {
+        let state = app.state::<AppState>();
+        let path = Path::new(&file_path);
+        if !path.is_absolute() {
+            return Err("absolute note path required".into());
+        }
+        let memo_file = read_lock(&state.memo_file, "memo_file");
+        super::helpers::notebook_note_address(&memo_file, path)?
+            .ok_or_else(|| "note path is outside a notebook or is not Markdown".to_string())?;
+        drop(memo_file);
+        match fs::metadata(path) {
+            Ok(metadata) if metadata.is_file() => Ok(NotePathStatus::Present),
+            Ok(_) => Err("note path is not a file".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(NotePathStatus::Missing)
+            }
+            Err(error) => Err(format!("cannot access note path: {error}")),
+        }
+    })
+    .await?
 }
 
 /// Classify a Markdown file by notebook-relative path, independently of its opening UI.

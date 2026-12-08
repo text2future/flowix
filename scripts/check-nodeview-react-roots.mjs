@@ -35,6 +35,7 @@ const ALLOWED = new Map([
   ['features/document/properties/frontmatter/icon-menu.ts', '图标菜单浮层'],
   ['features/editor/extensions/shared/suggestion-menu.tsx', '斜杠/提及菜单浮层（body 级，不属于 NodeView）'],
   ['features/editor/extensions/slash-menu/slash-menu.tsx', '斜杠菜单浮层（body 级，不属于 NodeView）'],
+  ['lib/render-react-element.ts', '把图标组件一次性渲染成 DOM 节点（同步挂载→取节点→立即卸载），替代react-dom/server；不参与任何 NodeView 的 destroy 生命周期'],
 ]);
 
 const NODE_VIEW_NAME = /(?:^|[-/])(?:node-view|reference-node)\.(?:ts|tsx)$/;

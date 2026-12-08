@@ -197,7 +197,28 @@ function referencedAsset(pattern, label, maxBytes) {
   }
 }
 
-referencedAsset(/<script[^>]+src="([^"]+\.js)"/, 'entry JavaScript', 700_000);
+// 入口 chunk 单独设线：它是首帧唯一的阻塞脚本，规模几乎等于整个启动图
+// （只差 theme-boot.js 的 2.4KB）。**必须按 manifest 的 index.html 条目定位**，
+// 不能按 index.html 里第一个 `<script src>` 取 —— 那个一直是 theme-boot.js，
+// 2026-11-11 以来这条断言实际测的是 2,388 字节，写 700,000 的阈值永远不可能
+// 失败（2026-12-08 修正，当时真实入口 chunk 已是 999,148）。数值不再单独维护，
+// 直接由 STARTUP_RAW_BUDGET 派生，两条线不会各说一套。
+const entryChunkFile = manifest['index.html']?.file;
+if (!entryChunkFile) {
+  failures.push('manifest has no index.html entry chunk');
+} else if (!html.includes(entryChunkFile)) {
+  // 防止「断言测了个没人下载的文件」再次发生：manifest 的入口必须真的出现在 HTML 里。
+  failures.push(`manifest entry ${entryChunkFile} is not referenced by index.html`);
+} else {
+  const entryBytes = statSync(resolve(DIST, entryChunkFile)).size;
+  const ENTRY_JS_BUDGET = STARTUP_RAW_BUDGET - 5_000;
+  if (entryBytes > ENTRY_JS_BUDGET) {
+    failures.push(
+      `entry JavaScript ${entryChunkFile} is ${entryBytes} bytes, budget is ${ENTRY_JS_BUDGET} ` +
+        `(startup budget ${STARTUP_RAW_BUDGET} minus theme-boot slack)`,
+    );
+  }
+}
 // 2026-11-29 实测 526,704 raw；语义色 token 别名让 editor styles 更易维护，
 // 保留约 1% 余量，继续拦截大幅样式回退。2026-12-04 登录/注册改版实测
 // 556,286，按实测 + 1.7% 记录。
@@ -219,7 +240,7 @@ if (failures.length) {
 }
 
 console.log(
-  `✓ Web bundle budget passed (startup JS: ${startupRawBytes} raw / ${startupGzipBytes} gzip; ` +
+  `✓ Web bundle budget passed (entry chunk: ${entryChunkFile}; startup JS: ${startupRawBytes} raw / ${startupGzipBytes} gzip; ` +
     `editor first-open: ${editorRawBytes} raw / ${editorGzipBytes} gzip; ` +
     `all CSS: ${cssRawBytes} raw / ${cssGzipBytes} gzip; Inter fonts: ${interFonts.length}/12)`,
 );

@@ -2,7 +2,7 @@
 
 use std::{fs, path::Path};
 
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::{
     app::state::AppState, commands::helpers::is_registered_notebook_root, config::path_is_inside,
@@ -15,12 +15,24 @@ const MAX_COMPONENT_BYTES: u64 = 64 * 1024;
 /// The generic notebook tree intentionally hides `.flowix`, so this narrowly
 /// scoped command is the only directory enumeration path exposed to the picker.
 #[tauri::command]
-pub fn list_editor_components(
+pub async fn list_editor_components(
     notebook_path: String,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Result<Vec<String>, String> {
-    let root = Path::new(&notebook_path);
-    if !is_registered_notebook_root(root, &state) || !root.is_dir() {
+    // 目录枚举 + symlink 校验是磁盘活；同步命令会在窗口事件线程上跑。
+    crate::document_io::run("list_editor_components", move || {
+        let state = app.state::<AppState>();
+        list_editor_components_blocking(&notebook_path, &state)
+    })
+    .await?
+}
+
+fn list_editor_components_blocking(
+    notebook_path: &str,
+    state: &State<AppState>,
+) -> Result<Vec<String>, String> {
+    let root = Path::new(notebook_path);
+    if !is_registered_notebook_root(root, state) || !root.is_dir() {
         return Err("FILE_PERMISSION_DENIED".to_string());
     }
 
@@ -81,19 +93,31 @@ pub fn list_editor_components(
 /// Generic notebook file reads deliberately reject `.flowix`, so the picker
 /// uses this narrowly scoped command after enumerating the component files.
 #[tauri::command]
-pub fn read_editor_component(
+pub async fn read_editor_component(
     file_path: String,
     notebook_path: String,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Result<String, String> {
-    let root = Path::new(&notebook_path);
-    if !is_registered_notebook_root(root, &state) || !root.is_dir() {
+    crate::document_io::run("read_editor_component", move || {
+        let state = app.state::<AppState>();
+        read_editor_component_blocking(&file_path, &notebook_path, &state)
+    })
+    .await?
+}
+
+fn read_editor_component_blocking(
+    file_path: &str,
+    notebook_path: &str,
+    state: &State<AppState>,
+) -> Result<String, String> {
+    let root = Path::new(notebook_path);
+    if !is_registered_notebook_root(root, state) || !root.is_dir() {
         return Err("FILE_PERMISSION_DENIED".to_string());
     }
 
     let internal = root.join(".flowix");
     let directory = internal.join("editor-components");
-    let component_path = Path::new(&file_path);
+    let component_path = Path::new(file_path);
     if !path_is_inside(&directory, root)
         || !component_path.is_absolute()
         || component_path

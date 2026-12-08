@@ -3,6 +3,11 @@
 //! 每条命令都要先过作用域（注册笔记本或 agent 访问文件夹），再挑三条写入路径
 //! 之一：单笔记本、无笔记本、跨笔记本。这三条对应 `MemoFile` 的三种锁语义，
 //! 选错就绕开了索引对账。
+//!
+//! **全部 async + `document_io::run`**：这些命令里是 atomic write、SQLite 索引
+//! 事务和 collection 刷新，同步命令会在窗口事件线程上执行，一次大文件保存就能
+//! 把整窗定住。作用域判定留在 async 侧（只读内存配置），真正落盘的闭包进
+//! `spawn_blocking`，与文档保存共用同一个 4 槽信号量，不会把 IO 线程打爆。
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -21,19 +26,34 @@ use crate::config::path_is_inside;
 use crate::lock_utils::read_lock;
 
 #[tauri::command]
-pub fn write_file(
+pub async fn write_file(
     file_path: String,
     content: String,
     _skip_validation: Option<bool>,
     space_path: Option<String>,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> bool {
-    if !can_access_scoped_file(Path::new(&file_path), space_path.as_deref(), &state) {
-        eprintln!("[write_file] refused out-of-scope path: {}", file_path);
+    crate::document_io::run("write_file", move || {
+        let state = app.state::<AppState>();
+        write_file_blocking(&file_path, &content, space_path.as_deref(), &state)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+fn write_file_blocking(
+    file_path: &str,
+    content: &str,
+    space_path: Option<&str>,
+    state: &State<AppState>,
+) -> bool {
+    let path = PathBuf::from(file_path);
+    if !can_access_scoped_file(&path, space_path, &state) {
+        eprintln!("[write_file] refused out-of-scope path: {file_path}");
         return false;
     }
     let memo_file = read_lock(&state.memo_file, "memo_file");
-    let path = Path::new(&file_path);
+    let path = path.as_path();
     let notebook_ids = match memo_file.notebook_ids_for_paths(&[path]) {
         Ok(ids) => ids,
         Err(error) => {
@@ -61,15 +81,28 @@ pub fn write_file(
 }
 
 #[tauri::command]
-pub fn create_file(
+pub async fn create_file(
     file_path: String,
     content: String,
     space_path: Option<String>,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let path = Path::new(&file_path);
-    if !can_access_scoped_file(path, space_path.as_deref(), &state)
-        || is_internal_notebook_path(path, &state)
+    crate::document_io::run("create_file", move || {
+        let state = app.state::<AppState>();
+        create_file_blocking(&file_path, &content, space_path.as_deref(), &state)
+    })
+    .await?
+}
+
+fn create_file_blocking(
+    file_path: &str,
+    content: &str,
+    space_path: Option<&str>,
+    state: &State<AppState>,
+) -> Result<(), String> {
+    let path = PathBuf::from(file_path);
+    if !can_access_scoped_file(&path, space_path, &state)
+        || is_internal_notebook_path(&path, &state)
     {
         return Err("FILE_PERMISSION_DENIED".to_string());
     }
@@ -77,6 +110,7 @@ pub fn create_file(
         return Err("FILE_NOT_FOUND: parent directory does not exist".to_string());
     }
     let memo_file = read_lock(&state.memo_file, "memo_file");
+    let path = path.as_path();
     let notebook_ids = memo_file
         .notebook_ids_for_paths(&[path])
         .map_err(file_mutation_error)?;
@@ -99,13 +133,23 @@ pub fn create_file(
 }
 
 #[tauri::command]
-pub fn delete_file(file_path: String, space_path: Option<String>, state: State<AppState>) -> bool {
-    if !can_access_scoped_file(Path::new(&file_path), space_path.as_deref(), &state) {
-        eprintln!("[delete_file] refused out-of-scope path: {}", file_path);
+pub async fn delete_file(file_path: String, space_path: Option<String>, app: AppHandle) -> bool {
+    crate::document_io::run("delete_file", move || {
+        let state = app.state::<AppState>();
+        delete_file_blocking(&file_path, space_path.as_deref(), &state)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+fn delete_file_blocking(file_path: &str, space_path: Option<&str>, state: &State<AppState>) -> bool {
+    let path = PathBuf::from(file_path);
+    if !can_access_scoped_file(&path, space_path, &state) {
+        eprintln!("[delete_file] refused out-of-scope path: {file_path}");
         return false;
     }
     let memo_file = read_lock(&state.memo_file, "memo_file");
-    let path = Path::new(&file_path);
+    let path = path.as_path();
     let notebook_ids = match memo_file.notebook_ids_for_paths(&[path]) {
         Ok(ids) => ids,
         Err(error) => {
@@ -322,21 +366,33 @@ pub(crate) fn notebook_folder_target(
 /// Idempotent directory preparation for collection creation. Filesystem checks
 /// preserve the volume's case rules and ignore file-tree visibility settings.
 #[tauri::command]
-pub fn ensure_notebook_folder(
+pub async fn ensure_notebook_folder(
     notebook_path: String,
     relative_folder: String,
-    state: State<AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let root = Path::new(&notebook_path);
-    if !is_registered_notebook_root(root, &state) {
+    crate::document_io::run("ensure_notebook_folder", move || {
+        let state = app.state::<AppState>();
+        ensure_notebook_folder_blocking(&notebook_path, &relative_folder, &state)
+    })
+    .await?
+}
+
+fn ensure_notebook_folder_blocking(
+    notebook_path: &str,
+    relative_folder: &str,
+    state: &State<AppState>,
+) -> Result<(), String> {
+    let root = Path::new(notebook_path);
+    if !is_registered_notebook_root(root, state) {
         return Err("FILE_PERMISSION_DENIED".to_string());
     }
     // A missing notebook root must not be silently recreated.
     if !root.is_dir() {
         return Err("FILE_NOT_FOUND: notebook directory does not exist".to_string());
     }
-    let target = notebook_folder_target(root, &relative_folder)?;
-    if is_internal_notebook_path(&target, &state) {
+    let target = notebook_folder_target(root, relative_folder)?;
+    if is_internal_notebook_path(&target, state) {
         return Err("FILE_PERMISSION_DENIED".to_string());
     }
     if target.is_dir() {
@@ -351,19 +407,31 @@ pub fn ensure_notebook_folder(
 }
 
 #[tauri::command]
-pub fn create_folder(
+pub async fn create_folder(
     space_path: String,
     name: String,
     _parent_id: Option<String>,
-    state: State<AppState>,
+    app: AppHandle,
+) -> Result<DocTreeItem, String> {
+    crate::document_io::run("create_folder", move || {
+        let state = app.state::<AppState>();
+        create_folder_blocking(&space_path, name, &state)
+    })
+    .await?
+}
+
+fn create_folder_blocking(
+    space_path: &str,
+    name: String,
+    state: &State<AppState>,
 ) -> Result<DocTreeItem, String> {
     // Same failure contract as `create_document`: stable codes instead of `None`,
     // so the UI can tell an invalid name from a conflict or a permission denial.
     validate_file_name(&name)?;
-    let target_path = Path::new(&space_path).join(&name);
-    if !is_browsable_scope(Path::new(&space_path), &state)
-        || !path_is_inside(&target_path, Path::new(&space_path))
-        || is_internal_notebook_path(&target_path, &state)
+    let target_path = Path::new(space_path).join(&name);
+    if !is_browsable_scope(Path::new(space_path), state)
+        || !path_is_inside(&target_path, Path::new(space_path))
+        || is_internal_notebook_path(&target_path, state)
     {
         eprintln!(
             "[create_folder] refused out-of-scope path: {}",
@@ -407,11 +475,23 @@ pub fn create_folder(
 }
 
 #[tauri::command]
-pub fn create_document(
+pub async fn create_document(
     space_path: String,
     name: String,
     _parent_id: Option<String>,
-    state: State<AppState>,
+    app: AppHandle,
+) -> Result<DocTreeItem, String> {
+    crate::document_io::run("create_document", move || {
+        let state = app.state::<AppState>();
+        create_document_blocking(&space_path, name, &state)
+    })
+    .await?
+}
+
+fn create_document_blocking(
+    space_path: &str,
+    name: String,
+    state: &State<AppState>,
 ) -> Result<DocTreeItem, String> {
     validate_file_name(&name)?;
     let file_name = if name.ends_with(".md") {
@@ -419,10 +499,10 @@ pub fn create_document(
     } else {
         format!("{}.md", name)
     };
-    let target_path = Path::new(&space_path).join(&file_name);
-    if !is_browsable_scope(Path::new(&space_path), &state)
-        || !path_is_inside(&target_path, Path::new(&space_path))
-        || is_internal_notebook_path(&target_path, &state)
+    let target_path = Path::new(space_path).join(&file_name);
+    if !is_browsable_scope(Path::new(space_path), state)
+        || !path_is_inside(&target_path, Path::new(space_path))
+        || is_internal_notebook_path(&target_path, state)
     {
         eprintln!(
             "[create_document] refused out-of-scope path: {}",

@@ -1,7 +1,5 @@
 import type { I18nKey, I18nParams } from '@/lib/i18n';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { createLucideIconElement } from '@/lib/lucide-icon-element';
 import { notes as notesClient, files, externalDocuments } from '@platform/tauri/client';
 import { openNoteByNotebookPath } from '@features/memo/public/note-navigation-api';
 import { useNoteStore } from '@features/memo/store/note-store';
@@ -198,12 +196,7 @@ export class FeaturedNotesController {
     settingsButton.type = "button";
     settingsButton.className = "agent-conversation__featured-notes-settings-button";
     settingsButton.textContent = this.t("agent.chat.conversation.featuredNotes.settings");
-    const iconTemplate = document.createElement("template");
-    iconTemplate.innerHTML = renderToStaticMarkup(
-      createElement(ChevronRight, { size: 14, strokeWidth: 2, "aria-hidden": true }),
-    );
-    const settingsIcon = iconTemplate.content.firstElementChild;
-    if (settingsIcon) settingsButton.append(settingsIcon);
+    settingsButton.append(createLucideIconElement("chevron-right", { size: 14 }));
     settingsButton.setAttribute("aria-expanded", "false");
     headingRow.append(settingsButton);
 
@@ -484,16 +477,9 @@ export class FeaturedNotesController {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "agent-conversation__featured-notes-nav";
-    const template = document.createElement("template");
-    template.innerHTML = renderToStaticMarkup(
-      createElement(direction === "left" ? ChevronLeft : ChevronRight, {
-        size: 16,
-        strokeWidth: 2,
-        "aria-hidden": true,
-      }),
+    button.append(
+      createLucideIconElement(direction === "left" ? "chevron-left" : "chevron-right", { size: 16 }),
     );
-    const icon = template.content.firstElementChild;
-    if (icon) button.append(icon);
     button.setAttribute("aria-label", label);
     button.addEventListener("mousedown", (event) => event.stopPropagation());
     return button;

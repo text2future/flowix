@@ -433,27 +433,34 @@ pub async fn save_notebook_asset(
 }
 
 #[tauri::command]
-pub fn retain_external_file_reference(
+pub async fn retain_external_file_reference(
     window: tauri::WebviewWindow,
     source_path: String,
-    state: State<'_, AppState>,
+    app: tauri::AppHandle,
 ) -> Result<String, String> {
-    let source = dunce::canonicalize(source_path).map_err(|error| error.to_string())?;
-    if !source.is_file()
-        || !super::helpers::can_access_document_path(&source, window.label(), &state)
-        || super::helpers::is_internal_notebook_path(&source, &state)
-    {
-        return Err("Referenced file is not authorized".to_string());
-    }
-    state
-        .security_bookmarks
-        .record_file(&source)
-        .map_err(|error| error.to_string())?;
-    state
-        .document_access
-        .retain_file_reference(&source)
-        .map(|path| path.to_string_lossy().into_owned())
-        .map_err(|error| error.to_string())
+    // Recording a security-scoped bookmark canonicalizes the path and touches
+    // the bookmark store, so it runs on the blocking pool like the other writes.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let source = dunce::canonicalize(source_path).map_err(|error| error.to_string())?;
+        if !source.is_file()
+            || !super::helpers::can_access_document_path(&source, window.label(), &state)
+            || super::helpers::is_internal_notebook_path(&source, &state)
+        {
+            return Err("Referenced file is not authorized".to_string());
+        }
+        state
+            .security_bookmarks
+            .record_file(&source)
+            .map_err(|error| error.to_string())?;
+        state
+            .document_access
+            .retain_file_reference(&source)
+            .map(|path| path.to_string_lossy().into_owned())
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("RETAIN_FILE_REFERENCE_TASK_FAILED: {error}"))?
 }
 
 #[tauri::command]

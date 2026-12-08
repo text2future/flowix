@@ -35,12 +35,19 @@ export function useTableRecordWindow({ records, datasetRecords, pageSize, embedd
 
   const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
+  // 草稿行由数据集派生。之前直接写在两个 useMemo 的依赖里：每次渲染都是新数组，
+  // 记忆化恒等失效，于是 5k 行的表在每次重渲染都要把整张表重建两遍（每次还多
+  // 一次 Map(全量) 分配）。提到一层 memo 里，依赖才真正稳定。
+  const draftRecords = useMemo(
+    () => datasetRecords.filter((record) => !record.note_path),
+    [datasetRecords],
+  );
   const visibleRecords = useMemo(() => tableVisibleRecords(records, currentPage, pageSize,
-    embedded ? pinnedIds : [], datasetRecords.filter((record) => !record.note_path)),
-  [records, currentPage, pageSize, embedded, pinnedIds, datasetRecords]);
+    embedded ? pinnedIds : [], draftRecords),
+  [records, currentPage, pageSize, embedded, pinnedIds, draftRecords]);
   const nextPageRecords = useMemo(() => tableVisibleRecords(records, currentPage + 1, pageSize,
-    embedded ? pinnedIds : [], datasetRecords.filter((record) => !record.note_path)),
-  [records, currentPage, pageSize, embedded, pinnedIds, datasetRecords]);
+    embedded ? pinnedIds : [], draftRecords),
+  [records, currentPage, pageSize, embedded, pinnedIds, draftRecords]);
   const nextPageRecordCount = useMemo(() => {
     const visibleRecordIds = new Set(visibleRecords.map((record) => record.id));
     return nextPageRecords.filter((record) => !visibleRecordIds.has(record.id)).length;

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::state::AppState;
 use crate::commands::helpers::is_registered_notebook_root;
@@ -241,14 +241,28 @@ pub fn get_notebook_view_preferences(
 }
 
 #[tauri::command]
-pub fn set_notebook_view_preferences(
+pub async fn set_notebook_view_preferences(
     notebook_path: String,
     preferences: NotebookViewPreferences,
-    state: State<AppState>,
     app: AppHandle,
 ) -> Result<(), String> {
-    let root = Path::new(&notebook_path);
-    if !is_registered_notebook_root(root, &state) {
+    // Rewriting the preference file means canonicalize + atomic write, so the
+    // disk work happens off the event thread like every other write command.
+    crate::document_io::run("set_notebook_view_preferences", move || {
+        let state = app.state::<AppState>();
+        set_notebook_view_preferences_blocking(&notebook_path, preferences, &state, &app)
+    })
+    .await?
+}
+
+fn set_notebook_view_preferences_blocking(
+    notebook_path: &str,
+    preferences: NotebookViewPreferences,
+    state: &State<AppState>,
+    app: &AppHandle,
+) -> Result<(), String> {
+    let root = Path::new(notebook_path);
+    if !is_registered_notebook_root(root, state) {
         return Err("NOTEBOOK_NOT_REGISTERED".to_string());
     }
     let root = fs::canonicalize(root)

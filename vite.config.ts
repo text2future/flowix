@@ -111,7 +111,12 @@ export default defineConfig(({ command }) => {
             // then emits a modulepreload for that supposedly optional chunk.
             // On packaged WKWebView/asset:// loads, a failed preload can block
             // the root entry before React removes the static app spinner.
-            if (id.includes("node_modules/shiki/") || id.includes("node_modules/@shiki/")) {
+            // 只锁 `shiki` 主包（产出就是 `shiki/dist/wasm.mjs` 那个 120 字节
+            // 的桶），**不要**写成 `@shikijs/`：2026-12-08 实测，把 `@shikijs/*`
+            // 也并进 `shiki-core` 会让 oniguruma wasm 从 worker 图被拉到主线程
+            // 图，「编辑器首开」从 1,527,040 → 2,149,361 raw（+622KB / +41%），
+            // 启动图不变。也就是说这里原来看起来像拼写错误的条件，实际是对的。
+            if (id.includes("node_modules/shiki/")) {
               return "shiki-core";
             }
             // 重型 vendor: 每个 400-700KB, 单独命名避免被 Rollup 兜底合并。

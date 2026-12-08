@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::lock_utils::read_lock;
 use flowix_core::memo_file::{
@@ -47,7 +47,23 @@ pub fn list_path_versions(
 }
 
 #[tauri::command]
-pub fn create_path_version(
+pub async fn create_path_version(
+    notebook_id: String,
+    relative_path: String,
+    source: Option<MemoVersionSource>,
+    app: AppHandle,
+) -> Option<PathVersionMeta> {
+    // Reads the document and appends a version row: disk + SQLite.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        create_path_version_blocking(notebook_id, relative_path, source, state)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn create_path_version_blocking(
     notebook_id: String,
     relative_path: String,
     source: Option<MemoVersionSource>,
@@ -75,7 +91,31 @@ pub fn create_path_version(
 }
 
 #[tauri::command]
-pub fn restore_path_version(
+pub async fn restore_path_version(
+    notebook_id: String,
+    relative_path: String,
+    version_id: String,
+    expected_content: Option<String>,
+    app: AppHandle,
+) -> Option<String> {
+    // Rewrites the document from a stored version, then refreshes the index.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        restore_path_version_blocking(
+            notebook_id,
+            relative_path,
+            version_id,
+            expected_content,
+            state,
+            app.clone(),
+        )
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn restore_path_version_blocking(
     notebook_id: String,
     relative_path: String,
     version_id: String,

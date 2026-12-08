@@ -1,21 +1,11 @@
 import { getMessageDateTimeText, getMessageDurationText, getCommandModeLabel } from "./message-labels";
 import { readCachedAttachmentPreview } from "./cached-attachment-preview";
 import { messageRenderKey } from "@features/agent/message/render-identity";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import {
-  Check,
-  Copy,
-  Database,
-  FileText,
-  GitBranch,
-  Image as ImageIcon,
-  LoaderCircle,
-} from "lucide-react";
 import folderOutlineSvg from "@/assets/folder-outline.svg?raw";
 import { resolveDocumentRelativeHref } from "@/lib/document-relative-path";
 import { translate, type AppLanguage } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
+import { createLucideIconElement, type LucideIconName } from "@/lib/lucide-icon-element";
 import { COLLECTION_AGENT_REFERENCE_LINK_TITLE } from "@features/collection/public/agent-reference-api";
 import type { ThreadState } from "@features/agent/store/thread-runtime-state";
 import {
@@ -58,14 +48,10 @@ export interface AgentConversationMessageDisplayContext {
   onForkMessage?: (message: AgentMessage) => void | Promise<void>;
 }
 
-function createLucideIcon(
-  icon: typeof Copy | typeof Database | typeof FileText | typeof ImageIcon,
-): SVGSVGElement {
-  const template = document.createElement("template");
-  template.innerHTML = renderToStaticMarkup(
-    createElement(icon, { size: 14, strokeWidth: 2, "aria-hidden": true }),
-  );
-  return template.content.firstElementChild as SVGSVGElement;
+// 图标一律直接拼 SVG：消息列表是高频路径，不能为每个图标走一次
+// renderToStaticMarkup（那会把 react-dom/server 整个拖进客户端 bundle）。
+function createLucideIcon(name: LucideIconName): SVGSVGElement {
+  return createLucideIconElement(name, { size: 14 });
 }
 
 function createUserMessageAttachments(
@@ -95,7 +81,7 @@ function createUserMessageAttachments(
 
     const icon = document.createElement("span");
     icon.className = "agent-conversation__message-attachment-icon";
-    icon.append(createLucideIcon(ImageIcon));
+    icon.append(createLucideIcon("image"));
     // 按图片消息的形态处理：chip 里只有缩略图/图标，不铺文件名文本，
     // 文件名与路径只进 title / aria-label（读屏与 hover 可查）。
     card.append(icon);
@@ -176,7 +162,7 @@ function renderUserMessageImageCards(
           ? `打开图片全屏预览：${labelText}`
           : `Open image fullscreen preview: ${labelText}`,
       );
-      const icon = createLucideIcon(ImageIcon);
+      const icon = createLucideIcon("image");
       icon.classList.add(
         "agent-conversation__message-reference-card-icon",
         "agent-conversation__message-image-reference-icon",
@@ -223,9 +209,9 @@ function renderUserMessageResourceCards(content: HTMLElement): void {
 
     let icon: SVGSVGElement | null;
     if (isCollection) {
-      icon = createLucideIcon(Database);
+      icon = createLucideIcon("database");
     } else if (isNote) {
-      icon = createLucideIcon(FileText);
+      icon = createLucideIcon("file-text");
     } else {
       const iconTemplate = document.createElement("template");
       iconTemplate.innerHTML = folderOutlineSvg;
@@ -265,7 +251,7 @@ export function attachMessageActions(
   copyButton.className = "agent-conversation__message-action";
   copyButton.title = language === "zh-CN" ? "复制消息" : "Copy message";
   copyButton.setAttribute("aria-label", copyButton.title);
-  copyButton.append(createLucideIcon(Copy));
+  copyButton.append(createLucideIcon("copy"));
   let copyResetTimer: number | undefined;
   let disposeForkConfirmation = () => undefined;
   copyButton.addEventListener("mousedown", (event) => event.stopPropagation());
@@ -274,11 +260,11 @@ export function attachMessageActions(
     if (!navigator.clipboard?.writeText) return;
     try {
       await navigator.clipboard.writeText(messageView.visibleContent);
-      copyButton.replaceChildren(createLucideIcon(Check));
+      copyButton.replaceChildren(createLucideIcon("check"));
       copyButton.dataset.state = "copied";
       if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer);
       copyResetTimer = window.setTimeout(() => {
-        copyButton.replaceChildren(createLucideIcon(Copy));
+        copyButton.replaceChildren(createLucideIcon("copy"));
         copyButton.dataset.state = "";
         copyResetTimer = undefined;
       }, 1000);
@@ -300,7 +286,7 @@ export function attachMessageActions(
     forkButton.className = "agent-conversation__message-action";
     forkButton.title = language === "zh-CN" ? "从此处分叉会话" : "Fork session";
     forkButton.setAttribute("aria-label", forkButton.title);
-    forkButton.append(createLucideIcon(GitBranch));
+    forkButton.append(createLucideIcon("git-branch"));
     let activeConfirmation: HTMLSpanElement | null = null;
     let isForking = false;
     function handleOutsidePointerDown(event: PointerEvent): void {
@@ -356,7 +342,7 @@ export function attachMessageActions(
         cancelButton.disabled = true;
         isForking = true;
         item.classList.add("agent-conversation__message--forking");
-        const loadingIcon = createLucideIcon(LoaderCircle);
+        const loadingIcon = createLucideIcon("loader-circle");
         loadingIcon.classList.add(
           "agent-conversation__message-fork-loading-icon",
           "flowix-spin",

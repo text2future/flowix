@@ -224,19 +224,41 @@ pub async fn rename_file(
 /// Indexed notes use the memo move command; this command handles images,
 /// videos, and other unindexed resources.
 #[tauri::command]
-pub fn move_file(
+pub async fn move_file(
     file_path: String,
     target_directory_path: String,
     space_path: String,
-    state: State<AppState>,
     app: tauri::AppHandle,
 ) -> Result<crate::events::path_change::PathMutationResult, FileOperationFailure> {
-    let source = Path::new(&file_path);
-    let target_directory = Path::new(&target_directory_path);
-    let scope = Path::new(&space_path);
-    if !is_browsable_scope(scope, &state)
-        || !can_access_scoped_file(source, Some(&space_path), &state)
-        || !can_access_scoped_file(target_directory, Some(&space_path), &state)
+    // Same reasoning as `move_folder`: a move stats both ends, renames on disk
+    // and then notifies the index. Disk-bound, so it leaves the event thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        move_file_blocking(
+            &file_path,
+            &target_directory_path,
+            &space_path,
+            &state,
+            &app,
+        )
+    })
+    .await
+    .map_err(|error| FileOperationFailure::from(format!("FILE_MOVE_TASK_FAILED: {error}")))?
+}
+
+fn move_file_blocking(
+    file_path: &str,
+    target_directory_path: &str,
+    space_path: &str,
+    state: &State<AppState>,
+    app: &tauri::AppHandle,
+) -> Result<crate::events::path_change::PathMutationResult, FileOperationFailure> {
+    let source = Path::new(file_path);
+    let target_directory = Path::new(target_directory_path);
+    let scope = Path::new(space_path);
+    if !is_browsable_scope(scope, state)
+        || !can_access_scoped_file(source, Some(space_path), state)
+        || !can_access_scoped_file(target_directory, Some(space_path), state)
     {
         return Err(FileOperationFailure::code("FILE_PERMISSION_DENIED"));
     }
@@ -256,7 +278,7 @@ pub fn move_file(
         .file_name()
         .ok_or_else(|| FileOperationFailure::code("INVALID_FILE_PATH"))?;
     let target = target_directory.join(file_name);
-    if !can_access_scoped_file(&target, Some(&space_path), &state) {
+    if !can_access_scoped_file(&target, Some(space_path), state) {
         return Err(FileOperationFailure::code("FILE_PERMISSION_DENIED"));
     }
     if source == target {

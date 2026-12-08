@@ -1,9 +1,9 @@
 import { Node, type Editor, type JSONContent, type MarkdownToken } from "@tiptap/core";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { Database } from "lucide-react";
 import { ContentIcon } from '@features/content/public/content-api';
 import folderOutlineSvg from "@/assets/folder-outline.svg?raw";
+import { createLucideIconElement } from "@/lib/lucide-icon-element";
+import { renderReactElementToDom } from "@/lib/render-react-element";
 import { COLLECTION_AGENT_REFERENCE_LINK_TITLE } from "@features/collection/public/agent-reference-api";
 import {
   createInlineAtomCloseIcon,
@@ -25,6 +25,35 @@ const FILE_HREF_PREFIX = "flowix://file/";
 const FOLDER_TOKEN_RE = /^\[([^\]\n]*)\]\(flowix:\/\/(folder|collection|file)\/([^\s)]+)\)/i;
 const FOLDER_TOKEN_GLOBAL_RE = /\[([^\]\n]*)\]\(flowix:\/\/(folder|collection|file)\/([^\s)]+)\)/gi;
 let resourceIconSequence = 0;
+
+/**
+ * token 前导图标：集合用数据库图标、文件走统一的内容图标、目录用 SVG 资产。
+ * 原先三种分支都过一遍 `renderToStaticMarkup` + innerHTML，为的是同一个字符串出口；
+ * 现在各自直接产出 DOM（文件分支仍借 React 渲染 ContentIcon，因为它是一棵分派树）。
+ */
+function createFolderTokenIcon(kind: "folder" | "collection" | "file", path: string): Element | null {
+  if (kind === "collection") {
+    const icon = createLucideIconElement("database");
+    icon.classList.add("agent-composer__folder-token-icon");
+    return icon;
+  }
+  if (kind === "file") {
+    const icon = renderReactElementToDom(
+      createElement(ContentIcon, {
+        content: { kind: "file", path },
+        className: "agent-composer__folder-token-icon",
+      }),
+      { identifierPrefix: `flowix-composer-file-${resourceIconSequence++}-` },
+    );
+    icon.classList.add("agent-composer__folder-token-icon");
+    return icon;
+  }
+  const template = document.createElement("template");
+  template.innerHTML = folderOutlineSvg;
+  const icon = template.content.firstElementChild;
+  icon?.classList.add("agent-composer__folder-token-icon");
+  return icon;
+}
 
 function safeDecode(value: string): string {
   try {
@@ -184,17 +213,7 @@ export const ComposerFolderToken = Node.create({
         typeof node.attrs.displayName === "string" ? node.attrs.displayName : undefined,
       );
       const kind = node.attrs.kind === "collection" || node.attrs.kind === "file" ? node.attrs.kind : "folder";
-      const iconTemplate = document.createElement("template");
-      iconTemplate.innerHTML = kind === "collection"
-        ? renderToStaticMarkup(createElement(Database, { "aria-hidden": true }))
-        : kind === "file"
-          ? renderToStaticMarkup(createElement(ContentIcon, {
-            content: { kind: 'file', path },
-            className: 'agent-composer__folder-token-icon',
-          }), { identifierPrefix: `flowix-composer-file-${resourceIconSequence++}-` })
-          : folderOutlineSvg;
-      const folderIcon = iconTemplate.content.firstElementChild;
-      folderIcon?.classList.add("agent-composer__folder-token-icon");
+      const folderIcon = createFolderTokenIcon(kind, path);
       const nodeView = createInlineAtomNodeView({
         caretGeometry: 'single-line',
         wrapperClassName: "agent-composer__inline-atom-wrapper agent-composer__folder-token-wrapper",

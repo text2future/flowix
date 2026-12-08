@@ -1084,7 +1084,28 @@ pub fn list_local_path_archives(
 }
 
 #[tauri::command]
-pub fn restore_local_path_version(
+pub async fn restore_local_path_version(
+    notebook_id: String,
+    relative_path: String,
+    version_id: String,
+    app: AppHandle,
+) -> Result<(), String> {
+    // Restores a stored version onto disk and refreshes the index; disk-bound.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        restore_local_path_version_blocking(
+            notebook_id,
+            relative_path,
+            version_id,
+            app.clone(),
+            state,
+        )
+    })
+    .await
+    .map_err(|error| format!("CLOUD_HISTORY_TASK_FAILED: {error}"))?
+}
+
+fn restore_local_path_version_blocking(
     notebook_id: String,
     relative_path: String,
     version_id: String,

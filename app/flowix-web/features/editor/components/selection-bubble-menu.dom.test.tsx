@@ -235,7 +235,7 @@ describe('Editor bubble menu overlays', () => {
     const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Block actions"]');
     expect(menu).not.toBeNull();
     const rows = [...menu!.querySelectorAll<HTMLButtonElement>('button')];
-    expect(rows.map(row => row.textContent)).toEqual(['主题', '标题行', '标题列', '删除']);
+    expect(rows.map(row => row.textContent)).toEqual(['主题', '标题行', '标题列', '复制为副本', '删除']);
     expect(rows[1].getAttribute('role')).toBe('switch');
     expect(rows[1].getAttribute('aria-checked')).toBe('true');
     await act(async () => { rows[1].click(); });

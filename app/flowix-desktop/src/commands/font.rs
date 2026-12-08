@@ -223,8 +223,19 @@ pub async fn ensure_font_cached(
 }
 
 #[tauri::command]
-pub fn get_cached_font_bytes(
+pub async fn get_cached_font_bytes(
     font_id: String,
+    file_index: usize,
+) -> Result<tauri::ipc::Response, String> {
+    // 读字体文件 + SHA256 校验是几十毫秒到几百毫秒的活，不能占用窗口事件线程。
+    crate::document_io::run("get_cached_font_bytes", move || {
+        read_cached_font_bytes(&font_id, file_index)
+    })
+    .await?
+}
+
+fn read_cached_font_bytes(
+    font_id: &str,
     file_index: usize,
 ) -> Result<tauri::ipc::Response, String> {
     let definition = FONT_DEFINITIONS

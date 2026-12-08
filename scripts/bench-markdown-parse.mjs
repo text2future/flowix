@@ -1,8 +1,33 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+
+/**
+ * Vite resolves `?raw` imports into the file contents; esbuild has no such
+ * query and would try to *execute* `pdf.worker.min.mjs?raw` as a module, then
+ * complain it has no default export. The editor graph reaches PDF code (the
+ * document module is imported wholesale), so without this plugin the benchmark
+ * cannot even build — which is why `check:markdown-parse-perf` was red.
+ */
+const rawQueryPlugin = {
+  name: 'vite-raw-query',
+  setup(build) {
+    build.onResolve({ filter: /\?raw$/ }, async (args) => {
+      const resolved = await build.resolve(args.path.slice(0, -'?raw'.length), {
+        resolveDir: args.resolveDir,
+        kind: args.kind,
+      });
+      if (resolved.errors.length > 0) return { errors: resolved.errors };
+      return { path: resolved.path, namespace: 'vite-raw-query' };
+    });
+    build.onLoad({ filter: /.*/, namespace: 'vite-raw-query' }, (args) => ({
+      contents: `export default ${JSON.stringify(readFileSync(args.path, 'utf8'))};`,
+      loader: 'js',
+    }));
+  },
+};
 
 /**
  * Markdown parse benchmark.
@@ -140,6 +165,7 @@ await build({
     '@': frontendRoot,
   },
   loader: { '.css': 'empty', '.svg': 'text', '.jpg': 'empty', '.png': 'empty' },
+  plugins: [rawQueryPlugin],
   // Editor extensions pull CommonJS dependencies (yaml) that call `require`
   // for Node built-ins; give the ESM bundle a real `require`.
   banner: {
@@ -161,7 +187,9 @@ for (const sizeKb of sizes) {
     );
     const result = JSON.parse(output.trim().split('\n').at(-1));
     row[shape] = result.median;
-    row.blocks = result.blocks;
+    // Block counts differ per shape, so keep the first shape's count instead of
+    // letting the last shape silently overwrite the column.
+    if (row.blocks === undefined) row.blocks = result.blocks;
   }
   rows.push(row);
 }

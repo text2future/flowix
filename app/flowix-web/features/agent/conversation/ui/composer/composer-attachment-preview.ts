@@ -1,7 +1,7 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { agent } from "@platform/tauri/client";
 import { NotebookTreeResourceIcon } from "@features/memo/public/file-icon-api";
+import { renderReactElementToDom } from "@/lib/render-react-element";
 
 const IMAGE_MIME_RE = /^image\//i;
 
@@ -19,12 +19,12 @@ export function createComposerAttachmentPreview(
   anchor: HTMLElement,
 ): ComposerAttachmentPreview {
   if (!IMAGE_MIME_RE.test(mimeType)) {
-    const template = document.createElement("template");
-    template.innerHTML = renderToStaticMarkup(createElement(NotebookTreeResourceIcon, {
-      path: name,
-      className: "agent-composer__attachment-token-icon",
-    }));
-    const fileIcon = template.content.firstElementChild as SVGSVGElement;
+    const fileIcon = renderReactElementToDom(
+      createElement(NotebookTreeResourceIcon, {
+        path: name,
+        className: "agent-composer__attachment-token-icon",
+      }),
+    );
     return {
       element: fileIcon,
       onClick: () => undefined,

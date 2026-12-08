@@ -14,20 +14,24 @@ pub fn open_codex_cli_install_terminal() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn open_codex_config() -> Result<(), String> {
-    let home =
-        dirs::home_dir().ok_or_else(|| "Could not resolve the home directory".to_string())?;
-    let config_dir = home.join(".codex");
-    let config_path = config_dir.join("config.toml");
-    std::fs::create_dir_all(&config_dir).map_err(|err| err.to_string())?;
-    if !config_path.exists() {
-        std::fs::write(
-            &config_path,
-            "# Codex CLI configuration\n# Add custom model settings here.\n",
-        )
-        .map_err(|err| err.to_string())?;
-    }
-    open_config_file(&config_path)
+pub async fn open_codex_config() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let home =
+            dirs::home_dir().ok_or_else(|| "Could not resolve the home directory".to_string())?;
+        let config_dir = home.join(".codex");
+        let config_path = config_dir.join("config.toml");
+        std::fs::create_dir_all(&config_dir).map_err(|err| err.to_string())?;
+        if !config_path.exists() {
+            std::fs::write(
+                &config_path,
+                "# Codex CLI configuration\n# Add custom model settings here.\n",
+            )
+            .map_err(|err| err.to_string())?;
+        }
+        open_config_file(&config_path)
+    })
+    .await
+    .map_err(|error| format!("OPEN_CODEX_CONFIG_TASK_FAILED: {error}"))?
 }
 
 #[cfg(target_os = "windows")]

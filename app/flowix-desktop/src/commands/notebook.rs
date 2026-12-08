@@ -702,7 +702,32 @@ pub fn get_notebook_import_status(
 /// skips onboarding seeding and background disk import so the first sync starts
 /// from a clean local snapshot.
 #[tauri::command]
-pub fn create_notebook_from_cloud(
+pub async fn create_notebook_from_cloud(
+    id: String,
+    name: String,
+    parent_path: String,
+    icon: Option<String>,
+    activate: Option<bool>,
+    app: AppHandle,
+) -> Result<Notebook, String> {
+    // Creates the folder, validates it is empty and registers the notebook.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        create_notebook_from_cloud_blocking(
+            id,
+            name,
+            parent_path,
+            icon,
+            activate,
+            state,
+            app.clone(),
+        )
+    })
+    .await
+    .map_err(|error| format!("CREATE_CLOUD_NOTEBOOK_TASK_FAILED: {error}"))?
+}
+
+fn create_notebook_from_cloud_blocking(
     id: String,
     name: String,
     parent_path: String,
@@ -915,7 +940,22 @@ pub fn save_notebook_settings(
 }
 
 #[tauri::command]
-pub fn delete_notebook(
+pub async fn delete_notebook(
+    id: String,
+    delete_local_files: bool,
+    app: AppHandle,
+) -> Result<bool, String> {
+    // Deleting a notebook rewrites the registry, may remove a whole directory
+    // tree and refreshes watchers. All of that is disk-bound.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        delete_notebook_blocking(id, delete_local_files, state, app.clone())
+    })
+    .await
+    .map_err(|error| format!("DELETE_NOTEBOOK_TASK_FAILED: {error}"))?
+}
+
+fn delete_notebook_blocking(
     id: String,
     delete_local_files: bool,
     state: State<AppState>,

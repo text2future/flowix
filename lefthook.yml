@@ -22,3 +22,9 @@ pre-commit:
     - name: rust-architecture
       glob: "*.rs"
       run: node scripts/check-rust-architecture.mjs
+
+    # 同步 command 不得做阻塞 IO：非 async 命令跑在窗口事件线程上，一次大文件
+    # 保存就能定住整窗。只读文本，约 0.1 秒。
+    - name: sync-commands
+      glob: "*.rs"
+      run: node scripts/check-sync-commands.mjs

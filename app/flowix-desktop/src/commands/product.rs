@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::app::state::AppState;
@@ -77,39 +77,46 @@ pub fn open_log_dir(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn open_file_with_default_app(
+pub async fn open_file_with_default_app(
     window: WebviewWindow,
     file_path: String,
     scope_path: Option<String>,
-    state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<(), String> {
-    let requested = PathBuf::from(file_path);
-    if !requested.is_absolute() {
-        return Err("File path must be absolute".to_string());
-    }
-    let path = dunce::canonicalize(&requested)
-        .map_err(|error| format!("File is unavailable: {}: {error}", requested.display()))?;
-    if !path.is_file() {
-        return Err(format!("Path is not a file: {}", path.display()));
-    }
-    if !can_access_document_path(&path, window.label(), &state)
-        && !can_access_scoped_file(&path, scope_path.as_deref(), &state)
-    {
-        return Err("File is outside its authorized scope".to_string());
-    }
+    // Launches an external process; never on the event thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let requested = PathBuf::from(file_path);
+        if !requested.is_absolute() {
+            return Err("File path must be absolute".to_string());
+        }
+        let path = dunce::canonicalize(&requested).map_err(|error| {
+            format!("File is unavailable: {}: {error}", requested.display())
+        })?;
+        if !path.is_file() {
+            return Err(format!("Path is not a file: {}", path.display()));
+        }
+        if !can_access_document_path(&path, window.label(), &state)
+            && !can_access_scoped_file(&path, scope_path.as_deref(), &state)
+        {
+            return Err("File is outside its authorized scope".to_string());
+        }
 
-    let mut command = if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        Command::new("explorer")
-    } else {
-        Command::new("xdg-open")
-    };
-    command
-        .arg(&path)
-        .spawn()
-        .map(|_| ())
-        .map_err(|error| format!("Failed to open {}: {error}", path.display()))
+        let mut command = if cfg!(target_os = "macos") {
+            Command::new("open")
+        } else if cfg!(target_os = "windows") {
+            Command::new("explorer")
+        } else {
+            Command::new("xdg-open")
+        };
+        command
+            .arg(&path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("Failed to open {}: {error}", path.display()))
+    })
+    .await
+    .map_err(|error| format!("OPEN_FILE_TASK_FAILED: {error}"))?
 }
 
 /// Reveal a file in the platform file manager instead of opening it with its
