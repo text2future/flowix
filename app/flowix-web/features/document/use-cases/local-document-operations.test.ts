@@ -23,10 +23,15 @@ vi.mock('@features/memo/services/note-link-rewriter', () => ({ updateNoteLinksAf
 
 import { toast } from '@/lib/toast';
 import {
-  localDocumentOperations, markdownFilenameForTitle, renameMarkdownTitle, sanitizeTitleForFilename,
+  localDocumentOperations, markdownFilenameForTitle, prefetchDocumentOpen,
+  renameMarkdownTitle, sanitizeTitleForFilename,
 } from './local-document-operations';
+import { recoveryDraftKeys } from '../store/recovery-draft-store';
 import { ensureFileDisplayIdentity, findFileDisplayPath, rebaseFileDisplayPath, reconcileFileDisplays } from '@/lib/file-display-registry';
 import { consumeExpectedExternalDocumentEvent, isExternalDocumentRenameInProgress } from '../store/external-document-operation';
+
+/** Let a prefetch's settle callbacks run before asserting on them. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 import { beginNotebookPathRename, publishNotebookPathMove, subscribeNotebookChanges } from '@platform/tauri/notebook-change-events';
 
 describe('local note rename', () => {
@@ -162,7 +167,7 @@ describe('document open sharing', () => {
     // The editor opens with checkpoints; the artifact probe asks for none.
     const editor = localDocumentOperations.open({ path: '/n/a.md', scopePath: '/n', recoveryKeys: ['file:a'] });
     const probe = localDocumentOperations.open({ path: '/n/a.md', scopePath: '/n' });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flush();
     expect(openDocument).toHaveBeenCalledOnce();
     finish({ content: 'body', modifiedAtMs: null, recoveryDrafts: [] });
     await expect(editor).resolves.toMatchObject({ content: 'body' });
@@ -173,7 +178,7 @@ describe('document open sharing', () => {
     openDocument.mockResolvedValue({ content: 'body', modifiedAtMs: null, recoveryDrafts: [] });
     await localDocumentOperations.open({ path: '/n/b.md', scopePath: '/n' });
     const withKeys = localDocumentOperations.open({ path: '/n/b.md', scopePath: '/n', recoveryKeys: ['file:b'] });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flush();
     expect(openDocument).toHaveBeenCalledTimes(2);
     expect(openDocument).toHaveBeenLastCalledWith(expect.objectContaining({ recoveryKeys: ['file:b'] }));
     await withKeys;
@@ -185,6 +190,89 @@ describe('document open sharing', () => {
       localDocumentOperations.open({ path: '/n/c.md', scopePath: '/n' }),
       localDocumentOperations.open({ path: '/n/c.md', scopePath: '/other' }),
     ]);
+    expect(openDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets the real open consume a body prefetched before navigation finished', async () => {
+    openDocument.mockReset();
+    openDocument.mockResolvedValue({ content: 'warm', modifiedAtMs: null, recoveryDrafts: [] });
+    // The tree knows the scope, so the read starts before the classification
+    // round trip and the React commit that follow it.
+    prefetchDocumentOpen({ path: '/n/warm.md', scopePath: '/n' });
+    await flush();
+    expect(openDocument).toHaveBeenCalledOnce();
+
+    const keys = recoveryDraftKeys({ kind: 'md', path: '/n/warm.md', displayId: '' });
+    const opened = await localDocumentOperations.open({
+      path: '/n/warm.md', scopePath: '/n', recoveryKeys: keys,
+    });
+    expect(opened.content).toBe('warm');
+    // The editor joined the prefetched read instead of starting a second one.
+    expect(openDocument).toHaveBeenCalledOnce();
+  });
+
+  it('lets a probe mounting with the editor share the prefetched body', async () => {
+    openDocument.mockReset();
+    openDocument.mockResolvedValue({ content: 'shared', modifiedAtMs: null, recoveryDrafts: [] });
+    prefetchDocumentOpen({ path: '/n/shared.md', scopePath: '/n' });
+    await flush();
+    const keys = recoveryDraftKeys({ kind: 'md', path: '/n/shared.md', displayId: '' });
+    // The document container opens with checkpoints; the plugin-artifact probe
+    // in the same commit asks for none.
+    const [editor, probe] = await Promise.all([
+      localDocumentOperations.open({ path: '/n/shared.md', scopePath: '/n', recoveryKeys: keys }),
+      localDocumentOperations.open({ path: '/n/shared.md', scopePath: '/n' }),
+    ]);
+    expect(editor.content).toBe('shared');
+    expect(probe.content).toBe('shared');
+    expect(openDocument).toHaveBeenCalledOnce();
+  });
+
+  it('consumes a prefetched body once so a later reload reads the file again', async () => {
+    openDocument.mockReset();
+    openDocument.mockResolvedValue({ content: 'before-external-edit', modifiedAtMs: null, recoveryDrafts: [] });
+    prefetchDocumentOpen({ path: '/n/edited.md', scopePath: '/n' });
+    await flush();
+    await localDocumentOperations.open({ path: '/n/edited.md', scopePath: '/n' });
+    // Let the consumption window close.
+    await flush();
+
+    // A watcher-driven reload must not be served the bytes captured before the
+    // external write, so the second read has to reach the host.
+    openDocument.mockResolvedValue({ content: 'after-external-edit', modifiedAtMs: null, recoveryDrafts: [] });
+    const reloaded = await localDocumentOperations.open({ path: '/n/edited.md', scopePath: '/n' });
+    expect(openDocument).toHaveBeenCalledTimes(2);
+    expect(reloaded.content).toBe('after-external-edit');
+  });
+
+  it('refuses a prefetch whose navigation was abandoned before it was consumed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      openDocument.mockReset();
+      openDocument.mockResolvedValue({ content: 'from-abandoned-click', modifiedAtMs: null, recoveryDrafts: [] });
+      prefetchDocumentOpen({ path: '/n/abandoned.md', scopePath: '/n' });
+      // Let the read resolve, then let the navigation die unclaimed.
+      await vi.advanceTimersByTimeAsync(0);
+      vi.advanceTimersByTime(1_000);
+
+      // A watcher reload arriving later must not be handed bytes the abandoned
+      // click read, or an external write in that window stays invisible.
+      openDocument.mockResolvedValue({ content: 'after-external-edit', modifiedAtMs: null, recoveryDrafts: [] });
+      const reloaded = await localDocumentOperations.open({ path: '/n/abandoned.md', scopePath: '/n' });
+      expect(openDocument).toHaveBeenCalledTimes(2);
+      expect(reloaded.content).toBe('after-external-edit');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a prefetch scoped to the path and scope it was issued for', async () => {
+    openDocument.mockReset();
+    openDocument.mockResolvedValue({ content: 'scoped', modifiedAtMs: null, recoveryDrafts: [] });
+    prefetchDocumentOpen({ path: '/n/scoped.md', scopePath: '/n' });
+    await flush();
+    await localDocumentOperations.open({ path: '/n/scoped.md', scopePath: '/elsewhere' });
+    // Different scope: a different authorization, so a different read.
     expect(openDocument).toHaveBeenCalledTimes(2);
   });
 });

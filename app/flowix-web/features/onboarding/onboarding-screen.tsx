@@ -19,7 +19,7 @@ import { useI18n } from '@/lib/i18n';
 import { Dialog, DialogContent } from '@shared/ui/dialog';
 import { useTauriRpc } from '@platform/tauri/use-tauri-rpc';
 import { attachNotebookFolder } from '@features/agent/public/workspace-api';
-import { useShortcutScope } from '@features/shortcuts';
+import { useShortcutScope } from '@/lib/shortcuts';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 

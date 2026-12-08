@@ -5,8 +5,8 @@ import { createLogger } from '@/lib/logger';
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { displayTitleFromFilename } from '@/lib/utils';
-import { collectionDisplayName } from '@features/collection/model';
-import { mutateCollectionFile } from '@features/collection/mutations';
+import { collectionDisplayName } from '@features/collection/public/model-api';
+import { mutateCollectionFile } from '@features/collection/public/collection-file-api';
 import { useTitleEditCaret } from '@shared/hooks/use-title-edit-caret';
 import type { useTableSession } from './use-table-session';
 

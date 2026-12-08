@@ -1,5 +1,5 @@
 import { joinNotebookMemoPath } from '@/lib/path';
-import { resolveCollectionSaveDirectory } from '@features/collection/save-location';
+import { resolveCollectionSaveDirectory } from '@features/collection/public/folder-api';
 import type { MediaLibraryDocument } from './model';
 
 /** Null selects the shared saver's attachments default, including first-upload directory creation. */

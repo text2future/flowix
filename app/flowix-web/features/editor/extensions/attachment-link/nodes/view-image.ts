@@ -7,9 +7,10 @@ import {
     mergeAttributes,
     type JSONContent,
 } from '@tiptap/core';
-import { invoke } from '@platform/tauri/core';
 import { assetUrl, decodeStorageKey } from '@features/editor/extensions/attachment-link/utils';
+import { createMediaMarginClickGuardPlugin } from '@features/editor/extensions/media-margin-click-guard';
 import { markdownAssetHref } from '@/lib/asset-markdown';
+import { showFullscreenImagePreview } from '@/lib/image-fullscreen-preview';
 import { renderFlowixMediaStyleComment } from '@features/editor/extensions/attachment-link/markdown/media-style';
 import {
     DEFAULT_IMAGE_WIDTH_PERCENT, MAX_IMAGE_WIDTH_PERCENT, imageMarkdownSpec, escapeImageAlt,
@@ -125,7 +126,7 @@ class ImageView implements ProseMirrorNodeView {
         wrapper.className = 'editor-image-attachment';
         wrapper.contentEditable = 'false';
         wrapper.draggable = true;
-        wrapper.addEventListener('dblclick', (event) => this.openInSystemViewer(event));
+        wrapper.addEventListener('dblclick', (event) => this.openFullscreenPreview(event));
         wrapper.appendChild(img);
         wrapper.appendChild(fallback);
         wrapper.appendChild(this.createResizeHandle('left'));
@@ -134,7 +135,6 @@ class ImageView implements ProseMirrorNodeView {
         this.dom = wrapper;
         this.applySizing(node.attrs);
         this.applySrc(img, { src, storageMode, storageKey });
-        this.applyOpenableState(node.attrs);
     }
 
     private createResizeHandle(side: 'left' | 'right'): HTMLButtonElement {
@@ -165,17 +165,11 @@ class ImageView implements ProseMirrorNodeView {
         if (img && !this.destroyed) this.applySrc(img, this.node.attrs);
     }
 
-    private getOpenablePath(attrs: ImageAttributes): string | null {
-        if (attrs.storageMode !== 'attachment' || typeof attrs.storageKey !== 'string') return null;
-        const storageKey = attrs.storageKey.trim();
-        return storageKey ? storageKey : null;
-    }
-
-    private applyOpenableState(attrs: ImageAttributes): void {
-        this.dom.toggleAttribute('data-openable', this.getOpenablePath(attrs) !== null);
-    }
-
-    private openInSystemViewer(event: MouseEvent): void {
+    /**
+     * 双击全屏查看图片（复用共享组件 lib/image-fullscreen-preview）。
+     * 图片已加载时直接用当前展示源；尚未加载时先解析源再打开。
+     */
+    private openFullscreenPreview(event: MouseEvent): void {
         event.preventDefault();
         event.stopPropagation();
         if (this.isResizing) return;
@@ -186,11 +180,25 @@ class ImageView implements ProseMirrorNodeView {
             return;
         }
 
-        const path = this.getOpenablePath(this.node.attrs);
-        if (!path) return;
-        void invoke('open_attachment_file', { sourcePath: path }).catch((error) => {
-            console.error('[ImageAttachment] Failed to open image in system viewer:', error);
+        const img = this.dom.querySelector('img');
+        const alt = img?.alt ?? stringAttribute(this.node.attrs.alt);
+        const loadedSource = img?.classList.contains('is-loaded') ? (img.currentSrc || img.src || '') : '';
+        if (loadedSource) {
+            showFullscreenImagePreview({ source: loadedSource, alt }, getCurrentAppLanguage());
+            return;
+        }
+        void this.readDisplaySource(this.node.attrs).then((source) => {
+            if (!source || this.destroyed) return;
+            showFullscreenImagePreview({ source, alt }, getCurrentAppLanguage());
         });
+    }
+
+    private readDisplaySource(attrs: ImageAttributes): Promise<string | null> {
+        const source = this.getSource(attrs);
+        if (source.kind === 'local') {
+            return Promise.resolve().then(() => source.readImage(source.path, source.scopePath)).catch(() => null);
+        }
+        return Promise.resolve(source.kind === 'url' ? source.url : null);
     }
 
     private scheduleImageLoad(img: HTMLImageElement, source: EditorImageSource): void {
@@ -445,7 +453,6 @@ class ImageView implements ProseMirrorNodeView {
             });
             this.applySizing(attributes);
             this.applySrc(img, attributes);
-            this.applyOpenableState(attributes);
         }
     }
 
@@ -463,7 +470,6 @@ class ImageView implements ProseMirrorNodeView {
         }
         this.applySizing(node.attrs);
         this.applySrc(img, node.attrs);
-        this.applyOpenableState(node.attrs);
         return true;
     }
 
@@ -538,6 +544,11 @@ export const ImageAttachment = Node.create<ImageAttachmentOptions, ImageAttachme
     inline: false,
     atom: true,
     draggable: true,
+
+    addProseMirrorPlugins() {
+      // 点击图片节点的 margin 空隙不做任何处理，避免光标兜底到块的上下。
+      return [createMediaMarginClickGuardPlugin()];
+    },
 
     addAttributes() {
         return {

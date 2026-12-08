@@ -1,4 +1,4 @@
-import type { ActionDefinition } from '@features/shortcuts';
+import type { ActionDefinition } from '@/lib/shortcuts';
 import type { I18nKey } from '@/lib/i18n';
 
 type Translate = (key: I18nKey) => string;

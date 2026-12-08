@@ -8,8 +8,10 @@ import { ErrorBoundary } from "@shared/error-boundary";
 import { toast, useToastHostRequested } from "@/lib/toast";
 import { useAppPreferencesViewModel } from "@features/preferences/public/app-api";
 import { useApplyFontSettings } from "@features/preferences/public/app-api";
-import { ThemeProvider } from "@features/theme";
-import { NativeEditMenuBridge, ShortcutsProvider } from "@features/shortcuts";
+import { ThemeProvider } from "@features/theme/public/theme-provider-api";
+import { NativeEditMenuBridge } from "@features/shortcuts/public/native-edit-menu-api";
+import { AppMenuBridge } from "@features/shortcuts/public/app-menu-api";
+import { ShortcutsProvider } from "@/lib/shortcuts";
 import { I18nProvider } from "@/lib/i18n";
 import { TooltipProvider } from "@shared/ui/tooltip";
 import "@features/shortcuts/actions";
@@ -24,8 +26,15 @@ import {
 import { createLogger } from "@/lib/logger";
 import { createErrorReport, reportUncaughtError } from "@/lib/global-error";
 import { GlobalErrorToaster } from "./global-error-toaster";
-import { ActionableNoticeHost } from "@features/notifications/actionable-notice-host";
+import { ActionableNoticeHost } from "@features/notifications/public/notice-api";
 import { translate, type AppLanguage } from "@/lib/i18n";
+// Dev-only open benchmark: writing `public/__open-bench.json` drives real
+// document opens and reports click → first-frame timings. Compile-time guard
+// plus a dynamic import, so a production build drops both the call and the
+// module instead of adding it to the startup graph.
+if (import.meta.env.DEV) {
+  void import("./open-bench").then((module) => module.installOpenBench());
+}
 
 // Keep memo notification hosts out of the startup graph.
 const DocumentSaveNotifications = lazy(() => import('@features/document/public/app-api')
@@ -102,6 +111,8 @@ function MainWindowShortcuts({ children, overrides }: React.ComponentProps<typeo
   const interactive = useWorkspaceStartupStore(isWorkspaceInteractive);
   return (
     <ShortcutsProvider overrides={overrides} enabled={interactive}>
+      {/* 菜单同步不等 interactive: 菜单栏在首屏就该是本地化且可点的。 */}
+      <AppMenuBridge />
       {interactive && <NativeEditMenuBridge />}
       {children}
     </ShortcutsProvider>
@@ -272,15 +283,6 @@ function App() {
       delete root.dataset.windowFocused;
     };
   }, []);
-
-  useEffect(() => {
-    // 偏好设置窗没有自己的原生菜单 (Windows 上是无边框窗, macOS 菜单属于主窗口),
-    // 在这里重建整份原生菜单只会白占设置窗的启动预算。
-    if (isPreferencesWindow) return;
-    void windows.applyMenuLanguage(language).catch((error) => {
-      logger.error("apply native menu language failed", { error });
-    });
-  }, [isPreferencesWindow, language]);
 
   useEffect(() => {
     if (isPreferencesWindow || !isTauriRuntime()) return;

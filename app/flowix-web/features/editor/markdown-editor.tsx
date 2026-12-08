@@ -9,7 +9,7 @@ import { useEditorPerfLogger } from './use-editor-perf-logger';
 import { EditorNodeViewPortalHost } from './public/node-view-portals/portal-host';
 import { Editor } from '@tiptap/core';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { useShortcutScope } from '@features/shortcuts';
+import { useShortcutScope } from '@/lib/shortcuts';
 import { useEditorShortcutHandlers } from './use-editor-shortcut-handlers';
 import { TableAxisMenu } from '@features/editor/extensions/table/table-axis-menu';
 import { SelectionBubbleMenu } from '@features/editor/components/selection-bubble-menu';
@@ -376,6 +376,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       // 两步创建（不带 element 构造 + 显式 mount）：把 `new Editor` 的耗时
       // 拆成「markdown 解析 + PM doc 构建」与「DOM 渲染 + node views +
       // plugin views」两段。mount 与 tiptap 自动挂载路径完全等价。
+      // 必须显式给 `null`：`element` 的默认值是一个游离 div，构造期就会挂载一次，
+      // 于是紧接着的 `editor.mount(editorContainer)` 会建出第二个 ProseMirror
+      // 视图，第一个既不销毁也不再被引用 —— 它的 plugin view 继续跑，
+      // 派发出的事务被应用到第二个视图的状态上并抛出 mismatched transaction。
+      element: null,
       // 修复跨多块复制时多余空行：ProseMirror 默认在块间插入 `\n\n`，
       // 改成单个 `\n`，粘贴到纯文本目标时块间只保留一个换行。
       editorProps: {

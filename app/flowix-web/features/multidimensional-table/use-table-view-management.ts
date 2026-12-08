@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import { hostTabKeyFromEditId, isHostTabEditId, useTabInlineEdit } from '@features/collection/public/tab-api';
 import type { MultidimensionalTableDocument, TableView } from './model';
 import type { useTableSession } from './use-table-session';

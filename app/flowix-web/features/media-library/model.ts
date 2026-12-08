@@ -1,9 +1,9 @@
-import { createCollectionMetadata, createUuidV7, parseCollectionDocumentV2, serializeCollectionDocumentV2, type CollectionMetadata, type CollectionSource } from '@features/collection/model';
-import { createUniqueNotebookFile } from '@features/collection/create-unique-notebook-file';
-export { createUuidV7 } from '@features/collection/model';
+import { createCollectionMetadata, createUuidV7, parseCollectionDocumentV2, serializeCollectionDocumentV2, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
+import { createUniqueNotebookFile } from '@features/collection/public/collection-file-api';
+export { createUuidV7 } from '@features/collection/public/model-api';
 import { sanitizeFileName } from '@/lib/export-utils';
 import { ASSET_KINDS, matchesAssetCollectionFilter, type AssetKind } from '@features/collection/public/asset-filter-api';
-import { resolveDatasetFilterForLocation } from '@features/collection/dataset-filter-location';
+import { resolveDatasetFilterForLocation } from '@features/collection/public/dataset-filter-api';
 import { normalizeCollectionLocation } from '@features/collection/public/dataset-filter-api';
 
 export type MediaLibraryKind = 'image' | 'video';

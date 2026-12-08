@@ -2,6 +2,7 @@ import { getColumnSessionId, useWorkspaceSessionStore } from './workspace-sessio
 import type { SessionNavigationState } from '../model/session-navigation';
 import { createMainColumnView } from './session-read-models';
 import { canonicalPath } from '@/lib/path';
+import { NavigationCancelledError } from '@/lib/navigation-cancelled-error';
 
 import { EMPTY_SESSION_TARGET, type SessionSurfaceTarget } from '../model/session-target';
 import type { MainColumnNavigationState } from './session-legacy-projections';
@@ -54,7 +55,9 @@ export const useMainColumnStore = createMainColumnView<MainColumnStore>({
     if (navigation().transaction.requestId !== requestId) return false;
     updateNavigation((state) => ({ ...state, transaction: { ...state.transaction,
       phase: 'failed', showBlockingLoading: false,
-      failure: { code: 'navigation-failed', message: error instanceof Error ? error.message : String(error),
+      failure: { code: error instanceof NavigationCancelledError && error.notify
+        ? 'navigation-save-blocked' : 'navigation-failed',
+        message: error instanceof Error ? error.message : String(error),
         requestId, retryToken: state.transaction.retryToken } } }));
     return true;
   },

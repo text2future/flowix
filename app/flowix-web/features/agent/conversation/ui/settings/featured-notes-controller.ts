@@ -2,7 +2,7 @@ import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { createLucideIconElement } from '@/lib/lucide-icon-element';
 import { notes as notesClient, files, externalDocuments } from '@platform/tauri/client';
 import { openNoteByNotebookPath } from '@features/memo/public/note-navigation-api';
-import { useNoteStore } from '@features/memo/store/note-store';
+import { getNotebookById } from '@features/memo/public/notebook-api';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { parseTableDocumentAsync } from '@features/multidimensional-table/public/document-api';
 import { toast } from '@/lib/toast';
@@ -165,7 +165,7 @@ export class FeaturedNotesController {
   }
 
   private async loadSelectedTableNotes(notebookId: string, selection: FeaturedNotesTableSelection, indexed: Awaited<ReturnType<typeof notesClient.list>>) {
-    const notebook = useNoteStore.getState().notebooks.find((item) => item.id === notebookId);
+    const notebook = getNotebookById(notebookId);
     if (!notebook || notebook.missing) return [];
     const filePath = joinNotebookMemoPath(notebook.path, selection.relativePath);
     if (!filePath) return [];
@@ -368,7 +368,7 @@ export class FeaturedNotesController {
     this.appendCreateTableAction(popover, notebookId, onChange, onCreateTable);
 
     void (async () => {
-      const notebook = useNoteStore.getState().notebooks.find((item) => item.id === notebookId);
+      const notebook = getNotebookById(notebookId);
       if (!notebook || notebook.missing) {
         status.textContent = this.t("agent.chat.conversation.featuredNotes.noTables");
         return;
@@ -449,7 +449,7 @@ export class FeaturedNotesController {
     create.textContent = this.t("agent.chat.conversation.featuredNotes.createTable");
     create.addEventListener("click", () => {
       onCreateTable();
-      const notebook = useNoteStore.getState().notebooks.find((item) => item.id === notebookId);
+      const notebook = getNotebookById(notebookId);
       if (!notebook || notebook.missing) return;
       const request = new CustomEvent("flowix:open-create-table-dialog", {
         cancelable: true,

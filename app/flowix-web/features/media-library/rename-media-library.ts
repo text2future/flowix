@@ -1,4 +1,4 @@
-import { collectionNotebookId, mutateCollectionFile } from '@features/collection/mutations';
+import { collectionNotebookId, mutateCollectionFile } from '@features/collection/public/collection-file-api';
 import { parseMediaLibrary } from './model';
 
 export async function renameMediaLibrary({ notebookPath, notebookId, collectionId, title, onRenamed }: {

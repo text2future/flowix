@@ -3,7 +3,7 @@ import {
   type Notebook,
 } from '@features/memo/public/shell-api';
 import { selectNotebook } from '@features/workspace/public/shell-api';
-import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/actionable-notice-store';
+import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/public/notice-api';
 
 export async function finishOnboardingNotebook(
   notebook: Notebook,

@@ -36,7 +36,7 @@ import { MultidimensionalTableLoadingSkeleton } from '@shared/ui/multidimensiona
 import { FlowixCheckbox } from '@shared/ui/flowix-checkbox';
 
 
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import { useContext, useCallback, useEffect, useImperativeHandle, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Plus, MousePointerClick } from 'lucide-react';
 import { collections, windows, type NoteEntry } from '@platform/tauri/client';
@@ -54,7 +54,7 @@ import { createFileBrowserTarget } from '@features/workspace/public/browser-colu
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import { CollectionTitle } from '@features/collection/public/title-api';
 import { displayTitleFromFilename } from '@/lib/utils';
-import { collectionDisplayName } from '@features/collection/model';
+import { collectionDisplayName } from '@features/collection/public/model-api';
 import { Button } from '@shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@shared/ui/dialog';
 import { OverlayScrollbar } from '@shared/ui/overlay-scrollbar';

@@ -5,8 +5,8 @@ import { useSettingsStore } from '@/lib/store/settings-store';
 import { getThemePreference, setThemePreference } from '@features/preferences/public/runtime-api';
 import { navigateBrowserColumnHistory } from '@features/workspace/public/browser-column-api';
 import { useWorkspaceFocusStore } from '@features/workspace/store/workspace-focus-store';
-import { navigateDocumentHistory } from '@features/document/use-cases/document-navigation';
-import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@features/theme';
+import { navigateDocumentHistory } from '@features/document/public/shell-api';
+import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@/lib/theme';
 
 /**
  * 集中声明所有 action 的地方。
@@ -38,10 +38,19 @@ import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId }
  *     editor.toggleBulletList   ⌘⌥8         editor  — 块元素 → 无序列表
  *     editor.toggleOrderedList  ⌘⌥7         editor  — 块元素 → 有序列表
  *     editor.toggleTaskList     ⌘⌥9         editor  — 块元素 → 待办列表
+ *     editor.toggleBold          ⌘B          editor  — 行内 → 加粗
+ *     editor.toggleItalic        ⌘I          editor  — 行内 → 斜体
+ *     editor.toggleUnderline     ⌘U          editor  — 行内 → 下划线
+ *     editor.toggleBlockquote    ⌘⇧B         editor  — 块元素 → 引用
+ *     editor.toggleCodeBlock     ⌘⌥C         editor  — 块元素 → 代码块
+ *     editor.insertTable         (无默认键)   editor  — 插入表格
+ *     editor.insertImage         (无默认键)   editor  — 插入图片 (选择文件)
  *
  *   navigation
  *     palette.search  ⌘K          no-input — 打开/关闭命令面板 (toggle)
- *     menu.open       ⌘P / Ctrl+P window — 打开偏好设置窗口
+ *     menu.open       ⌘, / Ctrl+, window — 打开偏好设置窗口
+ *     history.back    ⌘[ (mac) / Alt+←   window — 后退
+ *     history.forward ⌘] (mac) / Alt+→   window — 前进
  *
  *   memo
  *     memo.create            ⌘N          no-input — 新建 Memo
@@ -51,10 +60,12 @@ import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId }
  *   view
  *     theme.toggle         ⌘⌥T         window   — 循环切换主题 (编辑器内也生效)
  *     panel.memoList.toggle ⌘L / Ctrl+L window — 显示/隐藏 memo 列表 (左栏)
+ *     panel.properties.toggle (无默认键) window — 显示/隐藏文档属性面板
  *
  *   system
  *     dialog.cancel   Esc         dialog   — 关闭弹窗
  *     dialog.confirm  Enter       dialog   — 确认弹窗
+ *     menu.shortcuts  (无默认键)   window   — 打开偏好设置的「键盘快捷键」页
  */
 
 // ── 模块常量 ──────────────────────────────────────────────
@@ -275,6 +286,102 @@ defineAction({
   run: () => invokeHandler('editor.toggleTaskList'),
 });
 
+// ── 行内格式 ──────────────────────────────────────────────
+
+/**
+ * 加粗 / 斜体 / 下划线。
+ *
+ * 文案直接复用 `editor.bubble.*` (气泡菜单同一组按钮), 不再新开一份
+ * `preferences.shortcuts.action.*` —— 同一个概念两份文案迟早会漂。
+ *
+ * 键位与 Tiptap 扩展内置 keymap 保持一致 (Mod-b / Mod-i / Mod-u)。**不会双
+ * 触发**: ShortcutsProvider 监听的是 window 的 **capture** 阶段, 命中后
+ * preventDefault + stopPropagation, 事件到不了 ProseMirror 的 keydown
+ * handler; 菜单加速键更早一步被 AppKit 吃掉, WebView 根本收不到。
+ *
+ * 进注册表的目的只有一个: 让菜单栏 / 命令面板能显示并执行它们。
+ */
+defineAction({
+  id: 'editor.toggleBold',
+  titleKey: 'editor.bubble.bold',
+  group: 'editor',
+  scope: 'editor',
+  defaultBinding: { mac: 'Mod+B', windows: 'Mod+B', linux: 'Mod+B' },
+  run: () => invokeHandler('editor.toggleBold'),
+});
+
+defineAction({
+  id: 'editor.toggleItalic',
+  titleKey: 'editor.bubble.italic',
+  group: 'editor',
+  scope: 'editor',
+  defaultBinding: { mac: 'Mod+I', windows: 'Mod+I', linux: 'Mod+I' },
+  run: () => invokeHandler('editor.toggleItalic'),
+});
+
+defineAction({
+  id: 'editor.toggleUnderline',
+  titleKey: 'editor.bubble.underline',
+  group: 'editor',
+  scope: 'editor',
+  defaultBinding: { mac: 'Mod+U', windows: 'Mod+U', linux: 'Mod+U' },
+  run: () => invokeHandler('editor.toggleUnderline'),
+});
+
+// ── 插入块 ────────────────────────────────────────────────
+
+/**
+ * 引用 / 代码块 / 表格 / 图片。
+ *
+ * 前三个是「把当前块换成目标块」, 走和 slash 菜单、拖拽菜单完全相同的实现
+ * (`applyBlockquote` / `toggleCodeBlock` / `insertTableTemplate`), 因此列表
+ * 项转引用、表格列宽自适应这些细节与 UI 入口一致。
+ *
+ * 图片走 `openFileDialog({ accept: 'image/*' })` —— 与 slash 菜单的「图片」
+ * 同一条链路 (Tauri 原生选择器 / 浏览器 input[type=file]), 上传、落盘、
+ * 插入由 attachment-link 扩展负责。
+ *
+ * 表格与图片没有默认键: Tiptap 本身不绑, 主流写作应用也没有统一惯例, 硬造
+ * 一个只会占掉别人的 chord。
+ */
+defineAction({
+  id: 'editor.toggleBlockquote',
+  titleKey: 'editor.slash.label.quote',
+  group: 'editor',
+  scope: 'editor',
+  // Tiptap blockquote 扩展内置的 keymap 就是 Mod-Shift-b, 保持一致。
+  defaultBinding: { mac: 'Mod+Shift+B', windows: 'Mod+Shift+B', linux: 'Mod+Shift+B' },
+  run: () => invokeHandler('editor.toggleBlockquote'),
+});
+
+defineAction({
+  id: 'editor.toggleCodeBlock',
+  titleKey: 'editor.slash.label.codeBlock',
+  group: 'editor',
+  scope: 'editor',
+  // 同上: 代码块扩展内置 Mod-Alt-c。
+  defaultBinding: { mac: 'Mod+Alt+C', windows: 'Mod+Alt+C', linux: 'Mod+Alt+C' },
+  run: () => invokeHandler('editor.toggleCodeBlock'),
+});
+
+defineAction({
+  id: 'editor.insertTable',
+  titleKey: 'editor.slash.label.table',
+  group: 'editor',
+  scope: 'editor',
+  defaultBinding: {},
+  run: () => invokeHandler('editor.insertTable'),
+});
+
+defineAction({
+  id: 'editor.insertImage',
+  titleKey: 'editor.slash.label.image',
+  group: 'editor',
+  scope: 'editor',
+  defaultBinding: {},
+  run: () => invokeHandler('editor.insertImage'),
+});
+
 // ── 导航 ─────────────────────────────────────────────────
 
 /**
@@ -306,10 +413,11 @@ defineAction({
 /**
  * 打开偏好设置。
  *
- * Mac / Windows 通用约定: ⇧⌘, / Ctrl+Shift+, 即 "Preferences / 设置"。当前选择
+ * ⌘, / Ctrl+, 是 macOS 与主流编辑器共同的「设置」键位 —— ⌘P 让给打印/导出
+ * PDF。菜单里的入口在应用菜单 (见 features/shortcuts/menu-model.ts)。
+ *
  * 打开独立的 Tauri 偏好窗口 (`windows.openPreferences`), 不复用 in-window
- * MenuBoard — MenuBoard 现有调用链为零, 偏好窗口已经承担所有 settings tab
- * (见 windows/preferences/sections/), 跨窗口体验更一致。
+ * MenuBoard — 偏好窗口已经承担所有 settings tab, 跨窗口体验更一致。
  */
 defineAction({
   id: 'menu.open',
@@ -318,12 +426,30 @@ defineAction({
   group: 'navigation',
   scope: 'window',
   defaultBinding: {
-    mac: 'Mod+P',
-    windows: 'Mod+P',
-    linux: 'Mod+P',
+    mac: 'Mod+,',
+    windows: 'Mod+,',
+    linux: 'Mod+,',
   },
   run: () => {
     void windows.openPreferences();
+  },
+});
+
+/**
+ * 打开偏好设置里的「键盘快捷键」页。
+ *
+ * 帮助菜单的入口: 所有快捷键的可读清单只有那一页有, 菜单里给一个直达。
+ * 没有默认绑定 —— 它是一条菜单命令, 不值得再占一个全局组合键。
+ */
+defineAction({
+  id: 'menu.shortcuts',
+  titleKey: 'preferences.shortcuts.action.menu.shortcuts.title',
+  descriptionKey: 'preferences.shortcuts.action.menu.shortcuts.description',
+  group: 'system',
+  scope: 'window',
+  defaultBinding: {},
+  run: () => {
+    void windows.openPreferences('shortcuts');
   },
 });
 
@@ -422,10 +548,15 @@ defineAction({
   descriptionKey: 'preferences.shortcuts.action.history.back.description',
   group: 'navigation',
   scope: 'window',
+  // ⌘[ / ⌘] 是 macOS 的后退/前进正统键; ⌥←/⌥→ 作为附加绑定保留,
+  // 老用户肌肉记忆不受影响 (resolveBindings 会让两者都生效)。
   defaultBinding: {
-    mac: 'Alt+ArrowLeft',
+    mac: 'Mod+[',
     windows: 'Alt+ArrowLeft',
     linux: 'Alt+ArrowLeft',
+  },
+  alternateBindings: {
+    mac: ['Alt+ArrowLeft'],
   },
   run: () => {
     void (useWorkspaceFocusStore.getState().focusedColumnId === 'column-2' ? navigateBrowserColumnHistory('back') : navigateDocumentHistory('back'));
@@ -439,9 +570,12 @@ defineAction({
   group: 'navigation',
   scope: 'window',
   defaultBinding: {
-    mac: 'Alt+ArrowRight',
+    mac: 'Mod+]',
     windows: 'Alt+ArrowRight',
     linux: 'Alt+ArrowRight',
+  },
+  alternateBindings: {
+    mac: ['Alt+ArrowRight'],
   },
   run: () => {
     void (useWorkspaceFocusStore.getState().focusedColumnId === 'column-2' ? navigateBrowserColumnHistory('forward') : navigateDocumentHistory('forward'));
@@ -495,6 +629,25 @@ defineAction({
   },
   run: () => {
     useSettingsStore.getState().toggleMemoListVisible();
+  },
+});
+
+/**
+ * 切换文档属性面板。
+ *
+ * 与标题栏的按钮走同一个 store 开关 (settings-store 的 propertiesVisible),
+ * 这里只多一个菜单入口。故意不给默认快捷键: ⌥⌘P 一类组合在输入法里容易
+ * 误触, 真正常用的入口是菜单。
+ */
+defineAction({
+  id: 'panel.properties.toggle',
+  titleKey: 'preferences.shortcuts.action.panel.properties.toggle.title',
+  descriptionKey: 'preferences.shortcuts.action.panel.properties.toggle.description',
+  group: 'view',
+  scope: 'window',
+  defaultBinding: {},
+  run: () => {
+    useSettingsStore.getState().togglePropertiesVisible();
   },
 });
 

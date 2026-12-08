@@ -9,7 +9,7 @@ import { EditorView } from '@codemirror/view';
 
 import { CodeEditor, type CodeEditorHandle } from '@features/editor/code-editor';
 import { getPlatform } from '@/lib/shortcuts/platform';
-import { ShortcutsProvider } from '@features/shortcuts';
+import { ShortcutsProvider } from '@/lib/shortcuts';
 import '@features/shortcuts/actions';
 
 vi.mock(

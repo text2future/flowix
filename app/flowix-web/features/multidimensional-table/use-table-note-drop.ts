@@ -4,7 +4,7 @@ import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { canonicalPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import type { NoteEntry } from '@platform/tauri/client';
 import { isMarkdownNoteDragResource, type NotebookNoteDragResource } from '@features/memo/public/drag-resource-api';
 import { createUuidV7, type MultidimensionalTableDocument, type TableField, type TableRecord, type TableView } from './model';

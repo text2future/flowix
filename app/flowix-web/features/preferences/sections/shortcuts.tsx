@@ -6,7 +6,7 @@ import { PencilSimpleIcon } from '@phosphor-icons/react';
 import {
   type ActionDefinition,
   type ConflictReport,
-} from '@features/shortcuts';
+} from '@/lib/shortcuts';
 import {
   detectConflicts,
   listActions,
@@ -18,7 +18,7 @@ import {
 } from '@features/preferences/hooks/use-user-settings';
 import { Button } from '@shared/ui/button';
 import { KbdChord } from '@shared/ui/kbd-chord';
-import { ShortcutRecorder } from '@features/shortcuts/shortcut-recorder';
+import { ShortcutRecorder } from '@features/shortcuts/public/shortcut-recorder-api';
 import { SectionHeader } from '@features/preferences/sections/primitives';
 import { useI18n } from '@/lib/i18n';
 import {

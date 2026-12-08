@@ -171,6 +171,23 @@ fn delete_file_blocking(file_path: &str, space_path: Option<&str>, state: &State
     if deleted {
         refresh_notebook_note_index(&memo_file, path);
         flowix_core::collection_store::refresh_path(&memo_file, path);
+        // A deleted note file must also leave the collection files that referenced it,
+        // otherwise every record row keeps pointing at a path that no longer exists.
+        if let [notebook_id] = notebook_ids.as_slice() {
+            if let Some(notebook) = memo_file.get_notebook_config_by_id(notebook_id) {
+                let root = dunce::canonicalize(&notebook.path)
+                    .unwrap_or_else(|_| PathBuf::from(&notebook.path));
+                if let Ok(relative) =
+                    flowix_core::memo_file::notebook_relative_path(&root, path)
+                {
+                    crate::commands::document_list::remove_table_note_records(
+                        &memo_file,
+                        notebook_id,
+                        &relative,
+                    );
+                }
+            }
+        }
     }
     deleted
 }
@@ -284,6 +301,18 @@ fn delete_folder_blocking(
             // path that no longer exists and be inherited by whoever creates a folder
             // with the same name later.
             flowix_core::memo_file::delete_folder_index_for_path(&memo_file, folder);
+            // Records inside the deleted subtree are dead references now. Rewrite the
+            // collection files so the table shows "no rows" instead of rows that all
+            // read as missing.
+            if let Ok(relative_folder) =
+                flowix_core::memo_file::notebook_relative_path(&canonical_scope, folder)
+            {
+                crate::commands::document_list::remove_table_note_records_under(
+                    &memo_file,
+                    &notebook.id,
+                    &relative_folder,
+                );
+            }
         }
     }
     Ok(deleted)

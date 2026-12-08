@@ -83,6 +83,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "errors.ui.openFileFailed": "Couldn't open the file.",
   "errors.ui.openFailedShort": "Couldn't open it.",
   "errors.ui.linkedNoteGone": "The linked note no longer exists.",
+  "errors.ui.navigationSaveBlocked": "This document could not be saved, so you stayed where you were. Retry to switch again.",
   "errors.ui.linkedNoteMissing": "Couldn't find the linked note, so the property wasn't saved.",
   "errors.ui.tableNotesLoading": "The table's notes haven't fully loaded. Please try again in a moment.",
   "errors.ui.tableNotSavedFieldKept": "The table isn't saved yet, so the property wasn't deleted everywhere.",

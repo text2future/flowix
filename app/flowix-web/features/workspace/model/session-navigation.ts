@@ -22,7 +22,7 @@ export type SessionCurrentEntry = Omit<SessionNavigationEntry, 'target'> & {
 };
 export type SessionNavigationPhase = 'idle' | 'preparing' | 'loading' | 'committed' | 'failed';
 export interface SessionNavigationFailure {
-  code: 'navigation-failed' | 'navigation-stale';
+  code: 'navigation-failed' | 'navigation-stale' | 'navigation-save-blocked';
   message: string;
   requestId: number;
   retryToken: string | null;

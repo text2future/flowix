@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelectedNotebook, getSelectedNotebookSnapshot } from '@features/memo/public/selected-notebook-api';
 import {
   ArrowSquareOutIcon,
   CornersInIcon,
@@ -11,7 +12,6 @@ import {
 } from '@phosphor-icons/react';
 import { AGENT_TYPES, isAgentTypeSelectable } from '@/lib/agent-types';
 import type { AgentTypeKey } from '@/types/agent';
-import { useNoteStore } from '@features/memo/store/note-store';
 import {
   type PluginDescriptor,
   type PluginField,
@@ -70,7 +70,7 @@ export function AgentPluginWorkbench({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<PluginArtifactRendererHandle>(null);
-  const selectedNotebook = useNoteStore((state) => state.selectedNotebook);
+  const selectedNotebook = useSelectedNotebook();
   const runNotebookPath = notebookPath ?? selectedNotebook?.path ?? null;
   const latestRunId = usePluginRunStore((state) => (
     runNotebookPath
@@ -157,7 +157,7 @@ export function AgentPluginWorkbench({
       });
       if (next.path) {
         const navigation = useWorkspaceSessionStore.getState().sessions[host].navigation;
-        const currentNotebook = useNoteStore.getState().selectedNotebook;
+        const currentNotebook = getSelectedNotebookSnapshot();
         if (currentNotebook && canOpenPluginRunResult(initialNavigation, navigation, plugin.manifest.id,
           notebookPath, currentNotebook.path)) {
           await openSurfaceInColumn({ columnId: host,

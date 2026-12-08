@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTableDocument } from './model';
 import { useTableTitle } from './use-table-title';
-import { mutateCollectionFile } from '@features/collection/mutations';
+import { mutateCollectionFile } from '@features/collection/public/collection-file-api';
 
 vi.mock('@features/collection/mutations', () => ({ mutateCollectionFile: vi.fn() }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }));

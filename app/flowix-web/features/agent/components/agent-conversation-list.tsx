@@ -1,6 +1,7 @@
 'use client';
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
+import { useSelectedNotebookId } from '@features/memo/public/selected-notebook-api';
 import { useStartedLiveThreads } from './use-started-live-threads';
 
 import { removeAgentConversation } from '@features/agent/use-cases/remove-conversation';
@@ -21,7 +22,6 @@ import {
 } from '@features/agent/use-cases/new-conversation';
 import { useActiveAgentConversationInstanceId } from '@features/workspace/public/active-conversation-api';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { isAgentConversationRunning } from '@features/agent/store/conversation-run-index';
 import { useNewConversationAgentSelection } from '@features/agent/hooks/use-new-conversation-agent-selection';
 import { AgentConversationTypeMenuItems } from '@features/agent/components/agent-conversation-type-menu-items';
@@ -94,7 +94,7 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
   // Rows can therefore read their running state in O(1) without rebuilding an
   // index by scanning every loaded conversation.
   const conversationRunIndex = useAgentSessionStore((state) => state.threadRunSignatures);
-  const currentNotebookId = useNoteStore((state) => state.selectedNotebook?.id ?? null);
+  const currentNotebookId = useSelectedNotebookId();
   // Highlight follows whatever surface is showing the conversation (Browser or
   // Work), not just the restored Main-column selection.
   const activeConversationInstanceId = useActiveAgentConversationInstanceId();

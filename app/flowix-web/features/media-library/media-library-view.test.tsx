@@ -127,7 +127,8 @@ describe('media library surface save barrier', () => {
     expect(finished).toBe(false);
     await act(async () => { write.resolve({ status: 'error', message: 'write failed' }); await operation; });
     await expect(flush).resolves.toBe(false);
-    await expect(lifecycle!.flush!()).resolves.toBe(false);
+    // 失败位只报告一次，否则一次写失败会永久否决所有后续导航。
+    await expect(lifecycle!.flush!()).resolves.toBe(true);
     await act(async () => { expect(await mocks.actions!.onMediaLibraryFilterChange({ file_type: 'image' })).toBe(true); });
     await expect(lifecycle!.flush!()).resolves.toBe(true);
   });

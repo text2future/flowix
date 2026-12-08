@@ -47,6 +47,8 @@
 /* Media resource surfaces (video/image/pdf chrome) live outside the Agent tree
  * even though they share its surface color. */
 @import './media-surface.css';
+/* 全屏图片预览共享组件（Agent 消息图片预览 + 编辑器图片双击全屏共用）。 */
+@import './image-fullscreen-preview.css';
 @import './collection-banner.css';
 @import './collection-tab-bar.css';
 @import './onboarding.css';

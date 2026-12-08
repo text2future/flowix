@@ -1,5 +1,5 @@
 import { normalizeNoteFilterCondition, noteFilterTitleQuery, createNoteFilterMatcher, type NoteFilterCondition, type NoteFilterField } from '@features/collection/public/note-filter-api';
-import { getAllPresets } from '@features/document/properties/presets';
+import { getAllPresets } from '@features/document/public/property-model-api';
 import { getPropertyRegistry, type PropertyRegistrySnapshot } from '@features/properties/public/preset-api';
 import { applyNoteListChanges, type NoteListChange } from './note-list-projection';
 import { NoteListSession } from './note-list-session';

@@ -10,8 +10,8 @@ import { flushBrowserViewBeforeOpeningWork } from './prepare-browser-document-fo
 import { NavigationCancelledError } from '@/lib/navigation-cancelled-error';
 import { ensureCollectionDisplay, bindCollectionDisplayPath, findCollectionDisplayPath } from '@/lib/collection-display-registry';
 import { collections, externalDocuments, notebooks } from '@platform/tauri/client';
-import { parseCollectionDocumentV2 } from '@features/collection/model';
-import { repairCollectionFile, inspectCollectionRecoveryType } from '@features/collection/recovery';
+import { parseCollectionDocumentV2 } from '@features/collection/public/model-api';
+import { repairCollectionFile, inspectCollectionRecoveryType } from '@features/collection/public/recovery-api';
 import { captureFileBrowserContext, notebookOwnerOfPathResolved } from './file-browser-context';
 import { notes as notesClient, type PluginDescriptor, type MarkdownLocation } from '@platform/tauri/client';
 import { canonicalDirectoryPath, canonicalPath, isPathInDirectory, joinNotebookMemoPath, notebookRelativeDirectoryPath, samePath } from '@/lib/path';
@@ -24,6 +24,7 @@ import {
   replaceWorkspaceDocumentPath,
   type DocumentHistoryEntry,
 } from '@features/document/public/workspace-api';
+import { prefetchDocumentOpen } from '@features/document/public/file-operations-api';
 import {
   useBrowserColumnStore,
 } from '@features/workspace/store/browser-column-store';
@@ -578,8 +579,12 @@ async function runNavigation(
   try {
     if (!isCurrentNavigation(requestId)) return;
     const lifecycle = getWorkspaceHostSurfaceLifecycle('column-1');
-    if (lifecycle?.flush && !await lifecycle.flush()) {
-      throw new NavigationCancelledError('Surface draft could not be retained');
+    if (lifecycle?.flush) {
+      const retained = await lifecycle.flush();
+      if (!retained) {
+        // 离开前保存被拒：必须让用户看到原因。静默回滚会让点击看起来毫无反应。
+        throw new NavigationCancelledError('Surface draft could not be retained', { notify: true });
+      }
     }
     if (!isCurrentNavigation(requestId)) return;
     await operation(requestId);
@@ -595,7 +600,9 @@ async function runNavigation(
         // The original navigation error is the actionable failure. The
         // best-effort compensation is intentionally not allowed to hide it.
       }
-      if (error instanceof NavigationCancelledError && workspace.isCurrentNavigation(requestId)) {
+      // 主动/竞态取消才静默回到原目标；保存被拒要保留 failed 态，让外壳提示并给重试入口。
+      const silentCancel = error instanceof NavigationCancelledError && !error.notify;
+      if (silentCancel && workspace.isCurrentNavigation(requestId)) {
         commitNavigation(requestId, workspace.navigation.target);
       }
     }
@@ -847,12 +854,25 @@ export async function openExternalTarget(
     pendingExternalTarget(path, options),
     async (requestId) => {
       if (path && !options?.browserDocumentPrepared && !await flushBrowserViewBeforeOpeningWork({ kind: 'external', path })) {
-        throw new NavigationCancelledError('Document switch cancelled because the Browser document could not be saved');
+        throw new NavigationCancelledError('Document switch cancelled because the Browser document could not be saved', { notify: true });
       }
       // Only after yielding: a request superseded during the flush must not
       // spend an IPC classifying a document it will never open.
       if (!isCurrentNavigation(requestId)) return;
-      const markdownLocation = path && /\.(md|markdown)$/i.test(path)
+      const isMarkdownTarget = Boolean(path && /\.(?:md|markdown)$/i.test(path));
+      // The body read does not depend on the classification below, and the
+      // click already costs that round trip plus a React commit before the
+      // document container's effect asks for bytes. Start it now so the open
+      // joins a read that is already in flight. Only when this request already
+      // carries the scope the session will commit — otherwise the in-flight key
+      // would differ and the read would be thrown away.
+      if (path && isMarkdownTarget && options?.scopePath) {
+        prefetchDocumentOpen({
+          path: canonicalPath(path),
+          scopePath: canonicalPath(options.scopePath),
+        });
+      }
+      const markdownLocation = path && isMarkdownTarget
         ? options?.markdownLocation ?? await notesClient.resolveLocation(path)
         : null;
       if (!isCurrentNavigation(requestId)) return;
@@ -1006,7 +1026,7 @@ export async function prepareActiveMainColumnDocumentLeave(): Promise<void> {
     active.fileIdentity.path,
     active.scopePath,
   );
-  if (!prepared) throw new NavigationCancelledError('Document draft could not be retained');
+  if (!prepared) throw new NavigationCancelledError('Document draft could not be retained', { notify: true });
 }
 
 export async function openAgentTarget(

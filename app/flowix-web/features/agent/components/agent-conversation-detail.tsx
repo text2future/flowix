@@ -1,6 +1,8 @@
 'use client';
 
 import { CloudAccessBlockedError } from '@features/agent/config/cloud-access';
+import { useSelectedNotebookId, getSelectedNotebookSnapshot } from '@features/memo/public/selected-notebook-api';
+import { getNotebookById } from '@features/memo/public/notebook-api';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type UIEventHandler, type WheelEventHandler } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -24,7 +26,6 @@ import { consumeAgentConversationInitialContent, createAndOpenAgentConversation 
 import { canActOnQueuedMessage } from '@features/agent/store/follow-up-queue-slice';
 import type { AgentConversationInstance } from '@features/agent/store/agent-conversation-types';
 import { getConversationNotebookId } from '@features/agent/runtime/conversation-notebook';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { acquireThreadInterest } from '@features/agent/store/thread-interest';
 import { isAgentThreadWorking, type ThreadState } from '@features/agent/store/thread-runtime-state';
 import {
@@ -172,7 +173,7 @@ function AgentConversationDetailContent({
   host: WorkspaceColumnId;
 }) {
   const { language, t } = useI18n();
-  const selectedNotebookId = useNoteStore((state) => state.selectedNotebook?.id ?? null);
+  const selectedNotebookId = useSelectedNotebookId();
   const messageFontMode = useAgentMessageFontStore((state) => state.fontMode);
   const messageSizeMode = useAgentMessageFontStore((state) => state.sizeMode);
   useEffect(() => {
@@ -649,9 +650,9 @@ function AgentConversationDetailContent({
             ?? current?.source.notebookId;
           const notebookPath = runtime?.workspaceSnapshot?.notebookPath
             || (notebookId
-              ? useNoteStore.getState().notebooks.find((item) => item.id === notebookId)?.path
+              ? getNotebookById(notebookId)?.path
               : undefined)
-            || useNoteStore.getState().selectedNotebook?.path;
+            || getSelectedNotebookSnapshot()?.path;
           return listCodexSkills(notebookPath ?? '');
         },
         listPiSkills: async () => {

@@ -5,7 +5,7 @@ import Papa from 'papaparse';
 import type { SurfaceLifecycle, SurfacePresentationUpdate, SurfaceState } from '@features/workspace/public/surface-api';
 import { TabulatorFull as Tabulator, type CellComponent, type ColumnDefinition } from 'tabulator-tables';
 import { externalDocuments } from '@platform/tauri/client/memos';
-import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/actionable-notice-store';
+import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/public/notice-api';
 import { CsvTableLoadingSkeleton } from '@shared/ui/csv-table-loading-skeleton';
 import { useI18n } from '@/lib/i18n';
 import './csv-preview.css';

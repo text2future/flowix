@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo } from 'react';
+import { useSelectedNotebookId } from '@features/memo/public/selected-notebook-api';
 import type { AgentConversationInstance } from '@features/agent/store/agent-conversation-types';
 import { useAgentSessionStore } from '@features/agent/store/agent-session-store';
 import {
@@ -15,7 +16,6 @@ import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { Tooltip } from '@shared/ui/tooltip';
 import { AgentIcon } from '@features/agent/components/agent-icon';
-import { useNoteStore } from '@features/memo/store/note-store';
 
 interface AgentConversationStatusEntry {
   instance: AgentConversationInstance;
@@ -61,7 +61,7 @@ export function AgentConversationStatusBar() {
   const latestCompletedRunIds = useAgentSessionStore((state) => state.latestCompletedRunIds);
   const readThroughRunIds = useAgentSessionStore((state) => state.readThroughRunIds);
   const threadTombstones = useAgentSessionStore((state) => state.threadTombstones);
-  const notebookId = useNoteStore((state) => state.selectedNotebook?.id ?? null);
+  const notebookId = useSelectedNotebookId();
   const markThreadRead = useAgentSessionStore((state) => state.markThreadRead);
   const selectedInstanceId = useWorkspaceRestoreStore(
     (state) => state.agentConversation.selectedInstanceId,

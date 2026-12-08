@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSelectedNotebook } from '@features/memo/public/selected-notebook-api';
 import {
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
@@ -8,7 +9,6 @@ import {
   TreeStructureIcon,
 } from '@phosphor-icons/react';
 import { joinNotebookMemoPath } from '@/lib/path';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { notes, type PluginDescriptor } from '@platform/tauri/client';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
 import type { SurfacePresentationUpdate, SurfaceNotice } from '@features/workspace/public/surface-api';
@@ -26,7 +26,7 @@ interface PluginWorkbenchProps {
 }
 
 export function PluginWorkbench(props: PluginWorkbenchProps) {
-  const selectedNotebook = useNoteStore((state) => state.selectedNotebook);
+  const selectedNotebook = useSelectedNotebook();
   const resolvedProps = { ...props, notebookPath: props.notebookPath ?? selectedNotebook?.path };
   if (props.plugin.manifest.kind !== 'artifact-tool') {
     return <AgentPluginWorkbench {...resolvedProps} />;
@@ -43,7 +43,7 @@ function ArtifactToolWorkbench({
   notebookPath,
   reportPresentation,
 }: PluginWorkbenchProps) {
-  const selectedNotebook = useNoteStore((state) => state.selectedNotebook);
+  const selectedNotebook = useSelectedNotebook();
   const [documents, setDocuments] = useState<{ relativePath: string; title: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

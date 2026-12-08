@@ -43,6 +43,16 @@ if (registration.status !== 0) process.exit(registration.status ?? 1)
 const executablePath = realpathSync(path.join(appPath, 'Contents', 'MacOS', 'flowix-desktop'))
 function devAppPids() {
   const result = spawnSync('/bin/ps', ['-axo', 'pid=,comm='], { encoding: 'utf8' })
+  // A restricted environment (sandboxed agent, hardened runtime) can refuse
+  // `/bin/ps` — EPERM when it cannot be spawned, a non-zero exit when it cannot
+  // read the process table. The sweep below only guards against new JS talking
+  // to a stale Rust process, so degrading to "assume nothing is running" keeps
+  // `tauri:dev` usable there instead of aborting after a full build. Deliberately
+  // loud: if a previous Dev app really was alive, the user needs to know.
+  if (result.error?.code === 'EPERM' || (result.status !== 0 && !result.stdout?.trim())) {
+    console.warn('[tauri-dev] cannot inspect running processes; skipping the stale Dev app sweep')
+    return []
+  }
   if (result.error) throw result.error
   if (result.status !== 0) throw new Error('Unable to inspect the running Dev executable')
   return result.stdout.split('\n').flatMap(line => {

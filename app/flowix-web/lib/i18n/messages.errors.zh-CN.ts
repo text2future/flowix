@@ -94,6 +94,7 @@ const zhCN = {
   "errors.ui.openFileFailed": "打开文件失败",
   "errors.ui.openFailedShort": "打开失败",
   "errors.ui.linkedNoteGone": "操作笔记已不存在",
+  "errors.ui.navigationSaveBlocked": "当前文档保存失败，已留在原处。可重试。",
   "errors.ui.linkedNoteMissing": "找不到关联笔记，无法保存属性",
   "errors.ui.tableNotesLoading": "当前表格的笔记尚未完整加载，请稍后重试",
   "errors.ui.tableNotSavedFieldKept": "当前表格未保存，属性尚未全局删除",

@@ -168,6 +168,17 @@ impl MemoLocalStore {
             Err(error) => Err(local_error(path, error)),
         }
     }
+
+    /// A note removed by the sync plan must also leave the collection files that
+    /// referenced it. Without this a remote deletion leaves `note_path` entries
+    /// pointing at files that no longer exist, so the whole table reads as missing.
+    fn drop_collection_records(&self, path: &str) {
+        crate::commands::document_list::remove_table_note_records(
+            &read_lock(&self.memo_file, "memo_file"),
+            &self.notebook_id,
+            path,
+        );
+    }
 }
 
 impl LocalStore for MemoLocalStore {
@@ -340,14 +351,18 @@ impl LocalStore for MemoLocalStore {
         self.suppress_self_removal(&full);
 
         if full.is_md() {
-            return match read_lock(&self.memo_file, "memo_file")
+            let removed = match read_lock(&self.memo_file, "memo_file")
                 .delete_note_by_path(&self.notebook_id, path)
             {
-                Ok(_) => Ok(()),
+                Ok(_) => true,
                 // Already gone: the plan wanted it gone and it is.
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(error) => Err(local_error(path, error)),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+                Err(error) => return Err(local_error(path, error)),
             };
+            if removed {
+                self.drop_collection_records(path);
+            }
+            return Ok(());
         }
 
         match fs::remove_file(&full) {
@@ -362,16 +377,19 @@ impl LocalStore for MemoLocalStore {
         self.suppress_self_removal(&full);
 
         if full.is_md() {
-            if let Ok(content) = std::str::from_utf8(expected) {
-                return match read_lock(&self.memo_file, "memo_file").delete_note_by_path_checked(
-                    &self.notebook_id,
-                    path,
-                    Some(content),
-                ) {
-                    Ok(removed) => Ok(removed),
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(false),
-                    Err(error) => Err(local_error(path, error)),
+            let content = std::str::from_utf8(expected).ok();
+            if let Some(content) = content {
+                let removed = match read_lock(&self.memo_file, "memo_file")
+                    .delete_note_by_path_checked(&self.notebook_id, path, Some(content))
+                {
+                    Ok(removed) => removed,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => return Ok(false),
+                    Err(error) => return Err(local_error(path, error)),
                 };
+                if removed {
+                    self.drop_collection_records(path);
+                }
+                return Ok(removed);
             }
         }
 

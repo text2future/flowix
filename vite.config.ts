@@ -2,10 +2,73 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createLocalTiptapAliases } from "./scripts/local-tiptap-aliases.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(__dirname, "app/flowix-web");
+
+/**
+ * Dev-only sink for `app/open-bench.ts`. The WebView CSP only allows
+ * `connect-src 'self'`, so a collector on another port would be blocked; the
+ * Vite dev server is the one origin the app can already reach, so the benchmark
+ * posts here and this middleware writes the payload where a shell can read it.
+ */
+function openBenchReport(): Plugin {
+  return {
+    name: "flowix-open-bench-report",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__open-bench-report", (request, response) => {
+        if (request.method !== "POST") {
+          response.statusCode = 405;
+          response.end();
+          return;
+        }
+        const chunks: Buffer[] = [];
+        request.on("data", (chunk: Buffer) => chunks.push(chunk));
+        request.on("end", () => {
+          // A failed write must answer 500 rather than throw inside middleware:
+          // the benchmark treats an unanswered POST as "the run never finished".
+          try {
+            const body = Buffer.concat(chunks);
+            // `open-bench` posts a one-off `probe` when it installs, just to
+            // prove the endpoint is reachable. Answer it without writing a file,
+            // otherwise one stub per page load buries the real reports.
+            if ((JSON.parse(body.toString("utf8")) as { probe?: unknown }).probe !== undefined) {
+              response.setHeader("content-type", "application/json");
+              response.end(JSON.stringify({ ok: true, probe: true }));
+              return;
+            }
+            const directory = resolve(__dirname, ".build/open-bench");
+            mkdirSync(directory, { recursive: true });
+            const file = resolve(directory, `report-${Date.now()}.json`);
+            writeFileSync(file, body);
+            response.setHeader("content-type", "application/json");
+            response.end(JSON.stringify({ ok: true, file }));
+          } catch (error) {
+            response.statusCode = 500;
+            response.end(JSON.stringify({
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            }));
+          }
+        });
+      });
+      // HMR keeps mounted React components on their existing module instances,
+      // so a change to a plain module such as `lib/document-open-perf.ts` can
+      // leave the live client running the old functions while the benchmark
+      // runs the new ones — the measurement then silently reports on code that
+      // was never reloaded. This endpoint forces a full reload when the code
+      // under measurement changes.
+      server.middlewares.use("/__open-bench-reload", (_request, response) => {
+        server.ws.send({ type: "full-reload" });
+        response.setHeader("content-type", "application/json");
+        response.end(JSON.stringify({ ok: true }));
+      });
+    },
+  };
+}
 
 // KaTeX ships every font in three formats (woff2 / woff / ttf) so it can serve
 // ancient browsers, but Flowix only targets modern Chromium via Tauri. Strip
@@ -155,7 +218,7 @@ export default defineConfig(({ command }) => {
       },
     },
 
-    plugins: [react(), modernFontWoff2Only(), removePackagedCrossorigin()],
+    plugins: [react(), modernFontWoff2Only(), removePackagedCrossorigin(), openBenchReport()],
     resolve: {
       alias: {
         // 36 个 vendored tiptap 包（`package.json` 里的 `file:` 依赖）全部映射到

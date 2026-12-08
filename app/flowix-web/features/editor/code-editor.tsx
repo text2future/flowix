@@ -52,7 +52,7 @@ import { useI18n } from '@/lib/i18n';
 
 import { isMarkdownFilePath } from '@features/editor/code-file';
 import { shikiHighlighting, shikiLanguageIdForPath } from '@features/editor/code-editor-shiki';
-import { pushHandler, useShortcutScope } from '@features/shortcuts';
+import { pushHandler, useShortcutScope } from '@/lib/shortcuts';
 import {
   CodeEditorSearchPanel,
   type CodeEditorSearchPanelLabels,

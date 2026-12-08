@@ -1,4 +1,4 @@
-import { setCollectionActiveView } from '@features/workspace/use-cases/collection-view-state';
+import { setCollectionActiveView } from '@features/workspace/public/session-runtime-api';
 import { externalFileViewKind } from '@features/editor/public/code-file';
 import type { MainColumnSurface } from './types';
 import type { WorkspaceSurfaceRendererData } from './workspace-surface-renderer-contract';

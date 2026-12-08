@@ -17,6 +17,7 @@ import editorLinkZhCN from './messages.editor-link.zh-CN';
 import documentZhCN from './messages.document.zh-CN';
 import cloudSyncZhCN from './messages.cloud-sync.zh-CN';
 import errorsZhCN from './messages.errors.zh-CN';
+import menuZhCN from './messages.menu.zh-CN';
 
 export const APP_LANGUAGES = ["zh-CN", "en-US"] as const;
 
@@ -43,7 +44,7 @@ export function sanitizeAppLanguage(value: unknown): AppLanguage {
 // 主表 (messages.zh-CN / messages.en-US) 被千行闸门冻结, 新增文案放分片 (如
 // messages.file-tree.*) 后与主表合并。I18nKey 从合并结果派生; 主表与分片各自用
 // Record<...> 约束 key 集合一致, en-US 合并后再按 MessageMap 校验一次完整性。
-const zhCN = { ...zhCNMessages, ...fileTreeZhCN, ...piSettingsZhCN, ...preferencesNoteZhCN, ...collectionZhCN, ...propertyIconsZhCN, ...editorTablesZhCN, ...editorSearchZhCN, ...agentCloudZhCN, ...accountLifecycleZhCN, ...memoListTabsZhCN, ...notebookCreateZhCN, ...editorBubbleZhCN, ...breadcrumbZhCN, ...memoNavigationZhCN, ...editorLinkZhCN, ...documentZhCN, ...cloudSyncZhCN, ...errorsZhCN };
+const zhCN = { ...zhCNMessages, ...fileTreeZhCN, ...piSettingsZhCN, ...preferencesNoteZhCN, ...collectionZhCN, ...propertyIconsZhCN, ...editorTablesZhCN, ...editorSearchZhCN, ...agentCloudZhCN, ...accountLifecycleZhCN, ...memoListTabsZhCN, ...notebookCreateZhCN, ...editorBubbleZhCN, ...breadcrumbZhCN, ...memoNavigationZhCN, ...editorLinkZhCN, ...documentZhCN, ...cloudSyncZhCN, ...errorsZhCN, ...menuZhCN };
 
 export type I18nKey = keyof typeof zhCN;
 export type MessageMap = Record<I18nKey, string>;
@@ -93,8 +94,9 @@ export function loadLanguage(lang: AppLanguage): Promise<MessageMap> {
         import('./messages.document.en-US'),
         import('./messages.cloud-sync.en-US'),
         import('./messages.errors.en-US'),
-      ]).then(([module, fileTree, piSettings, preferencesNote, collection, propertyIcons, editorTables, editorSearch, agentCloud, accountLifecycle, memoListTabs, notebookCreate, editorBubble, breadcrumb, memoNavigation, editorLink, document, cloudSync, errors]) => {
-        const msgs: MessageMap = { ...module.default, ...fileTree.default, ...piSettings.default, ...preferencesNote.default, ...collection.default, ...propertyIcons.default, ...editorTables.default, ...editorSearch.default, ...agentCloud.default, ...accountLifecycle.default, ...memoListTabs.default, ...notebookCreate.default, ...editorBubble.default, ...breadcrumb.default, ...memoNavigation.default, ...editorLink.default, ...document.default, ...cloudSync.default, ...errors.default };
+        import('./messages.menu.en-US'),
+      ]).then(([module, fileTree, piSettings, preferencesNote, collection, propertyIcons, editorTables, editorSearch, agentCloud, accountLifecycle, memoListTabs, notebookCreate, editorBubble, breadcrumb, memoNavigation, editorLink, document, cloudSync, errors, menu]) => {
+        const msgs: MessageMap = { ...module.default, ...fileTree.default, ...piSettings.default, ...preferencesNote.default, ...collection.default, ...propertyIcons.default, ...editorTables.default, ...editorSearch.default, ...agentCloud.default, ...accountLifecycle.default, ...memoListTabs.default, ...notebookCreate.default, ...editorBubble.default, ...breadcrumb.default, ...memoNavigation.default, ...editorLink.default, ...document.default, ...cloudSync.default, ...errors.default, ...menu.default };
         loadedMessages["en-US"] = msgs;
         return msgs;
       });

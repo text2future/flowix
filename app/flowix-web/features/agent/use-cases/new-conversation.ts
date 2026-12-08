@@ -1,8 +1,8 @@
 import { buildInitialInstanceRuntimeConfig } from '@features/agent/store/initial-runtime-config';
+import { getSelectedNotebookId } from '@features/memo/public/selected-notebook-api';
 import { useAgentSessionStore } from '@features/agent/store/agent-session-store';
 import { useAgentRuntimeStore } from '@features/agent/store/agent-runtime-store';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { isAgentTypeEnabled } from '@features/preferences/public/runtime-api';
 import { AGENT_TYPES, isAgentTypeSelectable } from '@/lib/agent-types';
 import type { AgentType } from '@/types/agent';
@@ -153,6 +153,6 @@ export function consumeAgentConversationInitialContent(
 }
 
 export function createAndOpenPiConversation(): void {
-  const notebookId = useNoteStore.getState().selectedNotebook?.id ?? null;
+  const notebookId = getSelectedNotebookId();
   createAndOpenAgentConversation('pi', notebookId);
 }

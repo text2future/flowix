@@ -1,0 +1,146 @@
+/* 全屏图片预览（共享组件）样式。
+ *
+ * 由 Agent 会话消息的图片预览样式抽象而来，供以下调用方共用：
+ *   - Agent 会话消息内的图片点击预览
+ *     (features/agent/conversation/ui/messages/image-preview.ts)
+ *   - 编辑器图片附件双击全屏
+ *     (features/editor/extensions/attachment-link/nodes/view-image.ts)
+ *
+ * DOM 结构由 lib/image-fullscreen-preview.ts 命令式创建，类名固定：
+ *   dialog.image-fullscreen-preview > button.__close + img.__image + div.__loading
+ */
+
+.image-fullscreen-preview {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 48px 24px 24px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.image-fullscreen-preview[open] {
+  animation: image-fullscreen-preview-fade-in 140ms ease-out both;
+}
+
+.image-fullscreen-preview::backdrop {
+  background: rgb(0 0 0 / 78%);
+  backdrop-filter: blur(2px);
+  animation: image-fullscreen-preview-backdrop-in 150ms ease-out both;
+}
+
+.image-fullscreen-preview__image {
+  display: block;
+  max-width: min(94vw, 1600px);
+  max-height: calc(100vh - 72px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+  animation: image-fullscreen-preview-image-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.image-fullscreen-preview__image[hidden] {
+  display: none;
+}
+
+.image-fullscreen-preview__loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 64%);
+  color: white;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.image-fullscreen-preview__loading[hidden] {
+  display: none;
+}
+
+.image-fullscreen-preview__spinner {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: white;
+  border-radius: 50%;
+  --flowix-spin-duration: 0.8s;
+}
+
+.image-fullscreen-preview__close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 28%);
+  color: white;
+  font: inherit;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.image-fullscreen-preview__close:hover {
+  background: rgb(0 0 0 / 52%);
+}
+
+.image-fullscreen-preview__close:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+@keyframes image-fullscreen-preview-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes image-fullscreen-preview-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes image-fullscreen-preview-image-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-fullscreen-preview[open],
+  .image-fullscreen-preview::backdrop,
+  .image-fullscreen-preview__image {
+    animation: none;
+  }
+}

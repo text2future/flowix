@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { closeLinkInlineEditor } from '@features/editor/components/link-inline-editor';
 import { MarkdownEditor } from '@features/editor/markdown-editor';
-import { ShortcutsProvider } from '@features/shortcuts';
+import { ShortcutsProvider } from '@/lib/shortcuts';
 import '@features/shortcuts/actions';
 
 let container: HTMLDivElement;

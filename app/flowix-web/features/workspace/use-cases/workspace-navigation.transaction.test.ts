@@ -99,7 +99,7 @@ vi.mock('@features/memo/public/workspace-api', () => ({
 import { useMainColumnStore } from '../store/main-column-store';
 import { NavigationCancelledError } from '@/lib/navigation-cancelled-error';
 import { useBrowserColumnStore } from '../store/browser-column-store';
-import { registerWorkspaceSurfaceLifecycle } from '../store/surface-lifecycle-store';
+import { registerWorkspaceColumnIdView, registerWorkspaceSurfaceLifecycle } from '../store/surface-lifecycle-store';
 import {
   openExternalTarget,
   openFolderCollectionChooserTarget,
@@ -344,6 +344,30 @@ describe('workspace navigation transaction', () => {
     expect(useMainColumnStore.getState().navigation).toMatchObject({
       phase: 'committed', target: previous, pendingTarget: null, failure: null, retryToken: null,
     });
+  });
+
+  it('surfaces a refused save instead of silently staying on the current target', async () => {
+    const previous = { kind: 'web' as const, url: 'https://example.com' };
+    const work = useMainColumnStore.getState();
+    work.commitNavigation(work.beginNavigation(previous, null), previous);
+    const flush = vi.fn().mockResolvedValue(false);
+    const owner = {};
+    const releaseView = registerWorkspaceColumnIdView('column-1', 'refusing-tab');
+    registerWorkspaceSurfaceLifecycle('refusing-tab', { status: 'ready', flush }, owner);
+    try {
+      await expect(openExternalTarget('/notes/next.md')).rejects.toBeInstanceOf(NavigationCancelledError);
+      expect(flush).toHaveBeenCalledOnce();
+      expect(mocks.openExternalDocument).not.toHaveBeenCalled();
+      // 静默 commit 回原目标会吞掉失败：用户只看到"点了没反应"。
+      expect(useMainColumnStore.getState().navigation).toMatchObject({
+        phase: 'failed',
+        target: previous,
+        failure: { code: 'navigation-save-blocked' },
+      });
+    } finally {
+      releaseView();
+      registerWorkspaceSurfaceLifecycle('refusing-tab', null, owner);
+    }
   });
 
   it('restores the path selection when opening a document fails', async () => {

@@ -63,12 +63,11 @@ fn kind(path: &Path) -> &'static str {
     }
 }
 
-fn remove_table_document_note_records(source: &str, note_path: &str) -> Option<String> {
+fn remove_table_document_note_records(source: &str, matches: &dyn Fn(&str) -> bool) -> Option<String> {
     let mut document = flowix_core::collection::CollectionDocument::parse(source)
         .ok()?
         .normalized_v2()
         .ok()?;
-    let normalized_note_path = note_path.replace('\\', "/");
     let records = match document.collection.kind {
         flowix_core::collection::CollectionType::Table => {
             document.payload.get_mut("dataset")?.get_mut("records")?
@@ -94,7 +93,7 @@ fn remove_table_document_note_records(source: &str, note_path: &str) -> Option<S
             record
                 .get("note_path")
                 .and_then(serde_json::Value::as_str)
-                .is_none_or(|path| path.replace('\\', "/") != normalized_note_path)
+                .is_none_or(|path| !matches(&path.replace('\\', "/")))
         });
         changed |= items.len() != original_len;
     }
@@ -114,6 +113,36 @@ pub(crate) fn remove_table_note_records(memo_file: &MemoFile, notebook_id: &str,
     if note_path.is_empty() {
         return;
     }
+    let normalized = note_path.replace('\\', "/");
+    remove_table_note_records_matching(memo_file, notebook_id, &|path: &str| path == normalized);
+}
+
+/// Drop the references held by notes that lived under a deleted folder.
+///
+/// A generic folder delete removes note files without going through the note
+/// command, so without this the collection file keeps pointing at paths that no
+/// longer exist and every row of that table reads as "missing".
+pub(crate) fn remove_table_note_records_under(
+    memo_file: &MemoFile,
+    notebook_id: &str,
+    folder_path: &str,
+) {
+    let normalized = folder_path.replace('\\', "/");
+    let normalized = normalized.trim_end_matches('/');
+    if normalized.is_empty() {
+        return;
+    }
+    let prefix = format!("{normalized}/");
+    remove_table_note_records_matching(memo_file, notebook_id, &|path: &str| {
+        path == normalized || path.starts_with(&prefix)
+    });
+}
+
+fn remove_table_note_records_matching(
+    memo_file: &MemoFile,
+    notebook_id: &str,
+    matches: &dyn Fn(&str) -> bool,
+) {
     let Some(notebook) = memo_file.get_notebook_config_by_id(notebook_id) else {
         return;
     };
@@ -137,7 +166,7 @@ pub(crate) fn remove_table_note_records(memo_file: &MemoFile, notebook_id: &str,
             let Ok(source) = fs::read_to_string(&path) else {
                 break;
             };
-            let Some(next) = remove_table_document_note_records(&source, note_path) else {
+            let Some(next) = remove_table_document_note_records(&source, matches) else {
                 break;
             };
             match memo_file.write_file_if_matches_for_notebook(

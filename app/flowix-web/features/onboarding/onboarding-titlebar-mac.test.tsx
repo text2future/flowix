@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // 平台判定用 mock 驱动, 避免依赖 jsdom 的 navigator 字段组合。
 const platformState = { mac: true };
-vi.mock('@features/shortcuts', () => ({
+vi.mock('@/lib/shortcuts', () => ({
   isMac: () => platformState.mac,
 }));
 
 // OnboardingTitlebarMac 是被测目标的主体, 单独导入可绕开 OnboardingScreen
 // 对 Tauri IPC / store 的依赖。
 import { OnboardingTitlebarMac } from './onboarding-titlebar-mac';
-import { isMac } from '@features/shortcuts';
+import { isMac } from '@/lib/shortcuts';
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;

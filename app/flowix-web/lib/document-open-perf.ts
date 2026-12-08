@@ -15,6 +15,30 @@ const pendingJourneys = new Map<string, string>();
 const TRACE_RETENTION_MS = 30_000;
 let journeySequence = 0;
 
+/**
+ * Ordered log of every phase written, oldest first.
+ *
+ * `perfMark` only aggregates by name, so the probe can say how long a phase
+ * took but never which phase preceded it. That is enough to find a slow phase
+ * and not enough to explain one: a 334ms `container:initial-load-effect` delta
+ * reads the same whether the time went into the resolver IPC, a React commit,
+ * or an unrelated gap nobody instrumented. This buffer keeps the sequence so a
+ * benchmark can replay one open as a real timeline instead of guessing from
+ * per-phase percentiles.
+ */
+export interface OpenTraceTimelineEntry {
+  at: number;
+  transitionId: number | string;
+  phase: string;
+  /** Since the trace started (the click, when a journey was attached). */
+  elapsedMs: number;
+  /** Since the previous phase of the same trace. */
+  deltaMs: number;
+}
+
+const TIMELINE_MAX_ENTRIES = 600;
+const timeline: OpenTraceTimelineEntry[] = [];
+
 function traceKey(id: number | string): string {
   return typeof id === 'string' ? id : `t:${id}`;
 }
@@ -25,6 +49,46 @@ function now(): number {
 
 function round(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/**
+ * Filter phase meta down to what the probe can carry: `dump()` JSON-serializes
+ * the detail and `summary()` renders it as a table, so only primitives are
+ * kept, bounded in both width and length.
+ *
+ * This matters beyond tidiness. The console copy in `writeTrace` is
+ * development-only, so in a packaged build the probe is the only channel — and
+ * because meta was dropped here a `shiki:worker-error` sample reported how long
+ * the failure took but never why it failed.
+ */
+const PROBE_DETAIL_MAX_KEYS = 8;
+const PROBE_DETAIL_MAX_CHARS = 300;
+
+function probeDetail(
+  elapsedMs: number,
+  id: number | string,
+  meta?: Record<string, unknown>,
+): Record<string, string | number | boolean | undefined> {
+  const detail: Record<string, string | number | boolean | undefined> = {
+    elapsedMs,
+    transitionId: id,
+  };
+  if (!meta) return detail;
+  let kept = 0;
+  for (const [key, value] of Object.entries(meta)) {
+    if (kept >= PROBE_DETAIL_MAX_KEYS) break;
+    if (typeof value === 'string') {
+      detail[key] = value.length > PROBE_DETAIL_MAX_CHARS
+        ? `${value.slice(0, PROBE_DETAIL_MAX_CHARS)}…`
+        : value;
+    } else if (typeof value === 'number' || typeof value === 'boolean') {
+      detail[key] = value;
+    } else {
+      continue;
+    }
+    kept += 1;
+  }
+  return detail;
 }
 
 function writeTrace(
@@ -51,8 +115,15 @@ function writeTrace(
   // The WebView console has no capture channel, so mirror every phase into the
   // always-on probe: `__flowixPerf.dump()` then carries a click-to-first-frame
   // timeline that can be pasted out of a packaged build.
-  perfMark(`open-doc:${phase}`, deltaMs, { elapsedMs, transitionId: id });
+  perfMark(`open-doc:${phase}`, deltaMs, probeDetail(elapsedMs, id, meta));
   trace.lastAt = timestamp;
+  timeline.push({ at: timestamp, transitionId: id, phase, elapsedMs, deltaMs });
+  if (timeline.length > TIMELINE_MAX_ENTRIES) timeline.shift();
+}
+
+/** Snapshot of the ordered phase log; see {@link OpenTraceTimelineEntry}. */
+export function documentOpenTimeline(): OpenTraceTimelineEntry[] {
+  return timeline.map((entry) => ({ ...entry }));
 }
 
 function retain(key: string, trace: OpenDocumentTrace, cleanup?: () => void): void {

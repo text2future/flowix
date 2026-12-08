@@ -51,7 +51,7 @@ import {
 import {
   clearActionableNotice,
   upsertActionableNotice,
-} from '@features/notifications/actionable-notice-store';
+} from '@features/notifications/public/notice-api';
 import { notifyCreatedDocument, removeCreatedDocumentNotices } from './created-document-notices';
 import { mountMainWindowNotebookEvents } from './main-window-notebook-events';
 import { mountMainWindowHeartbeat } from './main-window-heartbeat';
@@ -94,7 +94,9 @@ export function MainWindowEffects() {
       priority: 100,
       tone: 'error',
       title: t('shell.navigation.failed'),
-      message: navigationFailure.message,
+      message: navigationFailure.code === 'navigation-save-blocked'
+        ? t('errors.ui.navigationSaveBlocked')
+        : navigationFailure.message,
       actions: [{ id: 'retry', label: t('error.retry'), run: retryLastNavigation }],
       dismissible: true,
       onDismiss: dismissNavigationFailure,

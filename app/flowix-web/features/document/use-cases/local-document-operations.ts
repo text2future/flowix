@@ -1,5 +1,6 @@
-import { renameCollectionAtPath } from '@features/collection/mutations';
+import { renameCollectionAtPath } from '@features/collection/public/collection-file-api';
 import { canonicalPath } from '@/lib/path';
+import { perfCount, perfMark } from '@/lib/perf-probe';
 import { toast } from '@/lib/toast';
 import { translate } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
@@ -9,6 +10,7 @@ import { recoveryDrafts } from '@platform/tauri/client/recovery';
 import { files } from '@platform/tauri/client/desktop';
 import { prepareMovedDocumentForRead, updateNoteLinksAfterMove } from '@features/memo/services/note-link-rewriter';
 import { beginExternalDocumentRename, isExternalDocumentRenameInProgress } from '@features/document/store/external-document-operation';
+import { recoveryDraftKeys } from '@features/document/store/recovery-draft-store';
 import { beginNotebookPathRename } from '@platform/tauri/notebook-change-events';
 
 import type { DocumentPathRequest, EditableDocumentOperations } from './editable-document-operations';
@@ -35,13 +37,47 @@ export interface LocalDocumentOperations extends Omit<EditableDocumentOperations
   open: (request: OpenLocalDocumentRequest) => Promise<OpenedExternalDocument>;
 }
 
+interface InFlightOpen {
+  promise: Promise<OpenedExternalDocument>;
+  recoveryKeys: string[];
+  /**
+   * Created by `prefetchDocumentOpen`: the read started before navigation
+   * finished, so a settled result must stay reachable until the real open
+   * arrives instead of being evicted the moment it resolves.
+   */
+  prefetched: boolean;
+  settled: boolean;
+  /** When the read was issued; only prefetches need it, to report a saving. */
+  startedAt: number | null;
+  /** When the read resolved, so a late consumer can tell how old the bytes are. */
+  resolvedAt: number | null;
+}
+
 /**
  * Opens already in flight, so a surface that wants the same bytes joins the
  * editor's request instead of reading the file a second time. A caller may
  * only join when the pending read already carries everything it asked for —
  * an open without recovery keys must never satisfy one that needs them.
  */
-const inFlightOpens = new Map<string, { promise: Promise<OpenedExternalDocument>; recoveryKeys: string[] }>();
+const inFlightOpens = new Map<string, InFlightOpen>();
+
+/**
+ * How long an unclaimed prefetch stays parked before it is cleaned up. This is
+ * housekeeping only — whether the parked bytes may still be reused is decided
+ * by `PREFETCH_TRUST_MS` below, not by this window.
+ */
+const PREFETCH_RETENTION_MS = 2_000;
+
+/**
+ * How long a resolved prefetch is still trustworthy.
+ *
+ * A real open follows its prefetch by one resolve round trip and one React
+ * commit — tens of milliseconds. Anything much later is an unrelated caller,
+ * and a watcher reload is exactly that: replaying bytes read before an external
+ * write would swallow that write until the next reload. Refusing an old entry
+ * only costs a fresh read, so the window is deliberately generous but finite.
+ */
+const PREFETCH_TRUST_MS = 500;
 
 function openKey(path: string, scopePath: string | null | undefined): string {
   return `${scopePath ?? ''}\u0000${path}`;
@@ -116,18 +152,41 @@ export const localDocumentOperations: LocalDocumentOperations = {
     const key = openKey(path, scopePath);
     const wanted = recoveryKeys ?? [];
     const pending = inFlightOpens.get(key);
-    if (pending && wanted.every((key) => pending.recoveryKeys.includes(key))) {
-      // Another surface is already reading exactly these bytes.
-      return pending.promise;
+    if (pending && wanted.every((wantedKey) => pending.recoveryKeys.includes(wantedKey))) {
+      // A read nobody prefetched is live, so any caller may join it outright.
+      if (!pending.prefetched || !pending.settled) return pending.promise;
+      const { startedAt, resolvedAt } = pending;
+      const age = resolvedAt === null ? Number.POSITIVE_INFINITY : performance.now() - resolvedAt;
+      if (startedAt !== null && resolvedAt !== null && age <= PREFETCH_TRUST_MS) {
+        // A settled prefetch may be consumed once. Callers that mount together
+        // — the editor and the plugin-artifact probe — still share it because
+        // they run in the same task; anything later (a watcher reload) must
+        // reach the host again instead of replaying pre-edit bytes. Evicting on
+        // the next task draws exactly that line.
+        pending.prefetched = false;
+        perfMark('open-doc:prefetch-saved', resolvedAt - startedAt, { path });
+        window.setTimeout(() => {
+          if (inFlightOpens.get(key) === pending) inFlightOpens.delete(key);
+        }, 0);
+        return pending.promise;
+      }
+      // Too old to stand behind: fall through and read the file again.
     }
-    const promise = runOpen(path, scopePath, wanted);
-    inFlightOpens.set(key, { promise, recoveryKeys: wanted });
-    void promise.then(() => {
-      if (inFlightOpens.get(key)?.promise === promise) inFlightOpens.delete(key);
-    }, () => {
-      if (inFlightOpens.get(key)?.promise === promise) inFlightOpens.delete(key);
-    });
-    return promise;
+    const entry: InFlightOpen = {
+      promise: runOpen(path, scopePath, wanted),
+      recoveryKeys: wanted,
+      prefetched: false,
+      settled: false,
+      startedAt: null,
+      resolvedAt: null,
+    };
+    inFlightOpens.set(key, entry);
+    const release = () => {
+      entry.settled = true;
+      if (inFlightOpens.get(key) === entry) inFlightOpens.delete(key);
+    };
+    void entry.promise.then(release, release);
+    return entry.promise;
   },
   write: async ({ path, content, expectedContent, scopePath }) => {
     const result = await externalDocuments.write({
@@ -146,6 +205,69 @@ export const localDocumentOperations: LocalDocumentOperations = {
     return { path: canonicalPath(path) };
   },
 };
+
+/**
+ * Start the body read while navigation is still running.
+ *
+ * A click spends a classification round trip plus a full React commit before
+ * the document container's effect asks for the bytes, so the read used to be
+ * strictly last in the chain even though nothing about it depends on those
+ * steps. This issues the identical request ahead of time and parks it in
+ * `inFlightOpens`; the real `open()` joins by (path, scope, recovery keys) and
+ * resolves with no extra IPC.
+ *
+ * Best effort by design: a superseded click leaves one read nobody consumes,
+ * which is cheaper than delaying every open by a frame.
+ */
+export function prefetchDocumentOpen({ path, scopePath }: {
+  path: string;
+  scopePath: string | null | undefined;
+}): void {
+  if (!path) return;
+  // A/B switch for the open benchmark (`app/open-bench.ts`): measuring the
+  // optimization requires being able to run the same clicks with it off, and a
+  // build-time flag cannot be flipped in a running dev client. Stripped from
+  // production builds along with the whole `DEV` branch.
+  if (import.meta.env.DEV && (globalThis as { __flowixNoPrefetch?: boolean }).__flowixNoPrefetch) return;
+  const key = openKey(path, scopePath);
+  // Already reading these bytes: the real open will share that read.
+  if (inFlightOpens.has(key)) return;
+  // Recovery keys follow the canonical path alone, so they can be derived
+  // before the file has a display identity. Both sides call the same function,
+  // which is what makes the join in `open()` match exactly.
+  const wanted = recoveryDraftKeys({
+    kind: 'md',
+    path: canonicalPath(path),
+    displayId: '',
+  });
+  const entry: InFlightOpen = {
+    promise: runOpen(path, scopePath, wanted),
+    recoveryKeys: wanted,
+    prefetched: true,
+    settled: false,
+    startedAt: performance.now(),
+    resolvedAt: null,
+  };
+  inFlightOpens.set(key, entry);
+  const retain = () => {
+    entry.settled = true;
+    entry.resolvedAt = performance.now();
+    window.setTimeout(() => {
+      if (inFlightOpens.get(key) === entry) inFlightOpens.delete(key);
+    }, PREFETCH_RETENTION_MS);
+  };
+  const drop = () => {
+    entry.settled = true;
+    if (inFlightOpens.get(key) === entry) inFlightOpens.delete(key);
+  };
+  // Both branches settle the entry: an unconsumed read must still expire, and
+  // a rejected one must not leave a poison entry behind.
+  void entry.promise.then(retain, drop);
+  // A count, not a duration: the prefetch has no measured span of its own, and
+  // feeding `perfMark` a placeholder zero would drag the bucket's percentiles
+  // to zero for every other reader of the probe.
+  perfCount('open-doc:prefetch-start', 1, { path });
+}
 
 // Only the guarded rename use case below may reach the native mutation.
 const renameLocalPath: EditableDocumentOperations['rename'] = async ({ path, name, scopePath, notebookId, collectionId }) => {

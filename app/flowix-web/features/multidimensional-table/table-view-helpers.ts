@@ -1,4 +1,4 @@
-import type { CollectionSource } from '@features/collection/model';
+import type { CollectionSource } from '@features/collection/public/model-api';
 import { canonicalDirectoryPath, notebookRelativeDirectoryPath, parentDirectoryPath } from '@/lib/path';
 import type { I18nKey } from '@/lib/i18n';
 import { ADDABLE_TABLE_PROPERTY_KINDS, getPropertyTypeDefinition, type PropertyIconKind, type PropertyKind } from '@/lib/property-types';

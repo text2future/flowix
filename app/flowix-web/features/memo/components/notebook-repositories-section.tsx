@@ -9,7 +9,7 @@ import { useActiveFilePath } from '@features/workspace/public/active-file-path-a
 import type { WorkspaceAgentRepository } from '@features/agent/public/workspace-api';
 import { renameWorkspaceFile } from '@features/workspace/public/shell-api';
 import { ResourceFileIcon, ResourceFolderIcon } from '@features/content/public/resource-icon-api';
-import { resourceKindFromPath } from '@features/editor/code-file';
+import { resourceKindFromPath } from '@features/editor/public/code-file';
 import { files, dialogs, product, type DocTreeItem } from '@platform/tauri/client';
 import { canonicalPath, parentDirectoryPath, samePath } from '@/lib/path';
 import { cn, displayTitleFromFilename, isMediaLibraryFilename, isTableDocumentFilename, mediaLibraryExtension, tableDocumentExtension } from '@/lib/utils';

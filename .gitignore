@@ -55,6 +55,8 @@ coverage/
 # Local artifacts
 test.json
 app/flowix-desktop/tauri*.production.local.json
+# 打开耗时基准的一次性触发文件 (app/open-bench.ts 轮询读取; 报告写进已忽略的 .build/)
+app/flowix-web/public/__open-bench.json
 
 # Cloudflare / Wrangler local dev state (miniflare cache, R2 sqlite/blobs)
 .wrangler/

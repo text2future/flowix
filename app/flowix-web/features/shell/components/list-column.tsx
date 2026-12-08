@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import type { Notebook } from '@features/memo/store/note-store';
-import { MemoListTitlebarMac } from '@features/memo/components/memo-list-titlebar-mac';
-import { MemoListTitlebarWin } from '@features/memo/components/memo-list-titlebar-win';
+import { MemoListTitlebarMac } from '@features/memo/public/shell-api';
+import { MemoListTitlebarWin } from '@features/memo/public/shell-api';
 import { cn } from '@/lib/utils';
 import { isWindowsPlatform } from '@/lib/path';
 

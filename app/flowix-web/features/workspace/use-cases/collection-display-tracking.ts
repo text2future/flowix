@@ -1,5 +1,5 @@
 import { updateMainColumnTargets } from '../store/session-mutations';
-import { parseCollectionDocumentV2 } from '@features/collection/model';
+import { parseCollectionDocumentV2 } from '@features/collection/public/model-api';
 import { collections, externalDocuments, notebooks, type CollectionChangedEvent, type CollectionIndexItem } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
 import { subscribeNotebookChanges } from '@platform/tauri/notebook-change-events';
@@ -9,7 +9,7 @@ import { useMainColumnStore } from '../store/main-column-store';
 import { useWorkspaceRestoreStore } from '../store/workspace-restore-store';
 import type { SessionSurfaceTarget } from '../model/session-target';
 import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
-import { subscribeLocalCollectionChanges } from '@features/collection/events';
+import { subscribeLocalCollectionChanges } from '@features/collection/public/local-events-api';
 import { findFileDisplayId } from '@/lib/file-display-registry';
 import { replaceWorkspaceDocumentPath } from '@features/document/public/workspace-api';
 import { getBrowserColumnEntries, useBrowserColumnStore } from '../store/browser-column-store';

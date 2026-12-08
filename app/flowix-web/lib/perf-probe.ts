@@ -133,6 +133,16 @@ export function perfSummary(): BucketSummary[] {
   return rows.sort((a, b) => b.p95Ms - a.p95Ms);
 }
 
+/**
+ * Raw retained samples for one bucket, oldest first. The aggregate summary
+ * only exposes percentiles, so a benchmark that wants to reason about a single
+ * run's samples reads them here instead of re-deriving them from averages.
+ */
+export function perfSamples(name: string): number[] {
+  const bucket = buckets.get(name);
+  return bucket ? [...bucket.samples] : [];
+}
+
 export function perfDump(): string {
   return JSON.stringify({
     startedAt: new Date(startedAt).toISOString(),

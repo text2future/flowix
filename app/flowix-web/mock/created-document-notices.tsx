@@ -4,8 +4,8 @@ import '@/styles/index.css';
 import { I18nProvider } from '@/lib/i18n';
 import { CreatedDocumentNoticeHost } from '@/app/created-document-notice-host';
 import { clearCreatedDocumentNotices, notifyCreatedDocument } from '@/app/created-document-notices';
-import { ActionableNoticeHost } from '@features/notifications/actionable-notice-host';
-import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/actionable-notice-store';
+import { ActionableNoticeHost } from '@features/notifications/public/notice-api';
+import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/public/notice-api';
 
 function seed(count: number) {
   clearCreatedDocumentNotices();

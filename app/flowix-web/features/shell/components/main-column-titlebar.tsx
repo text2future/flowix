@@ -1,4 +1,4 @@
-import { isMac } from '@features/shortcuts';
+import { isMac } from '@/lib/shortcuts';
 import { MainColumnTitlebarShell, type MainColumnTitlebarShellProps } from './main-column-titlebar-shell';
 import { WorkspaceColumnContextMenu } from './workspace-column-context-menu';
 import type { WorkspaceColumnId } from '@features/workspace/public/surface-api';

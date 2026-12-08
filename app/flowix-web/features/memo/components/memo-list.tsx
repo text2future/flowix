@@ -34,7 +34,7 @@ import { orderNoteTemplates } from '@/lib/note-template-order';
 import { files as fileApi, notes as noteApi, type NoteTemplate } from '@platform/tauri/client';
 import type { AgentTypeKey } from '@/types/agent';
 import { useAgentRuntimeStore } from '@features/agent/store/agent-runtime-store';
-import { useNewConversationAgentSelection } from '@features/agent/hooks/use-new-conversation-agent-selection';
+import { useNewConversationAgentSelection } from '@features/agent/public/shell-api';
 import {
   createAndOpenAgentConversation,
 } from '@features/agent/public/new-conversation-api';

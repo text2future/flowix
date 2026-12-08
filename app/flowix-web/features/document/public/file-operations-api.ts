@@ -1,6 +1,7 @@
 export {
   localDocumentOperations,
   markdownFilenameForTitle,
+  prefetchDocumentOpen,
   renameLocalDocumentFile,
   renameMarkdownTitle,
 } from '../use-cases/local-document-operations';

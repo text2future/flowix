@@ -176,6 +176,26 @@ export class Editor extends EventEmitter<EditorEvents> {
         `[tiptap error]: The editor cannot be mounted because there is no 'document' defined in this environment.`,
       )
     }
+    // One editor owns at most one live view. `createView()` always builds a new
+    // ProseMirror view, so without this teardown a second `mount()` leaves the
+    // previous view running: its plugin views keep their timers and listeners,
+    // and every transaction they dispatch still goes through
+    // `dispatchTransaction`, which applies it to the *current* view — the state
+    // it was built from is a different document by then, and ProseMirror throws
+    // `RangeError: Applying a mismatched transaction`.
+    //
+    // Not `unmount()`: that also drops the injected stylesheet, which the code
+    // below would then be unable to re-attach.
+    if (this.editorView) {
+      // Keep the cached state so the next view starts from the same document.
+      this.editorState = this.editorView.state
+      const previousDom = this.editorView.dom as TiptapEditorHTMLElement
+      if (previousDom?.editor) {
+        delete previousDom.editor
+      }
+      this.editorView.destroy()
+      this.editorView = null
+    }
     this.createView(el)
     this.emit('mount', { editor: this })
 

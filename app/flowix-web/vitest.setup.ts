@@ -72,3 +72,17 @@ if (typeof Element !== 'undefined' && typeof Element.prototype.setPointerCapture
   Element.prototype.releasePointerCapture = () => {};
   Element.prototype.hasPointerCapture = () => false;
 }
+
+// jsdom 29 仍未实现 <dialog> 的 showModal/close。依赖对话框的组件
+// （如 lib/image-fullscreen-preview）需要 showModal 进入打开态、close
+// 同步派发 close 事件触发移除回调。这里补最小实现：不模拟顶层遮挡，
+// open 属性 + close 事件语义与真实浏览器一致。
+if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}

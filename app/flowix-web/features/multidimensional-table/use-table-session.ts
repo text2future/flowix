@@ -8,7 +8,7 @@ import { hydrateTablePresets } from './table-preset-bindings';
 import { subscribePropertyPresets } from '@features/properties/public/preset-api';
 import { collectionSessionKey } from '@/lib/collection-session-key';
 import { canonicalDirectoryPath } from '@/lib/path';
-import { reuseCollectionValue } from '@features/collection/content-equality';
+import { reuseCollectionValue } from '@features/collection/public/content-equality-api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { externalDocuments, notes as notesClient, type NoteEntry } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
@@ -17,7 +17,7 @@ import { toast } from '@/lib/toast';
 import { findFileDisplayPath, type FileDisplayIdentity } from '@/lib/file-display-registry';
 import { parseTableDocumentAsync } from './parse-table-document';
 import { serializeTableDocument, parseTableDocument, type MultidimensionalTableDocument } from './model';
-import { isLegacyCollectionSource, collectionSourceDomain, type CollectionDomain } from '@features/collection/model';
+import { isLegacyCollectionSource, collectionSourceDomain, type CollectionDomain } from '@features/collection/public/model-api';
 import { isSameCollectionFile, publishCollectionContent, subscribeCollectionContent } from '@features/collection/public/content-events-api';
 import { bindTablePresetsFromSnapshot } from '@features/properties/public/preset-service-api';
 
@@ -57,11 +57,9 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     setSaveFailedState(failed);
   }, [saveBarrier]);
   useEffect(() => () => saveBarrier.cancel(), [saveBarrier]);
-  const flush = useCallback(async () => {
-    const sequence = loadSequenceRef.current;
-    const saved = await saveBarrier.flush();
-    return saved && sequence === loadSequenceRef.current && currentSessionKeyRef.current === sessionKey;
-  }, [saveBarrier, sessionKey]);
+  /** 上一次写盘失败留下的意图，供离开前自动重试；成功后立即清空。 */
+  const pendingWriteRef = useRef<{ document: MultidimensionalTableDocument; sequence: number } | null>(null);
+  const lastSaveFailureRef = useRef<'conflict' | 'error' | null>(null);
   const savingRef = useRef(false);
   const setSaving = useCallback((next: boolean) => {
     if (next && !savingRef.current) setSaveFailed(false);
@@ -119,6 +117,8 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     setNotesLoadError(null);
     sourceContentRef.current = null;
     loadedSessionKeyRef.current = null;
+    pendingWriteRef.current = null;
+    lastSaveFailureRef.current = null;
 
     /** 旧格式迁移改写了文件：等本次载入落定后再广播，避免自己的订阅在载入中途抢跑。 */
     let migratedContent: string | null = null;
@@ -316,6 +316,8 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     }
 
     writeLocksRef.current.add(lockKey);
+    pendingWriteRef.current = { document: next, sequence };
+    lastSaveFailureRef.current = null;
     setSaving(true);
     try {
       const result = await writeTableSessionDocument({
@@ -323,6 +325,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         filePath: getCurrentFilePath(), notebookPath,
       });
       if (result.status === 'saved') {
+        pendingWriteRef.current = null;
         if (!isCurrentSession(sequence, key)) {
           if (mountedRef.current && currentSessionKeyRef.current === key) void load();
           return true;
@@ -335,6 +338,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         return true;
       }
       if (!isCurrentSession(sequence, key)) return false;
+      lastSaveFailureRef.current = result.status === 'conflict' ? 'conflict' : 'error';
       setSaveFailed(true);
       if (result.status === 'conflict') {
         logger.warn('save rejected', { reason: 'content-conflict' });
@@ -346,6 +350,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     } catch (error) {
       if (!isCurrentSession(sequence, key)) return false;
       logger.error('save failed', { reason: error instanceof Error ? error.name : 'unknown' });
+      lastSaveFailureRef.current = lastSaveFailureRef.current ?? 'error';
       setSaveFailed(true);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableSave'));
       pendingTableSyncRef.current = true;
@@ -355,6 +360,25 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       if (!keepSaving && isCurrentSession(sequence, key)) setSaving(false);
     }
   }, [getCurrentFilePath, isCurrentSession, load, notebookPath, sessionKey, setSaveFailed, setSaving, t]);
+
+  /**
+   * 离开表格前的一次 flush：先等正在进行的写盘，再按通用保存逻辑把上一次失败的
+   * 写自动补一次。失败不该变成"必须手动保存才能切走"，用户点的是切换，不是保存。
+   */
+  const flush = useCallback(async () => {
+    const sequence = loadSequenceRef.current;
+    const saved = await saveBarrier.flush();
+    if (saved) return sequence === loadSequenceRef.current && currentSessionKeyRef.current === sessionKey;
+    if (sequence !== loadSequenceRef.current || currentSessionKeyRef.current !== sessionKey) return false;
+    // 文件已被外部改写：采用磁盘内容，别拿着同一个旧 base 反复冲突。
+    if (lastSaveFailureRef.current === 'conflict') {
+      await load();
+      return currentSessionKeyRef.current === sessionKey;
+    }
+    const pending = pendingWriteRef.current;
+    if (!pending || pending.sequence !== sequence || savingRef.current) return false;
+    return await save(pending.document, false, sequence);
+  }, [load, save, saveBarrier, sessionKey]);
 
   const acceptContent = useCallback((content: string) => {
     if (currentSessionKeyRef.current !== sessionKey) return false;

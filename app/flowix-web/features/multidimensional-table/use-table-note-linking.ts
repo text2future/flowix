@@ -9,8 +9,8 @@ import { renameMarkdownTitle } from '@features/document/public/file-operations-a
 import { replaceExternalDocumentPath } from '@features/workspace/public/note-navigation-api';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
 import { tableNoteDirectory } from './table-note-directory';
-import { reviseCollection } from '@features/collection/model';
-import { resolveDatasetFilterForLocation } from '@features/collection/dataset-filter-location';
+import { reviseCollection } from '@features/collection/public/model-api';
+import { resolveDatasetFilterForLocation } from '@features/collection/public/dataset-filter-api';
 import { notes as notesClient, type NoteEntry } from '@platform/tauri/client';
 import type { NoteListItem } from '@/types/note-item';
 import { useI18n } from '@/lib/i18n';
@@ -295,10 +295,10 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     window.dispatchEvent(new CustomEvent<NoteListItem>('flowix:request-delete-memo', { detail: target }));
   }, [notebookId, resolvedNotebookId]);
 
-  const removeTableRow = useCallback(async (recordId: string) => {
-    if (!editable || !document || saving) return;
+  const removeTableRow = useCallback(async (recordId: string): Promise<'removed' | 'busy' | 'failed'> => {
+    if (!editable || !document || saving) return 'busy';
     const record = visibleRecords.find((item) => item.id === recordId);
-    if (!record) return;
+    if (!record) return 'busy';
     const primaryField = document.dataset.schema.fields.find((field) => field.id === document.dataset.schema.primary_field_id);
     const note = noteForRecord(record);
     const datasetFilter = resolveDatasetFilterForLocation(
@@ -320,11 +320,12 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
         ...document.dataset.records,
         include: document.dataset.records.include.filter((item) => item.id !== recordId),
       };
-    await save({
+    const saved = await save({
       ...document,
       collection: reviseCollection(document.collection),
       dataset: { ...document.dataset, records: nextRecords },
     });
+    return saved ? 'removed' : 'failed';
   }, [collectionFilterFields, currentFilePath, document, editable, noteForRecord, notebookPath, save, saving, visibleRecords]);
 
   const cleanMissingRecord = useCallback(async (record: TableRecord) => {
@@ -340,8 +341,10 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
         toast.error(t('errors.ui.noteStillExists'));
         return;
       }
-      await removeTableRow(record.id);
-      toast.error(t('errors.ui.linkedNoteGone'));
+      // 只有真的写回成功才说"已移除"：静默跳过/写入失败都不能谎报成功。
+      const outcome = await removeTableRow(record.id);
+      if (outcome === 'removed') toast.success(t('errors.ui.linkedNoteGone'));
+      else if (outcome === 'busy') toast.error(t('errors.ui.tableSaving'));
     } catch (error) {
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.notesLoad'));
     }

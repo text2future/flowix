@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownEditor } from './markdown-editor';
 import { resetResidentEditorRuntimes } from './editor-resident-runtime';
-import { ShortcutsProvider } from '@features/shortcuts';
+import { ShortcutsProvider } from '@/lib/shortcuts';
 import '@features/shortcuts/actions';
 
 let container: HTMLDivElement;

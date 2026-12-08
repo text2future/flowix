@@ -90,6 +90,16 @@ export function DocumentContainer({
   onContentStateChange,
   onFlushReady,
 }: DocumentContainerProps) {
+  // React's own share of the `navigation:store-set → container:initial-load-effect`
+  // gap. Landing here quickly means the gap is rendering; landing here late means
+  // the render was never scheduled, which is scheduler priority, not component cost.
+  // Recorded once per transition: this component re-renders several times during
+  // one open, and only the first render answers the scheduling question.
+  const tracedOpenTransitionRef = useRef<number | null | undefined>(undefined);
+  if (transitionId !== null && tracedOpenTransitionRef.current !== transitionId) {
+    tracedOpenTransitionRef.current = transitionId;
+    markDocumentOpenTrace(transitionId, 'container:render-start');
+  }
   const filePath = fileIdentity.path;
   const searchPanelControlProps = onSearchPanelOpenChange
     ? { searchPanelOpen: searchPanelOpen ?? false, onSearchPanelOpenChange }

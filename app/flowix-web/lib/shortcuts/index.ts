@@ -35,6 +35,9 @@ export type { ConflictReport } from './registry';
 // Handler registry (组件 mount/unmount 时挂载/卸载 action 的实例级 handler)
 export { pushHandler, invokeHandler } from './handler-registry';
 
+// 非键盘路径分发 (原生菜单 / 菜单加速键)
+export { dispatchAction } from './dispatch';
+
 // Platform utilities (UI 显示用)
 export { getPlatform, isMac, isWindowsPlatform, formatChord, matchesModifier } from './platform';
 

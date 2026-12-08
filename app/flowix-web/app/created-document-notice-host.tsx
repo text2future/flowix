@@ -1,7 +1,7 @@
 import { SCROLLBAR_HIDE_DELAY_MS } from '@shared/lib/scrollbar-config';
+import { useNotebooks } from '@features/memo/public/notebook-api';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { clearCreatedDocumentNotices, useCreatedDocumentNotices } from './created-document-notices';
 import { CreatedDocumentNoticeCard } from './created-document-notice-card';
 import { NOTICE_PAGE_SIZE, useCreatedDocumentNoticeStack } from './use-created-document-notice-stack';
@@ -13,7 +13,7 @@ const CLEAR_ACTION_MIN_NOTICES = 3;
 export function CreatedDocumentNoticeHost() {
   const { t } = useI18n();
   const notices = useCreatedDocumentNotices((state) => state.notices);
-  const notebooks = useNoteStore((state) => state.notebooks);
+  const notebooks = useNotebooks();
   const pointerFocus = useRef(false);
   const [visibleCount, setVisibleCount] = useState(NOTICE_PAGE_SIZE);
   const [hovered, setHovered] = useState(false);

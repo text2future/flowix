@@ -18,7 +18,7 @@ import { useI18n } from '@/lib/i18n';
 export interface NotebookSelectorPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  notebooks: Notebook[];
+  notebooks: readonly Notebook[];
   selectedNotebook: Notebook | null;
   onSelect: (notebook: Notebook) => void;
   onEdit: (notebook: Notebook) => void;
@@ -71,7 +71,7 @@ function hasValidNotebookMemoCount(notebook: Notebook): boolean {
 }
 
 function reorderNotebookIds(
-  notebooks: Notebook[],
+  notebooks: readonly Notebook[],
   sourceId: string,
   target: DropTarget | null,
 ): string[] {

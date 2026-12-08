@@ -6,7 +6,7 @@ import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import type { PropertyKind } from '@/lib/property-types';
 import { setDocumentProperties, compareAndPatchDocumentProperties } from '@features/document/public/path-properties';
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import type { NoteEntry } from '@platform/tauri/client';
 import { notePropertyEditorValue, calendarCreatePropertyValue } from './table-note-properties';
 import { isoDate, calendarDateKey, calendarDateTimeForTimestamp } from './table-view-helpers';

@@ -80,7 +80,8 @@
       color-mix(in oklch, var(--editor-muted-background) 92%, transparent),
       color-mix(in oklch, var(--editor-card-background) 96%, transparent)
     );
-  cursor: default;
+  /* 双击全屏查看（共享组件 image-fullscreen-preview）。 */
+  cursor: zoom-in;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 

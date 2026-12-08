@@ -6,6 +6,8 @@ import type { CSSProperties } from 'react';
 import mcpPluginIcon from '@/assets/mcp-plugin.svg';
 import { Tooltip } from '@shared/ui/tooltip';
 import type { Notebook } from '@features/memo/store/note-store';
+import { useSelectedNotebook } from '@features/memo/public/selected-notebook-api';
+import { useNotebooks } from '@features/memo/public/notebook-api';
 import { NotebookSelectorPopup } from '@features/shell/components/status-bar/notebook-selector-popup';
 import { ProductUpdatePill } from '@features/shell/components/status-bar/product-update-pill';
 import { ProductIntroDialog } from '@features/product-intro';
@@ -85,8 +87,8 @@ export function StatusBar({
     () => new Set(),
   );
   const [cloudSyncAvailable, setCloudSyncAvailable] = useState(false);
-  const notebooks = useNoteStore((state) => state.notebooks);
-  const selectedNotebook = useNoteStore((state) => state.selectedNotebook);
+  const notebooks = useNotebooks();
+  const selectedNotebook = useSelectedNotebook();
   const setNotebooks = useNoteStore((state) => state.setNotebooks);
   const charCount = useDocumentMetricsStore((state) => state.charCount);
 

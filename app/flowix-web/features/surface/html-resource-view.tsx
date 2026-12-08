@@ -14,7 +14,7 @@ import { WorkspaceSurfaceStateView } from './workspace-surface-state-view';
 import { useLocalHtmlPreview } from './use-local-html-preview';
 import { DocumentContainer } from '@features/document/components/document-container';
 import { connectWebFrameScrollbar } from '@shared/ui/web-frame-scrollbar';
-import { useDocumentEditorMode, setDocumentEditorMode } from '@features/document/store/document-editor-view-store';
+import { useDocumentEditorMode, setDocumentEditorMode } from '@features/document/public/header-api';
 import type { SurfacePresentationUpdate, SurfaceState } from '@features/workspace/model/surface-contract';
 import type { DocumentContentStatus } from '@features/document/components/session/types';
 import { openHtmlLink } from '@features/workspace/public/html-link-api';

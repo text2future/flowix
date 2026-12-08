@@ -15,7 +15,7 @@ vi.mock('@features/memo/store/note-store', () => ({
   useNoteStore: (selector: (state: { notebooks: Array<{ id: string; path: string }> }) => unknown) =>
     selector({ notebooks: [{ id: 'nb', path: '/notes' }] }),
 }));
-vi.mock('@features/collection/use-collection-reference', () => ({
+vi.mock('@features/collection/public/collection-reference-api', () => ({
   useCollectionReference: () => ({ item: null, fileIdentity: null, error: null }),
 }));
 vi.mock('@features/workspace/public/open-surface-api', () => ({

@@ -1,6 +1,6 @@
 import type { PropertyFieldConfig } from '@/lib/constants';
-import { createCollectionMetadata, createUuidV7, parseCollectionDocumentV2, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionMetadata, type CollectionSource } from '@features/collection/model';
-export { createUuidV7 } from '@features/collection/model';
+import { createCollectionMetadata, createUuidV7, parseCollectionDocumentV2, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
+export { createUuidV7 } from '@features/collection/public/model-api';
 import { isTablePropertyKind } from '@/lib/property-types';
 import { normalizeCollectionLocation } from '@features/collection/public/dataset-filter-api';
 import { TAG_COLUMN_MIN_WIDTH, TAG_COLUMN_MAX_WIDTH } from './tag-column-width';

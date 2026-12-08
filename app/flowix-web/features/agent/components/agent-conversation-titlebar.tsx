@@ -1,6 +1,6 @@
 'use client';
 
-import { isWindowsPlatform } from '@features/shortcuts';
+import { isWindowsPlatform } from '@/lib/shortcuts';
 import { WorkspaceHeader } from '@features/shell/public/main-column-api';
 import { AgentConversationHeaderContent } from './agent-conversation-header-content';
 

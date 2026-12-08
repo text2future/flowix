@@ -72,7 +72,8 @@ it('reports external write failures, clears them for retry, and ignores stale se
     expect(session.saveFailed).toBe(true);
     expect(session.saving).toBe(false);
     await expect(failedFlush).resolves.toBe(false);
-    await expect(session.flush()).resolves.toBe(false);
+    // 失败只报告一次：粘住会让一次写失败永久否决后续导航（用户再也切不走文档）。
+    await expect(session.flush()).resolves.toBe(true);
 
     act(() => session.setSaving(true));
     expect(session.saveFailed).toBe(false);
@@ -196,5 +197,50 @@ it('applies a newer external collection update after a pending save completes', 
     expect(session.document?.views.items.some((view) => view.id === added.view.id)).toBe(false);
     await act(async () => { finish({ status: 'saved', content: writtenContent }); expect(await save).toBe(true); });
     expect(session.document?.views.items.some((view) => view.id === added.view.id)).toBe(true);
+  } finally { act(() => root.unmount()); }
+});
+
+it('retries the failed write on the way out instead of asking the user to save', async () => {
+  const source = serializeTableDocument(createTableDocument());
+  mocks.read.mockResolvedValue(source);
+  mocks.write.mockReset();
+  mocks.write.mockResolvedValueOnce({ status: 'error', message: 'disk busy' });
+  mocks.write.mockResolvedValue({ status: 'saved', content: source });
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => { expect(await session.save(session.document!)).toBe(false); });
+    expect(session.saveFailed).toBe(true);
+    // 离开时的 flush 自己补一次保存：用户点的是切换，不该被要求先手动保存。
+    await act(async () => { await expect(session.flush()).resolves.toBe(true); });
+    expect(mocks.write).toHaveBeenCalledTimes(2);
+  } finally { act(() => root.unmount()); }
+});
+
+it('reloads from disk after a conflict instead of retrying a stale base', async () => {
+  const source = serializeTableDocument(createTableDocument());
+  mocks.read.mockResolvedValue(source);
+  mocks.write.mockReset();
+  mocks.write.mockResolvedValue({ status: 'conflict' });
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => { expect(await session.save(session.document!)).toBe(false); });
+    const readsBefore = mocks.read.mock.calls.length;
+    await act(async () => { await expect(session.flush()).resolves.toBe(true); });
+    // 同一个旧 base 再写一次只会再冲突一遍，改成采用磁盘内容放行。
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+    expect(mocks.read.mock.calls.length).toBeGreaterThan(readsBefore);
+    expect(session.document).toBeTruthy();
   } finally { act(() => root.unmount()); }
 });

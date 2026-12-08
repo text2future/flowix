@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createTableDocument, parseTableDocument, serializeTableDocument } from '@features/multidimensional-table/model';
 import { createMediaLibrary, serializeMediaLibrary } from '@features/media-library/model';
 import { ensureCollectionDisplay, reconcileCollectionDisplays } from '@/lib/collection-display-registry';
-import { collectionDisplayName } from '@features/collection/model';
+import { collectionDisplayName } from '@features/collection/public/model-api';
 import { sessionTargetFilePath } from '../model/session-target';
 import { resolveMainColumnContent } from '@features/surface/resolver';
 import { useMainColumnStore } from '../store/main-column-store';

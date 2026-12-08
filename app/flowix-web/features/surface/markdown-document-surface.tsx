@@ -6,7 +6,7 @@ import { DocumentContainer } from '@features/document/components/document-contai
 import { localDocumentOperations } from '@features/document/public/file-operations-api';
 import { PluginArtifactRenderer } from '@features/plugin/plugin-artifact-renderer';
 import { normalizePluginArtifactRenderer, type PluginArtifactRendererId } from '@features/plugin/plugin-note';
-import { extractFrontmatter } from '@features/document/properties/frontmatter-model';
+import { extractFrontmatter } from '@features/document/public/frontmatter-model-api';
 import { workspaceSurfaceContentPresentation } from '@features/workspace/public/surface-api';
 import type { FileDisplayIdentity } from '@/lib/file-display-registry';
 import type { SurfacePresentationUpdate } from '@features/workspace/model/surface-contract';

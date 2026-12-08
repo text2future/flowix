@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react';
 import { Crown, Monitor } from 'lucide-react';
-import { DEFAULT_THEME_ID, THEME_OPTIONS, isMemberTheme, sanitizeTheme, type ThemeId } from '@features/theme';
+import { DEFAULT_THEME_ID, THEME_OPTIONS, isMemberTheme, sanitizeTheme, type ThemeId } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { SectionHeader, FIELD_TITLE_CLASS } from '@features/preferences/sections/primitives';
 import { useI18n } from '@/lib/i18n';

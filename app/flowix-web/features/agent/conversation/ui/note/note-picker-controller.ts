@@ -1,8 +1,8 @@
 import { createPopupScrollAreaDom } from '@shared/ui/popup-scroll-area-dom';
+import { getNotebooksSnapshot } from '@features/memo/public/notebook-api';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { replayEnterAnimation } from '@/lib/replay-enter-animation';
 import { notes as notesClient } from '@platform/tauri/client';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { createAnchoredPopoverController, type AnchoredPopoverController } from '../anchored-popover-controller';
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 
@@ -117,7 +117,7 @@ export class NotePickerController {
     this.renderResults();
     this.timer = setTimeout(() => {
       this.timer = null;
-      const notebooks = useNoteStore.getState().notebooks;
+      const notebooks = getNotebooksSnapshot();
       void Promise.allSettled(notebooks.map(async (notebook): Promise<NoteHit[]> => {
         const notes = await notesClient.search(notebook.id, query.trim(), SEARCH_LIMIT);
         return notes.map((note) => ({

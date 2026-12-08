@@ -206,8 +206,15 @@ pub async fn apply_window_theme(
     receiver.await.map_err(|error| error.to_string())
 }
 
-/// Keep the native application menu in sync with the frontend language.
+/// Replace the native application menu with the model built by the frontend.
+///
+/// Labels, accelerators and checkmarks are all resolved there from the shortcut
+/// registry, so one call covers a language switch, a user rebind and a toggle
+/// state change alike.
 #[tauri::command]
-pub fn apply_menu_language(language: String, app: tauri::AppHandle) -> Result<(), String> {
-    crate::app::native_menu::set_language(&app, &language).map_err(|error| error.to_string())
+pub fn sync_app_menu(
+    model: crate::app::native_menu::MenuModel,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    crate::app::native_menu::apply(&app, &model).map_err(|error| error.to_string())
 }

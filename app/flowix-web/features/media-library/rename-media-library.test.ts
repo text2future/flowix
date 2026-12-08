@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMediaLibrary, serializeMediaLibrary } from './model';
-import { mutateCollectionFile, collectionNotebookId } from '@features/collection/mutations';
+import { mutateCollectionFile, collectionNotebookId } from '@features/collection/public/collection-file-api';
 import { renameMediaLibrary } from './rename-media-library';
 
 vi.mock('@platform/tauri/client', () => ({ files: {} }));

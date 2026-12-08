@@ -1,10 +1,10 @@
 import { createPropertyOptionId } from '@/lib/property-identity';
 import { tableFieldFromPreset } from './table-preset-bindings';
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 import type { PropertyPreset } from '@features/document/public/property-model-api';
 import { type MultidimensionalTableDocument, type TableField, type TableFieldType, type TableView } from './model';
-import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/rule-filter';
+import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/public/rule-filter-api';
 import { BUILTIN_TABLE_FIELDS, builtinPresetTableField } from './builtin-fields';
 import { addVisibleField, removeFieldFromView, viewRequiresField, visibleFieldIds, withVisibleField } from './table-view-config';
 

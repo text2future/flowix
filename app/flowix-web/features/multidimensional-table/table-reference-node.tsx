@@ -9,7 +9,7 @@ import { useNoteStore } from '@features/memo/store/note-store';
 import { useI18n } from '@/lib/i18n';
 import { describeErrorNow } from '@/lib/error-copy';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
-import { useCollectionReference } from '@features/collection/use-collection-reference';
+import { useCollectionReference } from '@features/collection/public/collection-reference-api';
 import { toast } from '@/lib/toast';
 import { Button } from '@shared/ui/button';
 import { ReactPortalNodeView } from '@shared/lib/node-view-portal/react-portal-node-view';

@@ -41,7 +41,10 @@ function crossFeatureRule(self) {
     files: [`app/flowix-web/features/${self}/**/*.{ts,tsx}`],
     ignores: [`app/flowix-web/features/${self}/**/*.test.{ts,tsx}`],
     rules: {
-      'no-restricted-imports': [
+      // 用 @typescript-eslint 版本而非 core 版：只有前者支持 allowTypeImports。
+      // 纯类型导入不进运行时依赖图，不会造成打包耦合或初始化顺序问题，
+      // 因此不应与值导入同为违规（基线里 35/228 条属于此类）。
+      '@typescript-eslint/no-restricted-imports': [
         'error',
         {
           patterns: [
@@ -49,6 +52,7 @@ function crossFeatureRule(self) {
               // group 必须是去重的字符串数组（ESLint 的 schema 走 uniqueItems），
               // 否则会报一个完全不相关的 additionalProperties 错误。
               group: [...new Set(FEATURES.filter((other) => other !== self).flatMap(privateEntrypointsOf))],
+              allowTypeImports: true,
               message:
                 '跨 feature 只能 import 对方的 public/ 入口；需要新能力请先补 public API。',
             },
@@ -149,16 +153,23 @@ export default tseslint.config(
     // foundation 与组合根对 feature 的依赖由 check-architecture 的基线管理；
     // 这里不禁用，否则 app/ 下 25 条存量会与基线规则重复报错。
     files: ['app/flowix-web/app/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': 'off',
+    },
   },
   {
     files: ['app/flowix-web/platform/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: {
+      'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': 'off',
+    },
   },
   {
     files: ['**/*.test.ts', '**/*.test.tsx', '**/*.config.{js,ts,mjs}'],
     rules: {
       'no-restricted-imports': 'off',
+      '@typescript-eslint/no-restricted-imports': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-misused-promises': 'off',
       'no-console': 'off',

@@ -227,6 +227,11 @@ export const useDocumentStore = create<DocumentStore>()(
               documentLoadOutcome: 'pending',
             };
           });
+          // Splits the `external-start → container:initial-load-effect` delta,
+          // which mixes two unrelated costs: the navigation/IPC work before the
+          // state write, and React's render of the incoming document tree. Only
+          // the second one is fixable on the rendering side.
+          markDocumentOpenTrace(transitionId, 'navigation:store-set');
         } catch (err) {
           get().finishDocumentTransition(transitionId);
           throw err;

@@ -9,7 +9,7 @@ import { toast } from '@/lib/toast';
 import { notes, type PathArchiveSummary, type PathVersionMeta } from '@platform/tauri/client';
 import { Button } from '@shared/ui/button';
 import { useDocumentStore } from '@features/document/store/document-store';
-import { documentIdentityFromFile } from '@features/document/store/document-identity';
+import { documentIdentityFromFile } from '@features/document/public/workspace-api';
 import { applyLoadedDocumentContent, saveDocumentPath } from '@features/document/store/document-session-service';
 
 export function HistorySection() {

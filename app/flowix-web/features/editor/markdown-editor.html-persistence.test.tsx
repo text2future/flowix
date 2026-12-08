@@ -2,7 +2,7 @@ import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Editor } from '@tiptap/core';
 import { expect, it, vi } from 'vitest';
-import { ShortcutsProvider } from '@features/shortcuts';
+import { ShortcutsProvider } from '@/lib/shortcuts';
 import { MarkdownEditor, type MarkdownEditorHandle } from './markdown-editor';
 
 it('keeps the original buffer clean across open, layout, focus, blur and unmount', async () => {

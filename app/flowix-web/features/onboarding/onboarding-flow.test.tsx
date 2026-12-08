@@ -65,7 +65,7 @@ vi.mock('@features/preferences/public/app-api', () => ({
 }));
 vi.mock('@features/shell/public/system-api', () => ({ useAppUpdater: () => ({}) }));
 vi.mock('@shared/window-titlebar-controls', () => ({ WindowsTitlebarControls: () => null }));
-vi.mock('@features/shortcuts', () => ({ isMac: () => false, useShortcutScope: () => {} }));
+vi.mock('@/lib/shortcuts', () => ({ isMac: () => false, useShortcutScope: () => {} }));
 vi.mock('@features/memo/components/notebook-icon-popover', () => ({ NotebookIconPopover: () => null }));
 
 import { I18nProvider } from '@/lib/i18n';
@@ -74,7 +74,7 @@ import { useMainWindowSystemController } from '@app/main-window/use-main-window-
 import { useNoteStore } from '@features/memo/store/note-store';
 import { useEmptyNotebookPrompt } from '@features/memo/hooks/use-empty-notebook-prompt';
 import { finishOnboardingNotebook } from '@features/shell/use-cases/finish-onboarding';
-import { ActionableNoticeHost } from '@features/notifications/actionable-notice-host';
+import { ActionableNoticeHost } from '@features/notifications/public/notice-api';
 import { clearActionableNotice, getActionableNotices } from '@features/notifications/actionable-notice-store';
 import { OnboardingScreen } from './onboarding-screen';
 

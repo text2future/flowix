@@ -4,7 +4,7 @@ import { canonicalPath } from '@/lib/path';
 import { toast } from '@/lib/toast';
 import { translate } from '@/lib/i18n';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
-import { externalFileViewKind } from '@features/editor/code-file';
+import { externalFileViewKind } from '@features/editor/public/code-file';
 import { openNoteByDeepLink } from '@features/memo/public/note-navigation-api';
 import { createFileBrowserTarget } from '@features/workspace/public/browser-column-api';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';

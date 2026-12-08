@@ -8,7 +8,7 @@ import type { Editor } from '@tiptap/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownEditor, type MarkdownEditorHandle } from './markdown-editor';
-import { ShortcutsProvider } from '@features/shortcuts';
+import { ShortcutsProvider } from '@/lib/shortcuts';
 import '@features/shortcuts/actions';
 
 let container: HTMLDivElement;

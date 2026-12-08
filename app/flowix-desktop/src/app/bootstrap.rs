@@ -1076,7 +1076,7 @@ pub fn run() {
             commands::window_input::native_close_routing_ready,
             commands::window::apply_window_theme,
             commands::window::get_window_material,
-            commands::window::apply_menu_language,
+            commands::window::sync_app_menu,
             commands::external_document_watch::watch_external_document,
             commands::external_document_watch::unwatch_external_document,
             commands::file_browser_watch::watch_file_browser_root,

@@ -6,19 +6,19 @@ import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 
 import type { SurfaceLifecycle, SurfacePresentationUpdate } from '@features/workspace/public/surface-api';
 
-import { resolveDatasetFilterForLocation } from '@features/collection/dataset-filter-location';
+import { resolveDatasetFilterForLocation } from '@features/collection/public/dataset-filter-api';
 import { useCollectionDocumentSession, type CollectionDocumentCodec } from '@features/collection/public/collection-session-api';
-import { reuseCollectionValue } from '@features/collection/content-equality';
+import { reuseCollectionValue } from '@features/collection/public/content-equality-api';
 import { FolderCollectionSwitchConfirmDialog, resolveCollectionLocationScope, pathInCollectionScope, setCollectionAssetFilter, assetConditionFromFilter, assetKindsForUniverse, normalizeAssetFilterCondition, MEDIA_ASSET_KINDS, type AssetFilterCondition, type AssetFilterSaveOptions } from '@features/collection/public/folder-api';
 import { isSameCollectionFile, subscribeCollectionContent } from '@features/collection/public/content-events-api';
-import { collectionDisplayName, collectionSourceDomain } from '@features/collection/model';
+import { collectionDisplayName, collectionSourceDomain } from '@features/collection/public/model-api';
 import { collectionDisplayDescriptor } from '@/lib/collection-display-registry';
 import { subscribe } from '@platform/tauri/event-bus';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { notebooks as notebookClient, type CollectionChangedEvent } from '@platform/tauri/client';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { useNotebookMediaMaintenanceStore } from '@features/memo/store/notebook-media-maintenance-store';
+import { useNotebooks } from '@features/memo/public/notebook-api';
 import { DocumentListView } from '@features/surface/document-list-view';
 import type { DocumentListViewContext } from '@features/surface/document-list-view-model';
 import { findFileDisplayPath, type FileDisplayIdentity } from '@/lib/file-display-registry';
@@ -54,7 +54,7 @@ const MEDIA_LIBRARY_CODEC: CollectionDocumentCodec<MediaLibraryDocument> = {
 export function MediaLibraryView({ onSurfaceLifecycleReady, reportPresentation, filePath, fileIdentity, notebookPath: rawNotebookPath, notebookId = null, expectedCollectionId, workspaceHost = 'column-1', editable = true, activeViewId, actionsHost, onOpenNoteFilter, onDatasetFilterOpenChange, pageScroll = false }: { onSurfaceLifecycleReady?: (lifecycle: SurfaceLifecycle | null) => void; reportPresentation?: (update: SurfacePresentationUpdate) => void; filePath: string; fileIdentity?: FileDisplayIdentity; notebookPath: string | null; notebookId?: string | null; expectedCollectionId?: string | null; workspaceHost?: 'column-1' | 'column-2'; /** 集合外壳里的 tab 面板：只把操作区 portal 进 nav 右侧操作槽（见 DocumentListView）。 */ editable?: boolean; activeViewId?: string | null; actionsHost?: CollectionActionsHost; onOpenNoteFilter?: () => void; onDatasetFilterOpenChange?: (open: boolean) => void; pageScroll?: boolean }) {
   const { t } = useI18n();
   const notebookPath = rawNotebookPath ? canonicalDirectoryPath(rawNotebookPath) : null;
-  const notebooks = useNoteStore((state) => state.notebooks);
+  const notebooks = useNotebooks();
   const notebook = notebooks.find((candidate) => canonicalDirectoryPath(candidate.path) === (notebookPath ?? ''));
   const resolvedNotebookId = notebookId ?? notebook?.id ?? null;
   const mediaMaintenance = useNotebookMediaMaintenanceStore((state) => resolvedNotebookId ? state.statuses[resolvedNotebookId] : undefined);

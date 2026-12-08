@@ -8,7 +8,7 @@ import { captureLatestDocumentContent, getDocumentBuffer, protectDocumentDraft, 
 import { notifyDocumentBufferChanged, subscribeDocumentBufferChanges } from '../store/buffer-registry';
 import type { DocumentIdentity } from '../store/document-identity';
 import { localDocumentOperations } from '../use-cases/local-document-operations';
-import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/actionable-notice-store';
+import { clearActionableNotice, upsertActionableNotice } from '@features/notifications/public/notice-api';
 
 const saveNoticeId = (displayId: string) => `document-save:${displayId}`;
 const conflictNoticeId = (displayId: string) => `document-conflict:${displayId}`;

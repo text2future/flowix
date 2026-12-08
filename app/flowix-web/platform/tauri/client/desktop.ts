@@ -449,6 +449,50 @@ export interface FileBrowserDirectoriesChangedEvent {
   paths?: string[];
 }
 
+/**
+ * Menu model handed to the native renderer (`app/native_menu.rs`).
+ *
+ * The frontend owns the whole shape: labels come from i18n, accelerators from
+ * the shortcut registry (including user overrides), checkmarks from the live
+ * toggle state. Keeping the payload dumb keeps Rust free of any second copy of
+ * product copy — see `features/shortcuts/menu-model`.
+ */
+export type AppMenuNode =
+  | {
+      kind: 'submenu';
+      label: string;
+      /** `window` / `help` let AppKit attach its own window list / help field. */
+      role?: 'window' | 'help';
+      children: AppMenuNode[];
+    }
+  | { kind: 'item'; action: string; label: string; accelerator?: string }
+  | { kind: 'check'; action: string; label: string; accelerator?: string; checked: boolean }
+  | {
+      kind: 'nativeEdit';
+      command: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll';
+      label: string;
+      accelerator?: string;
+    }
+  | { kind: 'predefined'; name: AppMenuPredefinedName; label?: string }
+  | { kind: 'separator' };
+
+export type AppMenuPredefinedName =
+  | 'about'
+  | 'services'
+  | 'hide'
+  | 'hideOthers'
+  | 'showAll'
+  | 'quit'
+  | 'minimize'
+  | 'zoom'
+  | 'closeWindow'
+  | 'fullscreen'
+  | 'bringAllToFront';
+
+export interface AppMenuModel {
+  items: AppMenuNode[];
+}
+
 export const windows = {
   showMain: () => invoke<void>('show_main_window'),
   /** Renderer liveness probe; `hidden` marks silence that is expected. */
@@ -458,8 +502,8 @@ export const windows = {
   openPaymentDialogInMain: (tab: 'membership' | 'credits') =>
     invoke<void>('open_payment_dialog_in_main', { tab }),
   applyWindowTheme,
-  applyMenuLanguage: (language: 'zh-CN' | 'en-US') =>
-    invoke<void>('apply_menu_language', { language }),
+  /** Replace the native menu; cheap enough to call on every i18n/state change. */
+  syncAppMenu: (model: AppMenuModel) => invoke<void>('sync_app_menu', { model }),
   watchExternalDocument: (filePath: string, scopePath?: string | null) =>
     invoke<string>('watch_external_document', { filePath, scopePath: scopePath ?? null }),
   unwatchExternalDocument: (leaseId: string) =>

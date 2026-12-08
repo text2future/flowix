@@ -2,7 +2,9 @@ import { useEffect, type RefObject } from 'react';
 import type { Editor } from '@tiptap/core';
 import { pushHandler } from '@/lib/shortcuts';
 import { selectEditableDocumentContent } from '@features/editor/extensions/frontmatter/frontmatter';
-import { applyListType } from '@features/editor/extensions/lists/list-transforms';
+import { applyBlockquote, applyListType } from '@features/editor/extensions/lists/list-transforms';
+import { insertTableTemplate } from '@features/editor/extensions/table/table-templates';
+import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 
 export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, handleSearchPanelOpenChange: (open: boolean) => void) {
   // 把 editor.find / editor.undo / editor.redo 以及块级格式 action 的实例级
@@ -63,6 +65,38 @@ export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, h
       }, { isActive: editorIsFocused }),
       pushHandler('editor.toggleTaskList', () => {
         if (editorRef.current) applyListType(editorRef.current, 'taskList');
+      }, { isActive: editorIsFocused }),
+      // 行内格式 —— 与气泡菜单 (selection-bubble-menu.tsx) 调同一组
+      // chain().focus().toggleXxx(), 保证「菜单 / 快捷键 / 气泡」三处行为一致。
+      // toggle 语义: 已加粗则取消, 否则加粗。
+      pushHandler('editor.toggleBold', () => {
+        editorRef.current?.chain().focus().toggleBold().run();
+      }, { isActive: editorIsFocused }),
+      pushHandler('editor.toggleItalic', () => {
+        editorRef.current?.chain().focus().toggleItalic().run();
+      }, { isActive: editorIsFocused }),
+      pushHandler('editor.toggleUnderline', () => {
+        editorRef.current?.chain().focus().toggleUnderline().run();
+      }, { isActive: editorIsFocused }),
+      // 引用优先走 applyBlockquote: 它会把「列表项 → 引用」这类嵌套结构处理成
+      // 替换而非套一层, 与气泡菜单 / 拖拽菜单一致; 普通段落则退化成 toggle。
+      pushHandler('editor.toggleBlockquote', () => {
+        if (editorRef.current) applyBlockquote(editorRef.current);
+      }, { isActive: editorIsFocused }),
+      pushHandler('editor.toggleCodeBlock', () => {
+        editorRef.current?.chain().focus().toggleCodeBlock().run();
+      }, { isActive: editorIsFocused }),
+      // 表格: 与 slash 菜单同一个模板入口 (默认样式 + 列宽自适应 + 光标落在
+      // 首个空单元格)。已在表格内时 insertTableTemplate 自己返回 false。
+      pushHandler('editor.insertTable', () => {
+        if (editorRef.current) {
+          insertTableTemplate(editorRef.current, 'default', { language: getCurrentAppLanguage() });
+        }
+      }, { isActive: editorIsFocused }),
+      // 图片: 与 slash 菜单「图片」同一条上传链路 —— 扩展负责选文件、落盘、
+      // 插入, 这里只负责触发。
+      pushHandler('editor.insertImage', () => {
+        editorRef.current?.commands.openFileDialog({ accept: 'image/*', multiple: true });
       }, { isActive: editorIsFocused }),
     ];
     return () => {

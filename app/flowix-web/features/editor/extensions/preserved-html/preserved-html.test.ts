@@ -108,3 +108,29 @@ it('resolves relative previews without persisting resolved URLs or executing aut
   expect(editor.view.dom.querySelector('script')).toBeNull();
   expect(serializeEditorMarkdown(editor)).toBe(source);
 });
+
+// 全屏预览在双 rAF 后才赋大图 src（等 loading 态先绘制），jsdom 的 rAF 是真实帧节拍。
+async function flushPreviewFrames(): Promise<void> {
+  for (let i = 0; i < 4; i += 1) {
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+  }
+  await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+it('opens the shared fullscreen preview when double-clicking a rendered <img>', async () => {
+  const editor = createEditor('<figure><img src="https://example.com/pic.png" alt="示例图"></figure>');
+  const preview = editor.view.dom.querySelector('.editor-preserved-html img') as HTMLImageElement;
+  expect(preview.getAttribute('src')).toBe('https://example.com/pic.png');
+  expect(preview.style.cursor).toBe('zoom-in');
+
+  preview.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  const dialog = document.querySelector('dialog.image-fullscreen-preview') as HTMLDialogElement;
+  expect(dialog.open).toBe(true);
+  await flushPreviewFrames();
+  const fullImage = dialog.querySelector('img.image-fullscreen-preview__image') as HTMLImageElement;
+  expect(fullImage.getAttribute('src')).toBe('https://example.com/pic.png');
+  expect(fullImage.alt).toBe('示例图');
+
+  dialog!.querySelector('button.image-fullscreen-preview__close')!.dispatchEvent(new MouseEvent('click'));
+  expect(document.querySelector('dialog.image-fullscreen-preview')).toBeNull();
+});

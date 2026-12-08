@@ -1,5 +1,5 @@
 import { sanitizeFileName } from '@/lib/export-utils';
-import { createUniqueNotebookFile } from '@features/collection/create-unique-notebook-file';
+import { createUniqueNotebookFile } from '@features/collection/public/collection-file-api';
 import { createTableDocument, serializeTableDocument, type MultidimensionalTableDocument, type TableViewType } from './model';
 
 export async function createTableDocumentFile(

@@ -1,4 +1,4 @@
-import { reviseCollection } from '@features/collection/model';
+import { reviseCollection } from '@features/collection/public/model-api';
 import type { MultidimensionalTableDocument, TableView } from './model';
 
 /** Embedded reference, then the file's remembered view, then document order. */

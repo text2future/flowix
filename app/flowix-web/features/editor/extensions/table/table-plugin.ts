@@ -193,7 +193,19 @@ class FlowixTableView extends TableView {
   }
 
   stopEvent(event: Event): boolean {
-    return event.target instanceof Element && !!event.target.closest('.overlay-scrollbar-thumb, .overlay-scrollbar-track, .table-edge-insert-button, .table-edge-insert-hover-zone, .table-reorder-handle');
+    if (!(event.target instanceof Element)) return false;
+    const target = event.target;
+    if (target.closest('.overlay-scrollbar-thumb, .overlay-scrollbar-track, .table-edge-insert-button, .table-edge-insert-hover-zone, .table-reorder-handle')) {
+      return true;
+    }
+    // 点击表格非 cell 区域（边框 / colgroup / rail 与滚动框空隙）不做任何处理：
+    // ProseMirror 的 Selection.near 兜底会把光标塞进表格第一个单元格。
+    // stopEvent 只对节点视图 DOM 内命中的事件调用，所以这条规则覆盖整个
+    // 表格 NodeView；单元格内部（含列宽把手）仍走默认选中链路。
+    if (event.type === 'mousedown' && !target.closest('td, th')) {
+      return true;
+    }
+    return false;
   }
 
   private updateStyle(node: ProseMirrorNode): void {

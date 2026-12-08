@@ -1,6 +1,9 @@
 import { Node, type MarkdownToken } from '@tiptap/core';
 import { Lexer, Tokenizer } from 'marked';
+import { showFullscreenImagePreview } from '@/lib/image-fullscreen-preview';
 import { resolveEditorImageSource, type EditorImageContext } from '../../editor-image-source';
+import { createMediaMarginClickGuardPlugin } from '../media-margin-click-guard';
+import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { scanHead } from '../../markdown-tokenizer-source';
 
 // Use CommonMark's HTML boundaries, including quoted > characters, rather than
@@ -25,6 +28,16 @@ const HTML_COMMENT = /<!--[\s\S]*?-->/;
 function isSemanticFlowixComment(source: string): boolean {
   const marker = FLOWIX_COMMENT_MARKER.exec(source)?.[1]?.toLowerCase();
   return marker !== undefined && FLOWIX_SEMANTIC_MARKERS.has(marker);
+}
+
+// 双击全屏查看预览图（共享组件 lib/image-fullscreen-preview）。本地图片走
+// readImage 异步读盘，加载完成后 currentSrc 即 data URL；解析失败时无 src，直接忽略。
+function openFullscreenImagePreview(event: MouseEvent, img: HTMLImageElement): void {
+  event.preventDefault();
+  event.stopPropagation();
+  const source = img.currentSrc || img.src;
+  if (!source) return;
+  showFullscreenImagePreview({ source, alt: img.alt }, getCurrentAppLanguage());
 }
 
 interface PreservedHtmlStorage {
@@ -77,6 +90,10 @@ function createPreservedHtml(inline: boolean) {
       return { refreshers, refreshSources: () => refreshers.forEach(refresh => refresh()) };
     },
     addAttributes: () => ({ html: { default: '', rendered: false } }),
+    addProseMirrorPlugins() {
+      // 与图片附件一致：margin 空隙点击不做任何处理。
+      return [createMediaMarginClickGuardPlugin()];
+    },
     parseHTML: () => [{
       tag: `${inline ? 'span' : 'div'}[data-flowix-preserved-html]`,
       getAttrs: element => ({ html: element.getAttribute('data-flowix-preserved-html') ?? '' }),
@@ -139,6 +156,9 @@ function createPreservedHtml(inline: boolean) {
             img.alt = original.getAttribute('alt') ?? '';
             img.loading = 'lazy';
             img.style.maxWidth = '100%';
+            // 与编辑器图片附件一致：双击全屏查看（共享组件）。
+            img.style.cursor = 'zoom-in';
+            img.addEventListener('dblclick', (event) => openFullscreenImagePreview(event, img));
             const width = original.getAttribute('width') ?? (original as HTMLElement).style.width;
             if (width && /^\d+(?:\.\d+)?(?:px|%)?$/.test(width)) img.style.width = /^\d+(?:\.\d+)?$/.test(width) ? `${width}px` : width;
             const align = original.getAttribute('align') ?? original.parentElement?.getAttribute('align');
@@ -181,6 +201,8 @@ function createPreservedHtml(inline: boolean) {
           // Updating reconstructs the preview and invalidates outstanding reads.
           update: () => false,
           ignoreMutation: () => true,
+          // 双击留给全屏预览（与编辑器图片附件一致），不让 ProseMirror 再处理。
+          stopEvent: event => event.type === 'dblclick',
           destroy: () => { destroyed = true; this.storage.refreshers.delete(refresh); },
         };
       };

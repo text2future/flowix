@@ -8,7 +8,7 @@ import { updateNoteLinksAfterMove } from '@features/memo/services/note-link-rewr
 import { replaceExternalDocumentPath } from '@features/workspace/public/note-navigation-api';
 import { renameMarkdownTitle } from '@features/document/public/file-operations-api';
 import { renameWorkspaceFile } from '@features/workspace/public/shell-api';
-import { resourceKindFromPath } from '@features/editor/code-file';
+import { resourceKindFromPath } from '@features/editor/public/code-file';
 import { fileTreeRenameFailureKey } from './file-tree-failure';
 import type { FolderTreeController } from './use-folder-tree';
 import type { DocTreeItem, TableDocumentListItem, MediaLibraryListItem } from '@platform/tauri/client';

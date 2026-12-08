@@ -157,6 +157,10 @@ export function proseMirrorPluginShiki(options: PluginShikiOptions) {
           contentChars: documentSnapshot.textContent.length,
         })
 
+        // The catch below covers the whole pipeline, not just the worker call.
+        // Recording which stage failed keeps a decoration-range error from
+        // being reported as a tokenizer failure.
+        let stage: 'tokenize' | 'decorate' | 'dispatch' = 'tokenize'
         try {
           const reply = await tokenizeCodeBlocksInWorker(missingBlocks)
           if (cancelled || editorView.isDestroyed) return
@@ -181,12 +185,14 @@ export function proseMirrorPluginShiki(options: PluginShikiOptions) {
             return lines ? [{ from: block.from, lines }] : []
           })
 
+          stage = 'decorate'
           const decorations = createShikiDecorationSet(
             documentSnapshot,
             { doc: documentSnapshot, name, defaultLanguage, defaultTheme },
             blocks,
             allResults,
           )
+          stage = 'dispatch'
           editorView.dispatch(editorView.state.tr.setMeta(SHIKI_DECORATIONS_META, decorations))
           const elapsedMs = Math.round((performance.now() - startedAt) * 10) / 10
           const tokenCount = allResults.reduce((count, block) => (
@@ -215,7 +221,11 @@ export function proseMirrorPluginShiki(options: PluginShikiOptions) {
         } catch (error) {
           console.error('[CodeBlockShiki] worker tokenization failed:', error)
           markDocumentOpenTrace(traceId, 'shiki:worker-error', {
+            stage,
+            errorKind: error instanceof Error ? error.name : typeof error,
             error: error instanceof Error ? error.message : String(error),
+            codeBlockCount,
+            tokenizedBlockCount: missingBlocks.length,
           })
         } finally {
           running = false

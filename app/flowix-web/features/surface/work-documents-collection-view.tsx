@@ -1,17 +1,17 @@
 'use client';
 
 import type { CollectionActionsHost } from '@shared/ui/collection-actions';
+import { useNotebooks } from '@features/memo/public/notebook-api';
 
 import { canonicalDirectoryPath, canonicalPath, parentDirectoryPath } from '@/lib/path';
 import { dialogs, files } from '@platform/tauri/client';
-import { useNoteStore } from '@features/memo/store/note-store';
 import { subscribe } from '@platform/tauri/event-bus';
 import type { CollectionChangedEvent } from '@platform/tauri/client';
-import { collectionDisplayName, collectionSourceDomain } from '@features/collection/model';
+import { collectionDisplayName, collectionSourceDomain } from '@features/collection/public/model-api';
 import { useCollectionDocumentSession, type CollectionDocumentCodec } from '@features/collection/public/collection-session-api';
 import { assetConditionFromFilter, assetKindsForUniverse, normalizeAssetFilterCondition, resolveCollectionSaveDirectory, resolveCollectionLocationScope, setCollectionAssetFilter, WORK_ASSET_KINDS, type AssetFilterCondition, type AssetFilterSaveOptions } from '@features/collection/public/folder-api';
 import { isSameCollectionFile, subscribeCollectionContent } from '@features/collection/public/content-events-api';
-import { renameCollectionAtPath } from '@features/collection/mutations';
+import { renameCollectionAtPath } from '@features/collection/public/collection-file-api';
 import { DocumentListView } from './document-list-view';
 import type { DocumentListViewContext } from './document-list-view-model';
 import type { FileDisplayIdentity } from '@/lib/file-display-registry';
@@ -67,7 +67,7 @@ export function WorkDocumentsCollectionView({ onSurfaceLifecycleReady, reportPre
 }) {
   const { t } = useI18n();
   const notebookPath = rawNotebookPath ? canonicalDirectoryPath(rawNotebookPath) : null;
-  const notebooks = useNoteStore((state) => state.notebooks);
+  const notebooks = useNotebooks();
   const notebook = notebooks.find((candidate) => canonicalDirectoryPath(candidate.path) === (notebookPath ?? ''));
   const resolvedNotebookId = notebookId ?? notebook?.id ?? null;
   const [listLoading, setListLoading] = useState(true);

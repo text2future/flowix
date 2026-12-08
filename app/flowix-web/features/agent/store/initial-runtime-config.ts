@@ -10,15 +10,15 @@
  * 配置。未选笔记本时 notebookId 为 undefined，提交侧不会附加资料目录。
  */
 import type { AgentTypeKey, RuntimeConfig } from "@/types/agent";
+import { getSelectedNotebookId } from "@features/memo/public/selected-notebook-api";
 import { DEFAULT_AGENT_TYPE_KEY } from "@/lib/agent-types";
 import { resolveAgentPreferenceRuntimeConfig } from "./agent-user-preferences";
-import { useNoteStore } from "@features/memo/store/note-store";
 
 export function buildInitialInstanceRuntimeConfig(
   agentType: AgentTypeKey = DEFAULT_AGENT_TYPE_KEY,
 ): RuntimeConfig {
   return {
     ...resolveAgentPreferenceRuntimeConfig(agentType),
-    notebookId: useNoteStore.getState().selectedNotebook?.id ?? undefined,
+    notebookId: getSelectedNotebookId() ?? undefined,
   };
 }

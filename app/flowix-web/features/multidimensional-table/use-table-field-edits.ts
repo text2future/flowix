@@ -46,8 +46,8 @@ import {
 import type { useTableSession } from './use-table-session';
 import type { NoteEntry } from '@platform/tauri/client';
 import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/public/property-model-api';
-import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/rule-filter';
-import { reviseCollection } from '@features/collection/model';
+import { collectionFilterUsesField, type DatasetFilter } from '@features/collection/public/rule-filter-api';
+import { reviseCollection } from '@features/collection/public/model-api';
 
 type TableSession = ReturnType<typeof useTableSession>;
 

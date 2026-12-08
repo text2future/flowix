@@ -14,8 +14,8 @@ import {
   type ProductUpdatesConfig,
   type UserSettings,
 } from '@/lib/constants';
-import { sanitizeTheme, type ThemeId } from '@features/theme';
-import type { ShortcutOverrides } from '@features/shortcuts';
+import { sanitizeTheme, type ThemeId } from '@/lib/theme';
+import type { ShortcutOverrides } from '@/lib/shortcuts';
 import {
   detectSystemLanguage,
   detectRegion,
