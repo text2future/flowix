@@ -525,6 +525,8 @@ button.multidimensional-table__primary-title--placeholder {
 /* Cell editors align to the cell itself; the popover owns no extra vertical inset. */
 .multidimensional-table__cell-editor-popover,
 .multidimensional-table__field-editor-popover {
+  --flowix-popover-enter-duration: 100ms;
+  --flowix-popover-exit-duration: 80ms;
   display: flex;
   align-items: center;
   border-radius: 0.5rem !important;
