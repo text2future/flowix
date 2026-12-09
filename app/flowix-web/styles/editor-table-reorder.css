@@ -89,7 +89,7 @@
   padding: 2px 0;
   transform: translateX(1px);
 }
-.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected])::after {
+.markdown-editor .table-reorder-handle:is(:hover, :focus-visible)::after {
   content: '';
   position: absolute;
   box-sizing: border-box;
@@ -99,7 +99,7 @@
   border-radius: 5px;
   background: var(--editor-background);
 }
-.markdown-editor .table-reorder-handle:is(:hover, :focus-visible, [data-selected])::before {
+.markdown-editor .table-reorder-handle:is(:hover, :focus-visible)::before {
   position: relative;
   z-index: 1;
   width: var(--table-reorder-dots-width);
@@ -204,18 +204,6 @@
   .table-reorder-preview {
     display: none;
   }
-}
-
-/* Selected row/column controls share the cell selection frame color. */
-.markdown-editor .table-reorder-handle[data-selected] {
-  /* The independent hover handle can occupy the same position. Keep its
-   * quiet edge tick behind the selected grip. */
-  z-index: 7;
-  color: var(--editor-info-foreground);
-}
-.markdown-editor .table-reorder-handle[data-selected]::after {
-  border-color: var(--editor-table-selection-frame);
-  background: var(--editor-table-selection-frame);
 }
 
 /* Sorting owns the pointer; resize hover must not resemble a drop indicator. */

@@ -705,7 +705,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
       )}
       {!renaming && !moveStatus && (
         <>
-          {isFolder && onOpenFolderInList && (
+          {isFolder && !isHiddenFolder && onOpenFolderInList && (
             <button
               type="button"
               aria-label={t('memo.fileTree.openFolderInList')}

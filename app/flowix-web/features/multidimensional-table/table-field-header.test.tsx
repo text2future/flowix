@@ -140,6 +140,23 @@ afterEach(() => {
 });
 
 describe('TableFieldHeader', () => {
+  it('shows disabled hide and delete actions for the primary column', async () => {
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => root?.render(<HeaderHarness
+      field={{ ...field, type: 'primary' }}
+      initialOpen
+      onSaveEdits={vi.fn(async () => true)}
+      onSaveAutoCollect={vi.fn(async () => true)}
+    />));
+
+    const hide = container.querySelector<HTMLButtonElement>('button[aria-label="隐藏此列"]');
+    const remove = container.querySelector<HTMLButtonElement>('button[aria-label="删除属性"]');
+    expect(hide?.disabled).toBe(true);
+    expect(remove?.disabled).toBe(true);
+    expect(hide?.parentElement).toBe(remove?.parentElement);
+  });
+
   it('uses the dataset property picker labels', async () => {
     const preset: PropertyPreset = { source: 'custom', category: 'custom', key: 'status', label: '状态', kind: 'Text' };
     container = document.createElement('div');
@@ -376,6 +393,29 @@ describe('TableFieldHeader', () => {
 
     expect(onChangeType).toHaveBeenCalledWith(selectField, 'Number', []);
     expect(onSaveEdits).not.toHaveBeenCalled();
+  });
+
+  it('allows renaming the primary field while keeping its type locked', async () => {
+    const primaryField: TableField = { ...field, type: 'primary', property_key: 'note' };
+    const onSaveEdits = vi.fn(async () => true);
+    const onChangeType = vi.fn(async () => true);
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => root?.render(<HeaderHarness field={primaryField} label="标题"
+      onSaveEdits={onSaveEdits} onChangeType={onChangeType} onSaveAutoCollect={vi.fn(async () => true)} />));
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="编辑属性 标题"]');
+    await act(async () => trigger?.click());
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!;
+    const typeButton = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('类型'))!;
+    expect(input.disabled).toBe(false);
+    expect(typeButton.disabled).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '项目名称');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => trigger?.click());
+    expect(onSaveEdits).toHaveBeenCalledWith(primaryField, '项目名称', []);
+    expect(onChangeType).not.toHaveBeenCalled();
   });
 
   it('saves the automatic-link condition when the primary header closes', async () => {

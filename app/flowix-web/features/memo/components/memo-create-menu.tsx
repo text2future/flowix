@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  ChevronUp,
   SquarePen,
   SwatchBook,
 } from 'lucide-react';
@@ -52,9 +51,7 @@ export function MemoCreateMenu({
   onOpenDocumentCreate,
 }: MemoCreateMenuProps) {
   const { t } = useI18n();
-  const visibleViewOptions = viewsExpanded
-    ? MEMO_CREATE_VIEW_OPTIONS
-    : MEMO_CREATE_VIEW_OPTIONS.slice(0, 1);
+  const [primaryViewOption, ...additionalViewOptions] = MEMO_CREATE_VIEW_OPTIONS;
 
   return (
     <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[200px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
@@ -99,46 +96,51 @@ export function MemoCreateMenu({
           <DropdownMenuLabel className={LABEL_CLASS}>
             {t('memo.create.newView')}
           </DropdownMenuLabel>
-          {visibleViewOptions.map(({ type, labelKey }) => (
+          <DropdownMenuItem
+            key={primaryViewOption.type}
+            disabled={disabled}
+            onClick={() => onOpenDocumentCreate('table', primaryViewOption.type)}
+            className={ITEM_CLASS}
+          >
+            <span className="min-w-0 flex-1 truncate text-left">{t(primaryViewOption.labelKey)}</span>
+            <span className={ITEM_HINT_CLASS}>{t('memo.create.note')}</span>
+          </DropdownMenuItem>
+          {viewsExpanded && <div className="memo-create-view-reveal space-y-0.5">
+            {additionalViewOptions.map(({ type, labelKey }) => (
+              <DropdownMenuItem
+                key={type}
+                disabled={disabled}
+                onClick={() => onOpenDocumentCreate('table', type)}
+                className={ITEM_CLASS}
+              >
+                <span className="min-w-0 flex-1 truncate text-left">{t(labelKey)}</span>
+                <span className={ITEM_HINT_CLASS}>{t('memo.create.note')}</span>
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuItem
-              key={type}
               disabled={disabled}
-              onClick={() => onOpenDocumentCreate('table', type)}
+              onClick={() => onOpenDocumentCreate('media-library')}
               className={ITEM_CLASS}
             >
-              <span className="min-w-0 flex-1 truncate text-left">{t(labelKey)}</span>
-              <span className={ITEM_HINT_CLASS}>{t('memo.create.note')}</span>
+              <span className="min-w-0 flex-1 truncate text-left">{t('memo.create.mediaLibraryMenuLabel')}</span>
+              <span className={ITEM_HINT_CLASS}>{t('memo.create.assetShort')}</span>
             </DropdownMenuItem>
-          ))}
-          {viewsExpanded && (
-            <>
-              <DropdownMenuItem
-                disabled={disabled}
-                onClick={() => onOpenDocumentCreate('media-library')}
-                className={ITEM_CLASS}
-              >
-                <span className="min-w-0 flex-1 truncate text-left">{t('memo.create.mediaLibraryMenuLabel')}</span>
-                <span className={ITEM_HINT_CLASS}>{t('memo.create.assetShort')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={disabledForMissingNotebook}
-                onClick={() => onOpenDocumentCreate('work-documents')}
-                className={ITEM_CLASS}
-              >
-                <span className="min-w-0 flex-1 truncate text-left">{t('memo.create.workDocumentsMenuLabel')}</span>
-                <span className={ITEM_HINT_CLASS}>{t('memo.create.assetShort')}</span>
-              </DropdownMenuItem>
-            </>
-          )}
+            <DropdownMenuItem
+              disabled={disabledForMissingNotebook}
+              onClick={() => onOpenDocumentCreate('work-documents')}
+              className={ITEM_CLASS}
+            >
+              <span className="min-w-0 flex-1 truncate text-left">{t('memo.create.workDocumentsMenuLabel')}</span>
+              <span className={ITEM_HINT_CLASS}>{t('memo.create.assetShort')}</span>
+            </DropdownMenuItem>
+          </div>}
           <DropdownMenuItem
             keepOpenOnClick
             onClick={onToggleViewsExpanded}
             title={t(viewsExpanded ? 'memo.create.collapseViews' : 'memo.create.expandViews')}
             className="group h-5 justify-center rounded-lg px-2 py-0 text-[var(--muted-foreground)] hover:text-[color-mix(in_oklch,var(--brand)_65%,white)]"
           >
-            {viewsExpanded
-              ? <ChevronUp className="h-4 w-4" aria-hidden="true" />
-              : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+            <ChevronDown className={`h-4 w-4 transition-transform duration-[140ms] ease-out${viewsExpanded ? ' rotate-180' : ''}`} aria-hidden="true" />
             <span className="sr-only">{t(viewsExpanded ? 'memo.create.collapseViews' : 'memo.create.expandViews')}</span>
           </DropdownMenuItem>
         </>

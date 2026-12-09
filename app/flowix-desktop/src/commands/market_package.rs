@@ -11,7 +11,7 @@ pub struct MarketInstallError {
     pub message: String,
 }
 impl MarketInstallError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),

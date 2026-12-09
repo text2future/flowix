@@ -1714,6 +1714,7 @@ const zhCN = {
     "memo.fileTree.expandMore": "展开更多",
     "memo.fileTree.moreTitle": "更多",
     "memo.fileTree.knowledgeBase": "知识库",
+    "memo.fileTree.plugins": "插件",
     "memo.fileTree.componentLibraryTitle": "组件",
     "memo.fileTree.componentLibraryDescription": "插入到编辑器的固定样式卡片",
     "memo.fileTree.componentLoading": "正在加载组件…",

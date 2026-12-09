@@ -7,6 +7,7 @@ import type { PropertyPreset } from '@features/document/public/property-model-ap
 export { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-preset-menu-api';
 import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
+import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import type { I18nKey } from '@/lib/i18n';
 import type { PropertyIconKind, PropertyKind } from '@/lib/property-types';
 import { createUuidV7, type TableField, type TableFieldOption, type TableFieldType } from './model';
@@ -47,6 +48,8 @@ export interface TableFieldEditorFormProps {
   presetMenuOpen: boolean;
   onPresetMenuOpenChange: (open: boolean) => void;
   afterFooter?: ReactNode;
+  actionFooter?: ReactNode;
+  primaryActionsDisabled?: boolean;
   showPresetMenu?: boolean;
   showOptions?: boolean;
   isPresetAdded?: (preset: PropertyPreset) => boolean;
@@ -83,6 +86,8 @@ export function TableFieldEditorForm({
   presetMenuOpen,
   onPresetMenuOpenChange,
   afterFooter,
+  actionFooter,
+  primaryActionsDisabled = false,
   showPresetMenu = true,
   showOptions = true,
   isPresetAdded,
@@ -215,13 +220,17 @@ export function TableFieldEditorForm({
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />添加选项
       </button>
     </div>}
-    {onHide && <button type="button" aria-label="隐藏此列" title="隐藏此列" disabled={disabled} onClick={onHide} className="flex h-8 w-full min-w-0 items-center justify-between gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">
-      隐藏
-    </button>}
-    {onDelete && <button type="button" aria-label="删除属性" title="删除属性" disabled={disabled} onClick={onDelete} className="flex h-8 w-full min-w-0 items-center justify-between gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] hover:text-[var(--destructive)] disabled:cursor-default disabled:opacity-50">
-      删除属性
-    </button>}
     {afterFooter}
+    {(onHide || onDelete || actionFooter || primaryActionsDisabled) && <div>
+      <div role="separator" aria-hidden="true" className={POPUP_SEPARATOR_CLASS} />
+      {actionFooter}
+      {(onHide || primaryActionsDisabled) && <button type="button" aria-label="隐藏此列" title="隐藏此列" disabled={disabled || primaryActionsDisabled} onClick={onHide} className="flex h-8 w-full min-w-0 items-center justify-between gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">
+        隐藏
+      </button>}
+      {(onDelete || primaryActionsDisabled) && <button type="button" aria-label="删除属性" title="删除属性" disabled={disabled || primaryActionsDisabled} onClick={onDelete} className="flex min-h-8 w-full min-w-0 flex-col items-start justify-center rounded-lg px-1.5 py-1 text-left text-sm hover:bg-[var(--hover-bg)] hover:text-[var(--destructive)] disabled:cursor-default disabled:opacity-50">
+        <span>删除属性</span>
+      </button>}
+    </div>}
   </div>;
 }
 
@@ -236,6 +245,9 @@ interface TableFieldHeaderProps {
   readOnly?: boolean;
   systemPreset?: boolean;
   datasetMenu?: (onOpenChange: (open: boolean) => void) => ReactNode;
+  wrap?: boolean;
+  onWrapChange?: (wrap: boolean) => void;
+  onInsertColumn?: (button: HTMLButtonElement, side: 'left' | 'right') => void;
   saving: boolean;
   open: boolean;
   focusOptionId?: string | null;
@@ -267,6 +279,9 @@ export function TableFieldHeader({
   readOnly = false,
   systemPreset = false,
   datasetMenu,
+  wrap,
+  onWrapChange,
+  onInsertColumn,
   saving,
   open,
   focusOptionId,
@@ -299,7 +314,7 @@ export function TableFieldHeader({
   const submittedDraftRef = useRef<string | null>(null);
   const mountedRef = useRef(false);
   const saveDraft = (name = propertyKeyDraft, options = optionsDraft) => {
-    if (field.type === 'primary' || readOnly) return;
+    if (readOnly) return;
     // Focusing an unchanged input must not start a write before a drag.
     if (name === label && JSON.stringify(options) === JSON.stringify(field.options ?? [])) return;
     const signature = JSON.stringify([name, options]);
@@ -341,7 +356,7 @@ export function TableFieldHeader({
     const skipSave = skipSaveOnCloseRef.current;
     skipSaveOnCloseRef.current = false;
     if (!skipSave) {
-      if (field.type === 'primary' || readOnly) return;
+      if (readOnly) return;
       disappearRef.current.saveDraft();
     }
   }, [field, label, open, optionsDraft, pendingOption, propertyKeyDraft, readOnly]);
@@ -351,7 +366,7 @@ export function TableFieldHeader({
     // Submit before notifying the parent instead of waiting for the close effect.
     if (!nextOpen && wasOpenRef.current) {
       wasOpenRef.current = false;
-      if (!skipSaveOnCloseRef.current && field.type !== 'primary' && !readOnly) {
+      if (!skipSaveOnCloseRef.current && !readOnly) {
         saveDraft();
       }
       skipSaveOnCloseRef.current = false;
@@ -424,7 +439,7 @@ export function TableFieldHeader({
       <TableFieldEditorForm
         name={propertyKeyDraft}
         onNameChange={setPropertyKeyDraft}
-        nameDisabled={field.type === 'primary' || readOnly || systemPreset}
+        nameDisabled={readOnly || systemPreset}
         onNameSubmit={() => { void submitName(); }}
         type={field.type}
         typeChoices={typeChoices}
@@ -447,7 +462,20 @@ export function TableFieldHeader({
           setPresetMenuOpen(nextOpen);
           if (nextOpen) setTypeMenuOpen(false);
         }}
-        afterFooter={open && datasetMenu?.(setDatasetMenuOpen)}
+        afterFooter={<>
+          {onInsertColumn && <>
+            <button type="button" disabled={saving || field.type === 'primary'} onClick={(event) => onInsertColumn(event.currentTarget, 'left')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在左侧增加列</button>
+            <button type="button" disabled={saving} onClick={(event) => onInsertColumn(event.currentTarget, 'right')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在右侧增加列</button>
+          </>}
+          {onWrapChange && <button type="button" role="switch" aria-checked={Boolean(wrap)} disabled={saving} onClick={() => onWrapChange(!wrap)} className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
+            <span>自动换行</span>
+            <span aria-hidden="true" className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${wrap ? 'bg-[var(--editor-primary)]' : 'bg-[var(--editor-muted-background)]'}`}>
+              <span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-[var(--editor-card-background)] shadow-sm transition-transform ${wrap ? 'translate-x-3' : 'translate-x-0'}`} />
+            </span>
+          </button>}
+        </>}
+        actionFooter={open && datasetMenu?.(setDatasetMenuOpen)}
+        primaryActionsDisabled={field.type === 'primary' && !compact}
         showPresetMenu={false}
         showOptions={!readOnly}
         isPresetAdded={isPresetAdded}

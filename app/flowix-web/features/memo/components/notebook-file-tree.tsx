@@ -14,6 +14,7 @@ import { useNotebookTreeSections } from './use-notebook-tree-sections';
 import { useNotebookTreeSectionLayout } from './use-notebook-tree-section-layout';
 
 import { useColumnNavigation } from '@features/workspace/public/column-navigation-api';
+import { useActiveAgentConversationInstanceId } from '@features/workspace/public/active-conversation-api';
 import { FILE_MENU_COMMAND_EVENT } from '@features/shortcuts/public/file-menu-command-api';
 
 import {
@@ -435,11 +436,11 @@ export function NotebookFileTree({
       });
     } else if (!openMediaLibraryPath(path, 'column-1')) onNoteSelect(path);
   }, [tableDocumentByPath, workDocumentCollectionByPath, pinnedSectionItems, notebookPath, notebookId, t, openMediaLibraryPath, onNoteSelect]);
+  const activeConversationId = useActiveAgentConversationInstanceId();
   const {
     focusedTreePath,
     setFocusedTreePath,
     selectedFilePaths,
-    selectedConversationId,
     selectConversation,
     selectedFilePathSet,
     updateSelection,
@@ -466,6 +467,12 @@ export function NotebookFileTree({
     onNoteSelect: openSelectedDocument,
     onFolderSelect,
   });
+  // An externally opened conversation replaces any earlier file selection.
+  useLayoutEffect(() => {
+    if (activeConversationId) updateSelection([], null);
+  }, [activeConversationId, updateSelection]);
+  // File multi-selection is an independent sidebar operation.
+  const selectedConversationId = selectedFilePaths.length === 0 ? activeConversationId : null;
   const {
     canDeleteSelectedDocuments,
     handleDeleteSelected,

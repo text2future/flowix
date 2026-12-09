@@ -1,6 +1,5 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { CellSelection } from '@tiptap/pm/tables';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTablePlugin } from './table-plugin';
 
@@ -49,13 +48,6 @@ function visibleGrips(editor: Editor): HTMLButtonElement[] {
   return grips(editor).filter(handle => !handle.hidden);
 }
 
-function selectCells(editor: Editor, cells: HTMLTableCellElement[]): void {
-  const positions = cells.map(cell => editor.view.posAtDOM(cell, 0) - 1);
-  editor.view.dispatch(editor.state.tr.setSelection(
-    CellSelection.create(editor.state.doc, positions[0], positions[positions.length - 1]),
-  ));
-}
-
 afterEach(() => {
   editors.splice(0).forEach(editor => {
     const element = editor.options.element as HTMLElement;
@@ -65,6 +57,28 @@ afterEach(() => {
 });
 
 describe('table reorder grips', () => {
+  it('shows the row and column grips while hovering a cell and hides them on mouseleave', () => {
+    const editor = createEditor();
+    hoverBodyCell(editor);
+    expect(visibleGrips(editor)).toHaveLength(2);
+
+    // The grips are pure hover chrome: leaving the table blanks them.
+    editor.view.dom.dispatchEvent(new MouseEvent('mouseleave'));
+
+    expect(visibleGrips(editor)).toHaveLength(0);
+  });
+
+  it('hides the grips when the pointer moves onto non-cell content', () => {
+    const editor = createEditor();
+    hoverBodyCell(editor);
+    expect(visibleGrips(editor)).toHaveLength(2);
+
+    const paragraph = [...editor.view.dom.querySelectorAll('p')].at(-1)!;
+    paragraph.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+
+    expect(visibleGrips(editor)).toHaveLength(0);
+  });
+
   it('survives the click that puts the caret into a cell', () => {
     const editor = createEditor();
     const cell = hoverBodyCell(editor);
@@ -102,60 +116,16 @@ describe('table reorder grips', () => {
     expect(editor.view.dom.dataset.tableReordering).toBeUndefined();
   });
 
-  it('keeps the selected grip while allowing hover on a different row', () => {
+  it('keeps the grips visible while a drag is in progress, even over other content', () => {
     const editor = createEditor();
     hoverBodyCell(editor);
-    const row = editor.view.dom.querySelector<HTMLButtonElement>('.table-reorder-handle--row:not([hidden])')!;
+    const row = editor.view.dom.querySelector<HTMLButtonElement>('.table-reorder-handle--row')!;
     row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    // During the drag, hover tracking is suspended, so the drag's grips cannot
+    // be blanked by the pointer leaving the cell.
+    editor.view.dom.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(visibleGrips(editor)).toHaveLength(2);
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    expect(visibleGrips(editor)).toHaveLength(1);
-
-    editor.view.dom.querySelector('th')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-    expect(visibleGrips(editor)).toHaveLength(3);
-    expect(visibleGrips(editor).filter(handle => handle.hasAttribute('data-selected'))).toHaveLength(1);
-  });
-
-  it('keeps the selected cell row/column grips without a pointer over the table', () => {
-    const editor = createEditor();
-    selectCells(editor, [...editor.view.dom.querySelectorAll<HTMLTableCellElement>('td')]);
-    expect(visibleGrips(editor)).toHaveLength(2);
-
-    // Leaving the table used to blank the chrome; the selection is still
-    // framed, so its row and column keep their grips.
-    editor.view.dom.dispatchEvent(new MouseEvent('mouseleave'));
-
-    expect(visibleGrips(editor)).toHaveLength(2);
-    expect(visibleGrips(editor).some(handle => handle.hasAttribute('data-selected'))).toBe(false);
-  });
-
-  it('keeps caret-cell grips while hovering another cell and after leaving', () => {
-    const editor = createEditor();
-    const cells = [...editor.view.dom.querySelectorAll<HTMLTableCellElement>('td')];
-    editor.commands.setTextSelection(editor.view.posAtDOM(cells[0], 0) + 1);
-    expect(visibleGrips(editor)).toHaveLength(2);
-
-    cells[1].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-    expect(visibleGrips(editor)).toHaveLength(4);
-    editor.view.dom.dispatchEvent(new MouseEvent('mouseleave'));
-    expect(visibleGrips(editor)).toHaveLength(2);
-  });
-
-  it('keeps the first cell of a reverse selection after hover moves away', () => {
-    const editor = createEditor();
-    const cells = [...editor.view.dom.querySelectorAll<HTMLTableCellElement>('td')];
-    selectCells(editor, [cells[1], cells[0]]);
-    expect(visibleGrips(editor)).toHaveLength(2);
-    editor.view.dom.dispatchEvent(new MouseEvent('mouseleave'));
-    expect(visibleGrips(editor)).toHaveLength(2);
-  });
-
-  it('drops the selection grips once the cell selection is gone', () => {
-    const editor = createEditor();
-    selectCells(editor, [...editor.view.dom.querySelectorAll<HTMLTableCellElement>('td')]);
-    expect(visibleGrips(editor)).toHaveLength(2);
-
-    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-
     expect(visibleGrips(editor)).toHaveLength(0);
   });
 });

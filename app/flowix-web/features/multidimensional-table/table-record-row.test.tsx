@@ -83,6 +83,15 @@ afterEach(() => {
 });
 
 describe('TableRecordRow note fallback', () => {
+  it('submits a boolean edit before its row can be unmounted', () => {
+    const view = renderRow('linked', linkedNote);
+    const checkbox = view.container.querySelector<HTMLButtonElement>('[role="checkbox"][aria-label="done"]');
+    act(() => checkbox?.click());
+    expect(view.updateCell).toHaveBeenCalledWith(expect.anything(), linkedNote, fields[1], true);
+    act(() => root?.unmount());
+    root = null;
+    expect(view.updateCell).toHaveBeenCalledTimes(1);
+  });
   it('offers retry and disables property edits when note-list status is unknown', () => {
     const view = renderRow('unknown');
     const retry = [...view.container.querySelectorAll('button')].find((button) => button.textContent?.includes('无法确认关联状态'));

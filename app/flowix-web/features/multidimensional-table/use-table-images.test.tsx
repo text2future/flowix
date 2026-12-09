@@ -31,3 +31,18 @@ it('reuses appended images under StrictMode and resets on table reload or notebo
     expect(files.readImage).toHaveBeenCalledTimes(4);
   } finally { act(() => root.unmount()); }
 });
+
+it('keeps empty image props stable when unrelated rows change', async () => {
+  let images: Record<string, string | null> = {};
+  function Probe({ references }: { references: TableImageReference[] }) {
+    images = useTableImages(references, '/notebook', 1);
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe references={[]} />));
+    const first = images;
+    await act(async () => root.render(<Probe references={[]} />));
+    expect(images).toBe(first);
+  } finally { act(() => root.unmount()); }
+});

@@ -8,7 +8,6 @@
  * Kept as a narrow public entry (not a barrel) so tree components never touch
  * the stores.
  */
-import { useBrowserColumnStore } from '../store/browser-column-store';
 import { useColumnTarget } from '../store/column-navigation';
 import type { SessionSurfaceTarget } from '../model/session-target';
 
@@ -20,22 +19,7 @@ function filePath(target: SessionSurfaceTarget): string | null {
   return null;
 }
 
-/**
- * The main column wins; only when it shows no file do we fall back to the side
- * column, and only while that column is actually on screen.
- */
-export function resolveActiveFilePath(input: {
-  mainPath: string | null;
-  sidePath: string | null;
-  sideVisible: boolean;
-}): string | null {
-  if (input.mainPath) return input.mainPath;
-  return input.sideVisible ? input.sidePath : null;
-}
-
+/** Return only the file displayed in the middle column. */
 export function useActiveFilePath(): string | null {
-  const visible = useBrowserColumnStore((state) => state.visible);
-  const mainPath = filePath(useColumnTarget(0));
-  const sidePath = filePath(useColumnTarget(1));
-  return resolveActiveFilePath({ mainPath, sidePath, sideVisible: visible });
+  return filePath(useColumnTarget(0));
 }

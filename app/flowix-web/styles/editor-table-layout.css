@@ -20,9 +20,11 @@ html[data-platform] .markdown-editor .markdown-table-scrollbar {
 }
 
 /* The shared component owns overflow; tables configure axis chaining through
- * its supported variables instead of competing with platform selectors. */
+ * its supported variables instead of competing with platform selectors.
+ * `none` (not `contain`) on the x axis: `contain` still lets the scroller
+ * rubber-band at its edges, which reads as a glitch on macOS trackpads. */
 .markdown-editor .markdown-table-scrollbar > .tableWrapper.overlay-scrollbar {
-  --overlay-scrollbar-overscroll-x: contain;
+  --overlay-scrollbar-overscroll-x: none;
   --overlay-scrollbar-overscroll-y: auto;
 }
 

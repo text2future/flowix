@@ -11,7 +11,7 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 }));
 afterEach(() => { vi.clearAllMocks(); document.body.innerHTML = ''; });
 
-it('opens each market view without putting loading on sidebar items', async () => {
+it('opens the knowledge base, skills and plugins markets without putting loading on sidebar items', async () => {
   const host = document.createElement('div'); document.body.append(host);
   const root = createRoot(host);
   try {
@@ -21,8 +21,12 @@ it('opens each market view without putting loading on sidebar items', async () =
     expect(openSkillMarketUi).toHaveBeenLastCalledWith('templates');
     await act(async () => buttons[2].click());
     expect(openSkillMarketUi).toHaveBeenLastCalledWith('skills');
+    await act(async () => buttons[3].click());
+    expect(openSkillMarketUi).toHaveBeenLastCalledWith('plugins');
     expect(host.querySelector('[role="status"]')).toBeNull();
     expect(buttons[1].disabled).toBe(false);
     expect(buttons[2].disabled).toBe(false);
+    expect(buttons[3].disabled).toBe(false);
+    expect(host.textContent).toContain('memo.fileTree.plugins');
   } finally { await act(async () => root.unmount()); }
 });

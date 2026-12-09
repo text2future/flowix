@@ -77,7 +77,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   const { t } = useI18n();
 
   const [newFieldOpen, setNewFieldOpen] = useState(false);
-  const [newFieldAnchor, setNewFieldAnchor] = useState<{ rect: DOMRect; align: 'start' | 'end'; source: 'dataset' | 'table' } | null>(null);
+  const [newFieldAnchor, setNewFieldAnchor] = useState<{ rect: DOMRect; align: 'start' | 'end'; source: 'dataset' | 'table'; insert?: { fieldId: string; side: 'left' | 'right' } } | null>(null);
   const [newFieldPropertyKey, setNewFieldPropertyKey] = useState('');
   const [newFieldType, setNewFieldType] = useState<TableFieldType>('Text');
   const [newFieldTypeMenuOpen, setNewFieldTypeMenuOpen] = useState(false);
@@ -92,8 +92,20 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   const addField = useCallback(async (preset?: PropertyPreset) => {
     if (!document || saving) return;
     try {
+      const placeNewField = (next: typeof document) => {
+        const insert = newFieldAnchor?.insert;
+        if (!insert) return next;
+        const order = next.dataset.schema.field_order;
+        const newId = order[order.length - 1];
+        const remaining = order.slice(0, -1);
+        const index = remaining.indexOf(insert.fieldId);
+        if (index < 0) return next;
+        remaining.splice(index + (insert.side === 'right' ? 1 : 0), 0, newId);
+        return { ...next, dataset: { ...next.dataset, schema: { ...next.dataset.schema, field_order: remaining } } };
+      };
       if (preset) {
-        await save(addPresetField(document, preset));
+        await save(placeNewField(addPresetField(document, preset)));
+        setNewFieldAnchor(null);
         return;
       }
       const propertyKey = newFieldPropertyKey.trim();
@@ -117,7 +129,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
         if (existing.type !== field.type) throw new Error('此属性已有不同类型，请使用已有预设');
         field = tableFieldFromPreset(existing);
       } else field = { ...field, preset_pending: true };
-      if (!await save(addTableField(document, field))) return;
+      if (!await save(placeNewField(addTableField(document, field)))) return;
       if (!existing) {
         try { await ensureTableFieldPreset(field); }
         catch (error) { console.warn('Preset sync failed after saving table', error); toast.error(t('errors.friendly.presetSync')); }
@@ -127,9 +139,10 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
       return;
     }
     setNewFieldOpen(false);
+    setNewFieldAnchor(null);
     setNewFieldPropertyKey('');
     setNewFieldOptions([]);
-  }, [document, newFieldOptions, newFieldPropertyKey, newFieldType, propertyFields, save, saving, t]);
+  }, [document, newFieldAnchor, newFieldOptions, newFieldPropertyKey, newFieldType, propertyFields, save, saving, t]);
 
   const removePreset = useCallback((preset: PropertyPreset) => {
     if (!document || saving) return;
@@ -151,7 +164,18 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   }, [document, save, saving, t]);
 
   const saveHeaderFieldEdits = useCallback(async (field: TableField, nameDraft: string, optionsDraft: TableFieldOption[]): Promise<boolean> => {
-    if (!document || saving || field.type === 'primary') return false;
+    if (!document || saving) return false;
+    if (field.type === 'primary') {
+      const current = document.dataset.schema.fields.find((item) => item.id === field.id && item.type === 'primary');
+      if (!current) return false;
+      const name = nameDraft.trim();
+      if (!name || name === (current.name?.trim() || '标题')) return true;
+      return save({
+        ...document,
+        collection: reviseCollection(document.collection),
+        dataset: { ...document.dataset, schema: { ...document.dataset.schema, fields: document.dataset.schema.fields.map((item) => item.id === field.id ? { ...item, name } : item) } },
+      });
+    }
     const expectedRevision = field.preset_revision;
     field = document.dataset.schema.fields.find((item) => item.id === field.id) ?? field;
     const name = nameDraft.trim();
@@ -426,7 +450,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     }
   }, [document, pendingDeleteTarget, save, t]);
 
-  const openNewFieldEditor = useCallback((button: HTMLButtonElement, source: 'dataset' | 'table') => {
+  const openNewFieldEditor = useCallback((button: HTMLButtonElement, source: 'dataset' | 'table', insert?: { fieldId: string; side: 'left' | 'right' }) => {
     setNewFieldType('Text');
     setNewFieldTypeMenuOpen(false);
     setNewFieldPresetMenuOpen(false);
@@ -434,7 +458,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     setNewFieldPropertyKey('');
     setNewFieldOptions([]);
     // The dataset submenu grows upward; the table header editor grows downward.
-    setNewFieldAnchor({ rect: button.getBoundingClientRect(), align: source === 'dataset' ? 'end' : 'start', source });
+    setNewFieldAnchor({ rect: button.getBoundingClientRect(), align: source === 'dataset' ? 'end' : 'start', source, insert });
     setNewFieldOpen(true);
   }, []);
 

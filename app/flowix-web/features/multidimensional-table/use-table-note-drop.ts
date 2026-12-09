@@ -10,6 +10,7 @@ import { isMarkdownNoteDragResource, type NotebookNoteDragResource } from '@feat
 import { createUuidV7, type MultidimensionalTableDocument, type TableField, type TableRecord, type TableView } from './model';
 import { planTableNoteDrop, type TableNoteDropPreview, type TableNoteDropRejection } from './table-note-drop';
 import { useTableNoteDropTarget, type TableNoteDropTargetRejection } from './use-table-note-drop-target';
+import { explicitAnchorForViewBoundary } from './table-reorder-records';
 import { upsertTableRecord } from './table-view-helpers';
 import type { useTableSession } from './use-table-session';
 
@@ -36,6 +37,9 @@ export interface UseTableNoteDropInput {
   galleryCurrentPage: number;
   currentPage: number;
   nextTableRecordId: string | null;
+  virtualTable?: boolean;
+  tableRecords?: readonly TableRecord[];
+  tableScrollRoot?: HTMLDivElement | null;
   recordsScrollerRef: RefObject<HTMLDivElement | null>;
   tableDropAreaRef: RefObject<HTMLDivElement | null>;
   tableDropTargetId: string;
@@ -53,7 +57,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     session, editable, notebookPath, activeView, conditionRecords,
     collectionFilterFields, noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField,
     datasetRecords, embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
-    nextTableRecordId, recordsScrollerRef, tableDropAreaRef, tableDropTargetId, setTablePage, setGalleryPage,
+    nextTableRecordId, virtualTable = false, tableRecords = [], tableScrollRoot, recordsScrollerRef, tableDropAreaRef, tableDropTargetId, setTablePage, setGalleryPage,
   } = input;
   const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId,
     notes, setNotes } = session;
@@ -171,10 +175,10 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     const index = plan.records.findIndex((record) => plan.draggedPaths.includes(record.note_path.replace(/\\/g, '/')));
     const page = Math.max(currentPage, Math.floor(index / tablePageSize));
     return {
-      records: plan.records.slice(0, (page + 1) * tablePageSize),
+      records: virtualTable ? plan.records : plan.records.slice(0, (page + 1) * tablePageSize),
       draggedPaths: plan.draggedPaths,
     };
-  }, [currentPage, planExternalNoteDrop, tablePageSize]);
+  }, [currentPage, planExternalNoteDrop, tablePageSize, virtualTable]);
 
   const addExternalNotesToTable = useCallback((draggedNotes: NotebookNoteDragResource[], beforeRecordId: string | null) => (
     persistExternalNotesToTableView(draggedNotes, beforeRecordId, 'table')
@@ -205,7 +209,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     canDrop: editable && !saving,
     canHandleDrop: true,
     hitTest: ({ x, y }) => {
-      const area = recordsScrollerRef.current;
+      const area = virtualTable ? tableScrollRoot : recordsScrollerRef.current;
       if (!area) return null;
       const bounds = area.getBoundingClientRect();
       if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
@@ -224,6 +228,15 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
       const index = rows.indexOf(row);
       const rowBounds = row.getBoundingClientRect();
       const insertAfter = y >= rowBounds.top + rowBounds.height / 2;
+      if (virtualTable) {
+        const rowId = row.dataset.tableRecord;
+        const logicalIndex = tableRecords.findIndex((record) => record.id === rowId);
+        if (logicalIndex < 0 || !document) return null;
+        const explicit = new Set(document.dataset.records.include.map((record) => record.id));
+        const anchor = explicitAnchorForViewBoundary(tableRecords.map((record) => record.id), explicit,
+          logicalIndex + (insertAfter ? 1 : 0));
+        return anchor === undefined ? null : { beforeRecordId: anchor };
+      }
       return {
         beforeRecordId: rows[index + (insertAfter ? 1 : 0)]?.dataset.tableRecord
           ?? (insertAfter ? nextTableRecordId : null),

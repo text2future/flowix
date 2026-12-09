@@ -5,6 +5,8 @@ import { TableImageLoader } from './table-image-loader';
 
 export interface TableImageReference { key: string; path: string }
 
+const EMPTY_IMAGE_URLS: Record<string, string | null> = Object.freeze({});
+
 export function useTableImages(references: TableImageReference[], notebookPath: string | null, generation: number) {
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   // Reloading a table or changing notebooks starts a fresh cache.
@@ -20,7 +22,7 @@ export function useTableImages(references: TableImageReference[], notebookPath: 
     return () => loader.setPaths([]);
   }, [loader, resolved]);
 
-  return useMemo(() => Object.fromEntries(resolved.map(({ key, path }) => [
+  return useMemo(() => resolved.length === 0 ? EMPTY_IMAGE_URLS : Object.fromEntries(resolved.map(({ key, path }) => [
     key, path ? loader.get(path) ?? null : null,
   ])), [loader, resolved, revision]);
 }

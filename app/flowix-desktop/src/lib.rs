@@ -29,11 +29,13 @@ mod frame_scrollbar;
 mod local_html_preview;
 mod lock_utils;
 mod maintenance;
+mod market_ui_bundle;
 mod memo_events;
 mod native_close_region;
 mod notebook_scope;
 mod notebook_transition;
 mod plugin;
+mod plugin_market_ui;
 mod process_window;
 mod runtime_log;
 #[cfg(windows)]

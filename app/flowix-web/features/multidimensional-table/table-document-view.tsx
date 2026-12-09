@@ -13,6 +13,9 @@ import { resolveTableView } from './view-selection';
 import { hasMoreTableRecords } from './table-visible-records';
 import { useTableRecordWindow } from './use-table-record-window';
 import { useTableViewManagement } from './use-table-view-management';
+import { tableColumns, type TableColumnStyle } from './table-view-config';
+import { TableColumnResize } from './table-column-resize';
+import { useColumnResizePreview } from './use-column-resize-preview';
 import { useTableTitle } from './use-table-title';
 import { notePropertyEditorValue, isCalendarCreateWritableField } from './table-note-properties';
 import { normalizeNoteFilterCondition } from '@features/collection/public/note-filter-api';
@@ -90,6 +93,9 @@ import { TableDatasetMenu } from './table-dataset-menu';
 import { sortFields } from './field-order';
 import { useTableColumnDrag } from './use-table-column-drag';
 import { useTableRowDrag } from './use-table-row-drag';
+import { useTableVirtualWindow } from './use-table-virtual-window';
+import { useTableInteractionRetention } from './use-table-interaction-retention';
+import { reorderExplicitTableRecords } from './table-reorder-records';
 import { useAutoContentColumnWidths, type AutoColumnContent } from './use-auto-content-column-widths';
 import { computeAutoSizedColumns } from './table-auto-columns';
 import { DatasetFieldVisibilityButton, datasetFieldVisibility } from './table-dataset-visibility';
@@ -236,6 +242,26 @@ function TableDocumentViewSession({
   const { activeViewId, activeView, activateView, selectView } = useTableViewSelection({
     document, initialViewId, editable, saving, save, onActiveViewChange,
   });
+  const columnStyles = useMemo(() => tableColumns(activeView), [activeView]);
+  const saveColumnStyle = useCallback(async (viewId: string, fieldId: string, patch: { width?: number | null; wrap?: boolean }) => {
+    const current = latestDocumentRef.current;
+    if (!current || !editable || saving) return;
+    const view = current.views.items.find((item) => item.id === viewId && item.layout === 'table');
+    if (!view) return;
+    const columns = { ...tableColumns(view) };
+    const style: TableColumnStyle = { ...columns[fieldId]?.style };
+    if (patch.width === null) delete style.width;
+    else if (patch.width !== undefined) style.width = patch.width;
+    if (patch.wrap !== undefined) style.wrap = patch.wrap;
+    if (Object.keys(style).length) columns[fieldId] = { style };
+    else delete columns[fieldId];
+    const next = { ...current, collection: reviseCollection(current.collection), views: { ...current.views,
+      items: current.views.items.map((item) => item.id === viewId ? { ...item, config: { ...item.config, columns } } : item) } };
+    await save(next);
+  }, [editable, saving, save]);
+  const saveColumnWidth = useCallback((viewId: string, fieldId: string, width: number | null) =>
+    saveColumnStyle(viewId, fieldId, { width }), [saveColumnStyle]);
+  const { preview: columnResizePreview, setPreview: setColumnResizePreview, commit: commitColumnWidth } = useColumnResizePreview(saveColumnWidth);
   const {
     tabEdit,
     managingViewId, cancelManageViewRename,
@@ -277,6 +303,11 @@ function TableDocumentViewSession({
   } }), []);
   const [galleryPage, setGalleryPage] = useState(0);
   const recordsScrollerRef = useRef<HTMLDivElement | null>(null);
+  const [recordsScroller, setRecordsScroller] = useState<HTMLDivElement | null>(null);
+  const setRecordsScrollerRef = useCallback((element: HTMLDivElement | null) => {
+    recordsScrollerRef.current = element;
+    setRecordsScroller(element);
+  }, []);
   const tableDropAreaRef = useRef<HTMLDivElement | null>(null);
   const tableDropTargetId = useId();
   const loadMoreRecordsRef = useRef<HTMLDivElement | null>(null);
@@ -434,13 +465,37 @@ function TableDocumentViewSession({
   const visibleRecords = useMemo(() => document
     ? applyTableView(datasetRecords, activeView, collectionFilterFields, document.dataset.schema.primary_field_id, noteForRecord)
     : datasetRecords, [activeView, collectionFilterFields, datasetRecords, document, noteForRecord]);
+  useEffect(() => {
+    const visibleIds = new Set(visibleRecords.map((record) => record.id));
+    for (const record of datasetRecords) if (!record.note_path) visibleIds.add(record.id);
+    setSelectedTableRecordIds((current) => {
+      if ([...current].every((id) => visibleIds.has(id))) return current;
+      return new Set([...current].filter((id) => visibleIds.has(id)));
+    });
+  }, [datasetRecords, visibleRecords]);
   const { setPage: setTablePage, setPinnedIds: setPinnedTableRecordIds,
-    setPendingRecordId: setPendingTablePageRecordId, pageCount, currentPage,
+    setPendingRecordId: setPendingPagedRecordId, pageCount, currentPage,
     visibleRecords: visibleTableRecords, nextRecordId: nextTableRecordId, nextPageRecordCount } = useTableRecordWindow({
     records: visibleRecords, datasetRecords, pageSize: tablePageSize, embedded: embeddedInEditor,
     layout: activeView?.layout, viewId: activeViewId, loadGeneration,
   });
   const tableElementRef = useRef<HTMLTableElement | null>(null);
+  const tableBodyRef = useRef<HTMLTableSectionElement | null>(null);
+  const [manualTablePagination, setManualTablePagination] = useState(false);
+  const virtualTable = !embeddedInEditor && !manualTablePagination && activeView?.layout === 'table';
+  const [pendingVirtualRecordId, setPendingVirtualRecordId] = useState<string | null>(null);
+  useEffect(() => { setPendingVirtualRecordId(null); }, [loadGeneration, activeViewId]);
+  const setPendingTablePageRecordId = useCallback((id: string | null) => {
+    if (virtualTable) setPendingVirtualRecordId(id);
+    else setPendingPagedRecordId(id);
+  }, [setPendingPagedRecordId, virtualTable]);
+  const tableRecords = useMemo(() => {
+    if (!virtualTable) return visibleTableRecords;
+    const visibleIds = new Set(visibleRecords.map((record) => record.id));
+    const drafts = datasetRecords.filter((record) => !record.note_path && !visibleIds.has(record.id));
+    return drafts.length ? [...visibleRecords, ...drafts] : visibleRecords;
+  }, [datasetRecords, virtualTable, visibleRecords, visibleTableRecords]);
+  const { retainedIds: interactionIds, retain: retainTableRow } = useTableInteractionRetention(tableElementRef, `${loadGeneration}:${activeViewId}`);
   const saveFieldOrder = async (ids: string[]) => {
     const current = latestDocumentRef.current;
     if (!current || !editable || saving) return;
@@ -461,7 +516,7 @@ function TableDocumentViewSession({
     onStart: () => setHeaderMenuFieldId(null),
     onReorder: saveFieldOrder,
   });
-  const columnSizingRecords = visibleTableRecords;
+  const columnSizingRecords = tableRecords;
   const autoSizedColumns = useMemo<AutoColumnContent[]>(() => computeAutoSizedColumns({
     document,
     activeView,
@@ -531,9 +586,9 @@ function TableDocumentViewSession({
   const galleryPageCount = Math.max(1, Math.ceil(secondaryViewRecords.length / galleryPageSize));
   const galleryCurrentPage = Math.min(galleryPage, galleryPageCount - 1);
   const explicitTableRecordIds = useMemo(() => new Set(document?.dataset.records.include.map((record) => record.id) ?? []), [document]);
-  const reorderableTableRecordIds = useMemo(() => visibleTableRecords
+  const reorderableTableRecordIds = useMemo(() => tableRecords
     .filter((record) => explicitTableRecordIds.has(record.id))
-    .map((record) => record.id), [explicitTableRecordIds, visibleTableRecords]);
+    .map((record) => record.id), [explicitTableRecordIds, tableRecords]);
   const {
     tableDropPreview,
     previewExternalGalleryDrop,
@@ -544,6 +599,7 @@ function TableDocumentViewSession({
     noteField, editable, notebookPath, activeView: activeView ?? null, conditionRecords, collectionFilterFields,
     noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField, datasetRecords,
     embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
+    virtualTable, tableRecords, tableScrollRoot: pageScroll ? collectionScrollRoot : recordsScroller,
     nextTableRecordId, recordsScrollerRef, tableDropAreaRef, tableDropTargetId,
     setTablePage, setGalleryPage,
   });
@@ -551,17 +607,8 @@ function TableDocumentViewSession({
     const current = latestDocumentRef.current;
     const view = current?.views.items.find((item) => item.id === activeViewId && item.layout === 'table');
     if (!current || !view || !editable || saving) return false;
-    const recordsWithoutDragged = current.dataset.records.include.filter((record) => record.id !== recordId);
-    if (recordsWithoutDragged.length === current.dataset.records.include.length) return false;
-    const targetIndex = beforeRecordId
-      ? recordsWithoutDragged.findIndex((record) => record.id === beforeRecordId)
-      : -1;
-    const insertAt = targetIndex >= 0 ? targetIndex : recordsWithoutDragged.length;
-    const reorderedRecords = [
-      ...recordsWithoutDragged.slice(0, insertAt),
-      current.dataset.records.include.find((record) => record.id === recordId)!,
-      ...recordsWithoutDragged.slice(insertAt),
-    ];
+    const reorderedRecords = reorderExplicitTableRecords(current.dataset.records.include, recordId, beforeRecordId);
+    if (!reorderedRecords) return false;
     const orderChanged = reorderedRecords.some((record, index) => record.id !== current.dataset.records.include[index]?.id);
     const clearCurrentViewSort = clearSort && view.sort.length > 0;
     if (!orderChanged && !clearCurrentViewSort) return false;
@@ -578,19 +625,49 @@ function TableDocumentViewSession({
     if (saved && clearCurrentViewSort && isCurrentSession(sequence)) setPendingTablePageRecordId(recordId);
     return saved;
   }, [activeViewId, editable, isCurrentSession, loadSequenceRef, save, saving, setPendingTablePageRecordId]);
+  const verticalScrollerRef = useRef<HTMLDivElement | null>(null);
+  verticalScrollerRef.current = pageScroll ? collectionScrollRoot : recordsScroller;
   const rowDrag = useTableRowDrag({
     tableRef: tableElementRef,
-    scrollerRef: recordsScrollerRef,
+    scrollerRef: verticalScrollerRef,
     recordIds: reorderableTableRecordIds,
     viewId: activeView?.layout === 'table' ? activeView.id : null,
-    nextRecordId: nextTableRecordId && explicitTableRecordIds.has(nextTableRecordId) ? nextTableRecordId : null,
+    nextRecordId: virtualTable ? null : nextTableRecordId && explicitTableRecordIds.has(nextTableRecordId) ? nextTableRecordId : null,
     disabled: !editable || saving || activeView?.layout !== 'table' || Boolean(tableDropPreview),
     sorted: Boolean(activeView?.sort.length),
     confirmClearSort: () => window.confirm(t('editor.table.clearSortToReorderConfirm')),
     onReorder: reorderTableRecord,
   });
-  const renderedTableRecords = tableDropPreview?.records ?? visibleTableRecords;
-  const selectedRenderedRecordCount = renderedTableRecords.reduce((count, record) => count + (selectedTableRecordIds.has(record.id) ? 1 : 0), 0);
+  const renderedTableRecords = tableDropPreview?.records ?? tableRecords;
+  const virtualRecordIds = useMemo(() => renderedTableRecords.map((record) => record.id), [renderedTableRecords]);
+  const retainedTableIds = useMemo(() => [...interactionIds, ...(rowDrag.draggedId ? [rowDrag.draggedId] : []),
+    ...(autoOpenPrimaryRecordId ? [autoOpenPrimaryRecordId] : []), ...cellStatusesByRecord.keys()],
+  [interactionIds, rowDrag.draggedId, autoOpenPrimaryRecordId, cellStatusesByRecord]);
+  const tableWindow = useTableVirtualWindow({ ids: virtualRecordIds, scrollRoot: verticalScrollerRef.current,
+    bodyRef: tableBodyRef, enabled: virtualTable, retainedIds: retainedTableIds });
+  const { scrollToRecord, remeasure } = tableWindow;
+  const rowMeasurementKey = JSON.stringify([columnStyles, columnResizePreview, autoColumnWidths, valueTypography]);
+  useEffect(() => {
+    if (!virtualTable) return;
+    // Column resizing may emit many previews; invalidate offscreen heights once
+    // it settles and preserve the visible row via the virtualizer's anchor.
+    const timer = window.setTimeout(remeasure, 150);
+    return () => window.clearTimeout(timer);
+  }, [remeasure, rowMeasurementKey, virtualTable]);
+  useEffect(() => {
+    if (!virtualTable || !window.document.fonts) return;
+    window.document.fonts.addEventListener('loadingdone', remeasure);
+    return () => window.document.fonts.removeEventListener('loadingdone', remeasure);
+  }, [remeasure, virtualTable]);
+  useEffect(() => {
+    if (virtualTable && autoOpenPrimaryRecordId) scrollToRecord(autoOpenPrimaryRecordId);
+  }, [autoOpenPrimaryRecordId, scrollToRecord, virtualTable]);
+  useEffect(() => {
+    if (virtualTable && pendingVirtualRecordId && scrollToRecord(pendingVirtualRecordId)) setPendingVirtualRecordId(null);
+  }, [pendingVirtualRecordId, scrollToRecord, virtualTable]);
+  const selectedRenderedRecordCount = useMemo(() => renderedTableRecords.reduce(
+    (count, record) => count + (selectedTableRecordIds.has(record.id) ? 1 : 0), 0,
+  ), [renderedTableRecords, selectedTableRecordIds]);
   const visibleGalleryRecords = useMemo(() => secondaryViewRecords.slice(
     embeddedInEditor ? galleryCurrentPage * galleryPageSize : 0, (galleryCurrentPage + 1) * galleryPageSize,
   ), [secondaryViewRecords, embeddedInEditor, galleryCurrentPage, galleryPageSize]);
@@ -601,8 +678,9 @@ function TableDocumentViewSession({
     setPage((page) => Math.min(page + 1, scrollPageCount - 1));
   }, [activeView?.layout, scrollPageCount, setTablePage]);
   useTableScrollLoading({
-    enabled: !embeddedInEditor && (activeView?.layout === 'table' || activeView?.layout === 'gallery'),
+    enabled: !embeddedInEditor && activeView?.layout === 'gallery',
     viewportRoot: pageScroll,
+    viewportElement: pageScroll ? collectionScrollRoot : null,
     scrollerRef: recordsScrollerRef, sentinelRef: loadMoreRecordsRef,
     page: scrollPage, pageCount: scrollPageCount, onLoadMore: loadMoreRecords,
   });
@@ -658,14 +736,17 @@ function TableDocumentViewSession({
     const visibleFields = visibleFieldIds(active);
     const imageFields = document.dataset.schema.fields.filter((field) => field.type === 'Image'
       && (active.layout === 'table' || visibleFields.includes(field.id)));
-    const viewRecords = active.layout === 'gallery' ? visibleGalleryRecords : visibleTableRecords;
+    const viewRecords = active.layout === 'gallery' ? visibleGalleryRecords : virtualTable
+      ? tableWindow.segments.flatMap((segment) => segment.type === 'row' && renderedTableRecords[segment.index]
+        ? [renderedTableRecords[segment.index]] : [])
+      : tableRecords;
     return viewRecords.flatMap((record) => {
       const noteKey = noteKeyForRecord(record);
       const note = noteKey ? noteByKey.get(noteKey) : undefined;
       return imageFields.flatMap((field) =>
         imagePaths(notePropertyEditorValue(note, field)).map((path) => ({ key: `${record.id}:${field.id}:${path}`, path })));
     });
-  }, [activeViewId, initialViewId, document, noteByKey, visibleGalleryRecords, visibleTableRecords]);
+  }, [activeViewId, initialViewId, document, noteByKey, visibleGalleryRecords, tableRecords, virtualTable, tableWindow.segments, renderedTableRecords]);
 
   const imageUrls = useTableImages(imageReferences, notebookPath, loadGeneration);
 
@@ -746,6 +827,9 @@ function TableDocumentViewSession({
   const handleRowContextMenu = useCallback((recordId: string) => {
     setSelectedTableRecordIds(new Set([recordId]));
   }, []);
+  const handleMissingNote = useCallback((record: TableRecord) => {
+    void cleanMissingRecord(record);
+  }, [cleanMissingRecord]);
   const toggleTableRecord = useCallback((recordId: string) => {
     setSelectedTableRecordIds((current) => {
       const next = new Set(current);
@@ -756,7 +840,7 @@ function TableDocumentViewSession({
   }, []);
 
   const toggleAllTableRecords = useCallback(() => {
-    setSelectedTableRecordIds((current) => current.size === renderedTableRecords.length
+    setSelectedTableRecordIds((current) => renderedTableRecords.length > 0 && renderedTableRecords.every((record) => current.has(record.id))
       ? new Set()
       : new Set(renderedTableRecords.map((record) => record.id)));
   }, [renderedTableRecords]);
@@ -955,14 +1039,6 @@ function TableDocumentViewSession({
     setDatasetFilterOpen(false);
     setMatchingOpen(true);
   };
-  const datasetFieldManagerMenu = () => <button
-    type="button"
-    onClick={openDatasetFieldManager}
-    className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)]"
-  >
-    <span>字段管理</span>
-    <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" aria-hidden="true" />
-  </button>;
   const fieldOrder = document.dataset.schema.field_order;
   const datasetAction = <div className="flex shrink-0 items-center gap-2">
     {(isSaving || hasSaveError || showSavedStatus) && <span role="status" aria-label={isSaving ? '保存中' : hasSaveError ? '未保存' : '已保存'} className="inline-flex items-center whitespace-nowrap text-xs text-[var(--muted-foreground)]">
@@ -1105,8 +1181,9 @@ function TableDocumentViewSession({
   })));
   for (const column of tableFieldWidths) {
     const field = [...tableViewFields, ...visibleBuiltinFields].find((item) => item.id === column.fieldId);
-    if (field?.type === 'URL') continue;
-    if (autoColumnWidths[column.fieldId] !== undefined) column.width = autoColumnWidths[column.fieldId];
+    if (field?.type !== 'URL' && autoColumnWidths[column.fieldId] !== undefined) column.width = autoColumnWidths[column.fieldId];
+    column.width = columnStyles[column.fieldId]?.style.width ?? column.width;
+    if (columnResizePreview?.viewId === activeViewId && columnResizePreview.fieldId === column.fieldId) column.width = columnResizePreview.width;
   }
   const orderedTableWidths = sortFields(tableFieldWidths, (field) => field.fieldId, columnDrag.order);
   const tableMinWidth = tableFieldWidths.reduce((total, { width }) => total + width, TABLE_ACTION_COLUMN_MIN_WIDTH);
@@ -1237,20 +1314,21 @@ function TableDocumentViewSession({
           独立打开的表格文档没有这条菜单，这里用空 items 让触发器直接放行。 */}
       <CollectionAreaMenu items={collectionAreaMenu ? areaMenuItems : NO_AREA_MENU_ITEMS}>
       <OverlayScrollbar
-        scrollerRef={recordsScrollerRef}
+        scrollerRef={setRecordsScrollerRef}
         horizontalScrollbar={recordsHorizontalScrollbar}
         className={recordsFrameClassName}
         scrollerClassName="min-h-0 flex h-full flex-col"
         onScroll={handleRecordsScroll}
       >
       {activeView?.layout === 'table' && <div ref={tableDropAreaRef} className={`multidimensional-table__table-drop-area relative min-w-0 w-full ${embeddedInEditor ? 'flex-1' : 'shrink-0'} pr-12`}>
+        <div className="relative w-full" style={{ minWidth: tableMinWidth }}>
         <table ref={tableElementRef} onPointerDown={(event) => {
           columnDrag.onPointerDown(event);
           rowDrag.onPointerDown(event);
         }} onClickCapture={(event) => {
           columnDrag.onClickCapture(event);
           rowDrag.onClickCapture(event);
-        }} className="multidimensional-table table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: tableMinWidth }}>
+        }} aria-rowcount={virtualTable ? renderedTableRecords.length + 1 : undefined} className="multidimensional-table table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: tableMinWidth }}>
           <colgroup>
             {/* Controls overflow into the leading gutter without taking data-column width. */}
             <col style={{ width: 0 }} />
@@ -1264,7 +1342,7 @@ function TableDocumentViewSession({
                 <FlowixCheckbox
                   checked={renderedTableRecords.length > 0 && selectedRenderedRecordCount === renderedTableRecords.length}
                   indeterminate={selectedRenderedRecordCount < renderedTableRecords.length}
-                  aria-label="全选行"
+                  aria-label={virtualTable ? `全选当前筛选结果（${renderedTableRecords.length} 条）` : '全选已加载行'}
                   onCheckedChange={toggleAllTableRecords}
                 />
               </div>}
@@ -1292,11 +1370,17 @@ function TableDocumentViewSession({
                     onHide={field.type === 'primary' ? undefined : () => hideTableField(field.id)}
                     onDelete={isSystemPresetField(field) ? undefined : deleteField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
-                    datasetMenu={datasetFieldManagerMenu}
+                    onInsertColumn={canCreateFields ? (button, side) => {
+                      setHeaderMenuFieldId(null);
+                      openNewFieldEditor(button, 'table', { fieldId: field.id, side });
+                    } : undefined}
+                    wrap={columnStyles[field.id]?.style.wrap ?? (field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect')}
+                    onWrapChange={['primary', 'Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
                 </div>
                 <TableSortButton label={fieldLabel(field, propertyFields, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
               </div>
+              <TableColumnResize label={fieldLabel(field, propertyFields, t)} width={tableFieldWidths.find((column) => column.fieldId === field.id)!.width} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
             </th>),
             ...visibleBuiltinFields.map((field) => {
               const builtinSchemaField: TableField = builtinPresetTableField(field.id) ?? {
@@ -1327,11 +1411,17 @@ function TableDocumentViewSession({
                     onHide={() => hideTableField(field.id)}
                     onDelete={deleteBuiltinField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
-                    datasetMenu={datasetFieldManagerMenu}
+                    onInsertColumn={canCreateFields ? (button, side) => {
+                      setHeaderMenuFieldId(null);
+                      openNewFieldEditor(button, 'table', { fieldId: field.id, side });
+                    } : undefined}
+                    wrap={columnStyles[field.id]?.style.wrap ?? (Boolean(builtinPresetTableField(field.id)) && (field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect'))}
+                    onWrapChange={['Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
                 </div>
                 <TableSortButton label={builtinTableFieldLabel(field, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
               </div>
+              <TableColumnResize label={builtinTableFieldLabel(field, t)} width={tableFieldWidths.find((column) => column.fieldId === field.id)!.width} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
             </th>;
             })], (cell) => String(cell.key), columnDrag.order)}
             <th className="multidimensional-table__column-action-header border-r border-[var(--border)] bg-[var(--document-bg)] px-2 text-left" aria-label="表格操作">
@@ -1347,13 +1437,24 @@ function TableDocumentViewSession({
               ><Plus className="h-4 w-4" aria-hidden="true" /></button>}
             </th></tr>
           </thead>
-          <tbody>{renderedTableRecords.map((record) => {
+          <tbody ref={tableBodyRef} onPointerDownCapture={(event) => {
+            const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
+            if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
+          }} onFocusCapture={(event) => {
+            const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
+            if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
+          }}>{(virtualTable ? tableWindow.segments : renderedTableRecords.map((record, index) => ({ type: 'row' as const, index, id: record.id }))).map((segment) => {
+            if (segment.type === 'spacer') return <tr key={segment.key} aria-hidden="true"><td colSpan={tableColumnCount} style={{ height: segment.size, padding: 0, border: 0 }} /></tr>;
+            const record = renderedTableRecords[segment.index];
+            if (!record) return null;
             const noteKey = noteKeyForRecord(record);
             const note = noteKey ? noteByKey.get(noteKey) : undefined;
             const noteStatus = !noteKey ? 'draft' : note ? 'linked' : notesLoadError ? 'unknown' : 'missing';
             const isDropPreview = tableDropPreview?.draggedPaths.includes(record.note_path.replace(/\\/g, '/')) ?? false;
             return <TableRecordRow
               key={record.id}
+              virtualIndex={virtualTable ? segment.index : undefined}
+              measureRow={virtualTable ? tableWindow.measureElement : undefined}
               record={record}
               isDropPreview={isDropPreview}
               canReorder={editable && explicitTableRecordIds.has(record.id)}
@@ -1364,6 +1465,7 @@ function TableDocumentViewSession({
               fields={tableViewFields}
               builtinFields={visibleBuiltinFields}
               fieldOrder={columnDrag.order}
+              columnStyles={columnStyles}
               allowSwitchNote
               titleField={titleField}
               note={note}
@@ -1381,7 +1483,7 @@ function TableDocumentViewSession({
               onToggleSelected={toggleTableRecord}
               onRowContextMenu={handleRowContextMenu}
               onRetryNoteLookup={retryNoteLookup}
-              onMissingNote={(item) => void cleanMissingRecord(item)}
+              onMissingNote={handleMissingNote}
               onReplaceNote={replaceLinkedNote}
               onCreateAndLinkRecordNote={createAndLinkRecordNote}
               onAutoOpenHandled={handleAutoOpenHandled}
@@ -1405,6 +1507,18 @@ function TableDocumentViewSession({
           )}
           </tbody>
         </table>
+        <div className="multidimensional-table__column-resize-overlay">
+          {orderedTableWidths.map((column, index) => {
+            const field = tableViewFields.find((item) => item.id === column.fieldId);
+            const builtin = visibleBuiltinFields.find((item) => item.id === column.fieldId);
+            const label = field ? fieldLabel(field, propertyFields, t) : builtin ? builtinTableFieldLabel(builtin, t) : '';
+            const left = orderedTableWidths.slice(0, index + 1).reduce((sum, item) => sum + item.width, 0);
+            return <TableColumnResize key={column.fieldId} overlay label={label} width={column.width} style={{ left }} disabled={!editable || saving}
+              onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: column.fieldId, width })}
+              onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, column.fieldId, width); }} />;
+          })}
+        </div>
+        </div>
       </div>}
       {activeView?.layout === 'table' && <TableNoteDropOverlay active={Boolean(tableDropPreview)} dropAreaRef={recordsScrollerRef} />}
       {rowDrag.dropMarker && typeof window !== 'undefined' && createPortal(<div
@@ -1563,8 +1677,7 @@ function TableDocumentViewSession({
           下一页
         </button>
       </footer>}
-      {!embeddedInEditor && ((activeView?.layout === 'table' && currentPage < pageCount - 1)
-        || (activeView?.layout === 'gallery' && galleryCurrentPage < galleryPageCount - 1)) && (
+      {!embeddedInEditor && activeView?.layout === 'gallery' && galleryCurrentPage < galleryPageCount - 1 && (
         <div ref={loadMoreRecordsRef} className="h-8 shrink-0" aria-hidden="true" />
       )}
       </OverlayScrollbar>
@@ -1573,9 +1686,19 @@ function TableDocumentViewSession({
         embeddedInEditor={embeddedInEditor}
         showAdd={showAssociateNoteButton} canAdd={editable && !saving && Boolean(noteField)}
         onAdd={() => void addDraftRecordAndOpenNoteSelector()}
-        hasMore={hasMoreTableRecords(visibleRecords, visibleTableRecords)}
+        hasMore={!virtualTable && hasMoreTableRecords(visibleRecords, visibleTableRecords)}
         loadMoreCount={nextPageRecordCount}
         onLoadMore={() => setTablePage((page) => page + 1)} count={visibleRecords.length}
+        manualPagination={manualTablePagination}
+        onTogglePagination={embeddedInEditor ? undefined : () => {
+          if (tableElementRef.current?.querySelector('tr[data-table-record] [data-state="open"]')) {
+            toast.warning('请先完成当前单元格编辑');
+            return;
+          }
+          setSelectedTableRecordIds(new Set());
+          setTablePage(0);
+          setManualTablePagination((current) => !current);
+        }}
       />}
     </div>
     <Popover open={newFieldOpen} onOpenChange={(open) => {

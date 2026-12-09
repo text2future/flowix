@@ -1733,6 +1733,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     "memo.fileTree.expandMore": "Expand more",
     "memo.fileTree.moreTitle": "More",
     "memo.fileTree.knowledgeBase": "Knowledge Base",
+    "memo.fileTree.plugins": "Plugins",
     "memo.fileTree.componentLibraryTitle": "Components",
     "memo.fileTree.componentLibraryDescription": "Insert fixed-style cards into the editor.",
     "memo.fileTree.componentLoading": "Loading components…",

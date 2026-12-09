@@ -26,6 +26,7 @@ import { NoteCreatePicker } from './note-create-picker';
 import { ContentIcon } from '@features/content/public/content-api';
 import type { TableField, TableRecord } from './model';
 import type { TableCellSaveStatus } from './use-table-cell-writer';
+import type { TableColumns } from './table-view-config';
 
 function isWeakUrl(value: string): boolean {
   if (!value) return true;
@@ -44,50 +45,19 @@ export function TableBooleanInput({ value, disabled, ariaLabel, onChange }: {
   onChange: (value: boolean) => void;
 }) {
   const [checked, setChecked] = useState(Boolean(value));
-  const pendingValueRef = useRef(checked);
-  const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  const commit = () => {
-    if (commitTimerRef.current) {
-      clearTimeout(commitTimerRef.current);
-      commitTimerRef.current = null;
-    }
-    if (disabled) return;
-    if (pendingValueRef.current !== Boolean(value)) onChangeRef.current(pendingValueRef.current);
-  };
-
   useEffect(() => {
-    if (disabled) {
-      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-      commitTimerRef.current = null;
-      pendingValueRef.current = Boolean(value);
-      setChecked(Boolean(value));
-      return;
-    }
-    if (commitTimerRef.current) return;
-    pendingValueRef.current = Boolean(value);
     setChecked(Boolean(value));
-  }, [disabled, value]);
-
-  useEffect(() => () => {
-    if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-  }, []);
+  }, [value]);
 
   return <FlowixCheckbox
     aria-label={ariaLabel}
     checked={checked}
     disabled={disabled}
     onCheckedChange={(nextValue) => {
-      pendingValueRef.current = nextValue;
       setChecked(nextValue);
-      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
-      commitTimerRef.current = setTimeout(() => {
-        commit();
-      }, 1000);
+      // The table writer owns pending writes beyond this row's lifetime.
+      onChange(nextValue);
     }}
-    onBlur={commit}
   />;
 }
 
@@ -172,6 +142,8 @@ export function TableNumberInput({
 }
 
 interface TableRecordRowProps {
+  virtualIndex?: number;
+  measureRow?: (element: HTMLTableRowElement | null) => void;
   record: TableRecord;
   isDropPreview?: boolean;
   canReorder?: boolean;
@@ -182,6 +154,7 @@ interface TableRecordRowProps {
   fields: TableField[];
   builtinFields?: readonly BuiltinTableField[];
   fieldOrder?: readonly string[];
+  columnStyles?: TableColumns;
   allowSwitchNote?: boolean;
   titleField?: TableField;
   note?: NoteEntry;
@@ -215,6 +188,8 @@ interface TableRecordRowProps {
 }
 
 export const TableRecordRow = memo(function TableRecordRow({
+  virtualIndex,
+  measureRow,
   record,
   isDropPreview = false,
   canReorder = false,
@@ -225,6 +200,7 @@ export const TableRecordRow = memo(function TableRecordRow({
   fields,
   builtinFields = [],
   fieldOrder,
+  columnStyles,
   titleField,
   note,
   isRuleLinked,
@@ -335,6 +311,9 @@ export const TableRecordRow = memo(function TableRecordRow({
   return <ContextMenu>
     <ContextMenuTrigger asChild>
       <tr
+        ref={measureRow}
+        data-index={virtualIndex}
+        aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 2}
         onContextMenu={() => onRowContextMenu?.(record.id)}
         data-table-record={isDropPreview ? undefined : record.id}
         data-table-reorderable-record={!isDropPreview && canReorder ? record.id : undefined}
@@ -369,7 +348,8 @@ export const TableRecordRow = memo(function TableRecordRow({
       if (!note && builtinPresetTableField(field.id)) return <td key={field.id} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`} />;
       const value = builtinPresetTableField(field.id) ? builtinPresetValue(field.id, note) : notePropertyEditorValue(note, field);
       const inputClass = 'multidimensional-table__text-value h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
-      const isWrappingContent = field.type === 'primary' || field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect';
+      const wrap = columnStyles?.[field.id]?.style.wrap;
+      const isWrappingContent = wrap ?? (field.type === 'primary' || field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect');
       const cellStatus = cellStatuses.get(field.id);
       const cellDisabled = saving || Boolean(cellStatus?.saving) || noteStatus !== 'linked';
       const chooseImage = async () => {
@@ -385,8 +365,9 @@ export const TableRecordRow = memo(function TableRecordRow({
         && (noteStatus === 'draft' || Boolean(note && notebookPath));
       return <td
         key={field.id}
+        data-column-wrap={wrap === undefined ? undefined : String(wrap)}
         title={cellStatus?.error}
-        className={`relative ${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 ${field.id === firstVisibleFieldId || isWrappingContent ? 'overflow-visible align-middle' : 'h-10 max-h-10 overflow-hidden align-middle'} ${cellStatus?.error ? 'ring-1 ring-inset ring-[var(--destructive)]' : ''}`}
+        className={`relative ${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 ${field.id === firstVisibleFieldId || isWrappingContent ? 'overflow-visible align-middle' : 'h-9 max-h-9 overflow-hidden align-middle'} ${cellStatus?.error ? 'ring-1 ring-inset ring-[var(--destructive)]' : ''}`}
         onClick={canOpenPrimaryEditorFromCell ? (event) => {
           if (event.target instanceof Element && event.target.closest('.multidimensional-table__open-note')) return;
           setPrimaryTitleDraft(note ? displayTitleFromFilename(note.relativePath) : '');
@@ -418,7 +399,7 @@ export const TableRecordRow = memo(function TableRecordRow({
                     ? <button type="button" disabled={saving} className="multidimensional-table__primary-title !py-1" title={displayTitleFromFilename(note.relativePath)}>
                       {isRuleLinked && !editingPrimary && <LightningIcon className="multidimensional-table__rule-link-icon" aria-hidden="true" />}
                       <ContentIcon content={{ kind: 'note' }} className="multidimensional-table__note-icon" />
-                      <span className="font-semibold">{displayTitleFromFilename(note.relativePath)}</span>
+                      <span>{displayTitleFromFilename(note.relativePath)}</span>
                     </button>
                     : <button type="button" disabled={saving} aria-label="创建笔记" className="multidimensional-table__primary-title multidimensional-table__primary-title--placeholder !py-1" />}
                 </PopoverTrigger>
@@ -518,7 +499,7 @@ export const TableRecordRow = memo(function TableRecordRow({
                                 value={value == null ? '' : String(value)}
                                 disabled={cellDisabled}
                                 placeholder={field.id === titleField?.id ? '输入名称' : ''}
-                                singleLineDisplay={field.type === 'URL'}
+                                singleLineDisplay={wrap === undefined ? field.type === 'URL' : !wrap}
                                 validate={field.type === 'URL' ? isWeakUrl : undefined}
                                 validationMessage={field.type === 'URL' ? '请输入有效链接' : undefined}
                                 onChange={(nextValue) => onUpdateCell(record, note, field, nextValue)}
@@ -533,7 +514,7 @@ export const TableRecordRow = memo(function TableRecordRow({
     }),
     ...builtinFields.filter((field) => !builtinPresetTableField(field.id)).map((field) => {
       const value = builtinTableFieldValue(field.id, note, notebookPath);
-      return <td key={field.id} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`}>
+      return <td key={field.id} data-column-wrap={columnStyles?.[field.id]?.style.wrap === undefined ? undefined : String(columnStyles[field.id].style.wrap)} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`}>
         <div className="multidimensional-table__cell-content">
           <span className="truncate" title={value}>{value}</span>
         </div>

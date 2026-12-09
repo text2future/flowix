@@ -95,8 +95,7 @@ export function AgentConversationList({ isActive = true, onBack }: AgentConversa
   // index by scanning every loaded conversation.
   const conversationRunIndex = useAgentSessionStore((state) => state.threadRunSignatures);
   const currentNotebookId = useSelectedNotebookId();
-  // Highlight follows whatever surface is showing the conversation (Browser or
-  // Work), not just the restored Main-column selection.
+  // Highlight follows the conversation currently shown in the middle column.
   const activeConversationInstanceId = useActiveAgentConversationInstanceId();
   const {
     conversationPage,

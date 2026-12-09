@@ -75,7 +75,7 @@ export function fieldLabel(
   propertyFields: ReturnType<typeof usePropertyPresets>['fields'],
   t: (key: I18nKey) => string,
 ): string {
-  if (field.type === 'primary') return '笔记名称';
+  if (field.type === 'primary') return field.name?.trim() || '标题';
   // A user preset's key IS its display name; only system presets resolve a
   // separate localized label.
   return resolvePropertyDisplayName(field.property_key ?? '', propertyFields, t);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { files, skillMarketUi } from '@platform/tauri/client';
+import { pluginMarketUi } from '@platform/tauri/client/notebook-plugin';
 import { useI18n } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
 import { marketUiAssetUrl, type MarketUiView } from '@shared/lib/market-ui-url';
@@ -22,9 +23,12 @@ const MARKET_REGION = 'non_mainland' as const;
  * 线上静态市场页。该页面同样读取市场目录，安装桥接 origin 已在白名单内。
  */
 function onlineMarketPageUrl(language: 'zh-CN' | 'en-US', view: MarketUiView, marketRegion: 'mainland' | 'non_mainland'): string {
-  const entry = new URL(language === 'en-US' ? 'https://skills.flowix.cc/i/en/index' : 'https://skills.flowix.cc/i/index');
-  entry.searchParams.set('marketRegion', marketRegion);
-  if (view === 'templates') entry.searchParams.set('view', 'templates');
+  const pluginMarket = view === 'plugins';
+  const entry = new URL(pluginMarket
+    ? (language === 'en-US' ? 'https://skills.flowix.cc/plugins/en/index' : 'https://skills.flowix.cc/plugins/index')
+    : (language === 'en-US' ? 'https://skills.flowix.cc/i/en/index' : 'https://skills.flowix.cc/i/index'));
+  if (!pluginMarket) entry.searchParams.set('marketRegion', marketRegion);
+  if (view !== 'skills') entry.searchParams.set('view', view);
   return entry.href;
 }
 
@@ -40,18 +44,19 @@ export function MarketUiRenderer({ view, context }: { view: MarketUiView; contex
   const url = current ? page.url : null;
   const failed = current && page.failed;
   const loading = !current || (!page.ready && !failed);
-  const title = t(view === 'skills' ? 'agent.empty.skillMarket' : 'memo.fileTree.knowledgeBase');
+  const title = t(view === 'skills' ? 'agent.empty.skillMarket' : view === 'templates' ? 'memo.fileTree.knowledgeBase' : 'memo.fileTree.plugins');
   const retry = useCallback(() => setAttempt(value => value + 1), []);
 
   useEffect(() => {
     let active = true;
     setPage({ key: requestKey, url: null, ready: false, loaded: false, failed: false });
-    void skillMarketUi.ensure(language).then(result => {
+    const ensure = view === 'plugins' ? pluginMarketUi.ensure : skillMarketUi.ensure;
+    void ensure(language).then(result => {
       if (!active) return;
       const entry = marketUiAssetUrl(files.toAssetUrl(result.entryPath));
       entry.searchParams.set('marketApiBase', result.apiBaseUrl);
-      entry.searchParams.set('marketRegion', marketRegion);
-      if (view === 'templates') entry.searchParams.set('view', 'templates');
+      if (view !== 'plugins') entry.searchParams.set('marketRegion', marketRegion);
+      if (view !== 'skills') entry.searchParams.set('view', view);
       setPage({ key: requestKey, url: entry.href, ready: result.cached, loaded: false, failed: false });
     }).catch(error => {
       if (!active) return;
@@ -64,7 +69,7 @@ export function MarketUiRenderer({ view, context }: { view: MarketUiView; contex
   const markReady = useCallback(() => {
     setPage(value => value.key === requestKey ? { ...value, ready: true, failed: false } : value);
   }, [requestKey]);
-  useMarketBridge({ iframeRef, origin: url ? skillMarketOriginForUrl(url) : null, currentUrl: url ?? '', reloadToken: attempt, language, onReady: markReady });
+  useMarketBridge({ iframeRef, origin: url ? skillMarketOriginForUrl(url) : null, currentUrl: url ?? '', reloadToken: attempt, language, view, onReady: markReady });
 
   useEffect(() => {
     const iframe = iframeRef.current;

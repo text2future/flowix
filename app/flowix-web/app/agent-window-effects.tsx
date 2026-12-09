@@ -36,7 +36,7 @@ export function AgentWindowEffects() {
   useEffect(() => {
     const openSkillMarketUi = (event: Event) => {
       const request = (event as CustomEvent<SkillMarketUiRequest>).detail;
-      if (!request || (request.view !== 'skills' && request.view !== 'templates')) return;
+      if (!request || (request.view !== 'skills' && request.view !== 'templates' && request.view !== 'plugins')) return;
       void import('@features/surface/public/open-skill-market-ui')
         .then((module) => module.openSkillMarketUi(request.view, request.index))
         .catch((error) => logger.warn('failed to open Skill Market UI', error));

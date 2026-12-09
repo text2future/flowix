@@ -1197,7 +1197,7 @@
   min-height: 30px;
   padding-inline: 10px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--muted) 48%, transparent);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
 }
 
 .agent-conversation-surface .agent-conversation__featured-notes-settings-button:hover,

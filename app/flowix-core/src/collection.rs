@@ -1452,7 +1452,21 @@ fn validate_table(payload: &Value) -> Result<(), String> {
             "table" | "gallery" => {
                 // Accept widths persisted by the older manual-resize table UI.
                 if kind == "table" {
-                    only_keys(config, &["visible_fields", "tag_column_width"])?;
+                    only_keys(config, &["visible_fields", "tag_column_width", "columns"])?;
+                    if let Some(columns) = config.get("columns") {
+                        for (field_id, column) in columns.as_object().ok_or("INVALID_COLUMN_CONFIG")? {
+                            if !fields.contains(field_id.as_str()) && !is_supported_table_field_id(field_id) {
+                                return Err("INVALID_COLUMN_CONFIG".into());
+                            }
+                            only_keys(column, &["style"])?;
+                            let style = column.get("style").ok_or("INVALID_COLUMN_CONFIG")?;
+                            only_keys(style, &["width", "wrap"])?;
+                            if style.get("width").is_some_and(|v| v.as_f64().is_none_or(|n| !n.is_finite() || !(80.0..=1200.0).contains(&n)))
+                                || style.get("wrap").is_some_and(|v| !v.is_boolean()) {
+                                return Err("INVALID_COLUMN_CONFIG".into());
+                            }
+                        }
+                    }
                     if config.get("tag_column_width").is_some_and(|width| {
                         width.as_f64().is_none_or(|width| {
                             !width.is_finite() || !(120.0..=320.0).contains(&width)
@@ -1865,5 +1879,20 @@ mod builtin_field_tests {
             document.payload["views"]["items"][0]["config"]["tag_column_width"] = width;
             assert_eq!(document.validate().unwrap_err(), "INVALID_TAG_COLUMN_WIDTH");
         }
+    }
+
+    #[test]
+    fn table_reopens_old_and_styled_column_configs() {
+        let source = include_str!("../../fixtures/collections/table-builtin-fields.yaml");
+        let mut document = CollectionDocument::parse(source).unwrap();
+        let field_id = document.payload["dataset"]["schema"]["primary_field_id"].as_str().unwrap().to_owned();
+        document.payload["views"]["items"][0]["config"]["columns"] = serde_json::json!({
+            field_id.clone(): {"style": {"width": 280, "wrap": true}},
+            "__note_tags__": {"style": {"wrap": false}}
+        });
+        let saved = document.serialize().unwrap();
+        assert!(CollectionDocument::parse(&saved).is_ok());
+        document.payload["views"]["items"][0]["config"]["columns"][&field_id]["style"]["width"] = serde_json::json!(79);
+        assert_eq!(document.validate().unwrap_err(), "INVALID_COLUMN_CONFIG");
     }
 }

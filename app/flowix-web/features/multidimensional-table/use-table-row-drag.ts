@@ -154,7 +154,12 @@ export function useTableRowDrag({
       const markerTop = anchor ? anchor.bounds.top : rows[rows.length - 1].bounds.bottom;
       const markerLeft = Math.max(tableBounds.left, viewport.left);
       const markerRight = Math.min(tableBounds.right, viewport.right);
-      drag.beforeRecordId = anchor?.id ?? latest.current.nextRecordId;
+      const lastVisibleId = rows[rows.length - 1].id;
+      const lastIndex = latest.current.recordIds.indexOf(lastVisibleId);
+      const nextLogicalId = lastIndex >= 0
+        ? latest.current.recordIds.slice(lastIndex + 1).find((id) => id !== drag.recordId)
+        : undefined;
+      drag.beforeRecordId = anchor?.id ?? nextLogicalId ?? latest.current.nextRecordId;
       drag.validDrop = markerRight > markerLeft;
       setMarker(markerRight > markerLeft ? { top: markerTop, left: markerLeft, width: markerRight - markerLeft } : null);
     };

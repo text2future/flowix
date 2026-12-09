@@ -56,6 +56,17 @@ describe('table format v2', () => {
     expect(() => validateTableDocument(table)).toThrow('标签列宽度无效');
   });
 
+  it('reopens old views without column styles and round trips valid per-view styles', () => {
+    const old = createTableDocument();
+    const reopened = parseTableDocument(serializeTableDocument(old));
+    expect(reopened.views.items[0].config.columns).toBeUndefined();
+    const id = reopened.dataset.schema.primary_field_id;
+    reopened.views.items[0].config.columns = { [id]: { style: { width: 280, wrap: true } }, [NOTE_TAGS_FIELD_ID]: { style: { wrap: false } } };
+    expect(parseTableDocument(serializeTableDocument(reopened))).toEqual(reopened);
+    reopened.views.items[0].config.columns = { [id]: { style: { width: 79 } } };
+    expect(() => validateTableDocument(reopened)).toThrow('列配置无效');
+  });
+
   it('creates each view type over the shared records without requiring a data table view', () => {
     for (const type of ['table', 'kanban', 'calendar', 'gallery'] as const) {
       const document = createTableDocument(type);

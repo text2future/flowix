@@ -1,5 +1,12 @@
 import type { TableView } from './model';
 
+export type TableColumnStyle = { width?: number; wrap?: boolean };
+export type TableColumns = Record<string, { style: TableColumnStyle }>;
+
+export function tableColumns(view: TableView | undefined): TableColumns {
+  return view?.layout === 'table' && view.config.columns ? view.config.columns as TableColumns : {};
+}
+
 /** Returns configured field ids without exposing the loosely typed view config. */
 export function visibleFieldIds(view: TableView): string[] {
   if (view.layout !== 'table' && view.layout !== 'gallery') return [];
@@ -22,6 +29,12 @@ const FIELD_REFERENCE_CONFIG_KEYS = ['group_by', 'date_field', 'title_field'] as
 export function removeFieldFromView(view: TableView, fieldId: string, propertyKey?: string): TableView {
   const config = { ...view.config };
   let changed = false;
+  if (view.layout === 'table' && tableColumns(view)[fieldId]) {
+    const columns = { ...tableColumns(view) };
+    delete columns[fieldId];
+    config.columns = columns;
+    changed = true;
+  }
   for (const key of FIELD_REFERENCE_CONFIG_KEYS) {
     if (config[key] === fieldId) {
       delete config[key];

@@ -59,6 +59,24 @@ afterEach(async () => {
 });
 
 describe('useTableCellWriter', () => {
+  it('keeps rapid boolean changes in the table-owned queue', async () => {
+    const firstWrite = deferred<boolean>();
+    const secondWrite = deferred<boolean>();
+    mocks.writeProperty.mockReturnValueOnce(firstWrite.promise).mockReturnValueOnce(secondWrite.promise);
+    root = createRoot(document.createElement('div'));
+    await act(async () => root?.render(<Probe generation={1} />));
+    const booleanField: TableField = { ...field, type: 'Boolean' };
+    await act(async () => {
+      latestWriter?.updateCell(record, note, booleanField, true);
+      latestWriter?.updateCell(record, note, booleanField, false);
+    });
+    expect(mocks.writeProperty).toHaveBeenCalledTimes(1);
+    await act(async () => { firstWrite.resolve(true); await firstWrite.promise; });
+    expect(mocks.writeProperty).toHaveBeenCalledTimes(2);
+    expect(mocks.writeProperty).toHaveBeenLastCalledWith('/notebook/note.md', { status: false }, { status: 'Boolean' });
+    await act(async () => { secondWrite.resolve(true); await secondWrite.promise; });
+    await expect(latestWriter!.flush()).resolves.toBe(true);
+  });
   it('applies the latest generation rollback after a queued write fails', async () => {
     const firstWrite = deferred<boolean>();
     const secondWrite = deferred<boolean>();

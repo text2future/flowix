@@ -21,7 +21,7 @@ import type { WorkspaceSurfaceRendererData, WorkspaceSurfaceRenderContext, Works
 import { isLocalSkillMarketUiUrl, skillMarketLanguageForUrl, skillMarketOriginForUrl, skillMarketUrlForLanguage } from './skill-market-origin';
 import { useMarketBridge } from './use-market-bridge';
 import { MarketUiRenderer } from './market-ui-renderer';
-import { marketUiRootUrl, marketUiViewForUrl } from '@shared/lib/market-ui-url';
+import { marketUiRootUrl, marketUiViewForUrl, type MarketUiView } from '@shared/lib/market-ui-url';
 
 const marketLogger = createLogger('skill-market');
 
@@ -72,6 +72,16 @@ function browserFaviconForUrl(url: string): string | null {
   }
 }
 
+function marketViewForContentUrl(url: string): MarketUiView {
+  try {
+    const parsed = new URL(url);
+    if (/^\/plugins(?:\/|$)/u.test(parsed.pathname)) return 'plugins';
+    return parsed.searchParams.get('view') === 'templates' ? 'templates' : 'skills';
+  } catch {
+    return 'skills';
+  }
+}
+
 export function WebRenderer(props: {
   surface: Extract<WorkspaceSurfaceRendererData, { kind: 'web' }>;
   context: WorkspaceSurfaceRenderContext;
@@ -95,6 +105,7 @@ function WebPageRenderer({ surface, context }: {
   const currentUrl = runtime?.currentUrl ?? surface.url;
   const reloadToken = runtime?.reloadToken ?? 0;
   const skillMarketOrigin = skillMarketOriginForUrl(currentUrl, import.meta.env.DEV);
+  const marketView = marketViewForContentUrl(currentUrl);
   const isSkillMarket = skillMarketOrigin !== null;
   const isLocalMarketUi = isLocalSkillMarketUiUrl(currentUrl);
   const isEnglishMarket = isSkillMarket && language === 'en-US';
@@ -118,11 +129,13 @@ function WebPageRenderer({ surface, context }: {
     setShowEmbedTimeout(false);
     const current = port.getRuntime();
     if (current) port.setRuntime({ ...current, isLoading: false, error: null });
-    const title = language === 'en-US' ? 'Skill Market' : '技能市场';
+    const title = marketView === 'plugins'
+      ? (language === 'en-US' ? 'Plugin Market' : '插件市场')
+      : (language === 'en-US' ? 'Skill Market' : '技能市场');
     setPageTitle(title);
     port.updateMetadata({ title, icon: browserFaviconForUrl(currentUrl) });
-  }, [language, port, currentUrl]);
-  useMarketBridge({ iframeRef, origin: skillMarketOrigin, currentUrl, reloadToken, language, onReady: onMarketReady });
+  }, [language, marketView, port, currentUrl]);
+  useMarketBridge({ iframeRef, origin: skillMarketOrigin, currentUrl, reloadToken, language, view: marketView, onReady: onMarketReady });
 
   useEffect(() => {
     setAddress(currentUrl);

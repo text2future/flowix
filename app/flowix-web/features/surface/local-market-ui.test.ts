@@ -5,7 +5,7 @@ import { skillMarketContentOriginForUrl, skillMarketLanguageForUrl, skillMarketU
 
 describe('local market URL contract', () => {
   it('accepts only stable internal entry URLs for the market views', () => {
-    for (const view of ['skills', 'templates'] as const) {
+    for (const view of ['skills', 'templates', 'plugins'] as const) {
       const entry = marketUiEntryUrl(view);
       expect(canonicalUrl(entry)).toBe(entry);
       expect(marketUiViewForUrl(entry)).toBe(view);
@@ -36,6 +36,14 @@ describe('local market URL contract', () => {
       });
     }
   }
+  it('recognizes plugin-market bundle paths and preserves language navigation', () => {
+    const raw = 'asset://localhost/%2FUsers%2Fdemo%2Fplugin-market-ui%2Fprod%2Fversions%2F1.0.0%2Findex.html';
+    expect(isLocalMarketUiUrl(raw)).toBe(true);
+    const english = skillMarketUrlForLanguage(raw, 'en-US')!;
+    expect(decodeURIComponent(new URL(english).pathname)).toMatch(/plugin-market-ui\/prod\/versions\/1\.0\.0\/en\/index\.html$/);
+    expect(skillMarketLanguageForUrl(english)).toBe('en-US');
+    expect(skillMarketUrlForLanguage(english, 'zh-CN')).toBe(marketUiAssetUrl(raw).href);
+  });
   it('does not widen navigation to arbitrary asset files or sources', () => {
     for (const url of ['asset://localhost/etc/passwd', 'file:///tmp/index.html', 'asset://evil/skill-market-ui/versions/1.0.0/index.html']) {
       expect(isLocalMarketUiUrl(url)).toBe(false);
