@@ -348,8 +348,8 @@ export const TableRecordRow = memo(function TableRecordRow({
       if (!note && builtinPresetTableField(field.id)) return <td key={field.id} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`} />;
       const value = builtinPresetTableField(field.id) ? builtinPresetValue(field.id, note) : notePropertyEditorValue(note, field);
       const inputClass = 'multidimensional-table__text-value h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
-      const wrap = columnStyles?.[field.id]?.style.wrap;
-      const isWrappingContent = wrap ?? (field.type === 'primary' || field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect');
+      const wrap = columnStyles?.[field.id]?.style.wrap ?? false;
+      const isWrappingContent = wrap;
       const cellStatus = cellStatuses.get(field.id);
       const cellDisabled = saving || Boolean(cellStatus?.saving) || noteStatus !== 'linked';
       const chooseImage = async () => {
@@ -365,7 +365,7 @@ export const TableRecordRow = memo(function TableRecordRow({
         && (noteStatus === 'draft' || Boolean(note && notebookPath));
       return <td
         key={field.id}
-        data-column-wrap={wrap === undefined ? undefined : String(wrap)}
+        data-column-wrap={String(wrap)}
         title={cellStatus?.error}
         className={`relative ${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 ${field.id === firstVisibleFieldId || isWrappingContent ? 'overflow-visible align-middle' : 'h-9 max-h-9 overflow-hidden align-middle'} ${cellStatus?.error ? 'ring-1 ring-inset ring-[var(--destructive)]' : ''}`}
         onClick={canOpenPrimaryEditorFromCell ? (event) => {
@@ -499,7 +499,7 @@ export const TableRecordRow = memo(function TableRecordRow({
                                 value={value == null ? '' : String(value)}
                                 disabled={cellDisabled}
                                 placeholder={field.id === titleField?.id ? '输入名称' : ''}
-                                singleLineDisplay={wrap === undefined ? field.type === 'URL' : !wrap}
+                                singleLineDisplay={!wrap}
                                 validate={field.type === 'URL' ? isWeakUrl : undefined}
                                 validationMessage={field.type === 'URL' ? '请输入有效链接' : undefined}
                                 onChange={(nextValue) => onUpdateCell(record, note, field, nextValue)}
@@ -514,7 +514,7 @@ export const TableRecordRow = memo(function TableRecordRow({
     }),
     ...builtinFields.filter((field) => !builtinPresetTableField(field.id)).map((field) => {
       const value = builtinTableFieldValue(field.id, note, notebookPath);
-      return <td key={field.id} data-column-wrap={columnStyles?.[field.id]?.style.wrap === undefined ? undefined : String(columnStyles[field.id].style.wrap)} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`}>
+      return <td key={field.id} data-column-wrap={String(columnStyles?.[field.id]?.style.wrap ?? false)} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`}>
         <div className="multidimensional-table__cell-content">
           <span className="truncate" title={value}>{value}</span>
         </div>

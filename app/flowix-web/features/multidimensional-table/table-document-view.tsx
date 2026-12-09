@@ -1374,7 +1374,7 @@ function TableDocumentViewSession({
                       setHeaderMenuFieldId(null);
                       openNewFieldEditor(button, 'table', { fieldId: field.id, side });
                     } : undefined}
-                    wrap={columnStyles[field.id]?.style.wrap ?? (field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect')}
+                    wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['primary', 'Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
                 </div>
@@ -1415,7 +1415,7 @@ function TableDocumentViewSession({
                       setHeaderMenuFieldId(null);
                       openNewFieldEditor(button, 'table', { fieldId: field.id, side });
                     } : undefined}
-                    wrap={columnStyles[field.id]?.style.wrap ?? (Boolean(builtinPresetTableField(field.id)) && (field.type === 'Text' || field.type === 'Tag' || field.type === 'MultiSelect'))}
+                    wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
                 </div>
