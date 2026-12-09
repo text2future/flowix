@@ -247,7 +247,7 @@ interface TableFieldHeaderProps {
   datasetMenu?: (onOpenChange: (open: boolean) => void) => ReactNode;
   wrap?: boolean;
   onWrapChange?: (wrap: boolean) => void;
-  onInsertColumn?: (button: HTMLButtonElement, side: 'left' | 'right') => void;
+  onInsertColumn?: (side: 'left' | 'right') => void;
   saving: boolean;
   open: boolean;
   focusOptionId?: string | null;
@@ -464,8 +464,8 @@ export function TableFieldHeader({
         }}
         afterFooter={<>
           {onInsertColumn && <>
-            <button type="button" disabled={saving || field.type === 'primary'} onClick={(event) => onInsertColumn(event.currentTarget, 'left')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在左侧增加列</button>
-            <button type="button" disabled={saving} onClick={(event) => onInsertColumn(event.currentTarget, 'right')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在右侧增加列</button>
+            <button type="button" disabled={saving || field.type === 'primary'} onClick={() => onInsertColumn('left')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在左侧增加列</button>
+            <button type="button" disabled={saving} onClick={() => onInsertColumn('right')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在右侧增加列</button>
           </>}
           {onWrapChange && <button type="button" role="switch" aria-checked={Boolean(wrap)} disabled={saving} onClick={() => onWrapChange(!wrap)} className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
             <span>自动换行</span>

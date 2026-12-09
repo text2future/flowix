@@ -1039,6 +1039,13 @@ function TableDocumentViewSession({
     setDatasetFilterOpen(false);
     setMatchingOpen(true);
   };
+  const openColumnInsertEditor = (fieldId: string, side: 'left' | 'right') => {
+    const columnHeader = Array.from(tableElementRef.current?.querySelectorAll<HTMLElement>('[data-column-field-id]') ?? [])
+      .find((header) => header.dataset.columnFieldId === fieldId);
+    if (!columnHeader) return;
+    setHeaderMenuFieldId(null);
+    openNewFieldEditor(columnHeader, 'table', { fieldId, side });
+  };
   const fieldOrder = document.dataset.schema.field_order;
   const datasetAction = <div className="flex shrink-0 items-center gap-2">
     {(isSaving || hasSaveError || showSavedStatus) && <span role="status" aria-label={isSaving ? '保存中' : hasSaveError ? '未保存' : '已保存'} className="inline-flex items-center whitespace-nowrap text-xs text-[var(--muted-foreground)]">
@@ -1370,10 +1377,7 @@ function TableDocumentViewSession({
                     onHide={field.type === 'primary' ? undefined : () => hideTableField(field.id)}
                     onDelete={isSystemPresetField(field) ? undefined : deleteField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
-                    onInsertColumn={canCreateFields ? (button, side) => {
-                      setHeaderMenuFieldId(null);
-                      openNewFieldEditor(button.closest('th') ?? button, 'table', { fieldId: field.id, side });
-                    } : undefined}
+                    onInsertColumn={canCreateFields ? (side) => openColumnInsertEditor(field.id, side) : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['primary', 'Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
@@ -1411,10 +1415,7 @@ function TableDocumentViewSession({
                     onHide={() => hideTableField(field.id)}
                     onDelete={deleteBuiltinField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
-                    onInsertColumn={canCreateFields ? (button, side) => {
-                      setHeaderMenuFieldId(null);
-                      openNewFieldEditor(button.closest('th') ?? button, 'table', { fieldId: field.id, side });
-                    } : undefined}
+                    onInsertColumn={canCreateFields ? (side) => openColumnInsertEditor(field.id, side) : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
                   />
