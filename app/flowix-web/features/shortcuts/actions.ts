@@ -5,8 +5,10 @@ import { useSettingsStore } from '@/lib/store/settings-store';
 import { getThemePreference, setThemePreference } from '@features/preferences/public/runtime-api';
 import { navigateBrowserColumnHistory } from '@features/workspace/public/browser-column-api';
 import { useWorkspaceFocusStore } from '@features/workspace/store/workspace-focus-store';
-import { navigateDocumentHistory } from '@features/document/public/shell-api';
+import { navigateDocumentHistory } from '@features/document/public/document-navigation-api';
 import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId } from '@/lib/theme';
+import { requestFileMenuCommand, type FileMenuCommandKind } from './file-menu-command';
+import { requestAppUpdateCheck } from './app-update-command';
 
 /**
  * 集中声明所有 action 的地方。
@@ -56,6 +58,8 @@ import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId }
  *     memo.create            ⌘N          no-input — 新建 Memo
  *     notebook.create        ⌘⌥N         no-input — 新建笔记本
  *     notebook.switcher.toggle ⌘⇧N       no-input — 打开/关闭笔记本下拉面板 (toggle)
+ *     file.import.files      (无默认键)   window   — 导入文件到当前笔记本
+ *     file.import.folder     (无默认键)   window   — 导入文件夹到当前笔记本
  *
  *   view
  *     theme.toggle         ⌘⌥T         window   — 循环切换主题 (编辑器内也生效)
@@ -65,7 +69,14 @@ import { isMemberTheme, resolveSystemTheme, type ResolvedThemeId, type ThemeId }
  *   system
  *     dialog.cancel   Esc         dialog   — 关闭弹窗
  *     dialog.confirm  Enter       dialog   — 确认弹窗
+ *     app.update.check (无默认键)  window   — 手动检查更新 (应用菜单)
  *     menu.shortcuts  (无默认键)   window   — 打开偏好设置的「键盘快捷键」页
+ *     file.export.markdown / word / pdf (无默认键) window — 导出当前文档
+ *     file.print      ⌘P          window   — 打印当前文档
+ *     file.share      (无默认键)   window   — 用系统共享面板发送当前文档
+ *
+ * 文件菜单的这组动作都只 dispatch 命令通道 (`./file-menu-command`), 实现留在
+ * 拥有上下文的 feature 里 — 否则导出 / 打印 / 文件树的依赖会被拖进首屏。
  */
 
 // ── 模块常量 ──────────────────────────────────────────────
@@ -436,6 +447,27 @@ defineAction({
 });
 
 /**
+ * 手动检查更新。
+ *
+ * 应用菜单 macOS 惯例位置 (关于之后、分隔线之前)。更新状态在
+ * `features/shell/store/app-updater-store`, 这里只调它的窄入口
+ * `requestAppUpdateCheck` —— 直接 import store 会把更新 UI 的依赖拖进首屏。
+ *
+ * 没有默认绑定: 它是一条低频菜单命令, 不值得占全局组合键。
+ */
+defineAction({
+  id: 'app.update.check',
+  titleKey: 'preferences.shortcuts.action.app.update.check.title',
+  descriptionKey: 'preferences.shortcuts.action.app.update.check.description',
+  group: 'system',
+  scope: 'window',
+  defaultBinding: {},
+  run: () => {
+    void requestAppUpdateCheck();
+  },
+});
+
+/**
  * 打开偏好设置里的「键盘快捷键」页。
  *
  * 帮助菜单的入口: 所有快捷键的可读清单只有那一页有, 菜单里给一个直达。
@@ -527,6 +559,70 @@ defineAction({
   run: () => {
     window.dispatchEvent(new CustomEvent('flowix:toggle-notebook-switcher'));
   },
+});
+
+// ── 文件 ──────────────────────────────────────────────────
+
+/**
+ * 文件菜单里的命令动作。
+ *
+ * 这一组全都是「菜单入口 + 可选的自定义快捷键」: 除了 ⌘O / ⌘P 这两个系统惯例,
+ * 其余都不带默认绑定 —— 导入 / 导出 / 共享不值得占一个全局组合键, 但用户在
+ * 偏好设置里仍然可以自己绑。
+ *
+ * run 只广播命令通道, 不 import 任何实现: actions.ts 在启动图里, 直接引用
+ * 导出 / 打印 / 文件树会把编辑器和 PDF 排版整条依赖拖进首屏。
+ */
+type FileMenuActionId =
+  | 'file.open'
+  | 'file.share'
+  | 'file.import.files'
+  | 'file.import.folder'
+  | 'file.export.markdown'
+  | 'file.export.word'
+  | 'file.export.pdf'
+  | 'file.print';
+
+function defineFileMenuAction(
+  id: FileMenuActionId,
+  kind: FileMenuCommandKind,
+  options: { group: 'navigation' | 'memo' | 'system'; defaultBinding: Record<string, string> },
+) {
+  defineAction({
+    id,
+    titleKey: `preferences.shortcuts.action.${id}.title`,
+    descriptionKey: `preferences.shortcuts.action.${id}.description`,
+    group: options.group,
+    scope: 'window',
+    defaultBinding: options.defaultBinding,
+    run: () => {
+      requestFileMenuCommand(kind);
+    },
+  });
+}
+
+// ⌘O / ⌘P 是 macOS 与 Windows 共同的「打开 / 打印」, 没有比它们更合适的键。
+defineFileMenuAction('file.open', 'open', {
+  group: 'navigation',
+  defaultBinding: { mac: 'Mod+O', windows: 'Mod+O', linux: 'Mod+O' },
+});
+
+defineFileMenuAction('file.share', 'share', { group: 'system', defaultBinding: {} });
+
+defineFileMenuAction('file.import.files', 'import-files', { group: 'memo', defaultBinding: {} });
+
+defineFileMenuAction('file.import.folder', 'import-folder', { group: 'memo', defaultBinding: {} });
+
+defineFileMenuAction('file.export.markdown', 'export-markdown', { group: 'system', defaultBinding: {} });
+
+defineFileMenuAction('file.export.word', 'export-word', { group: 'system', defaultBinding: {} });
+
+defineFileMenuAction('file.export.pdf', 'export-pdf', { group: 'system', defaultBinding: {} });
+
+// ⌘P 原本刻意留空 («⌘P 让给打印/导出 PDF»), 现在由打印占用。
+defineFileMenuAction('file.print', 'print', {
+  group: 'system',
+  defaultBinding: { mac: 'Mod+P', windows: 'Mod+P', linux: 'Mod+P' },
 });
 
 // ── 视图 ──────────────────────────────────────────────────

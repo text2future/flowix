@@ -68,6 +68,15 @@ pub enum MenuNode {
         label: String,
         #[serde(default)]
         accelerator: Option<String>,
+        /// SF Symbol name (`info.circle` …), drawn by the icon pass below.
+        #[serde(default)]
+        icon: Option<String>,
+        /// `false` renders the entry greyed out and unclickable. Defaults to
+        /// enabled, so every model written before this field existed keeps
+        /// working — only the entries whose reachability actually depends on
+        /// state (the Format menu without a document) need to send it.
+        #[serde(default = "item_enabled_by_default")]
+        enabled: bool,
     },
     /// Same as `item`, rendered with a checkmark.
     Check {
@@ -83,14 +92,42 @@ pub enum MenuNode {
         label: String,
         #[serde(default)]
         accelerator: Option<String>,
+        /// Same meaning as on `item`: the undo/redo pair only has a target while
+        /// an editor exists. Clipboard entries leave it out — they go through the
+        /// Cocoa responder chain and stay usable in any focused text field.
+        #[serde(default = "item_enabled_by_default")]
+        enabled: bool,
     },
     /// AppKit-owned item (`about`, `services`, `hide`, `quit`, `fullscreen`, …).
     Predefined {
         name: String,
         #[serde(default)]
         label: Option<String>,
+        /// Same SF Symbol escape hatch as `item` — AppKit's predefined items
+        /// accept an image once they are in the menu, just not at construction.
+        #[serde(default)]
+        icon: Option<String>,
     },
     Separator,
+}
+
+/// Serde default for `enabled`: absent means enabled.
+fn item_enabled_by_default() -> bool {
+    true
+}
+
+impl MenuNode {
+    /// SF Symbol requested by the frontend for this entry, if any.
+    ///
+    /// Unused on Windows/Linux: neither platform has an app menu here, so the
+    /// icon pass is macOS-only and the field only travels through serde.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn icon(&self) -> Option<&str> {
+        match self {
+            MenuNode::Item { icon, .. } | MenuNode::Predefined { icon, .. } => icon.as_deref(),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -187,7 +224,97 @@ fn native_edit_event(id: &str) -> Option<&'static str> {
 pub fn apply(app: &tauri::AppHandle, model: &MenuModel) -> tauri::Result<()> {
     let menu = build_menu(app, model)?;
     app.set_menu(menu)?;
+    #[cfg(target_os = "macos")]
+    {
+        // `set_menu` hands the NSMenu to AppKit asynchronously through the same
+        // main-thread queue, so queuing behind it guarantees we decorate the
+        // menu that is actually installed.
+        let model = model.clone();
+        app.run_on_main_thread(move || macos_icons::install(&model))?;
+    }
     Ok(())
+}
+
+/// SF Symbol pass over the menu that was just installed.
+///
+/// Why not at construction: tauri's `MenuItem` has no icon API at all, and
+/// `IconMenuItem` only takes a bitmap. AppKit's `NSMenuItem` accepts any
+/// `NSImage` at any time, and SF Symbols are the images macOS itself uses, so
+/// the cheapest correct route is to walk `NSApp.mainMenu` once after install.
+///
+/// The walk mirrors the model positionally (the builder emits exactly one menu
+/// item per node), which keeps this file the only place that knows the shape.
+#[cfg(target_os = "macos")]
+pub(crate) mod macos_icons {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    use objc2::rc::Retained;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApp, NSImage, NSMenu};
+    use objc2_foundation::NSString;
+
+    use super::{MenuModel, MenuNode};
+
+    // 共享渠道自己带的图标 (`NSSharingService.image`)。
+    //
+    // 这些不是 SF Symbol: AirDrop / 邮件 / 信息各有系统画好的彩色图标, 只能从
+    // 服务实例上取。命令层在列渠道时把它们塞进来, 图标 pass 按 key 取用 ——
+    // 这样菜单模型依旧只是「我要一个图标」, 不必知道谁是共享。
+    thread_local! {
+        static SERVICE_ICONS: RefCell<HashMap<String, Retained<NSImage>>> =
+            RefCell::new(HashMap::new());
+    }
+
+    /// 记住某个渠道的图标, 供下一轮图标 pass 使用 (主线程调用)。
+    pub(crate) fn remember_service_icon(key: &str, image: Retained<NSImage>) {
+        SERVICE_ICONS.with(|icons| {
+            icons.borrow_mut().insert(key.to_string(), image);
+        });
+    }
+
+    /// 渠道换了一批 (换了文档) 就把旧图标清掉, 免得无界增长。
+    pub(crate) fn forget_service_icons() {
+        SERVICE_ICONS.with(|icons| icons.borrow_mut().clear());
+    }
+
+    pub(super) fn install(model: &MenuModel) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let Some(main_menu) = NSApp(mtm).mainMenu() else {
+            return;
+        };
+        decorate(&main_menu, &model.items);
+    }
+
+    fn decorate(menu: &NSMenu, nodes: &[MenuNode]) {
+        for (index, node) in nodes.iter().enumerate() {
+            let Ok(index) = isize::try_from(index) else {
+                continue;
+            };
+            let Some(item) = menu.itemAtIndex(index) else {
+                continue;
+            };
+            if let Some(image) = node.icon().and_then(image_for) {
+                item.setImage(Some(&image));
+            }
+            if let MenuNode::Submenu { children, .. } = node {
+                if let Some(submenu) = item.submenu() {
+                    decorate(&submenu, children);
+                }
+            }
+        }
+    }
+
+    /// `share:<渠道>` 取系统给的图标, 其它按 SF Symbol 名字解析。名字打错或
+    /// 系统上不存在时返回 `None`: 该项退回纯文字, 不会留下空图标位。
+    fn image_for(icon: &str) -> Option<Retained<NSImage>> {
+        if let Some(key) = icon.strip_prefix("share:") {
+            return SERVICE_ICONS.with(|icons| icons.borrow().get(key).cloned());
+        }
+        NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(icon), None)
+    }
 }
 
 fn build_menu(app: &tauri::AppHandle, model: &MenuModel) -> tauri::Result<Menu<Wry>> {
@@ -227,11 +354,14 @@ fn build_node(app: &tauri::AppHandle, node: &MenuNode) -> tauri::Result<Box<dyn 
             action,
             label,
             accelerator,
+            enabled,
+            // icons are applied by the post-install pass, never at construction
+            ..
         } => Box::new(MenuItem::with_id(
             app,
             format!("{ACTION_ID_PREFIX}{action}"),
             label.as_str(),
-            true,
+            *enabled,
             accelerator.as_deref(),
         )?),
         MenuNode::Check {
@@ -251,8 +381,9 @@ fn build_node(app: &tauri::AppHandle, node: &MenuNode) -> tauri::Result<Box<dyn 
             command,
             label,
             accelerator,
-        } => native_edit_item(app, command, label, accelerator.as_deref())?,
-        MenuNode::Predefined { name, label } => predefined_item(app, name, label.as_deref())?,
+            enabled,
+        } => native_edit_item(app, command, label, accelerator.as_deref(), *enabled)?,
+        MenuNode::Predefined { name, label, .. } => predefined_item(app, name, label.as_deref())?,
         MenuNode::Separator => Box::new(PredefinedMenuItem::separator(app)?),
     })
 }
@@ -267,6 +398,7 @@ fn native_edit_item(
     command: &str,
     label: &str,
     accelerator: Option<&str>,
+    enabled: bool,
 ) -> tauri::Result<Box<dyn IsMenuItem<Wry>>> {
     let id = match command {
         "undo" => UNDO_MENU_ID,
@@ -282,12 +414,15 @@ fn native_edit_item(
     #[cfg(target_os = "macos")]
     {
         Ok(Box::new(MenuItem::with_id(
-            app, id, label, true, accelerator,
+            app, id, label, enabled, accelerator,
         )?))
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (id, accelerator);
+        // Windows/Linux keep Cocoa-equivalent predefined items, whose enablement
+        // is owned by the native widget layer; the flag only travels through
+        // serde there.
+        let _ = (id, accelerator, enabled);
         Ok(Box::new(match command {
             "undo" => PredefinedMenuItem::undo(app, Some(label))?,
             "redo" => PredefinedMenuItem::redo(app, Some(label))?,
@@ -354,25 +489,32 @@ fn fallback_model(name: &str) -> MenuModel {
             MenuNode::Predefined {
                 name: "about".into(),
                 label: Some(format!("关于 {name}")),
+                // The fallback menu is only on screen for a few frames, but the
+                // icon keeps it from visibly jumping when the real model lands.
+                icon: Some("info.circle".into()),
             },
             MenuNode::Separator,
             MenuNode::Predefined {
                 name: "services".into(),
                 label: Some("服务".into()),
+                icon: None,
             },
             MenuNode::Separator,
             MenuNode::Predefined {
                 name: "hide".into(),
                 label: Some(format!("隐藏 {name}")),
+                icon: None,
             },
             MenuNode::Predefined {
                 name: "hideOthers".into(),
                 label: Some("隐藏其他".into()),
+                icon: None,
             },
             MenuNode::Separator,
             MenuNode::Predefined {
                 name: "quit".into(),
                 label: Some(format!("退出 {name}")),
+                icon: None,
             },
         ],
     });
@@ -384,15 +526,18 @@ fn fallback_model(name: &str) -> MenuModel {
             MenuNode::Predefined {
                 name: "minimize".into(),
                 label: Some("最小化".into()),
+                icon: None,
             },
             MenuNode::Predefined {
                 name: "zoom".into(),
                 label: Some("缩放".into()),
+                icon: None,
             },
             MenuNode::Separator,
             MenuNode::Predefined {
                 name: "closeWindow".into(),
                 label: Some("关闭窗口".into()),
+                icon: None,
             },
         ],
     });
@@ -400,41 +545,26 @@ fn fallback_model(name: &str) -> MenuModel {
 }
 
 fn native_edit_submenu() -> MenuNode {
+    // Fallback only: no document exists this early, but the whole menu is
+    // replaced a few frames later by the frontend model, so keep it enabled
+    // instead of shipping a greyed-out Edit menu on first paint.
+    let item = |command: &str, label: &str, accelerator: &str| MenuNode::NativeEdit {
+        command: command.into(),
+        label: label.into(),
+        accelerator: Some(accelerator.into()),
+        enabled: true,
+    };
     MenuNode::Submenu {
         label: "编辑".into(),
         role: None,
         children: vec![
-            MenuNode::NativeEdit {
-                command: "undo".into(),
-                label: "撤销".into(),
-                accelerator: Some("CmdOrCtrl+Z".into()),
-            },
-            MenuNode::NativeEdit {
-                command: "redo".into(),
-                label: "重做".into(),
-                accelerator: Some("CmdOrCtrl+Shift+Z".into()),
-            },
+            item("undo", "撤销", "CmdOrCtrl+Z"),
+            item("redo", "重做", "CmdOrCtrl+Shift+Z"),
             MenuNode::Separator,
-            MenuNode::NativeEdit {
-                command: "cut".into(),
-                label: "剪切".into(),
-                accelerator: Some("CmdOrCtrl+X".into()),
-            },
-            MenuNode::NativeEdit {
-                command: "copy".into(),
-                label: "拷贝".into(),
-                accelerator: Some("CmdOrCtrl+C".into()),
-            },
-            MenuNode::NativeEdit {
-                command: "paste".into(),
-                label: "粘贴".into(),
-                accelerator: Some("CmdOrCtrl+V".into()),
-            },
-            MenuNode::NativeEdit {
-                command: "selectAll".into(),
-                label: "全选".into(),
-                accelerator: Some("CmdOrCtrl+A".into()),
-            },
+            item("cut", "剪切", "CmdOrCtrl+X"),
+            item("copy", "拷贝", "CmdOrCtrl+C"),
+            item("paste", "粘贴", "CmdOrCtrl+V"),
+            item("selectAll", "全选", "CmdOrCtrl+A"),
         ],
     }
 }
@@ -498,10 +628,12 @@ mod tests {
             "items": [
                 {"kind": "submenu", "label": "文件", "role": "window", "children": [
                     {"kind": "item", "action": "memo.create", "label": "新建笔记", "accelerator": "CmdOrCtrl+N"},
+                    {"kind": "item", "action": "app.update.check", "label": "检查更新…", "icon": "arrow.triangle.2.circlepath"},
                     {"kind": "check", "action": "panel.memoList.toggle", "label": "显示侧边栏", "checked": true},
-                    {"kind": "nativeEdit", "command": "undo", "label": "撤销"},
+                    {"kind": "nativeEdit", "command": "undo", "label": "撤销", "enabled": false},
                     {"kind": "predefined", "name": "closeWindow", "label": "关闭窗口"},
-                    {"kind": "separator"}
+                    {"kind": "separator"},
+                    {"kind": "item", "action": "editor.toggleBold", "label": "加粗", "enabled": false}
                 ]}
             ]
         }"#;
@@ -516,8 +648,25 @@ mod tests {
         };
         assert_eq!(label, "文件");
         assert_eq!(role.as_deref(), Some("window"));
-        assert_eq!(children.len(), 5);
-        assert!(matches!(children[1], MenuNode::Check { checked: true, .. }));
+        assert_eq!(children.len(), 7);
+        assert!(matches!(children[2], MenuNode::Check { checked: true, .. }));
+        // `enabled` is opt-out: an entry that omits it stays clickable, an entry
+        // that sends `false` is rendered greyed out by `MenuItem::with_id`.
+        assert!(matches!(children[0], MenuNode::Item { enabled: true, .. }));
+        assert!(matches!(children[6], MenuNode::Item { enabled: false, .. }));
+        // Native edit entries carry the same flag (undo / redo without a document).
+        assert!(matches!(
+            children[3],
+            MenuNode::NativeEdit { enabled: false, .. }
+        ));
+        // Icons are optional metadata: one entry carries an SF Symbol, the rest
+        // fall back to plain text.
+        assert_eq!(
+            children[1].icon(),
+            Some("arrow.triangle.2.circlepath"),
+            "icon travels through serde and is read by the macOS icon pass"
+        );
+        assert_eq!(children[3].icon(), None);
     }
 
     #[test]

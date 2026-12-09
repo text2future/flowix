@@ -38,6 +38,8 @@ import { ExternalFileDropOverlay } from '@features/shell/components/drag-overlay
 import { useMainMiddleColumnController } from '@features/shell/hooks/use-main-middle-column-controller';
 import { useMainPanelController } from '@features/shell/hooks/use-main-panel-controller';
 import { useExternalFileDeletion } from '@features/shell/hooks/use-external-file-deletion';
+import { useFileMenuCommands } from '@features/shell/hooks/use-file-menu-commands';
+import { useAppUpdateCommand } from '@features/shell/hooks/use-app-update-command';
 import { useMediaActions } from '@features/shell/hooks/use-media-actions';
 import { useMainColumnPresentation } from '@features/shell/hooks/use-main-column-presentation';
 import { useDocumentTitlebarProps } from '@features/shell/hooks/use-document-titlebar-props';
@@ -280,12 +282,25 @@ export function MainLayout({
     handleSaveAsTemplate,
     handleExportWord,
     handleExportPdf,
+    handlePrint,
   } = useDocumentCommands({
     currentDocumentPath,
     getCurrentDocumentContent,
     getCurrentDocumentEditor,
     onExported: handleDocumentExported,
   });
+
+  // 文件菜单的打开 / 共享 / 导出 / 打印都落在主栏这份文档上 (导入由文件树接管)。
+  useFileMenuCommands({
+    currentDocumentPath,
+    onExportMarkdown: handleExportMarkdown,
+    onExportWord: handleExportWord,
+    onExportPdf: handleExportPdf,
+    onPrint: handlePrint,
+  });
+
+  // 应用菜单「检查更新」: 菜单发意图, 这里接到更新 store (失败/已最新给 toast)。
+  useAppUpdateCommand();
 
   const { handleDeleteExternalFile } = useExternalFileDeletion();
 

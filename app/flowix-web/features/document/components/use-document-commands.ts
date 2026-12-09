@@ -8,6 +8,7 @@ import { notes, dialogs, type SaveFileFilter } from '@platform/tauri/client';
 import { memoDocumentOperations } from '@features/document/use-cases/memo-document-operations';
 import { translate } from '@/lib/i18n';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
+import { getPlatform } from '@/lib/shortcuts';
 import { toast } from '@/lib/toast';
 import { preparePdfPrint } from '@features/document/pdf-print';
 import type { Editor } from '@tiptap/core';
@@ -15,6 +16,7 @@ import type { Editor } from '@tiptap/core';
 type ExportableDocument = { title: string; markdown: string };
 
 let pdfExportInProgress = false;
+let printInProgress = false;
 
 type CommandKey =
   | 'document.command.readFailed'
@@ -36,6 +38,8 @@ type CommandKey =
   | 'document.command.exportWord.failed'
   | 'document.command.exportPdf.success'
   | 'document.command.exportPdf.failed'
+  | 'document.command.noDocumentToPrint'
+  | 'document.command.printFailed'
   | 'document.command.pdfName';
 
 function tCmd(key: CommandKey, params?: Record<string, string | number>): string {
@@ -201,7 +205,7 @@ export function useDocumentCommands({
   }, [onExported, promptExportTarget, requireExportableDocument]);
 
   const handleExportPdf = useCallback(async () => {
-    if (pdfExportInProgress) return;
+    if (pdfExportInProgress || printInProgress) return;
     pdfExportInProgress = true;
 
     let restorePrintView: (() => void) | null = null;
@@ -230,11 +234,48 @@ export function useDocumentCommands({
     }
   }, [getCurrentDocumentEditor, onExported, pdfHost, promptExportTarget, requireExportableDocument]);
 
+  /**
+   * 打印当前文档 (文件菜单 / ⌘P)。
+   *
+   * 与导出 PDF 共用同一套打印 DOM: `preparePdfPrint` 把 print stylesheet 铺在
+   * 用户正在看的那个编辑器上, 之后 macOS 走原生 print panel —— 同一个
+   * WKWebView、同一条 print layout 管线, 只是 job disposition 从「存文件」
+   * 换成「送打印机」。其它平台退回 WebView 自带的 window.print()。
+   *
+   * 时序契约: `printDocument` 只在打印面板关闭后才 resolve (Rust 侧等
+   * `printOperationDidRun`)。不要自己加超时或提前 restore —— 面板开着时撤掉
+   * print stylesheet, 预览会按屏幕布局重排, 只剩当前视口那一截。
+   */
+  const handlePrint = useCallback(async () => {
+    if (printInProgress || pdfExportInProgress) return;
+    if (!currentDocumentPath) {
+      toast.error(tCmd('document.command.noDocumentToPrint'));
+      return;
+    }
+    printInProgress = true;
+
+    let restorePrintView: (() => void) | null = null;
+    try {
+      restorePrintView = await preparePdfPrint(getCurrentDocumentEditor(), pdfHost);
+      if (getPlatform() === 'mac') await dialogs.printDocument();
+      else window.print();
+    } catch (error) {
+      logger.warn('[useDocumentCommands] Failed to print document:', { error: error });
+      toast.error(tCmd('document.command.printFailed'));
+    } finally {
+      const restore = restorePrintView;
+      restorePrintView = null;
+      restore?.();
+      printInProgress = false;
+    }
+  }, [currentDocumentPath, getCurrentDocumentEditor, pdfHost]);
+
   return {
     handleCopyFullText,
     handleExportMarkdown,
     handleSaveAsTemplate,
     handleExportWord,
     handleExportPdf,
+    handlePrint,
   };
 }

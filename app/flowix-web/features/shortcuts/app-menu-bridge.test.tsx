@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppMenuBridge } from './app-menu-bridge';
+import { setDocumentPresent } from './document-presence-store';
 
 const mocks = vi.hoisted(() => ({
   syncAppMenu: vi.fn(),
@@ -55,6 +56,8 @@ describe('AppMenuBridge', () => {
   let root: Root;
 
   beforeEach(async () => {
+    // store 是模块级单例: 上一个用例把它关掉后, 下一个用例的挂载必须回到默认态。
+    setDocumentPresent(true);
     mocks.syncAppMenu.mockReset().mockResolvedValue(undefined);
     mocks.dispatchAction.mockReset();
     mocks.unsubscribe.mockReset();
@@ -95,6 +98,21 @@ describe('AppMenuBridge', () => {
     expect(fileMenuLabel(mocks.syncAppMenu.mock.calls[1][0])).toBe('en:menu.file');
   });
 
+  /**
+   * 文档开关是格式菜单可用性的来源: 关掉文档 (或打开另一篇) 必须重推一份模型,
+   * 否则菜单栏会停在旧的灰/亮状态。format 项怎么变由 menu-model 的测试守着。
+   */
+  it('rebuilds when the document presence flips', async () => {
+    expect(mocks.syncAppMenu).toHaveBeenCalledTimes(1);
+
+    await act(async () => setDocumentPresent(false));
+    expect(mocks.syncAppMenu).toHaveBeenCalledTimes(2);
+
+    await act(async () => setDocumentPresent(false));
+    // 同值写入不制造新模型: 否则每次无关的状态刷新都会重建一次原生菜单。
+    expect(mocks.syncAppMenu).toHaveBeenCalledTimes(2);
+  });
+
   it('forwards menu selections to the shared action dispatcher', () => {
     act(() => mocks.listeners.get('flowix://menu-action')?.('memo.create'));
 
@@ -105,5 +123,22 @@ describe('AppMenuBridge', () => {
     act(() => mocks.listeners.get('flowix://menu-action')?.(''));
 
     expect(mocks.dispatchAction).not.toHaveBeenCalled();
+  });
+
+  /**
+   * 共享渠道是运行时从系统问来的, 不在动作注册表里 —— 带 `file.share:` 前缀的
+   * 菜单点击必须走命令通道, 否则 dispatchAction 只会找到一个不存在的动作。
+   */
+  it('routes share-service selections to the share command channel', () => {
+    const received = vi.fn();
+    window.addEventListener('flowix:share-service', received);
+
+    act(() => mocks.listeners.get('flowix://menu-action')?.('file.share:com.apple.share.AirDrop'));
+
+    expect(mocks.dispatchAction).not.toHaveBeenCalled();
+    expect((received.mock.calls[0][0] as CustomEvent<{ serviceKey: string }>).detail).toEqual({
+      serviceKey: 'com.apple.share.AirDrop',
+    });
+    window.removeEventListener('flowix:share-service', received);
   });
 });

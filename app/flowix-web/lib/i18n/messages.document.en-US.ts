@@ -89,6 +89,8 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "document.action.delete": "Delete",
   "document.command.readFailed": "Failed to read note",
   "document.command.noDocumentToExport": "No note to export",
+  "document.command.noDocumentToPrint": "No note to print",
+  "document.command.printFailed": "Failed to print",
   "document.command.copySuccess": "Copied",
   "document.command.copyFailed": "Failed to copy",
   "document.command.copyPathSuccess": "Full path copied",

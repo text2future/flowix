@@ -402,6 +402,14 @@ export const dialogs = {
     invoke<boolean>('write_export_file', { filePath, content }),
   exportPdf: (filePath: string) =>
     invoke<boolean>('export_pdf', { filePath }),
+  /**
+   * 把当前 WebView 的可打印 DOM 交给系统打印面板。
+   *
+   * 网页侧的 print stylesheet 先由 `preparePdfPrint` 铺好, 这里只是换一个
+   * AppKit job disposition: 导出 PDF 存盘, 打印弹面板。没有返回值 —— 打印
+   * 是否成功由用户在面板里决定, 面板关掉即结束。
+   */
+  printDocument: () => invoke<void>('print_document'),
   copyAttachmentFile: (sourcePath: string, targetPath: string) =>
     invoke<boolean>('copy_attachment_file', { sourcePath, targetPath }),
 };
@@ -465,15 +473,25 @@ export type AppMenuNode =
       role?: 'window' | 'help';
       children: AppMenuNode[];
     }
-  | { kind: 'item'; action: string; label: string; accelerator?: string }
+  | {
+      kind: 'item';
+      action: string;
+      label: string;
+      accelerator?: string;
+      icon?: string;
+      /** `false` = greyed out and unclickable. Omitted means enabled. */
+      enabled?: boolean;
+    }
   | { kind: 'check'; action: string; label: string; accelerator?: string; checked: boolean }
   | {
       kind: 'nativeEdit';
       command: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll';
       label: string;
       accelerator?: string;
+      /** `false` = greyed out and unclickable. Omitted means enabled. */
+      enabled?: boolean;
     }
-  | { kind: 'predefined'; name: AppMenuPredefinedName; label?: string }
+  | { kind: 'predefined'; name: AppMenuPredefinedName; label?: string; icon?: string }
   | { kind: 'separator' };
 
 export type AppMenuPredefinedName =
@@ -508,7 +526,29 @@ export const windows = {
     invoke<string>('watch_external_document', { filePath, scopePath: scopePath ?? null }),
   unwatchExternalDocument: (leaseId: string) =>
     invoke<void>('unwatch_external_document', { leaseId }),
+  /**
+   * macOS 系统共享面板 (AirDrop / 邮件 / 信息 …), 锚在窗口 WebView 上。
+   *
+   * 只对窗口已获授权的路径生效 —— 与「能读这个文件」是同一个前置条件。
+   * 非 macOS 直接返回错误, 菜单项本身也只在 macOS 出现。
+   */
+  shareFile: (filePath: string) => invoke<void>('share_file', { filePath }),
+  /**
+   * 当前文档能发到哪些系统渠道 (AirDrop / 邮件 / 信息 …), 供「共享」二级菜单
+   * 建菜单用。没有文档或路径不可读时返回空数组, 调用方退回普通「共享…」。
+   */
+  listShareServices: (filePath: string) =>
+    invoke<ShareServiceOption[]>('list_share_services', { filePath }),
+  /** 用菜单里已选定的渠道直接分享 (不再弹 picker)。 */
+  shareFileWithService: (filePath: string, serviceKey: string) =>
+    invoke<void>('share_file_with_service', { filePath, serviceKey }),
 };
+
+/** 系统共享渠道。`key` 是渠道标题本身 —— NSSharingService 没有公开标识符。 */
+export interface ShareServiceOption {
+  key: string;
+  label: string;
+}
 
 export type CloudEnvironment = 'staging' | 'cn-staging' | 'prod';
 

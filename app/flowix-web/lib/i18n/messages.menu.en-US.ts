@@ -1,6 +1,9 @@
 /** Native menu labels. Kept in sync with `messages.menu.zh-CN.ts`. */
 const menuEnUS = {
   'menu.app.about': 'About {name}',
+  'menu.app.checkUpdates': 'Check for Updates…',
+  'menu.app.checkUpdates.upToDate': "You're up to date",
+  'menu.app.checkUpdates.failed': "Couldn't check for updates. Try again later.",
   'menu.app.settings': 'Settings…',
   'menu.app.services': 'Services',
   'menu.app.hide': 'Hide {name}',
@@ -12,6 +15,19 @@ const menuEnUS = {
   'menu.file.newNote': 'New Note',
   'menu.file.newNotebook': 'New Notebook',
   'menu.file.switchNotebook': 'Switch Notebook',
+  'menu.file.open': 'Open…',
+  'menu.file.share': 'Share',
+  'menu.file.import': 'Import',
+  'menu.file.importFiles': 'Import Files…',
+  'menu.file.importFolder': 'Import Folder…',
+  'menu.file.export': 'Export',
+  'menu.file.exportMarkdown': 'Markdown…',
+  'menu.file.exportWord': 'Word…',
+  'menu.file.exportPdf': 'PDF…',
+  'menu.file.print': 'Print…',
+  'menu.file.openFailed': 'Could not open the selected files',
+  'menu.file.shareEmpty': 'No document to share',
+  'menu.file.shareFailed': 'Could not open the system share sheet',
 
   'menu.edit': 'Edit',
   'menu.edit.undo': 'Undo',
@@ -47,6 +63,26 @@ const menuEnUS = {
   'preferences.shortcuts.action.panel.properties.toggle.title': 'Show/Hide Properties',
   'preferences.shortcuts.action.panel.properties.toggle.description':
     'Toggle the document properties panel',
+
+  'preferences.shortcuts.action.file.open.title': 'Open File',
+  'preferences.shortcuts.action.file.open.description': 'Pick a local file and open it in the workspace',
+  'preferences.shortcuts.action.file.share.title': 'Share Current Document',
+  'preferences.shortcuts.action.file.share.description': 'Send the current document with the macOS share sheet',
+  'preferences.shortcuts.action.file.import.files.title': 'Import Files to Notebook',
+  'preferences.shortcuts.action.file.import.files.description': 'Copy local files into the current notebook',
+  'preferences.shortcuts.action.file.import.folder.title': 'Import Folder to Notebook',
+  'preferences.shortcuts.action.file.import.folder.description': 'Copy a local folder into the current notebook',
+  'preferences.shortcuts.action.file.export.markdown.title': 'Export as Markdown',
+  'preferences.shortcuts.action.file.export.markdown.description': 'Save the current document as a Markdown file',
+  'preferences.shortcuts.action.file.export.word.title': 'Export as Word',
+  'preferences.shortcuts.action.file.export.word.description': 'Save the current document as a .doc file',
+  'preferences.shortcuts.action.file.export.pdf.title': 'Export as PDF',
+  'preferences.shortcuts.action.file.export.pdf.description': 'Save the current document as a PDF file',
+  'preferences.shortcuts.action.file.print.title': 'Print Current Document',
+  'preferences.shortcuts.action.file.print.description': 'Open the system print panel',
+  'preferences.shortcuts.action.app.update.check.title': 'Check for Updates',
+  'preferences.shortcuts.action.app.update.check.description':
+    'Ask the update server whether a newer version exists',
 };
 
 export default menuEnUS;

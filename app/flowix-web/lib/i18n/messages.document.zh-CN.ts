@@ -90,6 +90,8 @@ const zhCN = {
   "document.action.delete": "删除",
   "document.command.readFailed": "读取文档失败",
   "document.command.noDocumentToExport": "没有可导出的文档",
+  "document.command.noDocumentToPrint": "没有可打印的文档",
+  "document.command.printFailed": "打印失败",
   "document.command.copySuccess": "复制成功",
   "document.command.copyFailed": "复制失败",
   "document.command.copyPathSuccess": "已复制完整路径",

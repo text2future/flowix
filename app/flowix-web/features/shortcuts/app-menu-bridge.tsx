@@ -11,6 +11,9 @@ import { subscribe } from '@platform/tauri/event-bus';
 import { isTauriDesktopRuntime } from '@platform/tauri/runtime';
 
 import { buildAppMenuModel } from './menu-model';
+import { requestShareServiceCommand, SHARE_SERVICE_ACTION_PREFIX } from './file-menu-command';
+import { useDocumentPresent } from './document-presence-store';
+import { useShareServices } from './share-services-store';
 
 const logger = createLogger('app-menu');
 
@@ -43,6 +46,10 @@ export function AppMenuBridge() {
   const overrides = useShortcutsContext()?.overrides ?? EMPTY_OVERRIDES;
   const sidebarVisible = useSettingsStore((state) => state.memoListVisible);
   const propertiesVisible = useSettingsStore((state) => state.propertiesVisible);
+  // 共享二级菜单的内容随当前文档变化 (系统按文件问渠道), 由 shell 写入。
+  const shareServices = useShareServices();
+  // 没有文档时格式菜单整组灰掉 —— 同样由 shell (持有主栏路径) 报上来。
+  const hasDocument = useDocumentPresent();
 
   // overrides 是对象, 身份不稳定会让 effect 每次渲染都重建菜单;
   // 用序列化结果做依赖, 读值走 ref。
@@ -54,6 +61,13 @@ export function AppMenuBridge() {
     if (!isTauriDesktopRuntime()) return;
     return subscribe<string>(MENU_ACTION_EVENT, (actionId) => {
       if (typeof actionId !== 'string' || !actionId) return;
+      // 共享渠道是运行时从系统问来的, 不在动作注册表里: 前缀后面的就是渠道
+      // key。走命令通道而不是 dispatchAction —— 同一个接收端 (shell 的
+      // use-file-menu-commands) 才知道「要共享哪个文档」。
+      if (actionId.startsWith(SHARE_SERVICE_ACTION_PREFIX)) {
+        requestShareServiceCommand(actionId.slice(SHARE_SERVICE_ACTION_PREFIX.length));
+        return;
+      }
       dispatchAction(actionId, 'menu');
     });
   }, []);
@@ -65,11 +79,13 @@ export function AppMenuBridge() {
       overrides: overridesRef.current,
       sidebarVisible,
       propertiesVisible,
+      shareServices,
+      hasDocument,
     });
     void windows.syncAppMenu(model).catch((error: unknown) => {
       logger.error('failed to sync native menu', { error: String(error) });
     });
-  }, [language, languageLoaded, overridesKey, sidebarVisible, propertiesVisible]);
+  }, [language, languageLoaded, overridesKey, sidebarVisible, propertiesVisible, shareServices, hasDocument]);
 
   return null;
 }

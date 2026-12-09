@@ -88,6 +88,209 @@ pub async fn export_pdf(
     result
 }
 
+/// 把当前 WebView 的可打印 DOM 交给系统打印面板。
+///
+/// 与 `export_pdf` 是同一条打印管线, 只差一个 job disposition: 导出把结果
+/// 写进文件, 打印把结果送进用户在面板里选的打印机。网页侧同样先铺好 print
+/// stylesheet (`preparePdfPrint`), 所以这里不再做任何 DOM 处理。
+///
+/// 这个命令返回的时机很关键: 网页侧收到结果就会撤掉打印样式, 所以它必须等到
+/// 打印面板关闭 —— 详见 `print_native`。
+#[tauri::command]
+pub async fn print_document(window: WebviewWindow) -> Result<(), String> {
+    print_native(window).await
+}
+
+/// 打印面板的结束信号。
+///
+/// `runOperationModalForWindow:` 对 `showsPrintPanel = true` 的 operation 不是
+/// 阻塞调用: 面板以 sheet 形式挂到窗口上之后它就返回了 (实测 ~0.5s, sheet 仍
+/// 在)。真正结束要等 `printOperationDidRun:success:contextInfo:`。没有这个
+/// 信号, IPC 会提前返回、网页侧立刻撤掉打印样式, 面板预览随即按屏幕布局重排
+/// —— 固定高 + overflow 隐藏的外壳只留下当前视口那一截, 预览看起来就"内容
+/// 不全"。
+#[cfg(target_os = "macos")]
+mod print_run {
+    use std::cell::{Cell, RefCell};
+
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
+    use objc2_app_kit::NSPrintOperation;
+    use objc2_foundation::{NSObject, NSObjectProtocol};
+    use tokio::sync::oneshot;
+
+    pub(super) struct PrintRunIvars {
+        sender: RefCell<Option<oneshot::Sender<Result<(), String>>>>,
+        finished: Cell<bool>,
+    }
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[ivars = PrintRunIvars]
+        pub(super) struct PrintRunObserver;
+
+        unsafe impl NSObjectProtocol for PrintRunObserver {}
+
+        impl PrintRunObserver {
+            #[unsafe(method(printOperationDidRun:success:contextInfo:))]
+            fn did_run(
+                &self,
+                _operation: &NSPrintOperation,
+                _success: bool,
+                _context_info: *mut std::ffi::c_void,
+            ) {
+                self.finish();
+            }
+        }
+    );
+
+    impl PrintRunObserver {
+        fn new(
+            mtm: MainThreadMarker,
+            sender: oneshot::Sender<Result<(), String>>,
+        ) -> Retained<Self> {
+            let this = Self::alloc(mtm).set_ivars(PrintRunIvars {
+                sender: RefCell::new(Some(sender)),
+                finished: Cell::new(false),
+            });
+            unsafe { msg_send![super(this), init] }
+        }
+
+        fn finish(&self) {
+            self.ivars().finished.set(true);
+            if let Some(sender) = self.ivars().sender.borrow_mut().take() {
+                // 打印成功和用户取消都算「面板结束了」: 网页侧只需要知道什么
+                // 时候可以撤样式, 不需要区分结果, 取消也不该弹错误。
+                let _ = sender.send(Ok(()));
+            }
+        }
+
+        pub(super) fn as_delegate(&self) -> &AnyObject {
+            // SAFETY: Self 是 NSObject 子类, 实例本身就是合法的 Objective-C 对象。
+            unsafe { &*(std::ptr::from_ref(self).cast::<AnyObject>()) }
+        }
+    }
+
+    thread_local! {
+        static ACTIVE_OBSERVER: RefCell<Option<Retained<PrintRunObserver>>> =
+            const { RefCell::new(None) };
+    }
+
+    /// 建立 observer 并把它挂到主线程上活到回调之后。
+    ///
+    /// `NSPrintOperation` 不持有 delegate, 而 `runOperationModal...` 会在面板还
+    /// 开着时返回, 所以这里必须自己留一份强引用。
+    pub(super) fn install(
+        mtm: MainThreadMarker,
+        sender: oneshot::Sender<Result<(), String>>,
+    ) -> Retained<PrintRunObserver> {
+        let observer = PrintRunObserver::new(mtm, sender);
+        ACTIVE_OBSERVER.with(|slot| {
+            *slot.borrow_mut() = Some(observer.clone());
+        });
+        observer
+    }
+
+    /// 摘掉 observer。只在 delegate 已经回调后生效 —— 面板还开着时 drop 会留下
+    /// 悬空 delegate。
+    pub(super) fn release() {
+        ACTIVE_OBSERVER.with(|slot| {
+            let finished = slot
+                .borrow()
+                .as_ref()
+                .is_some_and(|observer| observer.ivars().finished.get());
+            if !finished {
+                return;
+            }
+            let taken = slot.borrow_mut().take();
+            drop(taken);
+        });
+    }
+}
+
+#[cfg(target_os = "macos")]
+async fn print_native(window: WebviewWindow) -> Result<(), String> {
+    use std::time::Duration;
+
+    use objc2::sel;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSPrintInfo;
+    use objc2_web_kit::WKWebView;
+    use tokio::sync::oneshot;
+    use tokio::time::timeout;
+
+    // 面板可以开很久 (用户去翻纸张 / 换打印机), 但一次 IPC 不该永远挂着。
+    const PRINT_PANEL_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+
+    let (sender, receiver) = oneshot::channel::<Result<(), String>>();
+    let window_for_release = window.clone();
+
+    window
+        .with_webview(move |webview| {
+            let raw = webview.inner();
+            let Some(mtm) = MainThreadMarker::new() else {
+                let _ = sender.send(Err("Printing must run on the main thread".to_string()));
+                return;
+            };
+
+            let Some(webview) = (unsafe { (raw as *const WKWebView).as_ref() }) else {
+                let _ = sender.send(Err("WKWebView is unavailable".to_string()));
+                return;
+            };
+
+            // 默认 NSPrintInfo 就是「系统打印面板 + 默认打印机」, 与导出时
+            // 唯一的差别是 job disposition (这里不设置 NSPrintSaveJob)。
+            let print_info = NSPrintInfo::new();
+            let print_operation = unsafe { webview.printOperationWithPrintInfo(&print_info) };
+            print_operation.setShowsPrintPanel(true);
+            print_operation.setShowsProgressPanel(true);
+            // 与导出同样允许 WebKit 用独立打印线程: 不允许时它会等主线程
+            // 的 run loop, 而主线程正卡在模态面板里。
+            print_operation.setCanSpawnSeparateThread(true);
+
+            let Some(doc_window) = webview.window() else {
+                let _ = sender.send(Err("WKWebView has no host window".to_string()));
+                return;
+            };
+
+            // 面板是 sheet: 这个调用在面板仍可见时就会返回, delegate 才是
+            // 「打印结束」的唯一信号。网页侧靠它决定何时撤掉打印样式。
+            let observer = print_run::install(mtm, sender);
+            unsafe {
+                print_operation.runOperationModalForWindow_delegate_didRunSelector_contextInfo(
+                    &doc_window,
+                    Some(observer.as_delegate()),
+                    Some(sel!(printOperationDidRun:success:contextInfo:)),
+                    std::ptr::null_mut(),
+                );
+            }
+        })
+        .map_err(|error| error.to_string())?;
+
+    let result = timeout(PRINT_PANEL_TIMEOUT, receiver).await;
+
+    match result {
+        Ok(Ok(Ok(()))) => {
+            // delegate 已经回调, 面板结束, 可以安全摘掉 observer。
+            let _ = window_for_release.run_on_main_thread(print_run::release);
+            Ok(())
+        }
+        Ok(Ok(Err(error))) => Err(error),
+        // sender 被提前丢弃 (窗口没了 / 主线程不可用), 面板不会再来回调。
+        Ok(Err(_)) => Err("WKWebView print operation was cancelled".to_string()),
+        // 超时说明面板可能还开着: observer 必须继续持有 delegate, 不能 drop。
+        Err(_) => Err("Print panel did not close".to_string()),
+    }
+}
+
+// 平台无关的兜底: 网页侧在非 macOS 上退回 `window.print()`, 不会走到这里。
+#[cfg(not(target_os = "macos"))]
+async fn print_native(_window: WebviewWindow) -> Result<(), String> {
+    Err("Native printing is only wired for macOS".to_string())
+}
+
 #[cfg(target_os = "macos")]
 async fn export_pdf_native(window: WebviewWindow, output: PathBuf) -> Result<(), String> {
     use std::time::Duration;

@@ -14,6 +14,7 @@ import { useNotebookTreeSections } from './use-notebook-tree-sections';
 import { useNotebookTreeSectionLayout } from './use-notebook-tree-section-layout';
 
 import { useColumnNavigation } from '@features/workspace/public/column-navigation-api';
+import { FILE_MENU_COMMAND_EVENT } from '@features/shortcuts/public/file-menu-command-api';
 
 import {
   useCallback,
@@ -326,6 +327,21 @@ export function NotebookFileTree({
     notebookPath,
     refreshDirectory: refreshTree,
   });
+  // 文件菜单的「导入文件… / 导入文件夹…」落到当前笔记本根目录。导入完成后必须
+  // 让树自己 refresh —— 自己写入的文件被 watcher 的自写过滤挡掉, 不会产生
+  // 目录变更事件, 所以只能在这里显式刷新。
+  //
+  // 不判 `isActive`: 菜单是应用级命令, 用户在「笔记列表」视图里也能导入; 树只要
+  // 挂着 (默认就会挂) 就该接住, 只是它此刻是隐藏的。
+  useEffect(() => {
+    const onCommand = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind === 'import-files') void handleImportFiles(notebookPath);
+      else if (kind === 'import-folder') void handleImportFolder(notebookPath);
+    };
+    window.addEventListener(FILE_MENU_COMMAND_EVENT, onCommand);
+    return () => window.removeEventListener(FILE_MENU_COMMAND_EVENT, onCommand);
+  }, [handleImportFiles, handleImportFolder, notebookPath]);
   const pinnedFolderFullPaths = useMemo(() => pinnedFolders.flatMap((path) => {
     const fullPath = joinNotebookMemoPath(notebookPath, path);
     return fullPath ? [canonicalDirectoryPath(fullPath)] : [];

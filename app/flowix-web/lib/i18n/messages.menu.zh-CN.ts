@@ -9,7 +9,10 @@
  */
 const menuZhCN = {
   'menu.app.about': '关于 {name}',
-  'menu.app.settings': '设置…',
+  'menu.app.checkUpdates': '检查更新…',
+  'menu.app.checkUpdates.upToDate': '已是最新版本',
+  'menu.app.checkUpdates.failed': '检查更新失败，请稍后再试',
+  'menu.app.settings': '偏好设置…',
   'menu.app.services': '服务',
   'menu.app.hide': '隐藏 {name}',
   'menu.app.hideOthers': '隐藏其他',
@@ -20,6 +23,21 @@ const menuZhCN = {
   'menu.file.newNote': '新建笔记',
   'menu.file.newNotebook': '新建笔记本',
   'menu.file.switchNotebook': '切换笔记本',
+  // 打开那条命令是系统文件选择器 + 工作区打开, 交给 shell 侧实现; 导入落在
+  // 笔记本文件树 (需要它自己的 refresh), 导出 / 打印 / 共享落在主栏文档。
+  'menu.file.open': '打开…',
+  'menu.file.share': '共享',
+  'menu.file.import': '导入',
+  'menu.file.importFiles': '导入文件…',
+  'menu.file.importFolder': '导入文件夹…',
+  'menu.file.export': '导出',
+  'menu.file.exportMarkdown': 'Markdown…',
+  'menu.file.exportWord': 'Word…',
+  'menu.file.exportPdf': 'PDF…',
+  'menu.file.print': '打印…',
+  'menu.file.openFailed': '无法打开所选文件',
+  'menu.file.shareEmpty': '当前没有可共享的文档',
+  'menu.file.shareFailed': '无法打开系统共享面板',
 
   'menu.edit': '编辑',
   'menu.edit.undo': '撤销',
@@ -57,6 +75,28 @@ const menuZhCN = {
   'preferences.shortcuts.action.panel.properties.toggle.title': '显示/隐藏属性面板',
   'preferences.shortcuts.action.panel.properties.toggle.description':
     '切换文档属性面板的显隐',
+
+  // 文件菜单新接入的动作。它们都是菜单命令, 默认不带组合键 (⌘O / ⌘P 除外),
+  // 文案跟着菜单分片走, 免得撑破主表行数闸门。
+  'preferences.shortcuts.action.file.open.title': '打开文件',
+  'preferences.shortcuts.action.file.open.description': '选择本地文件并在工作区打开',
+  'preferences.shortcuts.action.file.share.title': '共享当前文档',
+  'preferences.shortcuts.action.file.share.description': '用 macOS 系统共享面板发送当前文档',
+  'preferences.shortcuts.action.file.import.files.title': '导入文件到笔记本',
+  'preferences.shortcuts.action.file.import.files.description': '把本地文件导入当前笔记本',
+  'preferences.shortcuts.action.file.import.folder.title': '导入文件夹到笔记本',
+  'preferences.shortcuts.action.file.import.folder.description': '把本地文件夹导入当前笔记本',
+  'preferences.shortcuts.action.file.export.markdown.title': '导出为 Markdown',
+  'preferences.shortcuts.action.file.export.markdown.description': '把当前文档另存为 Markdown 文件',
+  'preferences.shortcuts.action.file.export.word.title': '导出为 Word',
+  'preferences.shortcuts.action.file.export.word.description': '把当前文档另存为 .doc 文件',
+  'preferences.shortcuts.action.file.export.pdf.title': '导出为 PDF',
+  'preferences.shortcuts.action.file.export.pdf.description': '把当前文档另存为 PDF 文件',
+  'preferences.shortcuts.action.file.print.title': '打印当前文档',
+  'preferences.shortcuts.action.file.print.description': '打开系统打印面板',
+  'preferences.shortcuts.action.app.update.check.title': '检查更新',
+  'preferences.shortcuts.action.app.update.check.description':
+    '向更新服务器查询是否有新版本',
 };
 
 export default menuZhCN;
