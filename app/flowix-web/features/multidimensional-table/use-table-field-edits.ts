@@ -77,7 +77,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   const { t } = useI18n();
 
   const [newFieldOpen, setNewFieldOpen] = useState(false);
-  const [newFieldAnchor, setNewFieldAnchor] = useState<{ rect: DOMRect; align: 'start' | 'end'; source: 'dataset' | 'table'; insert?: { fieldId: string; side: 'left' | 'right' } } | null>(null);
+  const [newFieldAnchor, setNewFieldAnchor] = useState<{ rect: DOMRect; align: 'start' | 'end'; side: 'left' | 'right'; source: 'dataset' | 'table'; insert?: { fieldId: string; side: 'left' | 'right' } } | null>(null);
   const [newFieldPropertyKey, setNewFieldPropertyKey] = useState('');
   const [newFieldType, setNewFieldType] = useState<TableFieldType>('Text');
   const [newFieldTypeMenuOpen, setNewFieldTypeMenuOpen] = useState(false);
@@ -450,15 +450,15 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     }
   }, [document, pendingDeleteTarget, save, t]);
 
-  const openNewFieldEditor = useCallback((button: HTMLButtonElement, source: 'dataset' | 'table', insert?: { fieldId: string; side: 'left' | 'right' }) => {
+  const openNewFieldEditor = useCallback((anchor: HTMLElement, source: 'dataset' | 'table', insert?: { fieldId: string; side: 'left' | 'right' }) => {
     setNewFieldType('Text');
     setNewFieldTypeMenuOpen(false);
     setNewFieldPresetMenuOpen(false);
     setDatasetPresetMenuOpen(false);
     setNewFieldPropertyKey('');
     setNewFieldOptions([]);
-    // The dataset submenu grows upward; the table header editor grows downward.
-    setNewFieldAnchor({ rect: button.getBoundingClientRect(), align: source === 'dataset' ? 'end' : 'start', source, insert });
+    // Column insertion popovers attach to the selected side of their header.
+    setNewFieldAnchor({ rect: anchor.getBoundingClientRect(), align: source === 'dataset' ? 'end' : 'start', side: source === 'table' && insert?.side === 'right' ? 'right' : 'left', source, insert });
     setNewFieldOpen(true);
   }, []);
 

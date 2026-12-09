@@ -1372,7 +1372,7 @@ function TableDocumentViewSession({
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
                     onInsertColumn={canCreateFields ? (button, side) => {
                       setHeaderMenuFieldId(null);
-                      openNewFieldEditor(button, 'table', { fieldId: field.id, side });
+                      openNewFieldEditor(button.closest('th') ?? button, 'table', { fieldId: field.id, side });
                     } : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['primary', 'Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
@@ -1413,7 +1413,7 @@ function TableDocumentViewSession({
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
                     onInsertColumn={canCreateFields ? (button, side) => {
                       setHeaderMenuFieldId(null);
-                      openNewFieldEditor(button, 'table', { fieldId: field.id, side });
+                      openNewFieldEditor(button.closest('th') ?? button, 'table', { fieldId: field.id, side });
                     } : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
@@ -1711,7 +1711,7 @@ function TableDocumentViewSession({
         else addField();
       }
       }} anchorRect={newFieldAnchor?.rect ?? null}>
-      <PopoverContent scrollable side="left" align={newFieldAnchor?.align ?? 'start'} sideOffset={0} ignorePopoverOutside={newFieldTypeMenuOpen || newFieldPresetMenuOpen} style={{ zIndex: 160 }} className="max-h-[min(70vh,420px)] w-[213px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+      <PopoverContent scrollable side={newFieldAnchor?.side ?? 'left'} align={newFieldAnchor?.align ?? 'start'} sideOffset={0} ignorePopoverOutside={newFieldTypeMenuOpen || newFieldPresetMenuOpen} style={{ zIndex: 160 }} className="max-h-[min(70vh,420px)] w-[213px] max-w-[calc(100vw-16px)] rounded-xl p-1.5 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         <TableFieldEditorForm
           name={newFieldPropertyKey}
           onNameChange={setNewFieldPropertyKey}
