@@ -25,6 +25,7 @@ function pointer(source: HTMLElement, type: string, x: number, y: number) {
 afterEach(() => {
   act(() => root?.unmount());
   root = null;
+  container?.remove();
   container = null;
   Reflect.deleteProperty(document, 'elementFromPoint');
 });
@@ -162,4 +163,64 @@ describe('TableCalendarView interactions', () => {
 
     expect(onMoveRecord).toHaveBeenCalledWith('fourth', 'due', '2026-10-30');
   });
+
+  it.each([1000, 5000])('bounds the initial expanded day list for %i records', async (count) => {
+    container = document.createElement('div');
+    root = createRoot(container);
+    const records = Array.from({ length: count }, (_, index): TableRecord => ({
+      id: `daily-${index}`,
+      note_path: `daily-${index}.md`,
+      updated_at: '',
+    }));
+    const days = [{ date: new Date(2026, 9, 12), iso: '2026-10-12', inMonth: true }];
+    await act(async () => root?.render(<TableCalendarView
+      cursor={new Date(2026, 9, 1)}
+      onCursorChange={vi.fn()}
+      days={days}
+      groups={new Map([['2026-10-12', records]])}
+      dateFieldId="due"
+      titleField={titleField}
+      renderValue={(record) => record.note_path}
+      onMoveRecord={vi.fn()}
+    />));
+
+    const more = container.querySelector<HTMLButtonElement>('[data-calendar-date="2026-10-12"] button')!;
+    await act(async () => more.click());
+
+    const mountedCards = document.querySelectorAll('[data-calendar-record]');
+    expect(mountedCards.length).toBeLessThan(30);
+    expect(mountedCards.length).toBeGreaterThan(0);
+    expect(document.querySelector(`[data-calendar-record="daily-${count - 1}"]`)).toBeNull();
+  });
+});
+
+it('allows keyboard opening of calendar records and bounded page navigation in an expanded day', async () => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  const records = Array.from({ length: 25 }, (_, index): TableRecord => ({ id: `key-${index}`, note_path: `key-${index}.md`, updated_at: '' }));
+  const open = vi.fn();
+  await act(async () => root?.render(<TableCalendarView cursor={new Date(2026, 9, 1)} onCursorChange={vi.fn()}
+    days={[{ date: new Date(2026, 9, 12), iso: '2026-10-12', inMonth: true }]}
+    groups={new Map([['2026-10-12', records]])} dateFieldId="due" titleField={titleField}
+    renderValue={(record) => record.note_path} onMoveRecord={vi.fn()} onOpenRecord={open} />));
+  const firstCard = container.querySelector<HTMLElement>('[data-calendar-record="key-0"]')!;
+  expect(firstCard.getAttribute('role')).toBe('button');
+  act(() => firstCard.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  expect(open).toHaveBeenCalledWith('key-0');
+  // Assistive technology can activate a role=button via a synthesized click.
+  act(() => firstCard.click());
+  expect(open).toHaveBeenCalledTimes(2);
+  const more = container.querySelector<HTMLButtonElement>('[data-calendar-date="2026-10-12"] button')!;
+  await act(async () => more.click());
+  const toggle = document.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!;
+  act(() => toggle.click());
+  expect(document.querySelector('[data-calendar-record="key-19"]')).not.toBeNull();
+  expect(document.querySelector('[data-calendar-record="key-20"]')).toBeNull();
+  const next = [...document.querySelectorAll('button')].find((button) => button.textContent === '下一页')!;
+  act(() => next.click());
+  const last = document.querySelector<HTMLElement>('[data-calendar-record="key-24"]')!;
+  expect(last).not.toBeNull();
+  act(() => last.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })));
+  expect(open).toHaveBeenCalledWith('key-24');
 });

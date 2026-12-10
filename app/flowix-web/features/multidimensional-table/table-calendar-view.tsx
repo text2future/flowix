@@ -9,9 +9,10 @@ import { registerDropTarget,suppressTextSelectionForDrag } from '@shared/drag-dr
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator,DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
 import { Popover,PopoverContent,PopoverTrigger } from '@shared/ui/popover';
 import { Check,ChevronDown,ChevronLeft,ChevronRight } from 'lucide-react';
-import { useCallback,useEffect,useId,useRef,useState,type CSSProperties,type MouseEvent,type PointerEvent } from 'react';
+import { useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableField,TableRecord } from './model';
+import { useTableCardListWindow, type CardListWindowItem } from './use-table-card-list-window';
 
 type ValueRenderer = (record: TableRecord, field: TableField) => string;
 type MoveRecord = (recordId: string, fieldId: string, value: string) => void;
@@ -22,6 +23,96 @@ function calendarCardColorStyle(color?: string): CSSProperties | undefined {
     '--multidimensional-table-calendar-card-background': `color-mix(in oklch, ${color} 20%, transparent)`,
     '--multidimensional-table-calendar-card-hover-background': `color-mix(in oklch, ${color} 30%, transparent)`,
   } as CSSProperties;
+}
+
+interface CalendarRecordWindowItem extends CardListWindowItem {
+  record: TableRecord;
+}
+
+function CalendarExpandedRecordList({ records, date, titleField, renderValue, noteColorForRecord, noteIconForRecord, canMoveRecords, draggingRecordId, onOpenRecord, onEditRecord, onCardPointerDown, onCardPointerMove, onCardPointerUp, onCardPointerCancel }: {
+  records: TableRecord[];
+  date: string;
+  titleField: TableField;
+  renderValue: ValueRenderer;
+  noteColorForRecord?: (record: TableRecord) => string | undefined;
+  noteIconForRecord?: (record: TableRecord) => string | null | undefined;
+  canMoveRecords: boolean;
+  draggingRecordId: string | null;
+  onOpenRecord?: (recordId: string) => void;
+  onEditRecord?: (recordId: string, anchorRect: DOMRect) => void;
+  onCardPointerDown: (event: PointerEvent<HTMLElement>, record: TableRecord, sourceDate: string) => void;
+  onCardPointerMove: (event: PointerEvent<HTMLElement>) => void;
+  onCardPointerUp: (event: PointerEvent<HTMLElement>) => void;
+  onCardPointerCancel: () => void;
+}) {
+  const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
+  const [manualPaging, setManualPaging] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const items = useMemo<CalendarRecordWindowItem[]>(() => records.map((record) => ({
+    id: record.id,
+    recordId: record.id,
+    record,
+  })), [records]);
+  const window = useTableCardListWindow({
+    items,
+    pageScrollRoot: null,
+    pageScroll: false,
+    estimateSize: 28,
+    overscan: 4,
+    retainedRecordId: draggingRecordId,
+  });
+  const contentRef = window.contentRef;
+  const setLaneScrollRoot = window.setLaneScrollRoot;
+
+  useLayoutEffect(() => {
+    const viewport = contentRef.current?.closest<HTMLDivElement>('.popup-scroll-area__viewport') ?? null;
+    setScrollRoot(viewport);
+  }, [contentRef, records.length]);
+
+  useLayoutEffect(() => {
+    setLaneScrollRoot(scrollRoot);
+  }, [scrollRoot, setLaneScrollRoot]);
+
+  if (records.length === 0) {
+    return <p className="px-0.5 py-1 text-xs text-[var(--muted-foreground)]">当天没有笔记</p>;
+  }
+
+  return <>
+    <div className="flex items-center justify-end gap-2 pb-1 text-xs text-[var(--muted-foreground)]">
+      {manualPaging && pageCount > 1 && <>
+        <button type="button" disabled={currentPage === 0 || Boolean(draggingRecordId)} onClick={() => setPage(currentPage - 1)}>上一页</button>
+        <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+        <button type="button" disabled={currentPage >= pageCount - 1 || Boolean(draggingRecordId)} onClick={() => setPage(currentPage + 1)}>下一页</button>
+      </>}
+      <button type="button" aria-pressed={manualPaging} disabled={Boolean(draggingRecordId)} onClick={() => { setPage(0); setManualPaging((current) => !current); }}>
+        {manualPaging ? '切换到自动窗口' : '切换到分页浏览'}
+      </button>
+    </div>
+    <div ref={contentRef} className="relative w-full" style={manualPaging ? undefined : { height: window.totalHeight }}>
+    {(manualPaging ? items.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((item, index) => ({ index: currentPage * pageSize + index, key: item.id, start: 0 })) : window.items).map((virtualItem) => {
+      const item = window.itemAt(virtualItem.index);
+      if (!item) return null;
+      const { record } = item;
+      return <div
+        key={item.id}
+        data-index={virtualItem.index}
+        ref={manualPaging ? undefined : window.measureElement}
+        className={manualPaging ? 'pb-1' : 'absolute left-0 right-0 top-0 pb-1'}
+        style={manualPaging ? undefined : { transform: `translateY(${virtualItem.start - window.scrollMargin}px)` }}
+      >
+        <div data-calendar-record={record.id} role="button" tabIndex={0} onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault(); event.stopPropagation();
+          if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id);
+        }} onPointerDown={(event) => onCardPointerDown(event, record, date)} onPointerMove={onCardPointerMove} onPointerUp={onCardPointerUp} onPointerCancel={onCardPointerCancel} onClick={(event) => { if (canMoveRecords && event.detail !== 0) return; event.stopPropagation(); if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id); }} style={calendarCardColorStyle(noteColorForRecord?.(record))} className={`multidimensional-table__calendar-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)] flex h-6 min-w-0 cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-md border-0 px-1 py-0 text-[var(--brand)] ${canMoveRecords ? 'touch-none active:cursor-grabbing' : ''} ${draggingRecordId === record.id ? 'opacity-50' : ''}`} title={canMoveRecords ? renderValue(record, titleField) : '创建时间和更新时间不能通过拖动修改'}>
+          <TableRecordTitle record={record} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} className="text-xs font-normal text-[var(--foreground)]" />
+        </div>
+      </div>;
+    })}
+  </div></>;
 }
 
 export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFieldId, dateFieldLabel = '', dateFieldOptions = [], embeddedInEditor = false, onDateFieldChange, onCustomDateField, titleField, renderValue, dateValueForRecord, noteColorForRecord, noteIconForRecord, weekStart = 0, onWeekStartChange, onMoveRecord, onOpenRecord, onEditRecord, canMoveRecords = true, dateFieldReadOnly = !canMoveRecords, dateFieldReadOnlyReason = '当前日期字段为只读状态', onDoubleClickDate, addingNoteDate, dropNotebookId, onExternalNoteDrop, pageScroll = false }: {
@@ -267,7 +358,11 @@ export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFi
                 <TableRecordTitle record={draggingRecord} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} className="text-xs text-[var(--foreground)]" />
               </div>}
               {records.slice(0, previewLimit).map((record) => {
-                return <div key={record.id} data-calendar-record={record.id} onPointerDown={(event) => onCardPointerDown(event, record, iso)} onPointerMove={onCardPointerMove} onPointerUp={onCardPointerUp} onPointerCancel={resetDrag} onClick={(event) => { if (canMoveRecords) return; event.stopPropagation(); if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id); }} style={calendarCardColorStyle(noteColorForRecord?.(record))} className={`multidimensional-table__calendar-card flex h-6 cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-md border-0 px-1 py-0 text-[var(--brand)] ${canMoveRecords ? 'touch-none active:cursor-grabbing' : ''} ${draggingRecord?.id === record.id ? 'opacity-50' : ''}`} title={canMoveRecords ? renderValue(record, titleField) : '创建时间和更新时间不能通过拖动修改'}>
+                return <div key={record.id} data-calendar-record={record.id} role="button" tabIndex={0} onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault(); event.stopPropagation();
+                  if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id);
+                }} onPointerDown={(event) => onCardPointerDown(event, record, iso)} onPointerMove={onCardPointerMove} onPointerUp={onCardPointerUp} onPointerCancel={resetDrag} onClick={(event) => { if (canMoveRecords && event.detail !== 0) return; event.stopPropagation(); if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id); }} style={calendarCardColorStyle(noteColorForRecord?.(record))} className={`multidimensional-table__calendar-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)] flex h-6 cursor-pointer items-center justify-between gap-2 overflow-hidden rounded-md border-0 px-1 py-0 text-[var(--brand)] ${canMoveRecords ? 'touch-none active:cursor-grabbing' : ''} ${draggingRecord?.id === record.id ? 'opacity-50' : ''}`} title={canMoveRecords ? renderValue(record, titleField) : '创建时间和更新时间不能通过拖动修改'}>
                   <TableRecordTitle record={record} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} className="text-xs font-normal text-[var(--foreground)]" />
                 </div>;
               })}
@@ -277,13 +372,22 @@ export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFi
                 </div>
             </div>
             <PopoverContent scrollable align="start" side="bottom" sideOffset={0} matchAnchorWidth={1.6} matchAnchorHeight className={`max-h-[min(60vh,360px)] max-w-[calc(100vw-16px)] p-1.5 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)] ${draggingRecord ? 'pointer-events-none' : ''}`}>
-              <div className="space-y-1">
-                {records.length ? records.map((record) => {
-                  return <div key={record.id} data-calendar-record={record.id} onPointerDown={(event) => onCardPointerDown(event, record, iso)} onPointerMove={onCardPointerMove} onPointerUp={onCardPointerUp} onPointerCancel={resetDrag} onClick={(event) => { if (canMoveRecords) return; event.stopPropagation(); if (onEditRecord) onEditRecord(record.id, event.currentTarget.getBoundingClientRect()); else onOpenRecord?.(record.id); }} style={calendarCardColorStyle(noteColorForRecord?.(record))} className={`multidimensional-table__calendar-card flex h-6 min-w-0 cursor-pointer items-center justify-between gap-1 overflow-hidden rounded-md border-0 px-1 py-0 text-[var(--brand)] ${canMoveRecords ? 'touch-none active:cursor-grabbing' : ''} ${draggingRecord?.id === record.id ? 'opacity-50' : ''}`} title={canMoveRecords ? renderValue(record, titleField) : '创建时间和更新时间不能通过拖动修改'}>
-                    <TableRecordTitle record={record} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} className="text-xs font-normal text-[var(--foreground)]" />
-                  </div>;
-                }) : <p className="px-0.5 py-1 text-xs text-[var(--muted-foreground)]">当天没有笔记</p>}
-              </div>
+              <CalendarExpandedRecordList
+                records={records}
+                date={iso}
+                titleField={titleField}
+                renderValue={renderValue}
+                noteColorForRecord={noteColorForRecord}
+                noteIconForRecord={noteIconForRecord}
+                canMoveRecords={canMoveRecords}
+                draggingRecordId={draggingRecord?.id ?? null}
+                onOpenRecord={onOpenRecord}
+                onEditRecord={onEditRecord}
+                onCardPointerDown={onCardPointerDown}
+                onCardPointerMove={onCardPointerMove}
+                onCardPointerUp={onCardPointerUp}
+                onCardPointerCancel={resetDrag}
+              />
             </PopoverContent>
           </Popover>;
         })}

@@ -6,13 +6,10 @@ import { toast } from '@/lib/toast';
 import { useI18n } from '@/lib/i18n';
 import type { PropertyKind } from '@/lib/property-types';
 import { setDocumentProperties, compareAndPatchDocumentProperties } from '@features/document/public/path-properties';
-import { reviseCollection } from '@features/collection/public/model-api';
 import type { NoteEntry } from '@platform/tauri/client';
 import { notePropertyEditorValue, calendarCreatePropertyValue } from './table-note-properties';
 import { isoDate, calendarDateKey, calendarDateTimeForTimestamp } from './table-view-helpers';
 import type { TableField, TableRecord } from './model';
-import { createUuidV7 } from './model';
-import { upsertTableRecord } from './table-view-helpers';
 import { NOTE_CALENDAR_DATE_FIELDS } from './use-calendar-controller';
 import type { useTableSession } from './use-table-session';
 
@@ -55,7 +52,7 @@ export function useTableCalendarNotes(input: UseTableCalendarNotesInput) {
     session, editable, notebookPath, calendar, calendarWeekStart, calendarField,
     calendarCreateFields, visibleRecords, noteForRecord, applyCalendarDateToNote, createNoteInNotebook, renameLinkedNote,
   } = input;
-  const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId,
+  const { document, saving, setSaving, loadSequenceRef, isCurrentSession, resolvedNotebookId,
     setNotes, reportSaveFailure } = session;
   const { noteField } = input;
   const { t } = useI18n();
@@ -100,22 +97,6 @@ export function useTableCalendarNotes(input: UseTableCalendarNotesInput) {
     calendar.closeAddDialog();
   }, [calendar]);
 
-  const persistCalendarNote = useCallback(async (note: NoteEntry, calendarDate: { fieldId: string; date: string } | null, sequence: number) => {
-    if (!editable || !document || !noteField || !isCurrentSession(sequence)) return false;
-    const datedNote = await applyCalendarDateToNote(note, calendarDate);
-    if (!isCurrentSession(sequence)) return false;
-    const noteKey = datedNote.relativePath.replace(/\\/g, '/');
-    const now = new Date().toISOString();
-    const record: TableRecord = { id: `rec_${createUuidV7()}`, updated_at: now, note_path: noteKey };
-    const records = upsertTableRecord(document.dataset.records.include, record);
-    setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), datedNote]);
-    const saved = await save({ ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } } }, true, sequence);
-    if (saved && isCurrentSession(sequence)) {
-      calendar.closeAddDialog();
-    }
-    return saved;
-  }, [applyCalendarDateToNote, calendar, document, editable, isCurrentSession, noteField, save, setNotes]);
-
   const createCalendarNote = useCallback(async () => {
     const title = calendar.addDialog.title.trim();
     if (!editable || !document || !noteField || !resolvedNotebookId || !calendar.addDialog.date || !title || saving) return;
@@ -145,17 +126,21 @@ export function useTableCalendarNotes(input: UseTableCalendarNotesInput) {
         if (!path || !await setDocumentProperties(path, properties, types)) throw new Error('笔记属性未能保存');
         note = { ...note, updatedAt: Date.now(), properties: { ...note.properties, ...properties } };
       }
-      const saved = await persistCalendarNote(note, null, sequence);
-      if (saved && calendarPendingCreatedNoteRef.current?.entry.relativePath === pending.entry.relativePath) {
+      const noteKey = note.relativePath.replace(/\\/g, '/');
+      setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), note]);
+      calendar.closeAddDialog();
+      if (calendarPendingCreatedNoteRef.current?.entry.relativePath === pending.entry.relativePath) {
         calendarPendingCreatedNoteRef.current = null;
       }
     } catch (error) {
       reportSaveFailure(sequence);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
+      const pending = calendarPendingCreatedNoteRef.current;
+      if (pending && isCurrentSession(sequence)) toast.error(`笔记已创建并加入表格，但属性保存失败：${pending.entry.relativePath}。`);
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [applyCalendarDateToNote, calendar, calendarCreateFields, calendarCreatePropertyValues, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, notebookPath, persistCalendarNote, resolvedNotebookId, saving, setSaving, reportSaveFailure]);
+  }, [applyCalendarDateToNote, calendar, calendarCreateFields, calendarCreatePropertyValues, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, notebookPath, resolvedNotebookId, saving, setSaving, setNotes, reportSaveFailure]);
 
   const openCalendarEditPopover = useCallback((recordId: string, anchorRect: DOMRect) => {
     const record = visibleRecords.find((item) => item.id === recordId);

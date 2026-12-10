@@ -1885,6 +1885,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
     // editor
     "editor.toolbar.paragraph": "Text",
     "editor.bubble.formatting": "Text formatting",
+    "editor.bubble.clearFormatting": "Clear formatting",
     "editor.bubble.bold": "Bold",
     "editor.bubble.italic": "Italic",
     "editor.bubble.underline": "Underline",

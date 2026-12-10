@@ -1020,6 +1020,30 @@ impl MemoFile {
         .map_err(io::Error::other)
     }
 
+    /// Read existing projections for a bounded set of paths with one connection.
+    /// Missing rows are omitted; callers decide whether to refresh them from disk.
+    pub fn read_indexed_note_entries_for_paths(
+        &self,
+        notebook_id: &str,
+        relative_paths: &[String],
+    ) -> io::Result<Vec<NoteEntry>> {
+        if relative_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.open_note_index_connection(notebook_id)?;
+        let mut entries = Vec::with_capacity(relative_paths.len());
+        for paths in relative_paths.chunks(300) {
+            let placeholders = vec!["?"; paths.len()].join(",");
+            let mut statement = conn.prepare(&format!(
+                "SELECT {NOTE_ENTRY_COLUMNS} FROM notes WHERE relative_path IN ({placeholders})"
+            )).map_err(io::Error::other)?;
+            let rows = statement.query_map(rusqlite::params_from_iter(paths), note_entry_from_row)
+                .map_err(io::Error::other)?;
+            entries.extend(rows.collect::<Result<Vec<_>, _>>().map_err(io::Error::other)?);
+        }
+        Ok(entries)
+    }
+
     /// Derive an entry from the Markdown file when the SQLite projection is
     /// unavailable. This keeps opening and completing a file operation
     /// independent from index health; creation time falls back to filesystem

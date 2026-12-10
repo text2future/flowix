@@ -153,6 +153,9 @@ pub fn validate_properties(
         let valid = match property.kind.as_str() {
             "Text" | "URL" | "Icon" => value.is_string(),
             "Number" => value.as_f64().is_some_and(f64::is_finite),
+            "Score" => value.as_f64().is_some_and(|score| {
+                score.is_finite() && (0.0..=1_000_000.0).contains(&score)
+            }),
             "Boolean" => value.is_boolean(),
             "Tag" | "Color" => value
                 .as_array()
@@ -817,6 +820,7 @@ fn validate_collection_v2(document: &CollectionDocument) -> Result<(), String> {
                         "Icon",
                         "Boolean",
                         "Number",
+                        "Score",
                         "Date",
                         "Select",
                         "MultiSelect",
@@ -1377,6 +1381,7 @@ fn validate_table(payload: &Value) -> Result<(), String> {
             "Icon",
             "Boolean",
             "Number",
+            "Score",
             "Date",
             "Select",
             "MultiSelect",
@@ -1452,7 +1457,10 @@ fn validate_table(payload: &Value) -> Result<(), String> {
             "table" | "gallery" => {
                 // Accept widths persisted by the older manual-resize table UI.
                 if kind == "table" {
-                    only_keys(config, &["visible_fields", "tag_column_width", "columns"])?;
+                    only_keys(config, &["visible_fields", "tag_column_width", "columns", "group_by"])?;
+                    if config.get("group_by").is_some_and(|v| v.as_str().is_none_or(|id| (!fields.contains(id) && !is_supported_table_field_id(id)) || table["primary_field_id"].as_str() == Some(id))) {
+                        return Err("INVALID_VIEW_FIELD".into());
+                    }
                     if let Some(columns) = config.get("columns") {
                         for (field_id, column) in columns.as_object().ok_or("INVALID_COLUMN_CONFIG")? {
                             if !fields.contains(field_id.as_str()) && !is_supported_table_field_id(field_id) {
@@ -1460,9 +1468,11 @@ fn validate_table(payload: &Value) -> Result<(), String> {
                             }
                             only_keys(column, &["style"])?;
                             let style = column.get("style").ok_or("INVALID_COLUMN_CONFIG")?;
-                            only_keys(style, &["width", "wrap"])?;
+                            only_keys(style, &["width", "wrap", "scoreDisplay", "scoreMax"])?;
                             if style.get("width").is_some_and(|v| v.as_f64().is_none_or(|n| !n.is_finite() || !(80.0..=1200.0).contains(&n)))
-                                || style.get("wrap").is_some_and(|v| !v.is_boolean()) {
+                                || style.get("wrap").is_some_and(|v| !v.is_boolean())
+                                || style.get("scoreDisplay").is_some_and(|v| v != "progress" && v != "stars")
+                                || style.get("scoreMax").is_some_and(|v| v.as_u64().is_none_or(|n| !(1..=1_000_000).contains(&n))) {
                                 return Err("INVALID_COLUMN_CONFIG".into());
                             }
                         }
@@ -1879,6 +1889,19 @@ mod builtin_field_tests {
             document.payload["views"]["items"][0]["config"]["tag_column_width"] = width;
             assert_eq!(document.validate().unwrap_err(), "INVALID_TAG_COLUMN_WIDTH");
         }
+    }
+
+    #[test]
+    fn table_group_field_round_trips_and_rejects_invalid_fields() {
+        let source = include_str!("../../fixtures/collections/table-builtin-fields.yaml");
+        let mut document = CollectionDocument::parse(source).unwrap();
+        document.payload["views"]["items"][0]["config"]["group_by"] = serde_json::json!("__note_tags__");
+        assert!(CollectionDocument::parse(&document.serialize().unwrap()).is_ok());
+        let primary = document.payload["dataset"]["schema"]["primary_field_id"].clone();
+        document.payload["views"]["items"][0]["config"]["group_by"] = primary;
+        assert_eq!(document.validate().unwrap_err(), "INVALID_VIEW_FIELD");
+        document.payload["views"]["items"][0]["config"]["group_by"] = serde_json::json!("unknown");
+        assert_eq!(document.validate().unwrap_err(), "INVALID_VIEW_FIELD");
     }
 
     #[test]

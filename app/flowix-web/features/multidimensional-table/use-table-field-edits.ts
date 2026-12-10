@@ -43,6 +43,7 @@ import {
   removePresetField,
   viewsRequiringField,
 } from './table-commands';
+import { tableColumns, type TableScoreDisplayStyle } from './table-view-config';
 import type { useTableSession } from './use-table-session';
 import type { NoteEntry } from '@platform/tauri/client';
 import { PROPERTY_TYPES_KEY, readPropertyTypes } from '@features/document/public/property-model-api';
@@ -60,6 +61,7 @@ export interface UseTableFieldEditsInput {
   datasetRecords: TableRecord[];
   notesLoadError: string | null;
   noteForRecord: (record: TableRecord) => NoteEntry | undefined;
+  activeViewId: string | null;
 }
 
 /**
@@ -71,7 +73,7 @@ export interface UseTableFieldEditsInput {
  */
 export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   const {
-    session, notebookPath, propertyFields, datasetRecords, notesLoadError, noteForRecord,
+    session, notebookPath, propertyFields, datasetRecords, notesLoadError, noteForRecord, activeViewId,
   } = input;
   const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, setNotes, reportSaveFailure, pendingNotePropertiesRef } = session;
   const { t } = useI18n();
@@ -80,6 +82,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
   const [newFieldAnchor, setNewFieldAnchor] = useState<{ rect: DOMRect; align: 'start' | 'end'; side: 'left' | 'right'; source: 'dataset' | 'table'; insert?: { fieldId: string; side: 'left' | 'right' } } | null>(null);
   const [newFieldPropertyKey, setNewFieldPropertyKey] = useState('');
   const [newFieldType, setNewFieldType] = useState<TableFieldType>('Text');
+  const [newFieldScoreDisplay, setNewFieldScoreDisplay] = useState<TableScoreDisplayStyle>('progress');
   const [newFieldTypeMenuOpen, setNewFieldTypeMenuOpen] = useState(false);
   const [newFieldPresetMenuOpen, setNewFieldPresetMenuOpen] = useState(false);
   const skipNewFieldSaveOnCloseRef = useRef(false);
@@ -129,7 +132,21 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
         if (existing.type !== field.type) throw new Error('此属性已有不同类型，请使用已有预设');
         field = tableFieldFromPreset(existing);
       } else field = { ...field, preset_pending: true };
-      if (!await save(placeNewField(addTableField(document, field)))) return;
+      const addedField = placeNewField(addTableField(document, field));
+      const styledField = field.type === 'Score' && newFieldScoreDisplay === 'stars' && activeViewId
+        ? {
+          ...addedField,
+          views: { ...addedField.views, items: addedField.views.items.map((view) => {
+            if (view.id !== activeViewId || view.layout !== 'table') return view;
+            const columns = tableColumns(view);
+            return { ...view, config: { ...view.config, columns: {
+              ...columns,
+              [field.id]: { style: { ...columns[field.id]?.style, scoreDisplay: newFieldScoreDisplay } },
+            } } };
+          }) },
+        }
+        : addedField;
+      if (!await save(styledField)) return;
       if (!existing) {
         try { await ensureTableFieldPreset(field); }
         catch (error) { console.warn('Preset sync failed after saving table', error); toast.error(t('errors.friendly.presetSync')); }
@@ -142,7 +159,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     setNewFieldAnchor(null);
     setNewFieldPropertyKey('');
     setNewFieldOptions([]);
-  }, [document, newFieldAnchor, newFieldOptions, newFieldPropertyKey, newFieldType, propertyFields, save, saving, t]);
+  }, [activeViewId, document, newFieldAnchor, newFieldOptions, newFieldPropertyKey, newFieldScoreDisplay, newFieldType, propertyFields, save, saving, t]);
 
   const removePreset = useCallback((preset: PropertyPreset) => {
     if (!document || saving) return;
@@ -457,6 +474,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     setDatasetPresetMenuOpen(false);
     setNewFieldPropertyKey('');
     setNewFieldOptions([]);
+    setNewFieldScoreDisplay('progress');
     // Column insertion popovers attach to the selected side of their header.
     setNewFieldAnchor({ rect: anchor.getBoundingClientRect(), align: source === 'dataset' ? 'end' : 'start', side: source === 'table' && insert?.side === 'right' ? 'right' : 'left', source, insert });
     setNewFieldOpen(true);
@@ -467,6 +485,7 @@ export function useTableFieldEdits(input: UseTableFieldEditsInput) {
     newFieldAnchor, setNewFieldAnchor,
     newFieldPropertyKey, setNewFieldPropertyKey,
     newFieldType, setNewFieldType,
+    newFieldScoreDisplay, setNewFieldScoreDisplay,
     newFieldTypeMenuOpen, setNewFieldTypeMenuOpen,
     newFieldPresetMenuOpen, setNewFieldPresetMenuOpen,
     datasetPresetMenuOpen, setDatasetPresetMenuOpen,

@@ -71,6 +71,7 @@ fn add_field_definitions_json(
             "Icon",
             "Boolean",
             "Number",
+            "Score",
             "Date",
             "Select",
             "MultiSelect",
@@ -682,7 +683,7 @@ pub(crate) fn query(
             })
             .ok_or_else(|| CliError::Usage(format!("unknown filter field `{key}`")))?;
         let expected = match field["type"].as_str() {
-            Some("Number") => serde_json::from_str::<Value>(value)
+            Some("Number" | "Score") => serde_json::from_str::<Value>(value)
                 .ok()
                 .filter(Value::is_number)
                 .ok_or_else(|| {
@@ -1004,10 +1005,9 @@ fn note_records(
     fields: &[Value],
 ) -> Result<Vec<CollectionRecord>, CliError> {
     let memo = store::open()?;
-    let policy = FileManagementPolicy::from_notebook_root(root);
-    let source = dataset.get("source").unwrap_or(&Value::Null);
-    let collection_relative = relative_string(root, collection_path)?;
-    let filter = effective_dataset_filter(dataset.get("filter"), document, &collection_relative);
+    let _ = collection_path;
+    let directory = format!(".flowix/database/{}", document.collection.id);
+    let filter = note_database_filter(dataset.get("filter"), &directory);
     let includes = dataset
         .pointer("/records/include")
         .and_then(Value::as_array)
@@ -1020,7 +1020,7 @@ fn note_records(
             .iter()
             .filter_map(|item| item.get("note_path").and_then(Value::as_str))
             .map(normalize_slashes)
-            .filter(|path| !path.is_empty() && source_contains(source, &collection_relative, path))
+            .filter(|path| !path.is_empty() && note_in_collection_directory(&directory, path))
         {
             if !note_indices.contains_key(&note_path) {
                 match memo.derive_note_entry_from_disk(&notebook.id, &note_path) {
@@ -1036,7 +1036,7 @@ fn note_records(
     }
     if !filter.is_null() {
         let mut paths = Vec::new();
-        collect_markdown_files(root, root, &policy, &mut paths)?;
+        collect_collection_markdown_files(root, &document.collection.id, &mut paths)?;
         paths.sort();
         for path in paths {
             let relative = relative_string(root, &path)?;
@@ -1073,12 +1073,14 @@ fn note_records(
             .and_then(Value::as_str)
             .unwrap_or_default()
             .replace('\\', "/");
-        if !note_path.is_empty() && !source_contains(source, &collection_relative, &note_path) {
-            continue;
-        }
+        if !note_path.is_empty() && !note_in_collection_directory(&directory, &note_path) { continue; }
         let entry = note_indices
             .get(&note_path)
             .map(|index| notes[*index].clone());
+        if !filter.is_null() && note_in_collection_directory(&directory, &note_path)
+            && entry.as_ref().is_some_and(|note| !dataset_filter_matches(&filter, note, fields)) {
+            continue;
+        }
         let state = if note_path.is_empty() {
             "draft"
         } else if entry.is_some() {
@@ -1113,7 +1115,7 @@ fn note_records(
             let note_path = entry.relative_path.replace('\\', "/");
             if linked.contains(&note_path)
                 || excluded.contains(&note_path)
-                || !source_contains(source, &collection_relative, &note_path)
+                || !note_in_collection_directory(&directory, &note_path)
             {
                 continue;
             }
@@ -1139,31 +1141,48 @@ fn note_records(
     Ok(output)
 }
 
-fn collect_markdown_files(
-    root: &Path,
-    directory: &Path,
-    policy: &FileManagementPolicy,
-    output: &mut Vec<PathBuf>,
-) -> Result<(), CliError> {
-    let mut entries = fs::read_dir(directory)?.collect::<Result<Vec<_>, _>>()?;
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let path = entry.path();
-        let relative = path
-            .strip_prefix(root)
-            .map_err(|error| CliError::Other(error.to_string()))?;
-        if policy.is_index_hidden_at(root, relative) {
-            continue;
+fn note_in_collection_directory(directory: &str, path: &str) -> bool {
+    path.strip_prefix(&format!("{directory}/"))
+        .is_some_and(|tail| !tail.is_empty() && tail.split('/').all(|part| !part.is_empty() && part != "." && part != ".."))
+}
+
+fn note_database_filter(raw: Option<&Value>, directory: &str) -> Value {
+    let Some(mut filter) = raw.cloned() else { return Value::Null };
+    if let Some(conditions) = filter.get_mut("conditions").and_then(Value::as_array_mut) {
+        conditions.retain(|rule| rule.get("field").and_then(Value::as_str) != Some("path"));
+        if conditions.is_empty() { return Value::Null; }
+        filter["path"] = Value::String(directory.to_owned());
+        return filter;
+    }
+    let mut has_conditions = false;
+    for key in ["all", "any"] {
+        if let Some(rules) = filter.get_mut(key).and_then(Value::as_array_mut) {
+            rules.retain(|rule| rule.get("field").and_then(Value::as_str) != Some("path"));
+            has_conditions |= !rules.is_empty();
         }
+    }
+    if !has_conditions { return Value::Null; }
+    filter
+}
+
+fn collect_collection_markdown_files(root: &Path, id: &str, output: &mut Vec<PathBuf>) -> Result<(), CliError> {
+    if !flowix_core::collection::valid_id(id, "col_") {
+        return Err(CliError::Other("INVALID_COLLECTION_ID".into()));
+    }
+    let mut directory = root.to_path_buf();
+    for part in [".flowix", "database", id] {
+        directory.push(part);
+        match fs::symlink_metadata(&directory) {
+            Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {},
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            _ => return Err(CliError::Other("INVALID_COLLECTION_NOTE_DIRECTORY".into())),
+        }
+    }
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
         let kind = entry.file_type()?;
-        if kind.is_dir() {
-            collect_markdown_files(root, &path, policy, output)?;
-        } else if kind.is_file()
-            && path
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "md" | "markdown"))
-        {
+        let path = entry.path();
+        if kind.is_file() && path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("md")) {
             output.push(path);
         }
     }
@@ -2148,4 +2167,20 @@ fn validate_file_type(
         return Err(CliError::Other("COLLECTION_TYPE_EXTENSION_MISMATCH".into()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod note_directory_tests {
+    use super::*;
+    #[test]
+    fn directory_boundary_and_filter_ignore_legacy_locations() {
+        let directory = ".flowix/database/col_test";
+        assert!(note_in_collection_directory(directory, ".flowix/database/col_test/a.md"));
+        assert!(!note_in_collection_directory(directory, ".flowix/database/col_test/../a.md"));
+        assert!(!note_in_collection_directory(directory, ".flowix/database/col_test2/a.md"));
+        let only_path = json!({"path":"Old", "match":"all", "conditions":[]});
+        assert!(note_database_filter(Some(&only_path), directory).is_null());
+        let filter = json!({"path":"Old", "match":"all", "conditions":[{"field":"file_name","op":"contains","value":"a"}]});
+        assert_eq!(note_database_filter(Some(&filter), directory)["path"], directory);
+    }
 }

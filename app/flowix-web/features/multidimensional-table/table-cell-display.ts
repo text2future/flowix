@@ -21,6 +21,7 @@ export function displayTableFieldValue(
   if (field.type === 'MultiSelect') return Array.isArray(value)
     ? value.map((id) => field.options?.find((option) => option.id === id)?.label ?? id).join(', ')
     : '—';
+  if (field.type === 'Score') return value == null || value === '' ? '' : Number(value).toFixed(2);
   if (Array.isArray(value)) return value.map(String).join(', ');
   return value == null || value === '' ? '—' : String(value);
 }

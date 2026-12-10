@@ -42,6 +42,16 @@ describe('table format v2', () => {
     expect(table.dataset.schema.field_order).toContain(NOTE_ICON_FIELD_ID);
   });
 
+  it('round trips a table group and rejects the primary or missing field', () => {
+    const table = createTableDocument();
+    table.views.items[0].config.group_by = NOTE_TAGS_FIELD_ID;
+    expect(parseTableDocument(serializeTableDocument(table)).views.items[0].config.group_by).toBe(NOTE_TAGS_FIELD_ID);
+    table.views.items[0].config.group_by = table.dataset.schema.primary_field_id;
+    expect(() => validateTableDocument(table)).toThrow('分组字段配置无效');
+    table.views.items[0].config.group_by = 'missing';
+    expect(() => validateTableDocument(table)).toThrow('分组字段配置无效');
+  });
+
   it('round trips a new table', () => {
     const table = createTableDocument();
     expect(table.collection.type).toBe('table');

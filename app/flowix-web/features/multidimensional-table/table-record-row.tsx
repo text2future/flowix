@@ -7,6 +7,7 @@ import type { NoteEntry } from '@platform/tauri/client';
 import { useI18n } from '@/lib/i18n';
 import { joinNotebookMemoPath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
+import { openUrl } from '@platform/tauri/opener';
 import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@shared/ui/context-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
@@ -21,6 +22,7 @@ import {
   usePropertyValueTypography,
 } from '@features/document/public/table-property-input-api';
 import { TableTagValueInput } from './table-tag-value-input';
+import { TableScoreInput } from './table-score-input';
 import { TableTextValueInput } from './table-text-value-input';
 import { NoteCreatePicker } from './note-create-picker';
 import { ContentIcon } from '@features/content/public/content-api';
@@ -35,6 +37,23 @@ function isWeakUrl(value: string): boolean {
     return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname);
   } catch {
     return false;
+  }
+}
+
+function tableUrlDisplayKey(value: string): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) return null;
+    const lastPathSegment = url.pathname.split('/').filter(Boolean).at(-1);
+    if (!lastPathSegment) return url.hostname.replace(/^www\./i, '').split('.')[0] || url.hostname;
+    try {
+      return decodeURIComponent(lastPathSegment);
+    } catch {
+      return lastPathSegment;
+    }
+  } catch {
+    return null;
   }
 }
 
@@ -65,11 +84,17 @@ export function TableNumberInput({
   value: initialValue,
   disabled,
   placeholder,
+  min,
+  max,
+  stepSize,
   onChange,
 }: {
   value: unknown;
   disabled: boolean;
   placeholder: string;
+  min?: number;
+  max?: number;
+  stepSize?: number;
   onChange: (value: number | null) => void;
 }) {
   const typography = usePropertyValueTypography();
@@ -87,7 +112,11 @@ export function TableNumberInput({
       return;
     }
     const trimmed = draft.trim();
-    const nextValue = trimmed === '' ? null : Number(trimmed);
+    const parsedValue = trimmed === '' ? null : Number(trimmed);
+    const nextValue = parsedValue !== null && Number.isFinite(parsedValue)
+      ? Math.max(min ?? Number.NEGATIVE_INFINITY, Math.min(max ?? Number.POSITIVE_INFINITY,
+        stepSize === 1 ? Math.round(parsedValue) : stepSize === 0.01 ? Math.round(parsedValue * 100) / 100 : parsedValue))
+      : parsedValue;
     if ((nextValue === null || Number.isFinite(nextValue)) && !Object.is(nextValue, currentValue)) onChange(nextValue);
     setOpen(false);
   };
@@ -95,7 +124,8 @@ export function TableNumberInput({
   const step = (direction: 'up' | 'down') => {
     const current = draft.trim() === '' ? 0 : Number(draft);
     if (!Number.isFinite(current)) return;
-    setDraft(String(current + (direction === 'up' ? 1 : -1)));
+    const next = Math.max(min ?? Number.NEGATIVE_INFINITY, Math.min(max ?? Number.POSITIVE_INFINITY, current + (direction === 'up' ? 1 : -1) * (stepSize ?? 1)));
+    setDraft(String(stepSize === 0.01 ? Math.round(next * 100) / 100 : next));
   };
 
   return <Popover open={disabled ? false : open} onOpenChange={handleOpenChange} cellPopup>
@@ -126,6 +156,9 @@ export function TableNumberInput({
         <input
           autoFocus
           type="number"
+          min={min}
+          max={max}
+          step={stepSize ?? (min !== undefined || max !== undefined ? 1 : undefined)}
           value={draft}
           disabled={disabled}
           aria-label={placeholder || '数值'}
@@ -155,16 +188,14 @@ interface TableRecordRowProps {
   builtinFields?: readonly BuiltinTableField[];
   fieldOrder?: readonly string[];
   columnStyles?: TableColumns;
-  allowSwitchNote?: boolean;
   titleField?: TableField;
   note?: NoteEntry;
   isRuleLinked: boolean;
   notebookPath: string | null;
-  getAvailableNotes: () => NoteEntry[];
-  subscribeAvailableNotes: (listener: () => void) => () => void;
   noteStatus: 'draft' | 'linked' | 'unknown' | 'missing';
   autoOpenPrimaryEditor: boolean;
   imageUrls: Record<string, string | null>;
+  onRetryImage?: (path: string) => void;
   saving: boolean;
   cellStatuses: ReadonlyMap<string, TableCellSaveStatus>;
   rowActionOpen: boolean;
@@ -173,9 +204,9 @@ interface TableRecordRowProps {
   onRowContextMenu?: (recordId: string) => void;
   onRetryNoteLookup: () => void;
   onMissingNote: (record: TableRecord) => void;
-  onReplaceNote: (recordId: string, noteKey: string) => void;
   onCreateAndLinkRecordNote: (recordId: string, title: string) => Promise<boolean>;
   onAutoOpenHandled: () => void;
+  pendingRenameTitle?: string;
   onRenameNote: (recordId: string, note: NoteEntry, title: string) => Promise<NoteEntry | null>;
   onOpenNote: (note: NoteEntry) => void;
   onDeleteNote: (note: NoteEntry) => void;
@@ -208,6 +239,7 @@ export const TableRecordRow = memo(function TableRecordRow({
   noteStatus,
   autoOpenPrimaryEditor,
   imageUrls,
+  onRetryImage,
   saving,
   cellStatuses,
   rowActionOpen,
@@ -219,6 +251,7 @@ export const TableRecordRow = memo(function TableRecordRow({
   onCreateAndLinkRecordNote,
   onAutoOpenHandled,
   onRenameNote,
+  pendingRenameTitle,
   onOpenNote,
   onDeleteNote,
   onSelectImage,
@@ -233,6 +266,8 @@ export const TableRecordRow = memo(function TableRecordRow({
   const [editingPrimary, setEditingPrimary] = useState(false);
   const [primaryTitleDraft, setPrimaryTitleDraft] = useState('');
   const [renamingPrimary, setRenamingPrimary] = useState(false);
+  const [pendingPrimaryTitle, setPendingPrimaryTitle] = useState<string | null>(null);
+  useEffect(() => { setPendingPrimaryTitle(null); }, [note?.relativePath]);
   const [uploadingImageFieldId, setUploadingImageFieldId] = useState<string | null>(null);
   const primaryTitleInputRef = useRef<HTMLTextAreaElement>(null);
   const resizePrimaryTitleInput = useCallback((input = primaryTitleInputRef.current) => {
@@ -265,10 +300,15 @@ export const TableRecordRow = memo(function TableRecordRow({
       return note;
     }
     if (nextTitle === currentTitle) return note;
+    setPendingPrimaryTitle(nextTitle);
     setRenamingPrimary(true);
     try {
       const renamed = await onRenameNote(record.id, note, nextTitle);
+      setPendingPrimaryTitle(renamed ? displayTitleFromFilename(renamed.relativePath) : null);
       return renamed;
+    } catch (error) {
+      setPendingPrimaryTitle(null);
+      throw error;
     } finally {
       setRenamingPrimary(false);
     }
@@ -333,12 +373,6 @@ export const TableRecordRow = memo(function TableRecordRow({
           title={t('editor.table.reorderRow')}
           className="multidimensional-table__row-drag-handle"
         ><GripVertical aria-hidden="true" /></button>}
-        <FlowixCheckbox
-          checked={isSelected}
-          aria-label={isSelected ? '取消选中行' : '选中行'}
-          onCheckedChange={() => onToggleSelected?.(record.id)}
-          className="multidimensional-table__row-selection-checkbox"
-        />
       </div>
     </td>
     {sortFields([...[...fields, ...builtinFields.flatMap((field) => {
@@ -347,6 +381,8 @@ export const TableRecordRow = memo(function TableRecordRow({
     })].map((field) => {
       if (!note && builtinPresetTableField(field.id)) return <td key={field.id} className={`${showBottomBorder ? 'border-b' : ''} border-r border-[var(--border)] p-0 align-middle`} />;
       const value = builtinPresetTableField(field.id) ? builtinPresetValue(field.id, note) : notePropertyEditorValue(note, field);
+      const urlValue = field.type === 'URL' && value != null ? String(value) : '';
+      const urlDisplayKey = field.type === 'URL' ? tableUrlDisplayKey(urlValue) : null;
       const inputClass = 'multidimensional-table__text-value h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
       const wrap = columnStyles?.[field.id]?.style.wrap ?? false;
       const isWrappingContent = wrap;
@@ -396,10 +432,12 @@ export const TableRecordRow = memo(function TableRecordRow({
               <Popover open={editingPrimary} onOpenChange={handlePrimaryEditorOpenChange} cellPopup>
                 <PopoverTrigger asChild anchorToCell>
                   {note && path
-                    ? <button type="button" disabled={saving} className="multidimensional-table__primary-title !py-1" title={displayTitleFromFilename(note.relativePath)}>
+                    ? <button type="button" disabled={saving || pendingRenameTitle !== undefined} className="multidimensional-table__primary-title !py-1" title={displayTitleFromFilename(note.relativePath)}>
                       {isRuleLinked && !editingPrimary && <LightningIcon className="multidimensional-table__rule-link-icon" aria-hidden="true" />}
-                      <ContentIcon content={{ kind: 'note' }} className="multidimensional-table__note-icon" />
-                      <span>{displayTitleFromFilename(note.relativePath)}</span>
+                      <span className="multidimensional-table__note-icon-frame">
+                        <ContentIcon content={{ kind: 'note' }} className="multidimensional-table__note-icon" />
+                      </span>
+                      <span>{pendingRenameTitle ?? pendingPrimaryTitle ?? displayTitleFromFilename(note.relativePath)}</span>
                     </button>
                     : <button type="button" disabled={saving} aria-label="创建笔记" className="multidimensional-table__primary-title multidimensional-table__primary-title--placeholder !py-1" />}
                 </PopoverTrigger>
@@ -408,7 +446,6 @@ export const TableRecordRow = memo(function TableRecordRow({
                     value={primaryTitleDraft}
                     onChange={setPrimaryTitleDraft}
                     mode={note && path ? 'edit' : 'create'}
-                    allowSelect={false}
                     showCreateButton={false}
                     disabled={renamingPrimary || saving}
                     onCreate={note && path ? finishPrimaryEdit : createDraftPrimary}
@@ -434,7 +471,9 @@ export const TableRecordRow = memo(function TableRecordRow({
               const paths = imagePaths(value);
               return <div className="flex items-center gap-1 overflow-x-auto">
                 {paths.map((path, index) => <span key={`${path}-${index}`} className="group relative h-8 w-8 shrink-0">
-                  <img src={imageUrls[`${record.id}:${field.id}:${path}`] ?? undefined} title={path} alt="" className="h-8 w-8 rounded-md object-cover" />
+                  {imageUrls[`${record.id}:${field.id}:${path}`]
+                    ? <img src={imageUrls[`${record.id}:${field.id}:${path}`] ?? undefined} title={path} alt="" className="h-8 w-8 rounded-md object-cover" />
+                    : <button type="button" aria-label={`重试图片：${path}`} title={`图片加载中或不可用，点击重试：${path}`} onClick={() => onRetryImage?.(path)} className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--muted)] text-xs text-[var(--muted-foreground)]">↻</button>}
                   {!cellDisabled && <button type="button" title="移除图片" aria-label={`移除图片 ${index + 1}`} onClick={() => onUpdateCell(record, note, field, paths.filter((_, i) => i !== index))} className="absolute right-0 top-0 rounded bg-black/70 px-1 text-xs text-white opacity-0 group-hover:opacity-100 focus:opacity-100">×</button>}
                 </span>)}
                 <ImageValueInput disabled={cellDisabled} uploading={uploadingImageFieldId === field.id} emptyLabel={paths.length ? '+' : 'Upload'} onSelect={() => void chooseImage()} />
@@ -489,7 +528,15 @@ export const TableRecordRow = memo(function TableRecordRow({
                             isNoteTags={canonicalizePropertyKey(field.property_key ?? '') === 'tags'}
                             onChange={(next) => onUpdateCell(record, note, field, next)}
                           />
-                            : field.type === 'Number' ? <TableNumberInput
+                            : field.type === 'Score' ? <TableScoreInput
+                              value={value}
+                              label={field.name || field.property_key || field.id}
+                              disabled={cellDisabled}
+                              displayStyle={columnStyles?.[field.id]?.style.scoreDisplay ?? 'progress'}
+                              maxValue={columnStyles?.[field.id]?.style.scoreMax ?? 100}
+                              onChange={(nextValue) => onUpdateCell(record, note, field, nextValue)}
+                            />
+                              : field.type === 'Number' ? <TableNumberInput
                               value={value}
                               disabled={cellDisabled}
                               placeholder={field.id === titleField?.id ? '输入名称' : ''}
@@ -499,9 +546,16 @@ export const TableRecordRow = memo(function TableRecordRow({
                                 value={value == null ? '' : String(value)}
                                 disabled={cellDisabled}
                                 placeholder={field.id === titleField?.id ? '输入名称' : ''}
-                                singleLineDisplay={!wrap}
+                                singleLineDisplay={field.type === 'URL' || !wrap}
                                 validate={field.type === 'URL' ? isWeakUrl : undefined}
                                 validationMessage={field.type === 'URL' ? '请输入有效链接' : undefined}
+                                displayAsLink={urlDisplayKey ? {
+                                  key: urlDisplayKey,
+                                  href: urlValue,
+                                  onOpen: () => {
+                                    void openUrl(urlValue).catch((error) => console.error('Failed to open table URL:', error));
+                                  },
+                                } : undefined}
                                 onChange={(nextValue) => onUpdateCell(record, note, field, nextValue)}
                               />
                                 : <input className={inputClass} type="text" disabled={cellDisabled} placeholder={field.id === titleField?.id ? '输入名称' : ''} onBlur={(event) => {
@@ -509,6 +563,18 @@ export const TableRecordRow = memo(function TableRecordRow({
                                   const nextValue = event.target.value || null;
                                   if (nextValue !== value) onUpdateCell(record, note, field, nextValue);
                                 }} defaultValue={Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value)} />}
+          {field.type === 'primary' && onToggleSelected && <div
+            className="multidimensional-table__row-selection-control"
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <FlowixCheckbox
+              checked={isSelected}
+              aria-label={isSelected ? '取消选中行' : '选中行'}
+              onCheckedChange={() => onToggleSelected(record.id)}
+              className="multidimensional-table__row-selection-checkbox"
+            />
+          </div>}
         </div>
       </td>;
     }),

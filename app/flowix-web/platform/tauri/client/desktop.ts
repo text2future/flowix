@@ -168,6 +168,12 @@ export interface CollectionChangedEvent {
   directoryMove?: CollectionMutationResult['directoryMove'];
 }
 export const collections = {
+  createNote: (notebookId: string, collectionId: string, title: string, expectedRevision: number, draftId?: string) =>
+    invoke<{ entry: import('./notes').NoteEntry | null; notePath: string; collectionContent: string | null }>('create_collection_note', { notebookId, collectionId, title, expectedRevision, draftId: draftId ?? null }),
+  importNote: (notebookId: string, collectionId: string, sourcePath: string) =>
+    invoke<{ entry: import('./notes').NoteEntry | null; notePath: string; collectionContent: string | null }>('import_collection_note', { notebookId, collectionId, sourcePath }),
+  scanNoteDirectory: (notebookId: string, collectionId: string, referencedPaths: string[] = []) => invoke<import('./notes').NoteEntry[]>('scan_collection_note_directory', { notebookId, collectionId, referencedPaths }),
+  recoverNoteMoves: (notebookId: string) => invoke<Array<{ oldPath: string; newPath: string }>>('recover_collection_note_moves', { notebookId }),
   list: (notebookId: string, collectionType?: CollectionIndexItem['collectionType']) =>
     invoke<CollectionIndexItem[]>('list_collections', { notebookId, collectionType }),
   resolve: (notebookId: string, collectionId: string) =>
@@ -294,6 +300,8 @@ export interface DocxMarkdownImage {
     invoke<string>('watch_file_browser_root', { rootPath }),
   unwatchRoot: (leaseId: string) => invoke<void>('unwatch_file_browser_root', { leaseId }),
   read: (filePath: string, spacePath?: string) => invoke<string | null>('read_file', { filePath, spacePath }),
+  readNotePreviewPrefix: (filePath: string, spacePath: string) =>
+    invoke<string | null>('read_note_preview_prefix', { filePath, spacePath }),
   readDocxFile: (filePath: string, spacePath?: string) =>
     invoke<string>('read_docx_file', { filePath, spacePath }),
   // PDF 与 DOCX 一样按 base64 回传：WKWebView 不支持对 asset: 自定义协议发起

@@ -262,18 +262,33 @@ export class FrontmatterPropertyEditor {
         };
       }
 
-      if (kind === 'Number') {
+      if (kind === 'Number' || kind === 'Score') {
         const numberControl = createElement('div', 'frontmatter-property__edit-number-control');
         const input = createElement('input', 'frontmatter-property__edit-input');
         input.type = 'number';
-        input.step = '1';
-        input.inputMode = 'numeric';
-        input.value = value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '');
+        input.step = kind === 'Score' ? '0.01' : '1';
+        if (kind === 'Score') {
+          input.min = '0';
+          input.max = '1000000';
+        }
+        input.inputMode = kind === 'Score' ? 'decimal' : 'numeric';
+        const normalizeScoreInput = (raw: string) => {
+          const sanitized = raw.replace(/[^\d.]/g, '');
+          if (!sanitized) return '';
+          const [whole, ...fractionParts] = sanitized.split('.');
+          return fractionParts.length ? `${whole || '0'}.${fractionParts.join('').slice(0, 2)}` : whole;
+        };
+        input.value = kind === 'Score' ? normalizeScoreInput(value) : value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '');
         input.spellcheck = false;
         input.setAttribute('aria-label', property.key);
         input.setAttribute('data-property-key', property.key);
-        input.setAttribute('inputmode', 'numeric');
+        input.setAttribute('inputmode', kind === 'Score' ? 'decimal' : 'numeric');
         input.addEventListener('input', () => {
+          if (kind === 'Score') {
+            const nextValue = normalizeScoreInput(input.value);
+            if (input.value !== nextValue) input.value = nextValue;
+            return;
+          }
           const negative = input.value.startsWith('-');
           const digits = input.value.replace(/\D/g, '');
           const nextValue = negative ? `-${digits}` : digits;
@@ -291,7 +306,8 @@ export class FrontmatterPropertyEditor {
               event.preventDefault();
               return;
             }
-            if (!/\d/.test(event.key) && event.key !== '-') {
+            const decimalPoint = kind === 'Score' && event.key === '.' && !input.value.includes('.');
+            if (!/\d/.test(event.key) && event.key !== '-' && !decimalPoint) {
               event.preventDefault();
               return;
             }
@@ -319,7 +335,7 @@ export class FrontmatterPropertyEditor {
           dom: numberControl,
           focusTarget: input,
           getValue: () => input.value,
-          storageKind: 'Number',
+          storageKind: kind,
         };
       }
 

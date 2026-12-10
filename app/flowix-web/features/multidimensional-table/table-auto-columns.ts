@@ -17,6 +17,41 @@ import { fieldLabel } from './table-view-helpers';
 import { visibleFieldIds } from './table-view-config';
 import type { AutoColumnContent } from './use-auto-content-column-widths';
 
+type ColumnValue = string[] | { text: string; extraWidth?: number };
+type CachedValue = { note: NoteEntry | undefined; path: string; condition: boolean; value: ColumnValue };
+
+/** Per-view cache: unchanged notes keep their extracted values across edits. */
+export class AutoColumnValueCache {
+  private columns = new Map<string, { signature: string; values: Map<string, CachedValue> }>();
+
+  column<T extends ColumnValue>(fieldId: string, signature: string,
+    rows: readonly { record: TableRecord; note: NoteEntry | undefined }[],
+    conditionRecordIds: ReadonlySet<string>, extract: (row: { record: TableRecord; note: NoteEntry | undefined }) => T): T[] {
+    let column = this.columns.get(fieldId);
+    if (!column || column.signature !== signature) {
+      column = { signature, values: new Map() };
+      this.columns.set(fieldId, column);
+    }
+    const old = column.values;
+    const next = new Map<string, CachedValue>();
+    const result = rows.map((row) => {
+      const { record, note } = row;
+      const condition = conditionRecordIds.has(record.id);
+      const cached = old.get(record.id);
+      const value = cached && cached.note === note && cached.path === record.note_path && cached.condition === condition
+        ? cached.value as T : extract(row);
+      next.set(record.id, { note, path: record.note_path, condition, value });
+      return value;
+    });
+    column.values = next;
+    return result;
+  }
+
+  retainColumns(ids: ReadonlySet<string>) {
+    for (const id of this.columns.keys()) if (!ids.has(id)) this.columns.delete(id);
+  }
+}
+
 /**
  * 自动列宽的「内容采样」：把当前页每行每列的显示文本取出来，交给
  * `useAutoContentColumnWidths` 量宽。这里只做数据整形——不碰 DOM、不读 ref，
@@ -31,6 +66,7 @@ export function computeAutoSizedColumns({
   propertyFields,
   conditionRecordIds,
   t,
+  cache,
 }: {
   document: MultidimensionalTableDocument | null;
   activeView: TableView | undefined;
@@ -40,6 +76,7 @@ export function computeAutoSizedColumns({
   propertyFields: Parameters<typeof fieldLabel>[1];
   conditionRecordIds: ReadonlySet<string>;
   t: (key: I18nKey) => string;
+  cache?: AutoColumnValueCache;
 }): AutoColumnContent[] {
   if (!document || activeView?.layout !== 'table') return [];
   const visibleIds = visibleFieldIds(activeView);
@@ -50,7 +87,14 @@ export function computeAutoSizedColumns({
       return [preset ?? { id: field.id, name: field.label, type: field.type, property_key: field.propertyKey ?? field.id }];
     }),
   ];
+  // Resolve each note once, rather than once for every visible column.
+  const rows = columnSizingRecords.map((record) => ({ record, note: noteForRecord(record) }));
+  cache?.retainColumns(new Set(fields.map((field) => field.id)));
   return fields.flatMap<AutoColumnContent>((field) => {
+    // Field metadata and notebook location affect formatting and option labels.
+    const signature = JSON.stringify([field, notebookPath]);
+    const values = <T extends ColumnValue>(extract: (row: typeof rows[number]) => T): T[] => cache
+      ? cache.column(field.id, signature, rows, conditionRecordIds, extract) : rows.map(extract);
     const label = fieldLabel(field, propertyFields, t);
     if (field.type === 'Tag') return [{
       id: field.id,
@@ -58,8 +102,7 @@ export function computeAutoSizedColumns({
       type: 'tags' as const,
       isNoteTags: canonicalizePropertyKey(field.property_key ?? '') === 'tags',
       itemGapWidth: 4.8,
-      values: columnSizingRecords.map((record) => {
-        const note = noteForRecord(record);
+      values: values(({ note }) => {
         const value = builtinPresetTableField(field.id) ? builtinPresetValue(field.id, note) : notePropertyEditorValue(note, field);
         return Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === 'string') : [];
       }),
@@ -68,8 +111,7 @@ export function computeAutoSizedColumns({
       id: field.id,
       label,
       type: 'primary' as const,
-      textValues: columnSizingRecords.map((record) => {
-        const note = noteForRecord(record);
+      textValues: values(({ record, note }) => {
         const text = note
           ? displayTitleFromFilename(note.relativePath)
           : !record.note_path ? '笔记不存在' : `未找到笔记 ${displayTitleFromFilename(record.note_path)}`;
@@ -82,8 +124,7 @@ export function computeAutoSizedColumns({
       type: 'chips' as const,
       extraWidth: 22,
       itemGapWidth: 4,
-      values: columnSizingRecords.map((record) => {
-        const note = noteForRecord(record);
+      values: values(({ note }) => {
         const value = builtinPresetTableField(field.id)
           ? builtinPresetValue(field.id, note)
           : notePropertyEditorValue(note, field);
@@ -99,8 +140,7 @@ export function computeAutoSizedColumns({
       id: field.id,
       label,
       type: 'text' as const,
-      textValues: columnSizingRecords.map((record) => {
-        const note = noteForRecord(record);
+      textValues: values(({ note }) => {
         const builtinPreset = builtinPresetTableField(field.id);
         const value = builtinPreset
           ? builtinPresetValue(field.id, note)
@@ -119,9 +159,11 @@ export function computeAutoSizedColumns({
           return { text: hasImage ? '' : 'Upload', extraWidth: hasImage ? 36 : 0 };
         }
         return {
-          text: value == null ? '' : String(value),
-          extraWidth: field.type === 'Number'
-            ? isBuiltinTableFieldId(field.id) ? 0 : 24
+          text: value == null ? '' : field.type === 'Score' ? Number(value).toFixed(2) : String(value),
+          extraWidth: field.type === 'Score'
+            ? 82
+            : field.type === 'Number'
+              ? isBuiltinTableFieldId(field.id) ? 0 : 24
             : field.type === 'Date' && value && !isBuiltinTableFieldId(field.id) ? 20 : 0,
         };
       }),

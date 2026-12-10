@@ -38,6 +38,8 @@ export interface TableDocumentViewProps {
   canCreateRecords?: boolean;
   /** Show the explicit “关联笔记” entry independently from generic record creation controls. */
   showAssociateNoteAction?: boolean;
+  /** Show a top bar action that creates an unnamed note in this database. */
+  showAddNoteAction?: boolean;
   canDeleteViews?: boolean;
   /** The table is rendered as a node inside the Markdown editor. */
   embeddedInEditor?: boolean;

@@ -39,9 +39,18 @@ fn rename_path_and_notify(
     } else {
         Vec::new()
     };
+    let reference_move = flowix_core::collection_store::prepare_note_reference_move(&mf, source, target)?;
     let _watch_move = crate::external_watch::begin_path_move(app, source);
-    mf.rename_indexed_path(source, target)
-        .map_err(file_mutation_error)?;
+    crate::watcher::runtime::expect_move_target_for(app, source, target);
+    if let Err(error) = mf.rename_indexed_path(source, target) {
+        crate::watcher::runtime::cancel_move_target_for(app, target);
+        if let Some((notebook_id, operation)) = &reference_move {
+            if let Err(cancel_error) = flowix_core::collection_store::cancel_note_reference_move(&mf, notebook_id, operation) {
+                tracing::warn!(%cancel_error, "failed to cancel note reference move");
+            }
+        }
+        return Err(file_mutation_error(error));
+    }
     crate::external_watch::rebase_path(app, source, target);
     // The default note folder is stored notebook-relative, so a directory move
     // has to repair it before anything reads it back.
@@ -78,7 +87,13 @@ fn rename_path_and_notify(
     }
     let mut notebook_change = None;
     {
-        flowix_core::collection_store::rebase_collection_paths_for_move(&mf, source, target);
+        if let Some((notebook_id, _)) = &reference_move {
+            if let Err(error) = flowix_core::collection_store::recover_note_reference_moves(&mf, notebook_id) {
+                tracing::warn!(%notebook_id, %error, "note reference move remains pending");
+            }
+        } else {
+            flowix_core::collection_store::rebase_collection_paths_for_move(&mf, source, target);
+        }
         // 文件夹外观以路径为身份，目录改名 / 移动必须跟着走；否则侧边栏与标题
         // 旁的图标、头图会留在旧路径上，而且没有第二份数据可恢复。
         flowix_core::memo_file::rebase_folder_index_for_move(&mf, source, target);

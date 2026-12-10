@@ -5,7 +5,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { X } from 'lucide-react';
 import { ArrowUpRightIcon, ArrowsLeftRightIcon } from '@phosphor-icons/react';
 import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-api';
-import { useNoteStore } from '@features/memo/store/note-store';
+import { useNotebooks } from '@features/memo/public/notebook-api';
 import { useI18n } from '@/lib/i18n';
 import { describeErrorNow } from '@/lib/error-copy';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
@@ -14,7 +14,7 @@ import { toast } from '@/lib/toast';
 import { Button } from '@shared/ui/button';
 import { ReactPortalNodeView } from '@shared/lib/node-view-portal/react-portal-node-view';
 import type { NodeViewPortalActions } from '@shared/lib/node-view-portal/store';
-import { NotebookTreeResourceIcon } from '@features/memo/components/file-type-icon';
+import { NotebookTreeResourceIcon } from '@features/memo/public/file-icon-api';
 import {
   TABLE_REFERENCE_MARKER,
   TABLE_REFERENCE_VERSION,
@@ -328,7 +328,7 @@ function TableReferenceContent({ attrs, currentNotebookId, editable, onViewChang
   onReplace: (anchor: HTMLElement) => void;
   onRemove: () => void;
 }) {
-  const notebook = useNoteStore((state) => state.notebooks.find((item) => item.id === attrs.notebookId));
+  const notebook = useNotebooks().find((item) => item.id === attrs.notebookId);
   const external = !currentNotebookId || currentNotebookId !== attrs.notebookId;
   const reference = useCollectionReference(external ? undefined : notebook, attrs.collectionId, 'table');
   const fileIdentity = reference.fileIdentity;
@@ -422,7 +422,7 @@ function TableReferenceContent({ attrs, currentNotebookId, editable, onViewChang
                   <div className="multidimensional-table__view-nav-actions">
                     {datasetAction}
                     <span role="separator" aria-orientation="vertical" className="multidimensional-table__view-nav-actions-separator" />
-                    <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开多维表格" tooltip="打开" disabled={!filePath || !notebook} onClick={openOriginal}>
+                    <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="打开多维表格" tooltip="打开" disabled={!filePath || !notebook} onClick={() => { void openOriginal(); }}>
                       <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
                     </Button>
                     <Button type="button" variant="ghost" size="sm" className="h-7 w-7 rounded-lg p-0 text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]" aria-label="更换多维表格" tooltip="更换" disabled={!editable} onClick={(event) => onReplace(event.currentTarget)}>

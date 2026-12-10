@@ -5,6 +5,7 @@ import {
   CaretDownIcon,
   CheckSquareIcon,
   CodeIcon,
+  EraserIcon,
   ListBulletsIcon,
   ListNumbersIcon,
   QuotesIcon,
@@ -513,6 +514,12 @@ export function SelectionBubbleMenu({ editor }: SelectionBubbleMenuProps) {
             onClose: () => editor.commands.focus(null, { scrollIntoView: false }),
           });
         }}
+      />
+      <FormatButton
+        active={false}
+        icon={<EraserIcon size={bubbleIconSize} weight="bold" aria-hidden="true" />}
+        label={t('editor.bubble.clearFormatting')}
+        onRun={() => editor.chain().focus().unsetAllMarks({ ignoreClearable: true }).clearNodes().run()}
       />
     </div>,
     document.body,

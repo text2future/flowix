@@ -100,10 +100,10 @@ describe('property preset runtime model', () => {
   it('exposes URL as a system preset type, not a user custom type', () => {
     expect(PROPERTY_KINDS).toContain('URL');
     expect(PROPERTY_KINDS).toEqual([
-      'Text', 'Boolean', 'Number', 'Date',
+      'Text', 'Boolean', 'Number', 'Score', 'Date',
       'URL', 'Select', 'MultiSelect', 'Tag', 'Color', 'Icon', 'Image',
     ]);
-    expect(CUSTOM_PROPERTY_KINDS).toEqual(['Text', 'Boolean', 'Number', 'Date', 'Tag']);
+    expect(CUSTOM_PROPERTY_KINDS).toEqual(['Text', 'Boolean', 'Number', 'Score', 'Date', 'Tag']);
     expect(getAllPresets([], label).map((preset) => [preset.key, preset.kind])).toContainEqual(['tags', 'Tag']);
     expect(getAllPresets([], label).map((preset) => [preset.key, preset.kind])).toContainEqual(['flowix_colors', 'Color']);
   });

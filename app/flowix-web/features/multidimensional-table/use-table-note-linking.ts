@@ -1,3 +1,4 @@
+import { isTableDatabaseNote } from './table-database-filter';
 import { useCallback, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
@@ -8,16 +9,12 @@ import { setDocumentProperties } from '@features/document/public/path-properties
 import { renameMarkdownTitle } from '@features/document/public/file-operations-api';
 import { replaceExternalDocumentPath } from '@features/workspace/public/note-navigation-api';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
-import { tableNoteDirectory } from './table-note-directory';
 import { reviseCollection } from '@features/collection/public/model-api';
-import { resolveDatasetFilterForLocation } from '@features/collection/public/dataset-filter-api';
-import { notes as notesClient, type NoteEntry } from '@platform/tauri/client';
+import { collections, notes as notesClient, type NoteEntry } from '@platform/tauri/client';
 import type { NoteListItem } from '@/types/note-item';
 import { useI18n } from '@/lib/i18n';
-import { createUuidV7, type MultidimensionalTableDocument, type TableField, type TableRecord } from './model';
+import { createUuidV7, parseTableDocument, type TableField, type TableRecord } from './model';
 import { builtinPresetTableField } from './builtin-fields';
-import { noteMatchesCollectionFilter } from './record-filter';
-import { upsertTableRecord } from './table-view-helpers';
 import { selectPropertyImage, propertyImagePaths } from '@features/document/public/table-property-input-api';
 import { notePropertyEditorValue } from './table-note-properties';
 import type { useTableSession } from './use-table-session';
@@ -28,15 +25,12 @@ type NoteForRecord = (record: TableRecord) => NoteEntry | undefined;
 export interface UseTableNoteLinkingInput {
   session: Pick<TableSession,
     | 'document' | 'saving' | 'setSaving' | 'save' | 'loadSequenceRef' | 'isCurrentSession'
-    | 'resolvedNotebookId' | 'setNotes' | 'reportSaveFailure'>;
+    | 'resolvedNotebookId' | 'setNotes' | 'reportSaveFailure' | 'requestTableSync' | 'requestTableReload' | 'acceptContent'>;
   noteField: TableField | undefined;
   editable: boolean;
   notebookPath: string | null;
   notebookId: string | null;
-  currentFilePath: string;
-  availableNotes: NoteEntry[];
   visibleRecords: TableRecord[];
-  collectionFilterFields: Parameters<typeof noteMatchesCollectionFilter>[1];
   activeViewLayout: string | undefined;
   noteForRecord: NoteForRecord;
   setPendingTablePageRecordId: (recordId: string | null) => void;
@@ -46,7 +40,7 @@ export interface UseTableNoteLinkingInput {
 }
 
 /**
- * Note picking, linking, creating, renaming and record-level actions shared by
+ * Note linking, creating, renaming and record-level actions shared by
  * the table / gallery / kanban views. Pure logic container: state stays in the
  * session component and flows in through `input`; callback bodies are moved
  * verbatim from `table-document-view.tsx`.
@@ -54,31 +48,18 @@ export interface UseTableNoteLinkingInput {
 export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
   const {
     session,
-    editable, notebookPath, notebookId, currentFilePath,
-    availableNotes, visibleRecords, collectionFilterFields, activeViewLayout,
+    editable, notebookPath, notebookId,
+    visibleRecords, activeViewLayout,
     noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId, setTablePage, updateCell,
   } = input;
   const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId,
-    setNotes, reportSaveFailure } = session;
+    setNotes, reportSaveFailure, requestTableSync, requestTableReload, acceptContent } = session;
   const { noteField } = input;
   const { t } = useI18n();
 
-  const [notePickerOpen, setNotePickerOpen] = useState(false);
-  const [notePickerAnchorRect, setNotePickerAnchorRect] = useState<DOMRect | null>(null);
-  const [notePickerRecordId, setNotePickerRecordId] = useState<string | null>(null);
-  const [notePickerCalendarDate, setNotePickerCalendarDate] = useState<{ fieldId: string; date: string } | null>(null);
-  const [newNoteTitle, setNewNoteTitle] = useState('');
   const [rowActionRecordId, setRowActionRecordId] = useState<string | null>(null);
 
-  const openNotePicker = useCallback((anchorRect: DOMRect, recordId: string | null, calendarDate: { fieldId: string; date: string } | null = null) => {
-    setNotePickerAnchorRect(anchorRect);
-    setNotePickerRecordId(recordId);
-    setNotePickerCalendarDate(calendarDate);
-    setNewNoteTitle('');
-    setNotePickerOpen(true);
-  }, []);
-
-  const addDraftRecordAndOpenNoteSelector = useCallback(async () => {
+  const addDraftRecordAndOpenNoteEditor = useCallback(async () => {
     if (!editable || !document || !noteField || saving) return;
     const sequence = loadSequenceRef.current;
     const record: TableRecord = {
@@ -119,61 +100,28 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     return { ...note, updatedAt: Date.now(), properties: { ...note.properties, [field.property_key]: calendarDate.date } };
   }, [document, editable, notebookPath]);
 
-  const createNoteInNotebook = useCallback(async (title?: string) => {
+  const createNoteInNotebook = useCallback(async (title?: string, draftId?: string) => {
     if (!editable) throw new Error('当前引用为只读，无法新建笔记');
     if (!resolvedNotebookId) throw new Error('无法确定当前笔记本');
     if (!document || !notebookPath) throw new Error('无法确定当前多维表路径');
-    const parentRelativePath = tableNoteDirectory(document.collection.id);
-    return notesClient.create(resolvedNotebookId, undefined, parentRelativePath, title);
-  }, [document, editable, notebookPath, resolvedNotebookId]);
-
-  const linkSelectedNote = useCallback(async (selectedNoteKey: string) => {
-    if (!editable || !document || !noteField || !selectedNoteKey || saving) return;
     const sequence = loadSequenceRef.current;
-    setSaving(true);
-    try {
-      const selectedNote = availableNotes.find((note) => note.relativePath.replace(/\\/g, '/') === selectedNoteKey);
-      const updatedNote = selectedNote ? await applyCalendarDateToNote(selectedNote, notePickerCalendarDate) : null;
-      if (!isCurrentSession(sequence)) return;
-      if (updatedNote && notePickerCalendarDate) {
-        const field = document.dataset.schema.fields.find((item) => item.id === notePickerCalendarDate.fieldId)
-          ?? builtinPresetTableField(notePickerCalendarDate.fieldId);
-        if (field?.type === 'Date' && field.property_key) {
-          setNotes((current) => current.map((note) => note.relativePath.replace(/\\/g, '/') === selectedNoteKey ? updatedNote : note));
-        }
-      }
-      const now = new Date().toISOString();
-      const targetRecord = notePickerRecordId ? visibleRecords.find((record) => record.id === notePickerRecordId) : undefined;
-      const linkedRecord = targetRecord
-        ? { ...targetRecord, updated_at: now, note_path: selectedNoteKey }
-        : { id: `rec_${createUuidV7()}`, updated_at: now, note_path: selectedNoteKey };
-      const records = upsertTableRecord(document.dataset.records.include, linkedRecord);
-      const next: MultidimensionalTableDocument = { ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } } };
-      setNotePickerOpen(false);
-      setNotePickerRecordId(null);
-      setNotePickerCalendarDate(null);
-      const saved = await save(next, true, sequence);
-      if (saved && isCurrentSession(sequence) && activeViewLayout === 'table' && (!targetRecord || !targetRecord.note_path)) setPendingTablePageRecordId(linkedRecord.id);
-      if (!saved && updatedNote && notePickerCalendarDate) toast.error(t('errors.ui.noteDateLinkFailed'));
-    } catch (error) {
-      reportSaveFailure(sequence);
-      toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableLink'));
-    } finally {
-      if (isCurrentSession(sequence)) setSaving(false);
+    const created = await collections.createNote(resolvedNotebookId, document.collection.id, title ?? '未命名笔记', document.collection.revision, draftId);
+    let recordId = draftId;
+    if (isCurrentSession(sequence) && created.collectionContent) {
+      try {
+        const latest = parseTableDocument(created.collectionContent);
+        recordId = latest.dataset.records.include.find((record) => record.note_path === created.notePath)?.id ?? recordId;
+        acceptContent(created.collectionContent);
+      } catch { /* The backend committed; refresh after saving instead of retrying creation. */ }
     }
-  }, [activeViewLayout, applyCalendarDateToNote, availableNotes, document, editable, isCurrentSession, loadSequenceRef, noteField, notePickerCalendarDate, notePickerRecordId, save, saving, setNotes, setSaving, visibleRecords, reportSaveFailure, setPendingTablePageRecordId, t]);
-
-  const replaceLinkedNote = useCallback((recordId: string, noteKey: string) => {
-    if (!document || !noteField || saving) return;
-    const now = new Date().toISOString();
-    const targetRecord = visibleRecords.find((record) => record.id === recordId);
-    if (!targetRecord) return;
-    const records = upsertTableRecord(document.dataset.records.include, { ...targetRecord, updated_at: now, note_path: noteKey });
-    void save({ ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } } })
-      .then((saved) => {
-        if (saved && !targetRecord.note_path) setPendingTablePageRecordId(recordId);
-      });
-  }, [document, noteField, save, saving, visibleRecords, setPendingTablePageRecordId]);
+    if (isCurrentSession(sequence)) requestTableReload();
+    const entry = created.entry ?? await notesClient.getIndexed(resolvedNotebookId, created.notePath).catch(() => null) ?? {
+      relativePath: created.notePath, title: displayTitleFromFilename(created.notePath), preview: '', thumbnail: null,
+      tags: [], todos: [], agents: [], createdAt: Date.now(), updatedAt: Date.now(), favorited: false, icon: null, colors: [], properties: {},
+    };
+    if (isCurrentSession(sequence)) setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== created.notePath), entry]);
+    return { entry, recordId };
+  }, [acceptContent, document, editable, isCurrentSession, loadSequenceRef, notebookPath, requestTableReload, resolvedNotebookId, setNotes]);
 
   const createAndLinkRecordNote = useCallback(async (recordId: string, title: string): Promise<boolean> => {
     const noteTitle = title.trim();
@@ -181,18 +129,11 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     const sequence = loadSequenceRef.current;
     setSaving(true);
     try {
-      const created = await createNoteInNotebook(noteTitle);
-      if (!isCurrentSession(sequence)) return false;
-      const note = created.entry;
-      const noteKey = note.relativePath.replace(/\\/g, '/');
-      const now = new Date().toISOString();
       const targetRecord = visibleRecords.find((record) => record.id === recordId);
-      if (!targetRecord) return false;
-      const records = upsertTableRecord(document.dataset.records.include, { ...targetRecord, updated_at: now, note_path: noteKey });
-      setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), note]);
-      const saved = await save({ ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } } }, true, sequence);
-      if (saved && isCurrentSession(sequence) && !targetRecord.note_path) setPendingTablePageRecordId(recordId);
-      return saved && isCurrentSession(sequence);
+      if (!targetRecord || targetRecord.note_path) return false;
+      await createNoteInNotebook(noteTitle, recordId);
+      if (isCurrentSession(sequence)) setPendingTablePageRecordId(recordId);
+      return isCurrentSession(sequence);
     } catch (error) {
       reportSaveFailure(sequence);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
@@ -200,38 +141,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId, t]);
-
-  const createAndLinkNote = useCallback(async () => {
-    const title = newNoteTitle.trim();
-    if (!editable || !document || !noteField || !resolvedNotebookId || !title || saving) return;
-    const sequence = loadSequenceRef.current;
-    setSaving(true);
-    try {
-      const created = await createNoteInNotebook(title);
-      if (!isCurrentSession(sequence)) return;
-      const note = await applyCalendarDateToNote(created.entry, notePickerCalendarDate);
-      const noteKey = note.relativePath.replace(/\\/g, '/');
-      const now = new Date().toISOString();
-      const targetRecord = notePickerRecordId ? visibleRecords.find((record) => record.id === notePickerRecordId) : undefined;
-      const linkedRecord = targetRecord
-        ? { ...targetRecord, updated_at: now, note_path: noteKey }
-        : { id: `rec_${createUuidV7()}`, updated_at: now, note_path: noteKey };
-      const records = upsertTableRecord(document.dataset.records.include, linkedRecord);
-      setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), note]);
-      setNotePickerOpen(false);
-      setNotePickerRecordId(null);
-      setNotePickerCalendarDate(null);
-      setNewNoteTitle('');
-      const saved = await save({ ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } } }, false, sequence);
-      if (saved && isCurrentSession(sequence) && activeViewLayout === 'table' && (!targetRecord || !targetRecord.note_path)) setPendingTablePageRecordId(linkedRecord.id);
-    } catch (error) {
-      reportSaveFailure(sequence);
-      toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
-    } finally {
-      if (isCurrentSession(sequence)) setSaving(false);
-    }
-  }, [activeViewLayout, applyCalendarDateToNote, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, newNoteTitle, noteField, notePickerCalendarDate, notePickerRecordId, resolvedNotebookId, save, saving, visibleRecords, reportSaveFailure, setSaving, setNotes, setPendingTablePageRecordId, t]);
+  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, resolvedNotebookId, saving, visibleRecords, reportSaveFailure, setSaving, setPendingTablePageRecordId, t]);
 
   const renameLinkedNote = useCallback(async (_recordId: string, note: NoteEntry, title: string): Promise<NoteEntry | null> => {
     if (!editable || !notebookPath || saving) return null;
@@ -258,7 +168,9 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
       const nextRelativePath = `${parentPath ? `${parentPath}/` : ''}${renamed.filename}`;
       const updatedNote = { ...note, relativePath: nextRelativePath, title: displayTitleFromFilename(nextRelativePath) };
       if (isCurrentSession(sequence)) {
-        setNotes((current) => current.map((item) => item.relativePath.replace(/\\/g, '/') === note.relativePath.replace(/\\/g, '/') ? updatedNote : item));
+        // Reload the collection and note index together after releasing saving.
+        // Updating only the note here leaves the old record path temporarily missing.
+        requestTableSync(note.relativePath, nextRelativePath);
       }
       return updatedNote;
     } catch (error) {
@@ -268,7 +180,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [editable, isCurrentSession, loadSequenceRef, notebookId, notebookPath, saving, setNotes, reportSaveFailure, setSaving, t]);
+  }, [editable, isCurrentSession, loadSequenceRef, notebookId, notebookPath, saving, requestTableSync, reportSaveFailure, setSaving, t]);
 
   const requestDeleteLinkedNote = useCallback((note: NoteEntry) => {
     const targetNotebookId = resolvedNotebookId ?? notebookId;
@@ -299,34 +211,22 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     if (!editable || !document || saving) return 'busy';
     const record = visibleRecords.find((item) => item.id === recordId);
     if (!record) return 'busy';
-    const primaryField = document.dataset.schema.fields.find((field) => field.id === document.dataset.schema.primary_field_id);
     const note = noteForRecord(record);
-    const datasetFilter = resolveDatasetFilterForLocation(
-      document.dataset.filter,
-      document.collection.placement,
-      currentFilePath,
-      notebookPath,
-    );
-    const isAutoCollected = Boolean(primaryField && note && datasetFilter
-      && noteMatchesCollectionFilter(note, collectionFilterFields, primaryField.id, datasetFilter));
-    const nextRecords = isAutoCollected
-      ? {
-        ...document.dataset.records,
-        exclude: document.dataset.records.exclude.some((item) => item.note_path === record.note_path)
-          ? document.dataset.records.exclude
-          : [...document.dataset.records.exclude, { note_path: record.note_path }],
-      }
-      : {
-        ...document.dataset.records,
-        include: document.dataset.records.include.filter((item) => item.id !== recordId),
-      };
+    // A retained directory file would otherwise be rediscovered at the next scan.
+    // Missing links are simply removed, so a future file at that path is not hidden.
+    const exclude = note && isTableDatabaseNote(document, record.note_path)
+      && !document.dataset.records.exclude.some((item) => item.note_path === record.note_path)
+      ? [...document.dataset.records.exclude, { note_path: record.note_path }]
+      : document.dataset.records.exclude;
+    const nextRecords = { ...document.dataset.records,
+      include: document.dataset.records.include.filter((item) => item.id !== recordId), exclude };
     const saved = await save({
       ...document,
       collection: reviseCollection(document.collection),
       dataset: { ...document.dataset, records: nextRecords },
     });
     return saved ? 'removed' : 'failed';
-  }, [collectionFilterFields, currentFilePath, document, editable, noteForRecord, notebookPath, save, saving, visibleRecords]);
+  }, [document, editable, noteForRecord, notebookPath, save, saving, visibleRecords]);
 
   const cleanMissingRecord = useCallback(async (record: TableRecord) => {
     if (!record.note_path || saving) return;
@@ -381,56 +281,32 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     }
   }, [editable, notebookId, notebookPath, saving, t, updateCell]);
 
-  const createBlankGalleryNote = useCallback(async (nextNoteNumber: number) => {
+  const createBlankNote = useCallback(async (title: string) => {
     if (!editable || !document || !noteField || !resolvedNotebookId || saving) return;
     const sequence = loadSequenceRef.current;
     setSaving(true);
     try {
-      const created = await createNoteInNotebook(`未命名笔记 ${nextNoteNumber}`);
+      const created = await createNoteInNotebook(title);
       if (!isCurrentSession(sequence)) return;
-      const note = created.entry;
-      const noteKey = note.relativePath.replace(/\\/g, '/');
-      const record: TableRecord = {
-        id: `rec_${createUuidV7()}`,
-        updated_at: new Date().toISOString(),
-        note_path: noteKey,
-      };
-      const records = upsertTableRecord(document.dataset.records.include, record);
-      setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), note]);
-      const saved = await save({
-        ...document,
-        collection: reviseCollection(document.collection),
-        dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } },
-      }, true, sequence);
-      if (saved && isCurrentSession(sequence)) {
-        setTablePage(0);
-      }
+      if (activeViewLayout === 'table' && created.recordId) setPendingTablePageRecordId(created.recordId);
+      else setTablePage(0);
     } catch (error) {
       reportSaveFailure(sequence);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, save, saving, setNotes, setSaving, setTablePage, t]);
+  }, [activeViewLayout, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, saving, setPendingTablePageRecordId, setSaving, setTablePage, t]);
 
 
 
 
   return {
-    notePickerOpen, setNotePickerOpen,
-    notePickerAnchorRect, setNotePickerAnchorRect,
-    notePickerRecordId, setNotePickerRecordId,
-    notePickerCalendarDate, setNotePickerCalendarDate,
-    newNoteTitle, setNewNoteTitle,
     rowActionRecordId, setRowActionRecordId,
-    openNotePicker,
-    addDraftRecordAndOpenNoteSelector,
+    addDraftRecordAndOpenNoteEditor,
     applyCalendarDateToNote,
     createNoteInNotebook,
-    linkSelectedNote,
-    replaceLinkedNote,
     createAndLinkRecordNote,
-    createAndLinkNote,
     renameLinkedNote,
     cleanMissingRecord,
     deleteLinkedNote,
@@ -439,7 +315,7 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     deleteTableRow,
     updateRecordField,
     selectImageForCell,
-    createBlankGalleryNote,
+    createBlankNote,
     requestDeleteLinkedNote,
   };
 }

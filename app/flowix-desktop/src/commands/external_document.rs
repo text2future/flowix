@@ -451,6 +451,14 @@ pub async fn write_external_document(
                     Ok(ids) => ids,
                     Err(error) => return ExternalDocumentWriteOutcome::Error { message: error.to_string() },
                 };
+                if flowix_core::collection_store::collection_type_for_path(&path).is_some() {
+                    let disk_content = if expectedContent.is_none() { fs::read_to_string(&path).ok() } else { None };
+                    if let Some(previous) = expectedContent.as_deref().or(disk_content.as_deref()).filter(|source| flowix_core::collection::CollectionDocument::parse(source).is_ok()) {
+                        if let Err(message) = flowix_core::collection_store::validate_new_collection_note_links(previous, &content) {
+                            return ExternalDocumentWriteOutcome::Error { message };
+                        }
+                    }
+                }
                 // Capture membership independently of which pages the UI has loaded.
                 let previous_favorited = notebook_note_address(&memo_file, &path).ok().flatten()
                     .and_then(|(notebook_id, relative_path)| memo_file

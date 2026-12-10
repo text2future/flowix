@@ -14,10 +14,11 @@ it('applies note criteria only to this table database, independent of legacy loc
   expect(filter.path).toBe(`.flowix/database/${table.collection.id}`);
   expect(matches(path)).toBe(true);
   expect(matches(`.flowix/database/${table.collection.id}/other.md`)).toBe(false);
-  expect(matches(`database/${table.collection.id}/report.md`)).toBe(true);
-  expect(isTableDatabaseNote(table, `database/${table.collection.id}/report.md`)).toBe(true);
+  expect(matches(`database/${table.collection.id}/report.md`)).toBe(false);
+  expect(isTableDatabaseNote(table, `database/${table.collection.id}/report.md`)).toBe(false);
   expect(matches('Old/report.md')).toBe(false);
   expect(isTableDatabaseNote(table, path)).toBe(true);
+  expect(isTableDatabaseNote(table, `.flowix/database/${table.collection.id}/../other.md`)).toBe(false);
   expect(isTableDatabaseNote(table, `database/${table.collection.id}2/report.md`)).toBe(false);
 });
 

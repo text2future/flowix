@@ -1,4 +1,6 @@
+import { registerDirectoryNotes } from './table-directory-reconcile';
 import { mergeTableNotes } from './table-note-sync';
+import { createTableSyncQueue } from './table-sync-queue';
 import { normalizeTableSessionDocument, writeTableSessionDocument } from './table-session-document';
 import { useI18n } from '@/lib/i18n';
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
@@ -10,7 +12,7 @@ import { collectionSessionKey } from '@/lib/collection-session-key';
 import { canonicalDirectoryPath } from '@/lib/path';
 import { reuseCollectionValue } from '@features/collection/public/content-equality-api';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { externalDocuments, notes as notesClient, type NoteEntry } from '@platform/tauri/client';
+import { collections, externalDocuments, notes as notesClient, type NoteEntry } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
 import { subscribeNotebookChanges, type NotebookChange } from '@platform/tauri/notebook-change-events';
 import { toast } from '@/lib/toast';
@@ -22,6 +24,7 @@ import { isSameCollectionFile, publishCollectionContent, subscribeCollectionCont
 import { bindTablePresetsFromSnapshot } from '@features/properties/public/preset-service-api';
 
 const logger = createLogger('table-session');
+const TABLE_SYNC_QUEUE_MAX_PENDING = 64;
 
 interface TableSessionOptions {
   editable?: boolean;
@@ -47,6 +50,14 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
   ), [displayId, filePath]);
 
   const [document, setDocument] = useState<MultidimensionalTableDocument | null>(null);
+  const documentRef = useRef(document);
+  documentRef.current = document;
+  const linkedPaths = useMemo(() => new Set(document?.dataset.records.include
+    .map((record) => record.note_path.replace(/\\/g, '/')).filter(Boolean) ?? []), [document?.dataset.records.include]);
+  const linkedPathsRef = useRef(linkedPaths);
+  linkedPathsRef.current = linkedPaths;
+  const collectionIdRef = useRef<string | null>(null);
+  collectionIdRef.current = document?.collection.id ?? null;
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSavingState] = useState(false);
   const [saveFailed, setSaveFailedState] = useState(false);
@@ -61,7 +72,9 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
   const pendingWriteRef = useRef<{ document: MultidimensionalTableDocument; sequence: number } | null>(null);
   const lastSaveFailureRef = useRef<'conflict' | 'error' | null>(null);
   const savingRef = useRef(false);
+  const saveEpochRef = useRef(0);
   const setSaving = useCallback((next: boolean) => {
+    if (next && !savingRef.current) saveEpochRef.current += 1;
     if (next && !savingRef.current) setSaveFailed(false);
     savingRef.current = next;
     saveBarrier.setSaving(next);
@@ -72,6 +85,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     setDocument((current) => current ? hydrateTablePresets(current) : current);
   }), []);
   const [resolvedNotebookId, setResolvedNotebookId] = useState<string | null>(notebookId);
+  const resolvedNotebookIdRef = useRef(notebookId);
   const [notesLoadError, setNotesLoadError] = useState<string | null>(null);
   const [stateSessionKey, setStateSessionKey] = useState(sessionKey);
   const [loadGeneration, setLoadGeneration] = useState(0);
@@ -84,7 +98,36 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
   const sourceDomainRef = useRef<CollectionDomain | null>(null);
   const pendingNotePropertiesRef = useRef(new Map<string, Set<string>>());
   const syncSequenceRef = useRef(0);
+  const syncQueue = useMemo(() => createTableSyncQueue<NotebookChange>(
+    (error) => logger.warn('note sync queue failed', { error }), TABLE_SYNC_QUEUE_MAX_PENDING,
+  ), []);
+  const syncNotesRef = useRef<(event: NotebookChange) => void>(() => {});
+  const unresolvedNotebookEventsRef = useRef(new Map<string, Array<Extract<NotebookChange, { kind: 'path-moved' }>>>());
   const pendingTableSyncRef = useRef(false);
+  const pendingRenamesRef = useRef(new Map<string, string>());
+  const renameErrorRef = useRef<string | null>(null);
+  const recoveryErrorRef = useRef<string | null>(null);
+  const directoryErrorRef = useRef<string | null>(null);
+  const scanDirectoryNotes = useCallback((notebook: string, table: MultidimensionalTableDocument) => (
+    collections.scanNoteDirectory(notebook, table.collection.id,
+      table.dataset.records.include.map((record) => record.note_path.replace(/\\/g, '/')).filter(Boolean))
+  ), []);
+  const checkRenamedReferences = useCallback((next: MultidimensionalTableDocument) => {
+    for (const [oldPath] of pendingRenamesRef.current) {
+      const stale = next.dataset.records.include.some((record) => {
+        const path = record.note_path.replace(/\\/g, '/');
+        return path === oldPath || path.startsWith(`${oldPath}/`);
+      });
+      if (!stale) pendingRenamesRef.current.delete(oldPath);
+    }
+    const first = pendingRenamesRef.current.entries().next().value;
+    return first ? `笔记已移动到 ${first[1]}，但表格关联更新失败，请重新关联该笔记。` : null;
+  }, []);
+  const requestTableSync = useCallback((oldPath: string, newPath: string) => {
+    pendingRenamesRef.current.set(oldPath.replace(/\\/g, '/'), newPath.replace(/\\/g, '/'));
+    pendingTableSyncRef.current = true;
+  }, []);
+  const requestTableReload = useCallback(() => { pendingTableSyncRef.current = true; }, []);
 
   const isCurrentSession = useCallback((sequence: number, key: string) => (
     sequence === loadSequenceRef.current && key === currentSessionKeyRef.current
@@ -102,6 +145,8 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
 
   const load = useCallback(async () => {
     syncSequenceRef.current += 1;
+    syncQueue.reset();
+    unresolvedNotebookEventsRef.current.clear();
     pendingTableSyncRef.current = false;
     const sequence = ++loadSequenceRef.current;
     const key = sessionKey;
@@ -113,6 +158,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     setSaving(false);
     setNotes([]);
     pendingNotePropertiesRef.current.clear();
+    resolvedNotebookIdRef.current = notebookId;
     setResolvedNotebookId(notebookId);
     setNotesLoadError(null);
     sourceContentRef.current = null;
@@ -122,8 +168,19 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
 
     /** 旧格式迁移改写了文件：等本次载入落定后再广播，避免自己的订阅在载入中途抢跑。 */
     let migratedContent: string | null = null;
+    let recoveryError: string | null = null;
 
     try {
+      if (notebookId) {
+        try {
+          const pending = await collections.recoverNoteMoves(notebookId);
+          if (pending.length > 0) recoveryError = `有 ${pending.length} 条笔记移动记录无法自动确认。请检查：${pending[0].oldPath} → ${pending[0].newPath}`;
+        } catch {
+          recoveryError = '无法恢复笔记移动记录，请检查集合文件后重试。';
+        }
+      }
+      if (!isCurrentSession(sequence, key)) return;
+      recoveryErrorRef.current = recoveryError;
       const source = await externalDocuments.read(getCurrentFilePath(), notebookPath);
       if (!isCurrentSession(sequence, key)) return;
       sourceDomainRef.current = collectionSourceDomain(source, 'table');
@@ -151,7 +208,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       // table edit, rather than making opening a table depend on a rewrite.
       next = bound;
 
-      let noteLoadError: string | null = null;
+      let noteLoadError: string | null = recoveryError;
       let resolvedId = notebookId;
       if (!resolvedId) {
         try {
@@ -165,12 +222,40 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       let entries: NoteEntry[] = [];
       if (resolvedId) {
         try {
-          entries = await notesClient.list(resolvedId);
-        } catch (error) {
-          noteLoadError = friendlyErrorMessage(error, t, 'errors.friendly.notesLoad');
+          entries = await scanDirectoryNotes(resolvedId, next);
+          if (!isCurrentSession(sequence, key)) return;
+          directoryErrorRef.current = null;
+        } catch {
+          if (!isCurrentSession(sequence, key)) return;
+          directoryErrorRef.current = '无法完整读取表格笔记目录，暂不能确认关联状态。';
+          pendingTableSyncRef.current = true;
+          noteLoadError = directoryErrorRef.current;
         }
       } else if (!noteLoadError) {
         noteLoadError = t('errors.friendly.notesLoad');
+      }
+      if (!isCurrentSession(sequence, key)) return;
+
+      // Only a complete scan can establish which files need indexing. A pending
+      // move recovery must settle first so a rename is not indexed as a new row.
+      if (editableRef.current && resolvedId && !noteLoadError && !directoryErrorRef.current) {
+        const raw = await parseTableDocumentAsync(sourceContent);
+        const indexed = registerDirectoryNotes(raw, entries);
+        if (indexed) {
+          const result = await writeTableSessionDocument({ document: indexed, source: sourceContent, domain: sourceDomainRef.current, filePath: getCurrentFilePath(), notebookPath });
+          if (!isCurrentSession(sequence, key)) return;
+          if (result.status === 'saved') {
+            sourceContent = result.content;
+            migratedContent = result.content;
+            next = await bindTablePresetsFromSnapshot(await parseTableDocumentAsync(result.content));
+          } else if (result.status === 'conflict') {
+            next = await bindTablePresetsFromSnapshot(await parseTableDocumentAsync(result.diskContent));
+            sourceContent = result.diskContent;
+            noteLoadError = '表格索引已被其他操作更新，请刷新后重试登记。';
+          } else {
+            noteLoadError = '目录笔记索引登记失败，请刷新后重试。';
+          }
+        }
       }
       if (!isCurrentSession(sequence, key)) return;
 
@@ -183,15 +268,27 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       loadedSessionKeyRef.current = key;
       setDocument(next);
       setNotes(entries);
+      resolvedNotebookIdRef.current = resolvedId;
       setResolvedNotebookId(resolvedId);
-      setNotesLoadError(noteLoadError);
+      const unresolvedMoves = resolvedId ? unresolvedNotebookEventsRef.current.get(resolvedId) : undefined;
+      if (unresolvedMoves) {
+        for (const event of unresolvedMoves) requestTableSync(event.previousRelativePath, event.relativePath);
+        pendingTableSyncRef.current = true;
+      }
+      unresolvedNotebookEventsRef.current.clear();
+      const renameError = checkRenamedReferences(next);
+      renameErrorRef.current = renameError;
+      setNotesLoadError(noteLoadError ?? renameError);
+      if (pendingTableSyncRef.current && resolvedId) {
+        syncNotesRef.current({ notebookId: resolvedId, kind: 'query-invalidated', relativePath: null });
+      }
       if (migratedContent !== null) {
         publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: migratedContent });
       }
     } catch (error) {
       if (isCurrentSession(sequence, key)) setLoadError(friendlyErrorMessage(error, t, 'errors.friendly.tableLoad'));
     }
-  }, [getCurrentFilePath, isCurrentSession, notebookId, notebookPath, sessionKey, setSaveFailed, setSaving, t]);
+  }, [checkRenamedReferences, getCurrentFilePath, isCurrentSession, notebookId, notebookPath, requestTableSync, scanDirectoryNotes, sessionKey, setSaveFailed, setSaving, syncQueue, t]);
 
   // A rename changes the path prop, not the live table session. Read the latest
   // loader when the file identity or notebook scope changes, while keeping the
@@ -201,28 +298,46 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     loadRef.current = load;
   }, [load]);
   useEffect(() => {
+    const pendingRenames = pendingRenamesRef.current;
+    const unresolvedEvents = unresolvedNotebookEventsRef.current;
     mountedRef.current = true;
     void loadRef.current();
     return () => {
       // Invalidate reads and writes when this table surface changes or unmounts.
       mountedRef.current = false;
       loadSequenceRef.current += 1;
+      syncQueue.reset();
+      unresolvedEvents.clear();
+      pendingRenames.clear();
+      renameErrorRef.current = null;
+      recoveryErrorRef.current = null;
+      directoryErrorRef.current = null;
     };
-  }, [sessionKey]);
+  }, [sessionKey, syncQueue]);
 
-  const syncNotes = useCallback(async (event: NotebookChange) => {
-    const notebook = resolvedNotebookId;
+  const performNoteSync = useCallback(async (event: NotebookChange) => {
+    const notebook = resolvedNotebookIdRef.current;
     if (!notebook || event.notebookId !== notebook) return;
     const key = sessionKey;
-    if (loadedSessionKeyRef.current !== key) return;
+    if (loadedSessionKeyRef.current !== key) {
+      pendingTableSyncRef.current = true;
+      return;
+    }
     if (savingRef.current) {
       pendingTableSyncRef.current = true;
       return;
     }
     const baselineAtStart = sourceContentRef.current?.content;
+    const saveEpochAtStart = saveEpochRef.current;
     const generation = loadSequenceRef.current;
     const syncSequence = ++syncSequenceRef.current;
     const isCurrent = () => isCurrentSession(generation, key) && syncSequence === syncSequenceRef.current;
+    const deferIfSaved = () => {
+      if (!savingRef.current && saveEpochRef.current === saveEpochAtStart) return false;
+      pendingTableSyncRef.current = true;
+      if (!savingRef.current) syncNotesRef.current({ notebookId: notebook, kind: 'query-invalidated', relativePath: null });
+      return true;
+    };
     if ((event.kind !== 'query-invalidated' && event.kind !== 'resource-updated') || !event.relativePath) {
       pendingTableSyncRef.current = true;
     }
@@ -236,49 +351,89 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         pendingTableSyncRef.current = true;
         needsTableSync = true;
       }
-      const entries = needsTableSync ? await notesClient.list(notebook) : singleEntry ? [singleEntry] : [];
+      let entries = singleEntry ? [singleEntry] : [];
       if (!isCurrent()) return;
-      if (savingRef.current) {
-        pendingTableSyncRef.current = true;
-        return;
-      }
+      if (deferIfSaved()) return;
       if (!needsTableSync) {
         setNotes((current) => mergeTableNotes(current, entries, needsTableSync, pendingNotePropertiesRef.current));
-        setNotesLoadError(null);
-        return;
-      }
-      if (savingRef.current) {
-        pendingTableSyncRef.current = true;
+        setNotesLoadError(directoryErrorRef.current ?? recoveryErrorRef.current ?? renameErrorRef.current);
         return;
       }
       const diskContent = await externalDocuments.read(getCurrentFilePath(), notebookPath);
       if (!isCurrent()) return;
       sourceDomainRef.current = collectionSourceDomain(diskContent, 'table');
-      const next = normalizeTableSessionDocument(await parseTableDocumentAsync(diskContent));
+      let next = normalizeTableSessionDocument(await parseTableDocumentAsync(diskContent));
       if (!isCurrent()) return;
-      const baseline = diskContent;
-      if (savingRef.current) {
+      if (collectionIdRef.current && next.collection.id !== collectionIdRef.current) throw new Error('表格身份已变化，请重新打开');
+      try {
+        entries = await scanDirectoryNotes(notebook, next);
+        if (!isCurrent()) return;
+        directoryErrorRef.current = null;
+      } catch {
+        if (!isCurrent()) return;
+        directoryErrorRef.current = '无法完整读取表格笔记目录，暂不能确认关联状态。';
         pendingTableSyncRef.current = true;
+        setNotesLoadError(directoryErrorRef.current);
         return;
       }
+      let baseline = diskContent;
+      if (deferIfSaved()) return;
       if (sourceContentRef.current?.content !== baselineAtStart) {
         pendingTableSyncRef.current = true;
-        void syncNotes({ notebookId: notebook, kind: 'query-invalidated', relativePath: null });
+        syncNotesRef.current({ notebookId: notebook, kind: 'query-invalidated', relativePath: null });
         return;
       }
+      if (editableRef.current && !directoryErrorRef.current && !recoveryErrorRef.current && !renameErrorRef.current) {
+        const indexed = registerDirectoryNotes(next, entries);
+        const lockKey = `${generation}:${key}`;
+        if (indexed && !writeLocksRef.current.has(lockKey)) {
+          writeLocksRef.current.add(lockKey);
+          try {
+            const result = await writeTableSessionDocument({ document: indexed, source: baseline, domain: sourceDomainRef.current, filePath: getCurrentFilePath(), notebookPath });
+            if (!isCurrent()) return;
+            if (result.status === 'saved') {
+              baseline = result.content;
+              next = normalizeTableSessionDocument(await parseTableDocumentAsync(result.content));
+              publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content });
+            } else {
+              pendingTableSyncRef.current = true;
+              setNotesLoadError('目录笔记索引登记未完成，请刷新后重试。');
+              return;
+            }
+          } finally { writeLocksRef.current.delete(lockKey); }
+        }
+      }
+      if (!isCurrent()) return;
+      if (deferIfSaved()) return;
       const sourceChanged = sourceContentRef.current?.content !== baseline;
       sourceContentRef.current = { sessionKey: key, content: baseline };
       setNotes((current) => mergeTableNotes(current, entries, needsTableSync, pendingNotePropertiesRef.current));
-      setNotesLoadError(null);
+      const renameError = checkRenamedReferences(next);
+      if (renameError && renameError !== renameErrorRef.current) toast.error(renameError);
+      renameErrorRef.current = renameError;
+      setNotesLoadError(directoryErrorRef.current ?? recoveryErrorRef.current ?? renameError);
       if (sourceChanged) setDocument((current) => current ? { ...next,
         dataset: reuseCollectionValue(current.dataset, next.dataset),
         views: reuseCollectionValue(current.views, next.views),
       } : next);
-      pendingTableSyncRef.current = false;
+      pendingTableSyncRef.current = Boolean(directoryErrorRef.current);
     } catch (error) {
-      if (isCurrent()) setNotesLoadError(friendlyErrorMessage(error, t, 'errors.friendly.notesLoad'));
+      if (isCurrent()) {
+        pendingTableSyncRef.current = true;
+        setNotesLoadError(friendlyErrorMessage(error, t, 'errors.friendly.notesLoad'));
+      }
     }
-  }, [getCurrentFilePath, isCurrentSession, notebookPath, resolvedNotebookId, sessionKey, t]);
+  }, [checkRenamedReferences, getCurrentFilePath, isCurrentSession, notebookPath, scanDirectoryNotes, sessionKey, t]);
+
+  const syncNotes = useCallback((event: NotebookChange) => {
+    syncQueue.enqueue(event, performNoteSync, (latest) => {
+      // A collection scan reconciles create/delete/update events together.
+      // Path moves are already retained in pendingRenamesRef by requestTableSync.
+      pendingTableSyncRef.current = true;
+      return { notebookId: latest.notebookId, kind: 'query-invalidated', relativePath: null };
+    });
+  }, [performNoteSync, syncQueue]);
+  syncNotesRef.current = syncNotes;
 
   useEffect(() => {
     if (!saving && !savingRef.current && pendingTableSyncRef.current && resolvedNotebookId) {
@@ -289,9 +444,30 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
   useEffect(() => subscribeNotebookChanges(
     (event) => {
       if (event.relativePath && /\.(table|lib)\.ya?ml$/i.test(event.relativePath)) return;
-      if (event.notebookId === resolvedNotebookId) void syncNotes(event);
+      if (!resolvedNotebookIdRef.current && !loadedSessionKeyRef.current) {
+        // All ordinary changes coalesce into one post-load scan per notebook.
+        // Moves retain their paths for reference-repair diagnostics.
+        const moves = unresolvedNotebookEventsRef.current.get(event.notebookId) ?? [];
+        if (event.kind === 'path-moved') moves.push(event);
+        unresolvedNotebookEventsRef.current.set(event.notebookId, moves);
+      } else if (event.notebookId === resolvedNotebookIdRef.current) {
+        const table = documentRef.current;
+        if (table && !pendingTableSyncRef.current && event.relativePath) {
+          const prefix = `.flowix/database/${table.collection.id}/`;
+          const paths = event.kind === 'path-moved' ? [event.previousRelativePath, event.relativePath] : [event.relativePath];
+          const relevant = paths.some((raw) => {
+            const path = raw.replace(/\\/g, '/');
+            return path.startsWith(prefix) || prefix.startsWith(`${path}/`) || linkedPathsRef.current.has(path)
+              || (event.kind !== 'resource-updated'
+                && [...linkedPathsRef.current].some((linked) => linked.startsWith(`${path}/`)));
+          });
+          if (!relevant) return;
+        }
+        if (event.kind === 'path-moved') requestTableSync(event.previousRelativePath, event.relativePath);
+        void syncNotes(event);
+      }
     },
-  ), [resolvedNotebookId, syncNotes]);
+  ), [requestTableSync, resolvedNotebookId, syncNotes]);
 
   const save = useCallback(async (
     next: MultidimensionalTableDocument,
@@ -332,6 +508,10 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         }
         sourceContentRef.current = { sessionKey: key, content: result.content };
         setDocument(next);
+        const previousRenameError = renameErrorRef.current;
+        const renameError = checkRenamedReferences(next);
+        renameErrorRef.current = renameError;
+        setNotesLoadError((current) => current && current !== previousRenameError ? current : renameError);
         // 反向同步：表格自己的写盘（改单元格 / 表格内改视图）也要让外壳 summary、
         // 图墙、列表知道，否则它们的副本还停在写之前。
         publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content });
@@ -359,7 +539,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       writeLocksRef.current.delete(lockKey);
       if (!keepSaving && isCurrentSession(sequence, key)) setSaving(false);
     }
-  }, [getCurrentFilePath, isCurrentSession, load, notebookPath, sessionKey, setSaveFailed, setSaving, t]);
+  }, [checkRenamedReferences, getCurrentFilePath, isCurrentSession, load, notebookPath, sessionKey, setSaveFailed, setSaving, t]);
 
   /**
    * 离开表格前的一次 flush：先等正在进行的写盘，再按通用保存逻辑把上一次失败的
@@ -442,6 +622,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     setNotes,
     resolvedNotebookId: stateIsCurrent ? resolvedNotebookId : notebookId,
     notesLoadError: stateIsCurrent ? notesLoadError : null,
+    canRepairReferences: stateIsCurrent && (!notesLoadError || notesLoadError === renameErrorRef.current || notesLoadError === recoveryErrorRef.current),
     load,
     save,
     flush,
@@ -450,5 +631,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     loadSequenceRef,
     loadGeneration,
     pendingNotePropertiesRef,
+    requestTableSync,
+    requestTableReload,
   };
 }

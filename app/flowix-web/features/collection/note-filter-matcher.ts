@@ -74,14 +74,14 @@ export function noteMatchesCollectionFilter(
     const isDateField = configuredField?.type === 'Date'
       || field === NOTE_CREATED_AT_FIELD_ID
       || field === NOTE_UPDATED_AT_FIELD_ID;
-    const isNumberField = configuredField?.type === 'Number' || field === NOTE_SIZE_FIELD_ID;
+    const isNumberField = configuredField?.type === 'Number' || configuredField?.type === 'Score' || field === NOTE_SIZE_FIELD_ID;
     return values.some((value) => {
       if (value == null) return false;
       const normalized = String(value);
       const expectedText = String(expected);
       const matchesEquality = () => {
         if (normalized === expectedText) return true;
-        if (typeof value === 'number' || field === NOTE_SIZE_FIELD_ID || configuredField?.type === 'Number') {
+        if (typeof value === 'number' || field === NOTE_SIZE_FIELD_ID || configuredField?.type === 'Number' || configuredField?.type === 'Score') {
           const expectedNumber = expectedText.trim() ? Number(expectedText) : Number.NaN;
           const actualNumber = typeof value === 'number'
             ? value

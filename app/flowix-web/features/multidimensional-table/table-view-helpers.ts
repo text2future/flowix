@@ -19,6 +19,7 @@ export const TABLE_FIELD_WIDTHS: Record<TableFieldType, number> = {
   Text: 120,
   Boolean: 120,
   Number: 120,
+  Score: 150,
   Date: 120,
   URL: 180,
   Select: 120,

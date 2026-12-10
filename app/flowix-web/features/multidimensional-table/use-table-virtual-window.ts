@@ -120,8 +120,15 @@ export function useTableVirtualWindow({ ids, scrollRoot, bodyRef, enabled, retai
     if (previous && previous.ids !== ids
       && (previous.ids.length !== ids.length || previous.ids.some((id, index) => id !== ids[index]))) {
       const index = indices.get(previous.id);
-      if (index === undefined) virtualizer.scrollToOffset(0);
-      else {
+      if (index === undefined) {
+        // A collapsed group removes its visible rows; retain the nearest
+        // surviving predecessor (normally its heading) instead of jumping home.
+        const oldIndex = previous.ids.indexOf(previous.id);
+        let fallback: number | undefined;
+        for (let i = oldIndex - 1; i >= 0 && fallback === undefined; i--) fallback = indices.get(previous.ids[i]);
+        const target = fallback === undefined ? undefined : virtualizer.getOffsetForIndex(fallback, 'start');
+        virtualizer.scrollToOffset(target ? Math.max(0, target[0]) : 0);
+      } else {
         const target = virtualizer.getOffsetForIndex(index, 'start');
         if (target) virtualizer.scrollToOffset(Math.max(0, target[0] + previous.offset));
       }

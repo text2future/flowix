@@ -55,8 +55,10 @@ export interface CreationDefaults {
 
 function coerceValue(kind: PropertyKind | undefined, value: string): unknown {
   switch (kind) {
-    case 'Number': {
+    case 'Number':
+    case 'Score': {
       const parsed = Number(value);
+      if (kind === 'Score') return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1_000_000 ? parsed : undefined;
       return Number.isFinite(parsed) ? parsed : undefined;
     }
     case 'Boolean':

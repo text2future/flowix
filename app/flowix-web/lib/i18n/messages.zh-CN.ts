@@ -1865,6 +1865,7 @@ const zhCN = {
     // editor
     "editor.toolbar.paragraph": "正文",
     "editor.bubble.formatting": "文本格式",
+    "editor.bubble.clearFormatting": "清除样式",
     "editor.bubble.bold": "加粗",
     "editor.bubble.italic": "斜体",
     "editor.bubble.underline": "下划线",

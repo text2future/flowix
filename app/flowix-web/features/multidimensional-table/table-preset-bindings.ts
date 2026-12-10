@@ -3,6 +3,7 @@ import type { PropertyFieldConfig } from '@/lib/constants';
 import { isPresetPropertyKind } from '@/lib/property-types';
 import { legacyPropertyId } from '@/lib/property-identity';
 import type { MultidimensionalTableDocument, TableField } from './model';
+import { removeFieldFromView } from './table-view-config';
 import { BUILTIN_TABLE_FIELDS, builtinPresetTableField } from './builtin-fields';
 import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 
@@ -78,17 +79,26 @@ export function retireTablePreset(document: MultidimensionalTableDocument, prese
       .map((view) => [view.id, view.config]));
     next = rewriteReferences(next, id, null) as MultidimensionalTableDocument;
     next = rewriteReferences(next, preset.key, null) as MultidimensionalTableDocument;
-    next = { ...next, dataset: { ...next.dataset, schema: { ...next.dataset.schema,
-      fields: next.dataset.schema.fields.filter((field) => field.id !== id),
-    } }, views: { ...next.views, items: next.views.items.map((view) => {
+    // Removing the field from the schema must also remove table-only references
+    // such as group_by and columns[fieldId]. Keep dangling references only in
+    // secondary layouts, where they drive the existing missing-field state.
+    const views = next.views.items.map((view) => {
+      const cleanedView = removeFieldFromView(view, id, preset.key);
       const previousConfig = affectedViews.get(view.id);
-      if (!previousConfig) return view;
-      const config = { ...view.config };
+      if (!previousConfig || view.layout === 'table') return cleanedView;
+      const config = { ...cleanedView.config };
       for (const key of ['group_by', 'date_field', 'title_field'] as const) {
         if (previousConfig[key] === id) config[key] = id;
       }
-      return { ...view, config };
-    }) } };
+      return { ...cleanedView, config };
+    });
+    next = {
+      ...next,
+      dataset: { ...next.dataset, schema: { ...next.dataset.schema,
+        fields: next.dataset.schema.fields.filter((field) => field.id !== id),
+      } },
+      views: { ...next.views, items: views },
+    };
   }
   return next;
 }

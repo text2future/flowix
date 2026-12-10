@@ -501,6 +501,18 @@ impl MemoWatcher {
         self.mark_self_write_expected(path, None);
     }
 
+    pub fn expect_move_target(&self, source: &Path, target: &Path) {
+        if let Ok(mut tracker) = self.rename_tracker.lock() {
+            tracker.expect_move_target(source, target);
+        }
+    }
+
+    pub fn cancel_move_target(&self, target: &Path) {
+        if let Ok(mut tracker) = self.rename_tracker.lock() {
+            tracker.cancel_move_target(target);
+        }
+    }
+
     /// Announce that this backend is about to create a file inside `dir`. The
     /// window is registered before the write so the native create event is
     /// recognized even when it reaches the watcher first.

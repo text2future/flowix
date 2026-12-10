@@ -5,21 +5,360 @@ import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { addCalendarDateView, createTableDocument, serializeTableDocument } from './model';
 import { publishCollectionContent } from '@features/collection/public/content-events-api';
+import { publishNotebookPathMove, publishNotebookQueryInvalidated } from '@platform/tauri/notebook-change-events';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), resolveLocation: vi.fn(), list: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>), getIndexed: vi.fn(), listeners: new Set<(payload: { notebookId: string; relativePath?: string }) => void>(), recover: vi.fn(async () => [] as Array<{ oldPath: string; newPath: string }>), scan: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>) }));
 vi.mock('@platform/tauri/client', () => ({
+  collections: { recoverNoteMoves: mocks.recover, scanNoteDirectory: mocks.scan },
   externalDocuments: { read: mocks.read, write: mocks.write },
-  notes: { list: vi.fn(async () => []) },
+  notes: { list: mocks.list, getIndexed: mocks.getIndexed, resolveLocation: mocks.resolveLocation },
 }));
-vi.mock('@platform/tauri/event-bus', () => ({ subscribe: () => () => {} }));
+vi.mock('@platform/tauri/event-bus', () => ({ subscribe: (name: string, listener: (payload: { notebookId: string; relativePath?: string }) => void) => {
+  if (name !== 'flowix:path-note-changed') return () => {};
+  mocks.listeners.add(listener);
+  return () => { mocks.listeners.delete(listener); };
+} }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('./parse-table-document', async () => {
   const { parseTableDocument } = await import('./model');
   return { parseTableDocumentAsync: async (source: string) => parseTableDocument(source) };
 });
+
+it('applies a path event after an in-flight full refresh and refreshes events during saving', async () => {
+  mocks.read.mockResolvedValue(serializeTableDocument(createSessionTable()));
+  let finishList!: (value: Array<{ relativePath: string; title: string }>) => void;
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    mocks.scan.mockImplementationOnce(() => new Promise((resolve) => { finishList = resolve; }));
+    mocks.getIndexed.mockResolvedValue({ relativePath: 'a.md', title: 'new' });
+    act(() => { publishNotebookQueryInvalidated('nb'); for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    await vi.waitFor(() => expect(finishList).toBeTypeOf('function'));
+    await act(async () => { finishList([{ relativePath: 'a.md', title: 'old' }]); });
+    expect(session.notes[0].title).toBe('new');
+    act(() => session.setSaving(true));
+    mocks.scan.mockResolvedValue([{ relativePath: 'a.md', title: 'saved' }]);
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    await act(async () => session.setSaving(false));
+    expect(session.notes[0].title).toBe('saved');
+  } finally { act(() => root.unmount()); }
+});
 import { useTableSession } from './use-table-session';
 import { toast } from '@/lib/toast';
-beforeEach(() => usePropertyPresetStore.setState({ loaded: true, registry: { fields: [] } }));
+function createSessionTable() {
+  const table = createTableDocument();
+  const paths = ['a.md', 'b.md', ...Array.from({ length: 200 }, (_, index) => `note-${index}.md`)];
+  table.dataset.records.include = paths.map((path, index) => ({
+    id: `rec_${index.toString(16).padStart(32, '0')}`,
+    note_path: path,
+    updated_at: '2026-01-01T00:00:00.000Z',
+  }));
+  return table;
+}
+beforeEach(() => { mocks.recover.mockReset().mockResolvedValue([]); mocks.scan.mockReset().mockResolvedValue([]); mocks.list.mockReset().mockResolvedValue([]); mocks.getIndexed.mockReset(); mocks.resolveLocation.mockReset(); usePropertyPresetStore.setState({ loaded: true, registry: { fields: [] } }); });
+
+it('loads only collection notes and explicit legacy paths, ignoring unrelated events', async () => {
+  const table = createTableDocument();
+  table.dataset.records.include = [{ id: `rec_${'a'.repeat(32)}`, note_path: 'legacy.md', updated_at: '2026-01-01T00:00:00.000Z' }];
+  mocks.read.mockResolvedValue(serializeTableDocument(table));
+  const legacy = { relativePath: 'legacy.md', title: 'legacy' };
+  mocks.scan.mockResolvedValue([legacy]);
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb', editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(mocks.scan).toHaveBeenCalledWith('nb', table.collection.id, ['legacy.md']);
+    expect(mocks.list).not.toHaveBeenCalled();
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'unrelated.md' }); });
+    expect(mocks.getIndexed).not.toHaveBeenCalled();
+    expect(session.notes).toEqual([legacy]);
+    mocks.getIndexed.mockResolvedValue({ ...legacy, title: 'updated' });
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'legacy.md' }); });
+    expect(session.notes[0].title).toBe('updated');
+  } finally { act(() => root.unmount()); }
+});
+
+it('reconciles changes received before the owning notebook is resolved', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  let finishLocation!: (value: { notebookId: string }) => void;
+  mocks.resolveLocation.mockImplementationOnce(() => new Promise((resolve) => { finishLocation = resolve; }));
+  mocks.scan.mockResolvedValueOnce([]).mockResolvedValue([{ relativePath: 'a.md', title: 'new' }]);
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: null }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    await act(async () => { finishLocation({ notebookId: 'nb' }); });
+    expect(session.notes.map((note) => note.title)).toEqual(['new']);
+  } finally { act(() => root.unmount()); }
+});
+
+it('keeps move recovery information received before notebook resolution', async () => {
+  const table = createSessionTable();
+  table.dataset.records.include = [{ id: `rec_${'a'.repeat(32)}`, note_path: 'old.md', updated_at: new Date().toISOString() }];
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(table));
+  let finishLocation!: (value: { notebookId: string }) => void;
+  mocks.resolveLocation.mockImplementationOnce(() => new Promise((resolve) => { finishLocation = resolve; }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: null, editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => publishNotebookPathMove({ changeId: 'early-move', notebookId: 'nb', previousRelativePath: 'old.md', relativePath: 'new.md', directory: false }));
+    await act(async () => { finishLocation({ notebookId: 'nb' }); });
+    expect(session.notesLoadError).toContain('关联更新失败');
+  } finally { act(() => root.unmount()); }
+});
+
+it('refreshes changes received while the initial load is in flight', async () => {
+  const source = serializeTableDocument(createSessionTable());
+  let finishRead!: (value: string) => void;
+  mocks.read.mockReset().mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; })).mockResolvedValue(source);
+  mocks.scan.mockResolvedValueOnce([]).mockResolvedValue([{ relativePath: 'a.md', title: 'new' }]);
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => { root.render(<Probe />); });
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    await act(async () => { finishRead(source); });
+    expect(session.notes.map((note) => note.title)).toEqual(['new']);
+  } finally { act(() => root.unmount()); }
+});
+
+it('rechecks the index when a save starts and finishes during a path read', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  let finishRead!: (value: { relativePath: string; title: string }) => void;
+  mocks.getIndexed.mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    mocks.scan.mockResolvedValue([{ relativePath: 'a.md', title: 'saved' }]);
+    act(() => { session.setSaving(true); session.setSaving(false); });
+    await act(async () => { finishRead({ relativePath: 'a.md', title: 'stale' }); });
+    expect(session.notes.map((note) => note.title)).toEqual(['saved']);
+  } finally { act(() => root.unmount()); }
+});
+
+it('applies overlapping path refreshes in event order, including repeated paths', async () => {
+  mocks.read.mockResolvedValue(serializeTableDocument(createSessionTable()));
+  const pending: Array<(value: { relativePath: string; title: string }) => void> = [];
+  mocks.getIndexed.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  const emit = (relativePath: string) => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath }); };
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => { emit('a.md'); emit('b.md'); emit('a.md'); });
+    expect(mocks.getIndexed).toHaveBeenCalledTimes(1);
+    await act(async () => { pending[0]({ relativePath: 'a.md', title: 'old' }); });
+    await act(async () => { pending[1]({ relativePath: 'b.md', title: 'B' }); });
+    await act(async () => { pending[2]({ relativePath: 'a.md', title: 'new' }); });
+    expect(session.notes.map((note) => [note.relativePath, note.title])).toEqual([['a.md', 'new'], ['b.md', 'B']]);
+  } finally { act(() => root.unmount()); }
+});
+
+it('converges after a burst of path changes followed by a full invalidation', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  const finalNotes = Array.from({ length: 200 }, (_, index) => ({ relativePath: `note-${index}.md`, title: `updated-${index}` }));
+  const byPath = new Map(finalNotes.map((note) => [note.relativePath, note]));
+  mocks.scan.mockResolvedValueOnce([{ relativePath: 'deleted.md', title: 'old' }]).mockResolvedValue(finalNotes);
+  let finishFirst!: (value: { relativePath: string; title: string }) => void;
+  mocks.getIndexed.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockImplementation(async (_notebook: string, path: string) => byPath.get(path));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb', editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => {
+      for (const note of finalNotes) for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: note.relativePath });
+      publishNotebookQueryInvalidated('nb');
+    });
+    await act(async () => { finishFirst({ relativePath: 'note-0.md', title: 'stale' }); });
+    await vi.waitFor(() => expect(session.notes).toEqual(finalNotes));
+    expect(session.notesLoadError).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('retries a failed path refresh with a full refresh on the next event', async () => {
+  mocks.read.mockResolvedValue(serializeTableDocument(createSessionTable()));
+  mocks.getIndexed.mockRejectedValueOnce(new Error('index unavailable'));
+  const note = { relativePath: 'a.md', title: 'recovered' };
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    expect(session.notesLoadError).toBeTruthy();
+    mocks.scan.mockResolvedValue([note]);
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'b.md' }); });
+    expect(session.notes).toEqual([note]);
+    expect(session.notesLoadError).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('does not clear an initial notebook list failure with a partial path refresh', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  mocks.scan.mockRejectedValue(new Error('index unavailable'));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notesLoadError).toBeTruthy();
+    const notes = [{ relativePath: 'a.md', title: 'A' }, { relativePath: 'b.md', title: 'B' }];
+    mocks.scan.mockResolvedValue(notes);
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    expect(session.notes).toEqual(notes);
+    expect(session.notesLoadError).toBeNull();
+    expect(mocks.getIndexed).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); }
+});
+
+it('retries a failed directory scan on the next path event', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    mocks.scan.mockRejectedValueOnce(new Error('directory unavailable'));
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(session.notesLoadError).toContain('无法完整读取');
+    mocks.scan.mockResolvedValue([{ relativePath: 'a.md', title: 'recovered' }]);
+    await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    expect(session.notes.map((note) => note.title)).toEqual(['recovered']);
+    expect(session.notesLoadError).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('retains previously scanned directory notes until a later scan confirms deletion', async () => {
+  const table = createTableDocument();
+  const note = { relativePath: `.flowix/database/${table.collection.id}/kept.md`, title: 'kept' };
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(table));
+  mocks.scan.mockResolvedValueOnce([note]);
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb', editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notes).toEqual([note]);
+    mocks.scan.mockRejectedValueOnce(new Error('temporarily unavailable'));
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(session.notes).toEqual([note]);
+    expect(session.notesLoadError).toContain('无法完整读取');
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(session.notes).toEqual([]);
+    expect(session.notesLoadError).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
+
+it('ignores an in-flight read and waiting events after changing sessions', async () => {
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(createSessionTable()));
+  let finishRead!: (value: { relativePath: string; title: string }) => void;
+  mocks.getIndexed.mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe({ id }: { id: string }) { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb', expectedCollectionId: id }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe id="first" />));
+    act(() => { for (const listener of mocks.listeners) { listener({ notebookId: 'nb', relativePath: 'a.md' }); listener({ notebookId: 'nb', relativePath: 'b.md' }); } });
+    await act(async () => root.render(<Probe id="second" />));
+    await act(async () => { finishRead({ relativePath: 'a.md', title: 'old session' }); });
+    expect(session.notes).toEqual([]);
+    expect(mocks.getIndexed).toHaveBeenCalledTimes(1);
+  } finally { act(() => root.unmount()); }
+});
+
+it('surfaces a directory note even when the notebook index did not return it', async () => {
+  const table = createTableDocument();
+  mocks.read.mockResolvedValue(serializeTableDocument(table));
+  const note = { relativePath: `.flowix/database/${table.collection.id}/orphan.md`, title: 'orphan' };
+  mocks.scan.mockResolvedValue([note]);
+  mocks.write.mockImplementationOnce(async ({ content }: { content: string }) => ({ status: 'saved', content }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notes).toEqual([note]);
+    expect(session.document?.dataset.records.include.map((record) => record.note_path)).toEqual([note.relativePath]);
+    expect(mocks.scan).toHaveBeenCalledWith('nb', table.collection.id, []);
+    expect(mocks.list).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); }
+});
+
+it('does not treat a failed directory scan as confirmed missing files', async () => {
+  mocks.read.mockResolvedValue(serializeTableDocument(createTableDocument()));
+  mocks.scan.mockRejectedValue(new Error('permission denied'));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb' }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notesLoadError).toContain('无法完整读取');
+    expect(session.canRepairReferences).toBe(false);
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(session.notesLoadError).toContain('无法完整读取');
+  } finally { act(() => root.unmount()); }
+});
+
+it('keeps unresolved move recovery visible across unrelated refreshes', async () => {
+  mocks.read.mockResolvedValue(serializeTableDocument(createTableDocument()));
+  mocks.recover.mockResolvedValue([{ oldPath: 'old.md', newPath: 'new.md' }]);
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notesLoadError).toContain('old.md → new.md');
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(session.notesLoadError).toContain('old.md → new.md');
+  } finally { act(() => root.unmount()); }
+});
+
+it('protects stale references in every open table across refreshes until repaired', async () => {
+  const table = createTableDocument();
+  table.dataset.records.include = [{ id: `rec_${'a'.repeat(32)}`, note_path: 'old.md', updated_at: new Date().toISOString() }];
+  let content = serializeTableDocument(table);
+  mocks.read.mockImplementation(async () => content);
+  let first!: ReturnType<typeof useTableSession>;
+  let second!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    first = useTableSession({ filePath: '/notebook/a.table.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    second = useTableSession({ filePath: '/notebook/b.table.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => publishNotebookPathMove({ changeId: 'move', notebookId: 'nb', previousRelativePath: 'old.md', relativePath: 'new.md', directory: false }));
+    expect(first.notesLoadError).toContain('关联更新失败');
+    expect(second.notesLoadError).toContain('关联更新失败');
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(first.notesLoadError).toContain('关联更新失败');
+    await act(async () => first.load());
+    expect(first.notesLoadError).toContain('关联更新失败');
+    table.dataset.records.include[0].note_path = 'new.md';
+    content = serializeTableDocument(table);
+    await act(async () => publishNotebookQueryInvalidated('nb'));
+    expect(first.notesLoadError).toBeNull();
+    expect(second.notesLoadError).toBeNull();
+  } finally { act(() => root.unmount()); }
+});
 
 it('rejects overlapping writes and reports a version conflict without overwriting', async () => {
   const source = serializeTableDocument(createTableDocument());
@@ -242,5 +581,55 @@ it('reloads from disk after a conflict instead of retrying a stale base', async 
     expect(mocks.write).toHaveBeenCalledTimes(1);
     expect(mocks.read.mock.calls.length).toBeGreaterThan(readsBefore);
     expect(session.document).toBeTruthy();
+  } finally { act(() => root.unmount()); }
+});
+
+it('reconciles a burst of path changes and applies an event received during the full scan', async () => {
+  const table = createSessionTable();
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(table));
+  mocks.scan.mockResolvedValueOnce([{ relativePath: 'a.md', title: 'initial' }]);
+  let finishFirst!: (entry: { relativePath: string; title: string }) => void;
+  let finishScan!: (entries: Array<{ relativePath: string; title: string }>) => void;
+  mocks.getIndexed.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockResolvedValue({ relativePath: 'a.md', title: 'after scan' });
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: 'nb', editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    mocks.scan.mockImplementationOnce(() => new Promise((resolve) => { finishScan = resolve; }));
+    act(() => {
+      for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' });
+      for (let i = 0; i < 70; i++) for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' });
+    });
+    await act(async () => { finishFirst({ relativePath: 'a.md', title: 'before scan' }); });
+    await vi.waitFor(() => expect(finishScan).toBeTypeOf('function'));
+    act(() => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'a.md' }); });
+    await act(async () => { finishScan([{ relativePath: 'a.md', title: 'scan snapshot' }]); });
+    await vi.waitFor(() => expect(session.notes[0]?.title).toBe('after scan'));
+    expect(mocks.scan).toHaveBeenCalledTimes(2);
+  } finally { act(() => root.unmount()); }
+});
+
+it('coalesces unresolved ordinary events while retaining the owning notebook move', async () => {
+  const table = createSessionTable();
+  table.dataset.records.include = [{ id: `rec_${'a'.repeat(32)}`, note_path: 'old.md', updated_at: new Date().toISOString() }];
+  mocks.read.mockReset().mockResolvedValue(serializeTableDocument(table));
+  let finishLocation!: (value: { notebookId: string }) => void;
+  mocks.resolveLocation.mockImplementationOnce(() => new Promise((resolve) => { finishLocation = resolve; }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.table.yaml', notebookPath: '/notebook', notebookId: null, editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => {
+      for (let i = 0; i < 1000; i++) for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: `note-${i}.md` });
+      publishNotebookPathMove({ changeId: 'burst-move', notebookId: 'nb', previousRelativePath: 'old.md', relativePath: 'new.md', directory: false });
+      for (const listener of mocks.listeners) listener({ notebookId: 'other', relativePath: 'unrelated.md' });
+    });
+    await act(async () => { finishLocation({ notebookId: 'nb' }); });
+    expect(session.notesLoadError).toContain('关联更新失败');
+    expect(mocks.scan.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(mocks.scan.mock.calls.length).toBeLessThanOrEqual(3);
   } finally { act(() => root.unmount()); }
 });

@@ -21,7 +21,7 @@ export function findConditionFilterOption(
 }
 
 export function supportsOrdering(type: NoteFilterFieldType | undefined): boolean {
-  return type === 'Number' || type === 'Date';
+  return type === 'Number' || type === 'Score' || type === 'Date';
 }
 
 export function readNoteFilterDraft(defaultFieldId: string, fields: NoteFilterEditorField[], config: NoteFilterConfig | null, options: NoteFilterOption[]): NoteFilterCondition {

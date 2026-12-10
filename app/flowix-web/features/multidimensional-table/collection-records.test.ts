@@ -58,19 +58,25 @@ function note(relativePath: string, properties: Record<string, unknown> = {}): N
 const DATABASE_NOTE = '.flowix/database/col_1/a.md';
 
 describe('collection records', () => {
+  it('does not inspect notes when there is no auto-collect filter', () => {
+    const document = tableDocument();
+    const notes = new Proxy([] as NoteEntry[], { get: () => { throw new Error('unexpected note traversal'); } });
+    expect(collectionConditionRecords({ document, notes, filterFields: document.dataset.schema.fields })).toEqual([]);
+    expect(collectionDatasetRecords({ document, notes, filterFields: document.dataset.schema.fields })).toEqual([]);
+  });
   it('keeps explicit records in stored order when nothing is collected', () => {
     const document = tableDocument({ include: [{ id: 'r1', note_path: '项目/a.md' }, { id: 'r2', note_path: '项目/b.md' }] });
 
     const records = collectionDatasetRecords({ document, notes: [note('项目/a.md')], filterFields: document.dataset.schema.fields });
 
-    expect(records.map((record) => [record.id, record.note_path])).toEqual([['r1', '项目/a.md'], ['r2', '项目/b.md']]);
+    expect(records.map((record) => record.note_path)).toEqual(['项目/a.md', '项目/b.md']);
   });
 
   it('collects notes that match the table condition when no record is linked', () => {
     const document = tableDocument({
       filter: { path: '', match: 'all', conditions: [{ field: 'status', op: 'eq', value: '进行中' }] },
     });
-    const notes = [note(DATABASE_NOTE, { status: '进行中' }), note('.flowix/database/col_1/b.md', { status: '已完成' })];
+    const notes = [note(DATABASE_NOTE, { status: '进行中' }), note('.flowix/database/col_1/b.md', { status: '已完成' }), note('其他/外部.md', { status: '进行中' })];
 
     const records = collectionConditionRecords({ document, notes, filterFields: document.dataset.schema.fields });
 

@@ -13,16 +13,69 @@ import { DialogFooter } from '@shared/ui/dialog-footer';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
 import { Input } from '@shared/ui/input';
 import { ChevronLeft,ChevronRight,LoaderCircle,Plus } from 'lucide-react';
-import { Fragment,useCallback,useEffect,useId,useMemo,useRef,useState,type PointerEvent } from 'react';
+import { useCallback,useEffect,useId,useMemo,useRef,useState,type PointerEvent,type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableField,TableRecord } from './model';
 import { KANBAN_UNASSIGNED_GROUP_ID } from './view-index';
+import { useTableCardListWindow, type CardListWindowInsertion, type CardListWindowItem } from './use-table-card-list-window';
 
 type ValueRenderer = (record: TableRecord, field: TableField) => string;
 type DropKanbanRecord = (recordId: string, groupId: string, beforeRecordId: string | null) => void | Promise<void>;
 interface KanbanRecordDragResource { kind: 'kanban-record'; recordId: string }
 type KanbanDragItem = NotebookNoteDragResource | KanbanRecordDragResource;
 interface KanbanDropLocation { groupId: string; beforeRecordId: string | null }
+interface KanbanCardEntry extends CardListWindowItem {
+  kind: 'record' | 'internal-preview' | 'external-preview';
+  record?: TableRecord;
+  label?: string;
+}
+
+const EMPTY_KANBAN_OPTIONS: NonNullable<TableField['options']> = [];
+const EMPTY_KANBAN_ITEMS: readonly KanbanCardEntry[] = [];
+const EMPTY_CARD_INSERTIONS: readonly CardListWindowInsertion<KanbanCardEntry>[] = [];
+
+function KanbanLaneContent({ items, insertions, pageScroll, pageScrollRoot, retainedRecordId, emptyState, renderItem }: {
+  items: readonly KanbanCardEntry[];
+  insertions: readonly CardListWindowInsertion<KanbanCardEntry>[];
+  pageScroll: boolean;
+  pageScrollRoot: HTMLDivElement | null;
+  retainedRecordId: string | null;
+  emptyState?: ReactNode;
+  renderItem: (item: KanbanCardEntry) => ReactNode;
+}) {
+  const window = useTableCardListWindow({ items, insertions, pageScrollRoot, pageScroll, retainedRecordId });
+  const [manualPaging, setManualPaging] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(window.count / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const displayed = manualPaging
+    ? Array.from({ length: Math.min(pageSize, window.count - currentPage * pageSize) }, (_, index) => ({ index: currentPage * pageSize + index, start: 0 }))
+    : window.items;
+  return <div ref={window.setLaneScrollRoot} className="multidimensional-table__kanban-lane-content min-h-0 overflow-y-auto flex flex-col px-2.5 pt-[5px] pb-4">
+    {window.count > 0 && <div className="flex flex-wrap justify-end gap-2 pb-1 text-xs text-[var(--muted-foreground)]">
+      {manualPaging && pageCount > 1 && <>
+        <button type="button" disabled={currentPage === 0 || Boolean(retainedRecordId)} onClick={() => setPage(currentPage - 1)}>上一页</button>
+        <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+        <button type="button" disabled={currentPage >= pageCount - 1 || Boolean(retainedRecordId)} onClick={() => setPage(currentPage + 1)}>下一页</button>
+      </>}
+      <button type="button" aria-pressed={manualPaging} disabled={Boolean(retainedRecordId)} onClick={() => { setPage(0); setManualPaging((current) => !current); }}>{manualPaging ? '自动窗口' : '分页浏览'}</button>
+    </div>}
+    {window.count > 0 ? <div ref={window.contentRef} className="relative w-full" style={manualPaging ? undefined : { height: window.totalHeight }}>
+      {displayed.map((virtualItem) => {
+        const item = window.itemAt(virtualItem.index);
+        if (!item) return null;
+        return <div
+          key={item.id}
+          data-index={virtualItem.index}
+          ref={manualPaging ? undefined : window.measureElement}
+          className={manualPaging ? 'pb-2' : 'absolute left-0 right-0 top-0 pb-2'}
+          style={manualPaging ? undefined : { transform: `translateY(${virtualItem.start - window.scrollMargin}px)` }}
+        >{renderItem(item)}</div>;
+      })}
+    </div> : emptyState}
+  </div>;
+}
 
 function isKanbanRecordDragResource(item: unknown): item is KanbanRecordDragResource {
   if (!item || typeof item !== 'object') return false;
@@ -30,7 +83,11 @@ function isKanbanRecordDragResource(item: unknown): item is KanbanRecordDragReso
   return resource.kind === 'kanban-record' && typeof resource.recordId === 'string';
 }
 
-export function TableKanbanView({ groupField, titleField, records, groups, renderValue, recordStatus, noteIconForRecord, onDropRecord, onExternalNoteDrop, dropNotebookId, canDropExternal = false, onReorderLane, onAddTask, onAddLane, onOpenRecord, onRenameRecord, onDeleteRecord, canAddTask = true, canAddLane = true, embeddedInEditor = false, pageScroll = false }: {
+function recordEntry(record: TableRecord): KanbanCardEntry {
+  return { id: record.id, recordId: record.id, kind: 'record', record };
+}
+
+export function TableKanbanView({ groupField, titleField, records, groups, renderValue, recordStatus, noteIconForRecord, onDropRecord, onExternalNoteDrop, dropNotebookId, canDropExternal = false, onReorderLane, onAddTask, onAddLane, onOpenRecord, onRenameRecord, onDeleteRecord, canAddTask = true, canAddLane = true, embeddedInEditor = false, pageScroll = false, pageScrollRoot = null }: {
   groupField: TableField;
   titleField: TableField;
   records?: TableRecord[];
@@ -52,6 +109,7 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
   canAddLane?: boolean;
   embeddedInEditor?: boolean;
   pageScroll?: boolean;
+  pageScrollRoot?: HTMLDivElement | null;
 }) {
   const { t } = useI18n();
   const [draggingRecordId, setDraggingRecordId] = useState<string | null>(null);
@@ -78,13 +136,30 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
   const kanbanTargetId = useId();
   const externalDropConfigRef = useRef({ groupField, dropNotebookId, canDropExternal, onExternalNoteDrop, onDropRecord });
   externalDropConfigRef.current = { groupField, dropNotebookId, canDropExternal, onExternalNoteDrop, onDropRecord };
-  const laneOptions = groupField.options ?? [];
+  const laneOptions = groupField.options ?? EMPTY_KANBAN_OPTIONS;
   const allRecords = useMemo(() => records ?? [...new Map([...groups.values()].flat().map((record) => [record.id, record])).values()], [groups, records]);
-  const assignedRecordIds = new Set(laneOptions.flatMap((option) => groups.get(option.id) ?? []).map((record) => record.id));
-  const unassignedRecords = allRecords.filter((record) => !assignedRecordIds.has(record.id));
-  // The dragged card stays mounted (dimmed) as its own origin placeholder; a
-  // floating preview follows the cursor and a ghost shows the drop slot.
-  const visibleUnassignedRecords = unassignedRecords;
+  const assignedRecordIds = useMemo(() => new Set(laneOptions.flatMap((option) => groups.get(option.id) ?? []).map((record) => record.id)), [groups, laneOptions]);
+  const unassignedRecords = useMemo(() => allRecords.filter((record) => !assignedRecordIds.has(record.id)), [allRecords, assignedRecordIds]);
+  const unassignedItems = useMemo(() => unassignedRecords.map(recordEntry), [unassignedRecords]);
+  const unassignedIndexes = useMemo(() => {
+    const indexes = new Map<string, number>();
+    unassignedItems.forEach((item, index) => indexes.set(item.recordId!, index));
+    return indexes;
+  }, [unassignedItems]);
+  const laneItemsById = useMemo(() => {
+    const itemsById = new Map<string, KanbanCardEntry[]>();
+    for (const option of laneOptions) itemsById.set(option.id, (groups.get(option.id) ?? []).map(recordEntry));
+    return itemsById;
+  }, [groups, laneOptions]);
+  const laneIndexesById = useMemo(() => {
+    const indexesById = new Map<string, Map<string, number>>();
+    for (const [id, items] of laneItemsById) {
+      const indexes = new Map<string, number>();
+      items.forEach((item, index) => indexes.set(item.recordId!, index));
+      indexesById.set(id, indexes);
+    }
+    return indexesById;
+  }, [laneItemsById]);
   const draggedRecord = useMemo(() => draggingRecordId
     ? allRecords.find((record) => record.id === draggingRecordId) ?? null
     : null, [allRecords, draggingRecordId]);
@@ -101,6 +176,7 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
         <div className={`min-w-0 flex-1 text-sm font-medium leading-5 ${(onRenameRecord || onDeleteRecord) ? 'pr-7' : ''} ${status === 'missing' ? 'text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}`}>
           {status === 'missing' && <span className="mr-1">未找到</span>}
           <TableRecordTitle record={record} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} label={displayTitle} titleClassName="min-w-0 break-words" />
+          {onOpenRecord && (status === 'linked' || status === 'missing') && <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => onOpenRecord(record.id)} aria-label={`打开 ${displayTitle}`} title="打开" className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]"><ArrowSquareOutIcon className="h-3 w-3" aria-hidden="true" />打开</button>}
         </div>
         {(onOpenRecord || onRenameRecord || onDeleteRecord) && <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -124,6 +200,14 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
       {status === 'unknown' && <div className="mt-2 text-xs text-[var(--muted-foreground)]">无法确认关联状态</div>}
     </article>;
   };
+  const renderListEntry = (item: KanbanCardEntry) => {
+    if (item.kind === 'record' && item.record) return renderRecordCard(item.record);
+    return <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
+      {item.kind === 'internal-preview' && item.record
+        ? <TableRecordTitle record={item.record} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} titleClassName="min-w-0 break-words" className="text-sm font-medium leading-5 text-[var(--foreground)]" />
+        : <div className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--foreground)]">{item.label}</div>}
+    </article>;
+  };
   const previewLaneOptions = (() => {
     if (!draggingLaneId || !laneDropTarget) return laneOptions;
     const sourceIndex = laneOptions.findIndex((option) => option.id === draggingLaneId);
@@ -134,6 +218,35 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
     nextOptions.splice(targetIndex + (laneDropTarget.insertAfter ? 1 : 0), 0, laneOptions[sourceIndex]);
     return nextOptions;
   })();
+  const laneInsertionsById = useMemo(() => {
+    const result = new Map<string, CardListWindowInsertion<KanbanCardEntry>[]>();
+    const addInsertion = (groupId: string, beforeRecordId: string | null, item: KanbanCardEntry) => {
+      const items = groupId === KANBAN_UNASSIGNED_GROUP_ID ? unassignedItems : laneItemsById.get(groupId);
+      if (!items) return;
+      const indexes = groupId === KANBAN_UNASSIGNED_GROUP_ID ? unassignedIndexes : laneIndexesById.get(groupId);
+      const index = beforeRecordId === null ? items.length : indexes?.get(beforeRecordId) ?? items.length;
+      const existing = result.get(groupId);
+      if (existing) existing.push({ index, item });
+      else result.set(groupId, [{ index, item }]);
+    };
+
+    if (externalDropPreview) {
+      const groupId = externalDropPreview.groupId;
+      addInsertion(groupId, externalDropPreview.beforeRecordId, {
+        id: `external:${groupId}:${externalDropPreview.beforeRecordId ?? 'end'}`,
+        kind: 'external-preview',
+        label: externalDropPreview.label,
+      });
+    }
+    if (showInsertionPreview && draggedRecord && dropTarget) {
+      addInsertion(dropTarget.groupId, dropTarget.beforeRecordId, {
+        id: `internal:${dropTarget.groupId}:${draggedRecord.id}:${dropTarget.beforeRecordId ?? 'end'}`,
+        kind: 'internal-preview',
+        record: draggedRecord,
+      });
+    }
+    return result;
+  }, [dropTarget, draggedRecord, externalDropPreview, laneIndexesById, laneItemsById, showInsertionPreview, unassignedIndexes, unassignedItems]);
 
   const laneTargetAt = (x: number, y: number, sourceOptionId: string) => {
     const element = document.elementFromPoint(x, y) as HTMLElement | null;
@@ -152,14 +265,22 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
     const groupId = lane?.dataset.kanbanLane
       ?? (lane?.dataset.kanbanUnassigned === 'true' ? KANBAN_UNASSIGNED_GROUP_ID : null);
     if (!lane || !kanbanBoardRef.current?.contains(lane) || !groupId) return null;
-    const beforeCard = [...lane.querySelectorAll<HTMLElement>('[data-kanban-record]')]
-      .filter((card) => card.dataset.kanbanRecord !== draggedRecordId)
-      .find((card) => {
-        const bounds = card.getBoundingClientRect();
-        return y < bounds.top + bounds.height / 2;
-      });
-    return { groupId, beforeRecordId: beforeCard?.dataset.kanbanRecord ?? null };
-  }, []);
+    const cards = [...lane.querySelectorAll<HTMLElement>('[data-kanban-record]')]
+      .filter((card) => card.dataset.kanbanRecord !== draggedRecordId);
+    const beforeCard = cards.find((card) => {
+      const bounds = card.getBoundingClientRect();
+      return y < bounds.top + bounds.height / 2;
+    });
+    if (beforeCard) return { groupId, beforeRecordId: beforeCard.dataset.kanbanRecord ?? null };
+    // The DOM contains only the current window or page. Dropping after its
+    // final card means before its next record in the complete lane, not the
+    // end of the lane.
+    const lastId = cards.at(-1)?.dataset.kanbanRecord;
+    const items = groupId === KANBAN_UNASSIGNED_GROUP_ID ? unassignedItems : laneItemsById.get(groupId);
+    const lastIndex = lastId ? items?.findIndex((item) => item.recordId === lastId) ?? -1 : -1;
+    const next = lastIndex >= 0 ? items?.slice(lastIndex + 1).find((item) => item.recordId !== draggedRecordId) : undefined;
+    return { groupId, beforeRecordId: next?.recordId ?? null };
+  }, [laneItemsById, unassignedItems]);
 
   useEffect(() => registerDropTarget<KanbanDragItem, KanbanDropLocation>({
     id: `kanban:${kanbanTargetId}`,
@@ -206,7 +327,8 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
       if (records.length === 1 && records.length === preview.payload.items.length) {
         setExternalDropPreview(null);
         setDraggingRecordId(records[0].recordId);
-        setDropTarget(preview.location);
+        setDropTarget((current) => current?.groupId === preview.location.groupId
+          && current?.beforeRecordId === preview.location.beforeRecordId ? current : preview.location);
         return;
       }
       const notes = preview.payload.items.filter(isMarkdownNoteDragResource);
@@ -358,23 +480,22 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
             </div>
           </>}
         </header>
-        {!unassignedCollapsed && <div className="multidimensional-table__kanban-lane-content min-h-0 overflow-y-auto flex flex-col gap-2 px-2.5 pt-[5px] pb-4">
-          {visibleUnassignedRecords.map((record) => <Fragment key={record.id}>
-            {externalDropPreview?.groupId === KANBAN_UNASSIGNED_GROUP_ID && externalDropPreview.beforeRecordId === record.id && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-              <div className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--foreground)]">{externalDropPreview.label}</div>
-            </article>}
-            {renderRecordCard(record)}
-          </Fragment>)}
-          {externalDropPreview?.groupId === KANBAN_UNASSIGNED_GROUP_ID && externalDropPreview.beforeRecordId === null && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-            <div className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--foreground)]">{externalDropPreview.label}</div>
-          </article>}
-          {unassignedRecords.length === 0 && externalDropPreview?.groupId !== KANBAN_UNASSIGNED_GROUP_ID && <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">无未分配数据</div>}
-        </div>}
+        {!unassignedCollapsed && <KanbanLaneContent
+          items={unassignedItems}
+          insertions={laneInsertionsById.get(KANBAN_UNASSIGNED_GROUP_ID) ?? EMPTY_CARD_INSERTIONS}
+          pageScroll={pageScroll}
+          pageScrollRoot={pageScrollRoot}
+          retainedRecordId={draggingRecordId}
+          emptyState={unassignedRecords.length === 0 && (laneInsertionsById.get(KANBAN_UNASSIGNED_GROUP_ID)?.length ?? 0) === 0
+            ? <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">无未分配数据</div>
+            : undefined}
+          renderItem={renderListEntry}
+        />}
       </section>
       {previewLaneOptions.map((option) => {
         const group = groups.get(option.id) ?? [];
-        const visibleGroup = group;
-        const showEndPreview = showInsertionPreview && dropTarget?.groupId === option.id && dropTarget.beforeRecordId === null;
+        const laneItems = laneItemsById.get(option.id) ?? EMPTY_KANBAN_ITEMS;
+        const laneInsertions = laneInsertionsById.get(option.id) ?? EMPTY_CARD_INSERTIONS;
         return <section key={option.id} data-kanban-lane={option.id} className={`multidimensional-table__kanban-lane flex w-64 shrink-0 flex-col rounded-xl border border-[var(--border)] transition-opacity ${draggingLaneId === option.id ? 'opacity-50' : ''}`}>
           <header title="拖动调整泳道顺序" className="flex min-h-10 touch-none select-none cursor-grab items-center justify-between gap-3 px-3.5 pt-3.5 pb-1.5 active:cursor-grabbing" onPointerDown={(event) => onLanePointerDown(event, option.id)} onPointerMove={onLanePointerMove} onPointerUp={onLanePointerUp} onPointerCancel={onLanePointerCancel}>
             <h2 className="min-w-0 truncate text-sm font-semibold text-[var(--foreground)]">{option.label}</h2>
@@ -383,24 +504,17 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
               {onAddTask && <button type="button" aria-label={`在${option.label}中添加任务`} title="添加任务" disabled={!canAddTask} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onAddTask(option.id); }} className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)] disabled:opacity-40"><Plus className="h-4 w-4" aria-hidden="true" /></button>}
             </div>
           </header>
-          <div className="multidimensional-table__kanban-lane-content min-h-0 overflow-y-auto flex flex-col gap-2 px-2.5 pt-[5px] pb-4">
-            {visibleGroup.map((record) => <Fragment key={record.id}>
-                {externalDropPreview?.groupId === option.id && externalDropPreview.beforeRecordId === record.id && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-                  <div className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--foreground)]">{externalDropPreview.label}</div>
-                </article>}
-                {showInsertionPreview && draggedRecord && dropTarget?.groupId === option.id && dropTarget.beforeRecordId === record.id && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-                  <TableRecordTitle record={draggedRecord} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} titleClassName="min-w-0 break-words" className="text-sm font-medium leading-5 text-[var(--foreground)]" />
-                </article>}
-                {renderRecordCard(record)}
-              </Fragment>)}
-            {showEndPreview && draggedRecord && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-              <TableRecordTitle record={draggedRecord} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} titleClassName="min-w-0 break-words" className="text-sm font-medium leading-5 text-[var(--foreground)]" />
-            </article>}
-            {externalDropPreview?.groupId === option.id && externalDropPreview.beforeRecordId === null && <article aria-hidden="true" className="multidimensional-table__kanban-card pointer-events-none rounded-lg border border-[var(--border)] px-2 py-2 opacity-50">
-              <div className="min-w-0 break-words text-sm font-medium leading-5 text-[var(--foreground)]">{externalDropPreview.label}</div>
-            </article>}
-            {visibleGroup.length === 0 && !showEndPreview && externalDropPreview?.groupId !== option.id && <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">拖动记录到此处</div>}
-          </div>
+          <KanbanLaneContent
+            items={laneItems}
+            insertions={laneInsertions}
+            pageScroll={pageScroll}
+            pageScrollRoot={pageScrollRoot}
+            retainedRecordId={draggingRecordId}
+            emptyState={group.length === 0 && laneInsertions.length === 0
+              ? <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">拖动记录到此处</div>
+              : undefined}
+            renderItem={renderListEntry}
+          />
         </section>;
       })}
       {onAddLane && <div className="flex min-h-10 w-10 shrink-0 flex-col items-center rounded-xl border border-dashed border-[var(--border)]">

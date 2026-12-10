@@ -215,6 +215,7 @@ const zhCN = {
   "document.properties.type.text": "文本",
   "document.properties.type.boolean": "是否",
   "document.properties.type.number": "数字",
+  "document.properties.type.score": "评分",
   "document.properties.type.date": "日期",
   "document.properties.type.url": "链接",
   "document.properties.type.icon": "图标",

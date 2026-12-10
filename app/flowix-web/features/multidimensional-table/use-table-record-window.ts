@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TableRecord, TableViewType } from './model';
 import { tableVisibleRecords } from './table-visible-records';
 
@@ -14,7 +14,10 @@ export function useTableRecordWindow({ records, datasetRecords, pageSize, embedd
 }) {
   const [page, setPage] = useState(0);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [pendingRecordId, setPendingRecordId] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ id: string; viewId: string | null; loadGeneration: number; embedded: boolean } | null>(null);
+  const setPendingRecordId = useCallback((id: string | null) => {
+    setPending(id ? { id, viewId, loadGeneration, embedded } : null);
+  }, [viewId, loadGeneration, embedded]);
 
   useEffect(() => {
     setPage(0);
@@ -22,16 +25,21 @@ export function useTableRecordWindow({ records, datasetRecords, pageSize, embedd
   }, [loadGeneration, viewId, embedded]);
 
   useEffect(() => {
-    if (layout !== 'table' || !pendingRecordId) return;
-    if (embedded && pinnedIds.includes(pendingRecordId)) {
-      setPendingRecordId(null);
+    if (!pending) return;
+    if (pending.viewId !== viewId || pending.loadGeneration !== loadGeneration || pending.embedded !== embedded) {
+      setPending(null);
       return;
     }
-    const index = records.findIndex((record) => record.id === pendingRecordId);
+    if (layout !== 'table') return;
+    if (embedded && pinnedIds.includes(pending.id)) {
+      setPending(null);
+      return;
+    }
+    const index = records.findIndex((record) => record.id === pending.id);
     if (index < 0) return;
     setPage((current) => Math.max(current, Math.floor(index / pageSize)));
-    setPendingRecordId(null);
-  }, [layout, embedded, pendingRecordId, pinnedIds, pageSize, records]);
+    setPending(null);
+  }, [layout, embedded, pending, pinnedIds, pageSize, records, viewId, loadGeneration]);
 
   const pageCount = Math.max(1, Math.ceil(records.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);

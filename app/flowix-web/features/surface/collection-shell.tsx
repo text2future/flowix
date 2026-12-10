@@ -273,6 +273,7 @@ export function CollectionShell({ host, filePath: filePathProp = null, folderPat
       showNavigation={false}
       panelControlsRef={panelControlsRef}
       collectionActionsHost={datasetFilterOwner ? datasetFilterOwner === 'notes' ? actionsHost : INACTIVE_COLLECTION_ACTIONS_HOST : activeHostTab === null ? actionsHost : INACTIVE_COLLECTION_ACTIONS_HOST}
+      showAddNoteAction
       assetFilterMenu={hasAssetViews ? <CollectionAssetFilterMenu source={existing?.source} indexPath={indexPath} notebookPath={notebookPath ?? ''} editable={editable} /> : undefined}
       onDatasetFilterOpenChange={(open) => handleDatasetFilterVisibilityChange('notes', open)}
       onSurfaceLifecycleReady={activeHostTab === null ? tableProps.onSurfaceLifecycleReady : undefined}

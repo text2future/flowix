@@ -4,7 +4,7 @@
 //! 转 Markdown 只认后者 —— 它要在源文件旁边写盘，一次打开授权不够。
 use std::collections::HashSet;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -40,6 +40,64 @@ pub async fn read_file(
         .await
         .ok()
         .flatten()
+}
+
+const NOTE_PREVIEW_PREFIX_BYTES: u64 = 32 * 1024;
+
+fn read_note_prefix(reader: impl Read, limit: u64) -> Option<String> {
+    let mut bytes = Vec::new();
+    reader.take(limit).read_to_end(&mut bytes).ok()?;
+    match String::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        Err(error) if error.utf8_error().error_len().is_none() => {
+            let valid = error.utf8_error().valid_up_to();
+            let mut bytes = error.into_bytes();
+            bytes.truncate(valid);
+            String::from_utf8(bytes).ok()
+        }
+        Err(_) => None,
+    }
+}
+
+/// Read a bounded Markdown prefix for gallery previews without loading the full note.
+#[tauri::command]
+pub async fn read_note_preview_prefix(
+    file_path: String,
+    space_path: String,
+    app: AppHandle,
+) -> Option<String> {
+    let path = dunce::canonicalize(file_path).ok()?;
+    if !path.is_file()
+        || !path.extension().and_then(|value| value.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+        || !can_access_scoped_file_with_state(&path, Some(&space_path), app.state::<AppState>().inner())
+    {
+        return None;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = fs::File::open(path).ok()?;
+        // A capped read can end inside a UTF-8 character. Discard only that
+        // incomplete suffix; reject genuinely invalid note contents.
+        read_note_prefix(file, NOTE_PREVIEW_PREFIX_BYTES)
+    }).await.ok().flatten()
+}
+
+#[cfg(test)]
+mod note_preview_prefix_tests {
+    use super::read_note_prefix;
+
+    #[test]
+    fn bounds_reads_and_preserves_utf8_boundaries() {
+        let input = "ab你好world".as_bytes();
+        assert_eq!(read_note_prefix(input, 4).as_deref(), Some("ab"));
+        assert_eq!(read_note_prefix(input, 5).as_deref(), Some("ab你"));
+        assert_eq!(read_note_prefix(input, 64).as_deref(), Some("ab你好world"));
+    }
+
+    #[test]
+    fn rejects_invalid_utf8_inside_the_prefix() {
+        assert!(read_note_prefix(&b"valid\xfftext"[..], 32).is_none());
+    }
 }
 
 const MAX_DOCX_PREVIEW_BYTES: u64 = 50 * 1024 * 1024;

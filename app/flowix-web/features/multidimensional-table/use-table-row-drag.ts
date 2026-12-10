@@ -16,7 +16,13 @@ interface RowDragOptions {
   nextRecordId: string | null;
   disabled: boolean;
   sorted: boolean;
-  confirmClearSort: () => boolean;
+  /** Legacy synchronous confirmation for callers that do not provide a dialog. */
+  confirmClearSort?: () => boolean;
+  requestClearSortConfirmation?: (request: {
+    recordId: string;
+    beforeRecordId: string | null;
+    viewId: string | null;
+  }) => void;
   onReorder: (recordId: string, beforeRecordId: string | null, clearSort: boolean) => Promise<unknown>;
 }
 
@@ -70,12 +76,13 @@ export function useTableRowDrag({
   disabled,
   sorted,
   confirmClearSort,
+  requestClearSortConfirmation,
   onReorder,
 }: RowDragOptions) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropMarker, setDropMarker] = useState<DropMarker | null>(null);
-  const latest = useRef({ recordIds, viewId, nextRecordId, disabled, sorted, confirmClearSort, onReorder });
-  latest.current = { recordIds, viewId, nextRecordId, disabled, sorted, confirmClearSort, onReorder };
+  const latest = useRef({ recordIds, viewId, nextRecordId, disabled, sorted, confirmClearSort, requestClearSortConfirmation, onReorder });
+  latest.current = { recordIds, viewId, nextRecordId, disabled, sorted, confirmClearSort, requestClearSortConfirmation, onReorder };
   const session = useRef<{
     recordId: string;
     pointerId: number;
@@ -212,20 +219,27 @@ export function useTableRowDrag({
       if (session.current !== drag) return;
       const beforeRecordId = drag.beforeRecordId;
       const active = drag.active;
-      const sortedAtDrop = latest.current.sorted;
+      const current = latest.current;
+      const sortedAtDrop = current.sorted;
       const reorderedIds = active && drag.validDrop
-        ? moveRecordId(latest.current.recordIds, drag.recordId, beforeRecordId)
-        : [...latest.current.recordIds];
+        ? moveRecordId(current.recordIds, drag.recordId, beforeRecordId)
+        : [...current.recordIds];
       const changed = active && drag.validDrop
-        && reorderedIds.some((id, index) => id !== latest.current.recordIds[index]);
+        && reorderedIds.some((id, index) => id !== current.recordIds[index]);
       if (!changed) {
         clear();
         return;
       }
-      const clearSort = sortedAtDrop && latest.current.confirmClearSort();
       clear();
-      if (sortedAtDrop && !clearSort) return;
-      void latest.current.onReorder(drag.recordId, beforeRecordId, clearSort).catch(() => undefined);
+      if (sortedAtDrop) {
+        if (current.requestClearSortConfirmation) {
+          current.requestClearSortConfirmation({ recordId: drag.recordId, beforeRecordId, viewId: drag.viewId });
+        } else if (current.confirmClearSort?.()) {
+          void current.onReorder(drag.recordId, beforeRecordId, true).catch(() => undefined);
+        }
+        return;
+      }
+      void current.onReorder(drag.recordId, beforeRecordId, false).catch(() => undefined);
     };
 
     const cancel = (event: PointerEvent) => {

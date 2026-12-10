@@ -113,6 +113,7 @@ const zhCN = {
   "collection.readOnlySystemTime": "创建时间和更新时间由系统维护，不能通过拖动修改",
   "collection.filter.notes": "笔记筛选",
   "collection.filter.assets": "资料筛选",
+  "collection.addNote": "添加笔记",
   // 列表区域右键菜单（各 tab 共用一套，条目按 tab 类型给）
   "collection.areaMenu.importNotes": "导入笔记 .md",
   "collection.areaMenu.importFilesFailed": "{count} 个文件导入失败",

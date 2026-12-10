@@ -194,6 +194,31 @@ describe('Editor bubble menu overlays', () => {
       .toMatch(/标题 1|Heading 1/);
   });
 
+  it.each([
+    { content: '# **Alpha** beta', text: 'Alpha', expected: '<p>Alpha beta</p>' },
+    { content: '- **Alpha** beta', text: 'Alpha', expected: '<p>Alpha beta</p>' },
+    { content: '**Alpha beta**', text: 'Alpha', expected: '<p>Alpha<strong> beta</strong></p>' },
+  ])('clears block and selected inline formatting: $content', async ({ content, text, expected }) => {
+    stubLayout();
+    const { element, getEditor } = renderEditor(content);
+    await act(async () => root.render(element));
+    const editor = getEditor();
+    let pos = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (node.isText && node.text?.startsWith(text)) pos = offset;
+    });
+    await act(async () => {
+      editor.view.focus();
+      editor.commands.setTextSelection({ from: pos, to: pos + text.length });
+    });
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.selection-bubble-menu .selection-bubble-button')];
+    const clear = buttons.find((button) => /清除样式|Clear formatting/.test(button.getAttribute('aria-label') ?? ''));
+    expect(clear).toBeDefined();
+    expect(buttons.at(-1)).toBe(clear);
+    await act(async () => { clear!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    expect(editor.getHTML()).toBe(expected);
+  });
+
   it('hides the block switcher for table text and restores it for body text', async () => {
     stubLayout();
     const { element, getEditor } = renderEditor('| Header |\n| --- |\n| Alpha |\n\nOutside');
@@ -213,6 +238,14 @@ describe('Editor bubble menu overlays', () => {
     expect(document.querySelector('.selection-bubble-menu')).not.toBeNull();
     expect(document.querySelector('.selection-bubble-dropdown-trigger')).toBeNull();
     expect(document.querySelector('.selection-bubble-menu .selection-bubble-button')).not.toBeNull();
+    await act(async () => { editor.commands.toggleBold(); });
+    const clear = [...document.querySelectorAll<HTMLButtonElement>('.selection-bubble-menu button')]
+      .find((button) => /清除样式|Clear formatting/.test(button.getAttribute('aria-label') ?? ''));
+    expect(clear).toBeDefined();
+    await act(async () => { clear!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    expect(editor.state.doc.firstChild?.type.name).toBe('table');
+    expect(editor.view.dom.querySelector('td strong')).toBeNull();
+    expect(editor.view.dom.querySelector('td')?.textContent).toBe('Alpha');
 
     await selectText('Outside');
     expect(document.querySelector('.selection-bubble-dropdown-trigger')).not.toBeNull();

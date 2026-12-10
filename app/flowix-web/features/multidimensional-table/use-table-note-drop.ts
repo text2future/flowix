@@ -1,3 +1,4 @@
+import { isTableDatabaseNote } from './table-database-filter';
 import { useCallback, useState, type RefObject } from 'react';
 
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
@@ -32,9 +33,9 @@ export interface UseTableNoteDropInput {
   calendarField: TableField | undefined;
   datasetRecords: TableRecord[];
   embeddedInEditor: boolean;
+  galleryPaged?: boolean;
   tablePageSize: number;
   galleryPageSize: number;
-  galleryCurrentPage: number;
   currentPage: number;
   nextTableRecordId: string | null;
   virtualTable?: boolean;
@@ -56,7 +57,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
   const {
     session, editable, notebookPath, activeView, conditionRecords,
     collectionFilterFields, noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField,
-    datasetRecords, embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
+    datasetRecords, embeddedInEditor, galleryPaged = embeddedInEditor, tablePageSize, galleryPageSize, currentPage,
     nextTableRecordId, virtualTable = false, tableRecords = [], tableScrollRoot, recordsScrollerRef, tableDropAreaRef, tableDropTargetId, setTablePage, setGalleryPage,
   } = input;
   const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId,
@@ -79,6 +80,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
         return { reason: 'unavailable' as const };
       }
       const relativePath = canonicalPath(draggedNote.relativePath).replace(/^\/+/, '');
+      if (!isTableDatabaseNote(document, relativePath)) return { reason: 'unavailable' as const };
       const note = notes.find((item) => item.relativePath.replace(/\\/g, '/') === relativePath);
       if (!note) {
         return { reason: 'unavailable' as const };
@@ -104,14 +106,13 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     const plan = planExternalNoteDrop(draggedNotes, beforeRecordId);
     if ('reason' in plan) return plan;
     const index = plan.records.findIndex((record) => plan.draggedPaths.includes(record.note_path.replace(/\\/g, '/')));
-    const page = embeddedInEditor
-      ? Math.floor(index / galleryPageSize)
-      : Math.max(galleryCurrentPage, Math.floor(index / galleryPageSize));
     return {
-      records: plan.records.slice(embeddedInEditor ? page * galleryPageSize : 0, (page + 1) * galleryPageSize),
+      records: galleryPaged
+        ? plan.records.slice(0, (Math.floor(index / galleryPageSize) + 1) * galleryPageSize)
+        : plan.records,
       draggedPaths: plan.draggedPaths,
     };
-  }, [embeddedInEditor, galleryCurrentPage, galleryPageSize, planExternalNoteDrop]);
+  }, [galleryPaged, galleryPageSize, planExternalNoteDrop]);
 
   const persistExternalNotesToTableView = useCallback(async (
     draggedNotes: NotebookNoteDragResource[],
@@ -151,17 +152,17 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
       }
       if (!isCurrentSession(sequence)) return;
       const index = plan.records.findIndex((record) => plan.draggedPaths.includes(record.note_path.replace(/\\/g, '/')));
-      const pageSize = layout === 'gallery' ? galleryPageSize : tablePageSize;
-      const setPage = layout === 'gallery' ? setGalleryPage : setTablePage;
-      setPage((page) => embeddedInEditor && layout === 'gallery'
-        ? Math.floor(index / pageSize)
-        : Math.max(page, Math.floor(index / pageSize)));
+      if (layout === 'gallery') {
+        if (galleryPaged) setGalleryPage((page) => Math.max(page, Math.floor(index / galleryPageSize)));
+      } else {
+        setTablePage((page) => Math.max(page, Math.floor(index / tablePageSize)));
+      }
     } catch (error) {
       if (isCurrentSession(sequence)) toast.error(friendlyErrorMessage(error, t, 'errors.friendly.noteMove'));
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [activeView?.layout, document, editable, embeddedInEditor, galleryPageSize, isCurrentSession, loadSequenceRef, noteField, planExternalNoteDrop, save, saving, setSaving, t, tablePageSize, setGalleryPage, setTablePage]);
+  }, [activeView?.layout, document, editable, galleryPaged, galleryPageSize, isCurrentSession, loadSequenceRef, noteField, planExternalNoteDrop, save, saving, setSaving, t, tablePageSize, setGalleryPage, setTablePage]);
 
   const addExternalNotesToGallery = useCallback((draggedNotes: NotebookNoteDragResource[], beforeRecordId: string | null) => (
     persistExternalNotesToTableView(draggedNotes, beforeRecordId, 'gallery')
@@ -207,7 +208,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     active: activeView?.layout === 'table',
     notebookId: resolvedNotebookId,
     canDrop: editable && !saving,
-    canHandleDrop: true,
+    canHandleDrop: !activeView?.config.group_by,
     hitTest: ({ x, y }) => {
       const area = virtualTable ? tableScrollRoot : recordsScrollerRef.current;
       if (!area) return null;
@@ -261,6 +262,7 @@ export function useTableNoteDrop(input: UseTableNoteDropInput) {
     const resolved = uniqueNotes.map((draggedNote) => {
       if (!isMarkdownNoteDragResource(draggedNote) || draggedNote.notebookId !== resolvedNotebookId) return null;
       const relativePath = canonicalPath(draggedNote.relativePath).replace(/^\/+/, '');
+      if (!isTableDatabaseNote(document, relativePath)) return null;
       const note = notes.find((item) => item.relativePath.replace(/\\/g, '/') === relativePath);
       if (!note) return null;
       return { note, relativePath };

@@ -739,7 +739,7 @@ pub fn move_memo_to_directory(
         return Err("absolute document path required".into());
     }
     let _watch_move = crate::external_watch::begin_path_move(&app, requested_path);
-    let (moved, old_relative, old_path) = {
+    let (moved, old_relative, old_path, reference_move) = {
         let memo_file = read_lock(&state.memo_file, "memo_file");
         let (source_notebook_id, relative_path) =
             notebook_note_address(&memo_file, requested_path)?.ok_or_else(|| {
@@ -752,23 +752,36 @@ pub fn move_memo_to_directory(
         let original = service
             .get(&source_notebook_id, &relative_path)
             .map_err(FileOperationFailure::from)?;
-        mark_self_write_for(&app, &original.path);
-        let moved = service
-            .move_to(&source_notebook_id, &relative_path, &parent_relative_path)
+        let target = Path::new(&original.notebook.path).join(&parent_relative_path)
+            .join(original.path.file_name().ok_or("invalid note filename")?);
+        let reference_move = flowix_core::collection_store::prepare_note_reference_move(&memo_file, &original.path, &target)
             .map_err(FileOperationFailure::from)?;
+        mark_self_write_for(&app, &original.path);
+        let moved = match service.move_to(&source_notebook_id, &relative_path, &parent_relative_path) {
+            Ok(moved) => moved,
+            Err(error) => {
+                if let Some((notebook_id, operation)) = &reference_move {
+                    if let Err(cancel_error) = flowix_core::collection_store::cancel_note_reference_move(&memo_file, notebook_id, operation) {
+                        tracing::warn!(%cancel_error, "failed to cancel note reference move");
+                    }
+                }
+                return Err(FileOperationFailure::from(error));
+            }
+        };
         drop(service);
         mark_self_write_for(&app, &moved.path);
-        (moved, relative_path, original.path)
+        (moved, relative_path, original.path, reference_move)
     };
     crate::external_watch::rebase_path(&app, requested_path, &moved.path);
     {
         let memo_file = read_lock(&state.memo_file, "memo_file");
-        flowix_core::collection_store::rebase_collection_paths(
-            &memo_file,
-            &notebook_id,
-            &old_relative,
-            &moved.entry.relative_path,
-        );
+        if let Some((notebook_id, _)) = reference_move {
+            if let Err(error) = flowix_core::collection_store::recover_note_reference_moves(&memo_file, &notebook_id) {
+                tracing::warn!(%notebook_id, %error, "note reference move remains pending");
+            }
+        } else {
+            flowix_core::collection_store::rebase_collection_paths(&memo_file, &notebook_id, &old_relative, &moved.entry.relative_path);
+        }
     }
     if let Err(error) = state.thread_manager.rebase_agent_note_paths(
         &notebook_id,

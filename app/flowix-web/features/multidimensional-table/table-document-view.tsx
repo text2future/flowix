@@ -1,6 +1,7 @@
 'use client';
 
 import { TableRecordsFooter } from './table-records-footer';
+import { findUnlinkedTableNotes, TableUnlinkedNotes } from './table-unlinked-notes';
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { createPortal } from 'react-dom';
@@ -9,6 +10,7 @@ import { useCollectionScrollRoot } from '@shared/ui/collection-scroll-context';
 
 import { noteViewOptions, calendarDateChoices } from './note-view-options';
 import { CollectionActionsPortal } from '@shared/ui/collection-actions';
+import { collectionTabFontSizeClassName } from '@shared/ui/collection-tab-bar';
 import { resolveTableView } from './view-selection';
 import { hasMoreTableRecords } from './table-visible-records';
 import { useTableRecordWindow } from './use-table-record-window';
@@ -20,7 +22,8 @@ import { useTableTitle } from './use-table-title';
 import { notePropertyEditorValue, isCalendarCreateWritableField } from './table-note-properties';
 import { normalizeNoteFilterCondition } from '@features/collection/public/note-filter-api';
 import { subscribeCollectionDatasetFilter } from '@features/collection/public/dataset-filter-api';
-import { collectionConditionRecords, collectionDatasetRecords } from './collection-records';
+import { useTableRecords } from './use-table-records';
+import { isTableDatabaseNote } from './table-database-filter';
 import {
   ColorValueInput,
   DateValueInput,
@@ -42,8 +45,8 @@ import { FlowixCheckbox } from '@shared/ui/flowix-checkbox';
 import { reviseCollection } from '@features/collection/public/model-api';
 import { useContext, useCallback, useEffect, useImperativeHandle, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRight, LoaderCircle, Plus, MousePointerClick } from 'lucide-react';
-import { collections, windows, type NoteEntry } from '@platform/tauri/client';
-import { NOTE_COLOR_HEX } from '@features/memo/store';
+import { collections, notes as notesClient, windows, type NoteEntry } from '@platform/tauri/client';
+import { NOTE_COLOR_HEX } from '@features/memo/public/tree-metadata-api';
 import { canonicalPath, joinNotebookMemoPath } from '@/lib/path';
 import { resolveNoteThumbnailSrc } from '@/lib/note-thumbnail';
 import { CollectionAreaMenu } from '@shared/ui/collection-area-menu';
@@ -79,14 +82,16 @@ import {
 import {
   BUILTIN_TABLE_FIELDS,
   NOTE_CALENDAR_DATE_FIELD_ID,
+  NOTE_CREATED_AT_FIELD_ID, NOTE_UPDATED_AT_FIELD_ID, NOTE_SIZE_FIELD_ID,
   builtinPresetTableField,
   builtinTableFieldLabel,
+  builtinTableFieldValue,
 } from './builtin-fields';
 import { groupRecordsByValue } from './view-index';
-import { applyTableView } from './view-records';
+import { useTableGroupedRecords } from './use-table-grouped-records';
 import { useTableImages } from './use-table-images';
-import { useTableScrollLoading } from './use-table-scroll-loading';
-import { TableCalendarView, TableGalleryView, TableKanbanView } from './table-secondary-views';
+import { TableGalleryView } from './table-gallery-view';
+import { TableCalendarView, TableKanbanView } from './table-secondary-views';
 import { TableNoteDropOverlay } from './table-note-drop-overlay';
 import { TableSortButton, tableSortDirection } from './table-sort-button';
 import { TableDatasetMenu } from './table-dataset-menu';
@@ -97,7 +102,7 @@ import { useTableVirtualWindow } from './use-table-virtual-window';
 import { useTableInteractionRetention } from './use-table-interaction-retention';
 import { reorderExplicitTableRecords } from './table-reorder-records';
 import { useAutoContentColumnWidths, type AutoColumnContent } from './use-auto-content-column-widths';
-import { computeAutoSizedColumns } from './table-auto-columns';
+import { AutoColumnValueCache, computeAutoSizedColumns } from './table-auto-columns';
 import { DatasetFieldVisibilityButton, datasetFieldVisibility } from './table-dataset-visibility';
 import { TableIdentityMismatchScreen, TableLoadErrorScreen } from './table-view-state-screens';
 import { useTableStructureCommands } from './use-table-structure-commands';
@@ -173,6 +178,7 @@ function TableDocumentViewSession({
   canCreateFields = true,
   canCreateRecords = true,
   showAssociateNoteAction = canCreateRecords,
+  showAddNoteAction = false,
   canDeleteViews = true,
   embeddedInEditor = false,
   onRemoveReference,
@@ -242,8 +248,24 @@ function TableDocumentViewSession({
   const { activeViewId, activeView, activateView, selectView } = useTableViewSelection({
     document, initialViewId, editable, saving, save, onActiveViewChange,
   });
+  const tableGroupField = activeView?.layout === 'table' && typeof activeView.config.group_by === 'string' ? activeView.config.group_by : null;
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  useEffect(() => { setCollapsedGroups(new Set()); }, [activeViewId, tableGroupField]);
+  const setTableGroup = useCallback(async (fieldId: string) => {
+    const current = latestDocumentRef.current;
+    if (!current || !activeViewId || !editable || saving) return;
+    const next = { ...current, collection: reviseCollection(current.collection), views: { ...current.views,
+      items: current.views.items.map((view) => {
+        if (view.id !== activeViewId || view.layout !== 'table') return view;
+        const config = { ...view.config };
+        if (config.group_by === fieldId) delete config.group_by;
+        else config.group_by = fieldId;
+        return { ...view, config };
+      }) } };
+    await save(next);
+  }, [activeViewId, editable, saving, save]);
   const columnStyles = useMemo(() => tableColumns(activeView), [activeView]);
-  const saveColumnStyle = useCallback(async (viewId: string, fieldId: string, patch: { width?: number | null; wrap?: boolean }) => {
+  const saveColumnStyle = useCallback(async (viewId: string, fieldId: string, patch: { width?: number | null; wrap?: boolean; scoreDisplay?: TableColumnStyle['scoreDisplay']; scoreMax?: number }) => {
     const current = latestDocumentRef.current;
     if (!current || !editable || saving) return;
     const view = current.views.items.find((item) => item.id === viewId && item.layout === 'table');
@@ -253,6 +275,8 @@ function TableDocumentViewSession({
     if (patch.width === null) delete style.width;
     else if (patch.width !== undefined) style.width = patch.width;
     if (patch.wrap !== undefined) style.wrap = patch.wrap;
+    if (patch.scoreDisplay !== undefined) style.scoreDisplay = patch.scoreDisplay;
+    if (patch.scoreMax !== undefined) style.scoreMax = patch.scoreMax;
     if (Object.keys(style).length) columns[fieldId] = { style };
     else delete columns[fieldId];
     const next = { ...current, collection: reviseCollection(current.collection), views: { ...current.views,
@@ -302,6 +326,7 @@ function TableDocumentViewSession({
     setHeaderMenuFieldId(null); setFieldPanelHeaderId(null); setDatasetFilterOpen(false); setMatchingOpen(true);
   } }), []);
   const [galleryPage, setGalleryPage] = useState(0);
+  const [galleryVisibleRecordIds, setGalleryVisibleRecordIds] = useState<string[]>([]);
   const recordsScrollerRef = useRef<HTMLDivElement | null>(null);
   const [recordsScroller, setRecordsScroller] = useState<HTMLDivElement | null>(null);
   const setRecordsScrollerRef = useCallback((element: HTMLDivElement | null) => {
@@ -310,8 +335,12 @@ function TableDocumentViewSession({
   }, []);
   const tableDropAreaRef = useRef<HTMLDivElement | null>(null);
   const tableDropTargetId = useId();
-  const loadMoreRecordsRef = useRef<HTMLDivElement | null>(null);
   const [selectedTableRecordIds, setSelectedTableRecordIds] = useState<Set<string>>(() => new Set());
+  const [pendingSortedRowReorder, setPendingSortedRowReorder] = useState<{
+    recordId: string;
+    beforeRecordId: string | null;
+    viewId: string | null;
+  } | null>(null);
   const { cellStatusesByRecord, updateCell, flush: flushCells } = useTableCellWriter({
     enabled: Boolean(document) && !saving && editable,
     loadGeneration,
@@ -390,7 +419,6 @@ function TableDocumentViewSession({
   }, [currentFilePath, document, editable, embeddedInEditor, expectedCollectionId, hasRemoveReference, load, loadError, notebookPath, removeReferenceForPresentation, reportPresentation]);
 
   const [autoOpenPrimaryRecordId, setAutoOpenPrimaryRecordId] = useState<string | null>(null);
-  const conditionRecordIdsRef = useRef(new Map<string, string>());
 
   useEffect(() => {
     setGalleryPage(0);
@@ -441,30 +469,42 @@ function TableDocumentViewSession({
     const note = noteKey ? noteByKey.get(noteKey.replace(/\\/g, '/')) : undefined;
     return !noteKey ? 'draft' as const : note ? 'linked' as const : notesLoadError ? 'unknown' as const : 'missing' as const;
   }, [noteByKey, notesLoadError]);
-  const conditionRecords = useMemo(() => {
-    if (!document || !noteField) return [];
-    return collectionConditionRecords({
-      document, notes, filterFields: collectionFilterFields,
-      // Ids stay stable across renders so row keys survive a filter edit.
-      recordIdFor: (notePath) => {
-        const existing = conditionRecordIdsRef.current.get(notePath);
-        if (existing) return existing;
-        const id = `rec_${createUuidV7()}`;
-        conditionRecordIdsRef.current.set(notePath, id);
-        return id;
-      },
-    });
-  }, [collectionFilterFields, document, noteField, notes]);
-  const conditionRecordIds = useMemo(() => new Set(conditionRecords.map((record) => record.id)), [conditionRecords]);
-  const datasetRecords = useMemo(() => {
-    if (!document) return conditionRecords;
-    return collectionDatasetRecords({
-      document, notes, filterFields: collectionFilterFields, conditionRecords,
-    });
-  }, [collectionFilterFields, conditionRecords, document, notes]);
-  const visibleRecords = useMemo(() => document
-    ? applyTableView(datasetRecords, activeView, collectionFilterFields, document.dataset.schema.primary_field_id, noteForRecord)
-    : datasetRecords, [activeView, collectionFilterFields, datasetRecords, document, noteForRecord]);
+  const { conditionRecords, conditionRecordIds, datasetRecords, visibleRecords } = useTableRecords({
+    document, notes, fields: collectionFilterFields, view: activeView, noteForRecord,
+  });
+  const unlinkedTableNotes = useMemo(() => document ? findUnlinkedTableNotes(document, datasetRecords, notes) : [], [document, datasetRecords, notes]);
+  const missingTableRecords = useMemo(() => {
+    const paths = new Set(notes.map((note) => note.relativePath.replace(/\\/g, '/')));
+    return document?.dataset.records.include.filter((record) => record.note_path && isTableDatabaseNote(document, record.note_path) && !paths.has(record.note_path.replace(/\\/g, '/'))) ?? [];
+  }, [document, notes]);
+  const restoreUnlinkedNote = useCallback(async (note: NoteEntry, recordId?: string) => {
+    if (!document || !editable || saving || !tableSession.canRepairReferences) return;
+    const path = note.relativePath.replace(/\\/g, '/');
+    if (document.dataset.records.include.some((record) => record.note_path.replace(/\\/g, '/') === path)) return;
+    const existing = recordId ? missingTableRecords.find((record) => record.id === recordId) : undefined;
+    if (recordId && !existing) return;
+    const newFile = notebookPath && joinNotebookMemoPath(notebookPath, path);
+    const oldFile = existing && notebookPath ? joinNotebookMemoPath(notebookPath, existing.note_path) : null;
+    if (!newFile || (existing && !oldFile)) return;
+    try {
+      if (await notesClient.pathStatus(newFile) !== 'present') {
+        toast.error('笔记文件已不存在，请刷新后重试');
+        return;
+      }
+      if (oldFile && await notesClient.pathStatus(oldFile) !== 'missing') {
+        toast.error('原笔记仍然存在，无法替换关联；请刷新笔记索引');
+        return;
+      }
+    } catch {
+      toast.error('无法确认笔记文件状态，请稍后重试');
+      return;
+    }
+    const record = { id: existing?.id ?? `rec_${createUuidV7()}`, note_path: path, updated_at: new Date().toISOString() };
+    const include = existing ? document.dataset.records.include.map((item) => item.id === existing.id ? record : item) : [...document.dataset.records.include, record];
+    const saved = await save({ ...document, collection: reviseCollection(document.collection), dataset: { ...document.dataset,
+      records: { ...document.dataset.records, include } } });
+    if (saved && notesLoadError) await load();
+  }, [document, editable, load, missingTableRecords, notebookPath, notesLoadError, save, saving, tableSession.canRepairReferences]);
   useEffect(() => {
     const visibleIds = new Set(visibleRecords.map((record) => record.id));
     for (const record of datasetRecords) if (!record.note_path) visibleIds.add(record.id);
@@ -473,18 +513,19 @@ function TableDocumentViewSession({
       return new Set([...current].filter((id) => visibleIds.has(id)));
     });
   }, [datasetRecords, visibleRecords]);
+  const [manualTableLoading, setManualTableLoading] = useState(false);
+  useEffect(() => { setManualTableLoading(false); }, [loadGeneration, activeViewId]);
   const { setPage: setTablePage, setPinnedIds: setPinnedTableRecordIds,
-    setPendingRecordId: setPendingPagedRecordId, pageCount, currentPage,
+    setPendingRecordId: setPendingPagedRecordId, currentPage,
     visibleRecords: visibleTableRecords, nextRecordId: nextTableRecordId, nextPageRecordCount } = useTableRecordWindow({
-    records: visibleRecords, datasetRecords, pageSize: tablePageSize, embedded: embeddedInEditor,
+    records: visibleRecords, datasetRecords, pageSize: tablePageSize, embedded: embeddedInEditor || manualTableLoading,
     layout: activeView?.layout, viewId: activeViewId, loadGeneration,
   });
   const tableElementRef = useRef<HTMLTableElement | null>(null);
   const tableBodyRef = useRef<HTMLTableSectionElement | null>(null);
-  const [manualTablePagination, setManualTablePagination] = useState(false);
-  const virtualTable = !embeddedInEditor && !manualTablePagination && activeView?.layout === 'table';
+  const virtualTable = !embeddedInEditor && !manualTableLoading && activeView?.layout === 'table';
   const [pendingVirtualRecordId, setPendingVirtualRecordId] = useState<string | null>(null);
-  useEffect(() => { setPendingVirtualRecordId(null); }, [loadGeneration, activeViewId]);
+  useEffect(() => { setPendingVirtualRecordId(null); }, [loadGeneration, activeViewId, virtualTable]);
   const setPendingTablePageRecordId = useCallback((id: string | null) => {
     if (virtualTable) setPendingVirtualRecordId(id);
     else setPendingPagedRecordId(id);
@@ -517,6 +558,7 @@ function TableDocumentViewSession({
     onReorder: saveFieldOrder,
   });
   const columnSizingRecords = tableRecords;
+  const autoColumnValueCache = useMemo(() => new AutoColumnValueCache(), []);
   const autoSizedColumns = useMemo<AutoColumnContent[]>(() => computeAutoSizedColumns({
     document,
     activeView,
@@ -526,63 +568,64 @@ function TableDocumentViewSession({
     propertyFields,
     conditionRecordIds,
     t,
-  }), [conditionRecordIds, document, activeView, columnSizingRecords, noteForRecord, notebookPath, propertyFields, t]);
+    cache: autoColumnValueCache,
+  }), [autoColumnValueCache, conditionRecordIds, document, activeView, columnSizingRecords, noteForRecord, notebookPath, propertyFields, t]);
   const autoColumnWidths = useAutoContentColumnWidths(tableElementRef, autoSizedColumns);
   const secondaryViewRecords = useMemo(() => activeView?.layout === 'table'
     ? visibleRecords
     : visibleRecords.filter((record) => record.note_path.trim().length > 0), [activeView?.layout, visibleRecords]);
-  const linkedNoteKeys = useMemo(() => new Set(visibleRecords
-    .map((record) => noteKeyForRecord(record))
-    .filter((key): key is string => key !== null)), [visibleRecords]);
-  const availableNotes = useMemo(() => notes.filter((note) => !linkedNoteKeys.has(note.relativePath.replace(/\\/g, '/'))), [linkedNoteKeys, notes]);
-  const availableNotesRef = useRef(availableNotes);
-  availableNotesRef.current = availableNotes;
-  const getAvailableNotes = useCallback(() => availableNotesRef.current, []);
-  const availableNotesListenersRef = useRef(new Set<() => void>());
-  const subscribeAvailableNotes = useCallback((listener: () => void) => {
-    availableNotesListenersRef.current.add(listener);
-    return () => availableNotesListenersRef.current.delete(listener);
-  }, []);
-  useEffect(() => {
-    for (const listener of availableNotesListenersRef.current) listener();
-  }, [availableNotes]);
   useEffect(() => {
     setGalleryPage(0);
   }, [activeViewId, embeddedInEditor]);
 
   const {
-    notePickerOpen, setNotePickerOpen,
-    notePickerAnchorRect, setNotePickerAnchorRect,
-    setNotePickerRecordId,
-    setNotePickerCalendarDate,
-    newNoteTitle, setNewNoteTitle,
     rowActionRecordId, setRowActionRecordId,
-    openNotePicker,
-    addDraftRecordAndOpenNoteSelector,
+    addDraftRecordAndOpenNoteEditor,
     applyCalendarDateToNote,
     createNoteInNotebook,
-    linkSelectedNote,
-    replaceLinkedNote,
     createAndLinkRecordNote,
-    createAndLinkNote,
     renameLinkedNote,
     cleanMissingRecord,
     removeTableRow,
     updateRecordField,
     selectImageForCell,
-    createBlankGalleryNote: createBlankGalleryNoteBase,
+    createBlankNote: createBlankNoteBase,
     requestDeleteLinkedNote,
     deleteTableRow,
   } = useTableNoteLinking({
-    session: { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId, setNotes, reportSaveFailure },
+    session: { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId, setNotes, reportSaveFailure, requestTableSync: tableSession.requestTableSync, requestTableReload: tableSession.requestTableReload, acceptContent: tableSession.acceptContent },
     noteField,
-    editable, notebookPath, notebookId, currentFilePath, availableNotes,
-    visibleRecords, collectionFilterFields, activeViewLayout: activeView?.layout,
+    editable, notebookPath, notebookId,
+    visibleRecords, activeViewLayout: activeView?.layout,
     noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId: (id) => {
       setAutoOpenPrimaryRecordId(id);
-      if (embeddedInEditor && id) setPinnedTableRecordIds((current) => [...current, id]);
+      if ((embeddedInEditor || manualTableLoading) && id) setPinnedTableRecordIds((current) => [...current, id]);
     }, setTablePage, updateCell,
   });
+  const [pendingTableRenames, setPendingTableRenames] = useState<Record<string, { oldPath: string; title: string }>>({});
+  useEffect(() => {
+    setPendingTableRenames((current) => {
+      const entries = Object.entries(current).filter(([, pending]) => noteByKey.has(pending.oldPath.replace(/\\/g, '/')));
+      return entries.length === Object.keys(current).length ? current : Object.fromEntries(entries);
+    });
+  }, [noteByKey, pendingTableRenames]);
+  const renameTableNote = useCallback(async (recordId: string, note: NoteEntry, title: string) => {
+    setPendingTableRenames((current) => ({ ...current, [recordId]: { oldPath: note.relativePath, title } }));
+    try {
+      const result = await renameLinkedNote(recordId, note, title);
+      setPendingTableRenames((current) => {
+        if (current[recordId]?.oldPath !== note.relativePath) return current;
+        const next = { ...current };
+        if (result?.relativePath !== note.relativePath && result) next[recordId] = { oldPath: note.relativePath, title: displayTitleFromFilename(result.relativePath) };
+        else delete next[recordId];
+        return next;
+      });
+      return result;
+    } catch (error) {
+      setPendingTableRenames((current) => { const next = { ...current }; delete next[recordId]; return next; });
+      throw error;
+    }
+  }, [renameLinkedNote]);
   const galleryPageCount = Math.max(1, Math.ceil(secondaryViewRecords.length / galleryPageSize));
   const galleryCurrentPage = Math.min(galleryPage, galleryPageCount - 1);
   const explicitTableRecordIds = useMemo(() => new Set(document?.dataset.records.include.map((record) => record.id) ?? []), [document]);
@@ -598,7 +641,7 @@ function TableDocumentViewSession({
     session: { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId, notes, setNotes },
     noteField, editable, notebookPath, activeView: activeView ?? null, conditionRecords, collectionFilterFields,
     noteForRecord, applyCalendarDateToNote, calendarDateFieldId, calendarField, datasetRecords,
-    embeddedInEditor, tablePageSize, galleryPageSize, galleryCurrentPage, currentPage,
+    embeddedInEditor, galleryPaged: true, tablePageSize, galleryPageSize, currentPage,
     virtualTable, tableRecords, tableScrollRoot: pageScroll ? collectionScrollRoot : recordsScroller,
     nextTableRecordId, recordsScrollerRef, tableDropAreaRef, tableDropTargetId,
     setTablePage, setGalleryPage,
@@ -625,6 +668,14 @@ function TableDocumentViewSession({
     if (saved && clearCurrentViewSort && isCurrentSession(sequence)) setPendingTablePageRecordId(recordId);
     return saved;
   }, [activeViewId, editable, isCurrentSession, loadSequenceRef, save, saving, setPendingTablePageRecordId]);
+  const confirmSortedRowReorder = useCallback(() => {
+    const pending = pendingSortedRowReorder;
+    setPendingSortedRowReorder(null);
+    if (!pending?.viewId || activeViewId !== pending.viewId) return;
+    const currentView = latestDocumentRef.current?.views.items.find((view) => view.id === pending.viewId && view.layout === 'table');
+    if (!currentView?.sort.length) return;
+    void reorderTableRecord(pending.recordId, pending.beforeRecordId, true).catch(() => undefined);
+  }, [activeViewId, pendingSortedRowReorder, reorderTableRecord]);
   const verticalScrollerRef = useRef<HTMLDivElement | null>(null);
   verticalScrollerRef.current = pageScroll ? collectionScrollRoot : recordsScroller;
   const rowDrag = useTableRowDrag({
@@ -633,16 +684,23 @@ function TableDocumentViewSession({
     recordIds: reorderableTableRecordIds,
     viewId: activeView?.layout === 'table' ? activeView.id : null,
     nextRecordId: virtualTable ? null : nextTableRecordId && explicitTableRecordIds.has(nextTableRecordId) ? nextTableRecordId : null,
-    disabled: !editable || saving || activeView?.layout !== 'table' || Boolean(tableDropPreview),
+    disabled: !editable || saving || activeView?.layout !== 'table' || Boolean(tableDropPreview) || Boolean(tableGroupField),
     sorted: Boolean(activeView?.sort.length),
-    confirmClearSort: () => window.confirm(t('editor.table.clearSortToReorderConfirm')),
+    requestClearSortConfirmation: (request) => setPendingSortedRowReorder(request),
     onReorder: reorderTableRecord,
   });
   const renderedTableRecords = tableDropPreview?.records ?? tableRecords;
-  const virtualRecordIds = useMemo(() => renderedTableRecords.map((record) => record.id), [renderedTableRecords]);
-  const retainedTableIds = useMemo(() => [...interactionIds, ...(rowDrag.draggedId ? [rowDrag.draggedId] : []),
-    ...(autoOpenPrimaryRecordId ? [autoOpenPrimaryRecordId] : []), ...cellStatusesByRecord.keys()],
-  [interactionIds, rowDrag.draggedId, autoOpenPrimaryRecordId, cellStatusesByRecord]);
+  const { groups: tableGroups, segments: groupedSegments } = useTableGroupedRecords({
+    groupField: tableGroupField, embedded: embeddedInEditor || manualTableLoading, visibleRecords, renderedRecords: renderedTableRecords,
+    collapsed: collapsedGroups, fields: collectionFilterFields, noteForRecord,
+  });
+  const autoOpenGroupRowId = useMemo(() => groupedSegments?.find((item) => item.type === 'row' && item.recordId === autoOpenPrimaryRecordId)?.id, [groupedSegments, autoOpenPrimaryRecordId]);
+  const virtualRecordIds = useMemo(() => groupedSegments ? groupedSegments.map((item) => item.id) : renderedTableRecords.map((record) => record.id), [groupedSegments, renderedTableRecords]);
+  const retainedTableIds = useMemo(() => {
+    const recordIds = new Set([...interactionIds, ...(rowDrag.draggedId ? [rowDrag.draggedId] : []),
+      ...(autoOpenPrimaryRecordId ? [autoOpenPrimaryRecordId] : []), ...cellStatusesByRecord.keys()]);
+    return groupedSegments ? groupedSegments.flatMap((item) => item.type === 'row' && recordIds.has(item.recordId) ? [item.id] : []) : [...recordIds];
+  }, [groupedSegments, interactionIds, rowDrag.draggedId, autoOpenPrimaryRecordId, cellStatusesByRecord]);
   const tableWindow = useTableVirtualWindow({ ids: virtualRecordIds, scrollRoot: verticalScrollerRef.current,
     bodyRef: tableBodyRef, enabled: virtualTable, retainedIds: retainedTableIds });
   const { scrollToRecord, remeasure } = tableWindow;
@@ -660,36 +718,41 @@ function TableDocumentViewSession({
     return () => window.document.fonts.removeEventListener('loadingdone', remeasure);
   }, [remeasure, virtualTable]);
   useEffect(() => {
-    if (virtualTable && autoOpenPrimaryRecordId) scrollToRecord(autoOpenPrimaryRecordId);
-  }, [autoOpenPrimaryRecordId, scrollToRecord, virtualTable]);
-  useEffect(() => {
-    if (virtualTable && pendingVirtualRecordId && scrollToRecord(pendingVirtualRecordId)) setPendingVirtualRecordId(null);
-  }, [pendingVirtualRecordId, scrollToRecord, virtualTable]);
+    const recordId = pendingVirtualRecordId ?? autoOpenPrimaryRecordId;
+    if (!recordId) return;
+    if (tableGroups) {
+      const group = tableGroups.find((item) => item.records.some((record) => record.id === recordId));
+      if (!group) return;
+      if (collapsedGroups.has(group.label)) {
+        setCollapsedGroups((current) => { const next = new Set(current); next.delete(group.label); return next; });
+        return;
+      }
+      if (!virtualTable) return;
+      const item = groupedSegments?.find((segment) => segment.type === 'row' && segment.recordId === recordId);
+      if (item && scrollToRecord(item.id) && pendingVirtualRecordId === recordId) setPendingVirtualRecordId(null);
+    } else if (virtualTable && scrollToRecord(recordId) && pendingVirtualRecordId === recordId) setPendingVirtualRecordId(null);
+  }, [virtualTable, pendingVirtualRecordId, autoOpenPrimaryRecordId, tableGroups, groupedSegments, collapsedGroups, scrollToRecord]);
   const selectedRenderedRecordCount = useMemo(() => renderedTableRecords.reduce(
     (count, record) => count + (selectedTableRecordIds.has(record.id) ? 1 : 0), 0,
   ), [renderedTableRecords, selectedTableRecordIds]);
   const visibleGalleryRecords = useMemo(() => secondaryViewRecords.slice(
-    embeddedInEditor ? galleryCurrentPage * galleryPageSize : 0, (galleryCurrentPage + 1) * galleryPageSize,
-  ), [secondaryViewRecords, embeddedInEditor, galleryCurrentPage, galleryPageSize]);
-  const scrollPageCount = activeView?.layout === 'gallery' ? galleryPageCount : pageCount;
-  const scrollPage = activeView?.layout === 'gallery' ? galleryCurrentPage : currentPage;
-  const loadMoreRecords = useCallback(() => {
-    const setPage = activeView?.layout === 'gallery' ? setGalleryPage : setTablePage;
-    setPage((page) => Math.min(page + 1, scrollPageCount - 1));
-  }, [activeView?.layout, scrollPageCount, setTablePage]);
-  useTableScrollLoading({
-    enabled: !embeddedInEditor && activeView?.layout === 'gallery',
-    viewportRoot: pageScroll,
-    viewportElement: pageScroll ? collectionScrollRoot : null,
-    scrollerRef: recordsScrollerRef, sentinelRef: loadMoreRecordsRef,
-    page: scrollPage, pageCount: scrollPageCount, onLoadMore: loadMoreRecords,
-  });
+    0, (galleryCurrentPage + 1) * galleryPageSize,
+  ), [secondaryViewRecords, galleryCurrentPage, galleryPageSize]);
+  const nextGalleryPageRecordCount = Math.min(galleryPageSize, Math.max(0, secondaryViewRecords.length - visibleGalleryRecords.length));
+  const galleryImageRecords = useMemo(() => {
+    const visibleIds = new Set(galleryVisibleRecordIds);
+    return secondaryViewRecords.filter((record) => visibleIds.has(record.id));
+  }, [galleryVisibleRecordIds, secondaryViewRecords]);
+  const onGalleryWindowChange = useCallback((ids: string[]) => {
+    setGalleryVisibleRecordIds((current) => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
+  }, []);
 
   const {
     newFieldOpen, setNewFieldOpen,
     newFieldAnchor, setNewFieldAnchor,
     newFieldPropertyKey, setNewFieldPropertyKey,
     newFieldType, setNewFieldType,
+    newFieldScoreDisplay, setNewFieldScoreDisplay,
     newFieldTypeMenuOpen, setNewFieldTypeMenuOpen,
     newFieldPresetMenuOpen, setNewFieldPresetMenuOpen,
     datasetPresetMenuOpen, setDatasetPresetMenuOpen,
@@ -709,7 +772,7 @@ function TableDocumentViewSession({
     openNewFieldEditor,
   } = useTableFieldEdits({
     session: { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId, setNotes, reportSaveFailure, pendingNotePropertiesRef },
-    notebookPath, propertyFields, datasetRecords, notesLoadError, noteForRecord,
+    notebookPath, propertyFields, datasetRecords, notesLoadError, noteForRecord, activeViewId,
   });
   const {
     calendarPendingCreatedNoteRef,
@@ -736,9 +799,13 @@ function TableDocumentViewSession({
     const visibleFields = visibleFieldIds(active);
     const imageFields = document.dataset.schema.fields.filter((field) => field.type === 'Image'
       && (active.layout === 'table' || visibleFields.includes(field.id)));
-    const viewRecords = active.layout === 'gallery' ? visibleGalleryRecords : virtualTable
-      ? tableWindow.segments.flatMap((segment) => segment.type === 'row' && renderedTableRecords[segment.index]
-        ? [renderedTableRecords[segment.index]] : [])
+    const viewRecords = active.layout === 'gallery' ? galleryImageRecords : virtualTable
+      ? tableWindow.segments.flatMap((segment) => {
+        if (segment.type !== 'row') return [];
+        const item = groupedSegments?.[segment.index];
+        const record = groupedSegments ? item?.type === 'row' ? renderedTableRecords[item.index] : undefined : renderedTableRecords[segment.index];
+        return record ? [record] : [];
+      })
       : tableRecords;
     return viewRecords.flatMap((record) => {
       const noteKey = noteKeyForRecord(record);
@@ -746,9 +813,9 @@ function TableDocumentViewSession({
       return imageFields.flatMap((field) =>
         imagePaths(notePropertyEditorValue(note, field)).map((path) => ({ key: `${record.id}:${field.id}:${path}`, path })));
     });
-  }, [activeViewId, initialViewId, document, noteByKey, visibleGalleryRecords, tableRecords, virtualTable, tableWindow.segments, renderedTableRecords]);
+  }, [activeViewId, initialViewId, document, noteByKey, galleryImageRecords, tableRecords, virtualTable, groupedSegments, tableWindow.segments, renderedTableRecords]);
 
-  const imageUrls = useTableImages(imageReferences, notebookPath, loadGeneration);
+  const { urls: imageUrls, statuses: imageStatuses, retry: retryTableImage } = useTableImages(imageReferences, notebookPath, loadGeneration);
 
   const saveAutoCollectCondition = useCallback(async (field: TableField, condition: TableAutoCollectCondition): Promise<boolean> => {
     if (!document || saving || field.type !== 'primary') return false;
@@ -774,7 +841,7 @@ function TableDocumentViewSession({
       : null;
     const next = { ...withTableAutoCollect(document, nextAutoCollect), collection: reviseCollection(document.collection) };
     return save(next);
-  }, [document, save, saving]);
+  }, [document, save, saving, t]);
 
   const saveAutoCollectPath = useCallback(async (path: string | null): Promise<boolean> => {
     if (!document || saving) return false;
@@ -795,7 +862,7 @@ function TableDocumentViewSession({
       || condition.file_condition?.file_type);
     const next = withTableAutoCollect(document, nextPath !== null || hasConditions ? { condition } : null);
     return save({ ...next, collection: reviseCollection(document.collection) });
-  }, [document, save, saving]);
+  }, [document, save, saving, t]);
 
   const retryNoteLookup = useCallback(() => { void load(); }, [load]);
   const displayFieldValue = useCallback((record: TableRecord, field: TableField): string => (
@@ -851,7 +918,7 @@ function TableDocumentViewSession({
       const target = event.target;
       if (!(target instanceof Element)) return;
       const table = tableElementRef.current;
-      const selectionControl = target.closest('.multidimensional-table__row-selection-checkbox, .multidimensional-table__leading-selection-control');
+      const selectionControl = target.closest('.multidimensional-table__row-selection-checkbox, .multidimensional-table__header-selection-control');
       if (table && selectionControl && table.contains(selectionControl)) return;
       const selectedRow = target.closest('tbody tr[data-selected="true"]');
       if (table && selectedRow && table.contains(selectedRow)) return;
@@ -886,15 +953,10 @@ function TableDocumentViewSession({
   }, [cleanMissingRecord, noteForRecord, openLinkedNote, visibleRecords]);
 
   /** 列表区域右键菜单（新建笔记 / 导入笔记 .md）：行为都在 `useTableAreaNotes` 里。 */
-  const { createBlankGalleryNote, areaMenuItems } = useTableAreaNotes({
-    session: tableSession, save, editable, saving, currentFilePath, notebookPath, noteField,
-    datasetRecords, noteForRecord, createBlankGalleryNote: createBlankGalleryNoteBase,
+  const { createBlankNote, areaMenuItems } = useTableAreaNotes({
+    session: tableSession, editable, saving, notebookPath, noteField,
+    datasetRecords, noteForRecord, createBlankNote: createBlankNoteBase,
   });
-
-  const chooseGalleryData = useCallback(() => {
-    setDatasetFilterOpen(false);
-    setMatchingOpen(true);
-  }, []);
 
   const handleRecordsScroll = useCallback(() => {
     window.dispatchEvent(new Event('flowix:multidimensional-table-scroll'));
@@ -904,14 +966,9 @@ function TableDocumentViewSession({
     setNewFieldTypeMenuOpen(false);
     setNewFieldPresetMenuOpen(false);
     setDatasetPresetMenuOpen(false);
-    setNotePickerOpen(false);
-    setNotePickerAnchorRect(null);
-    setNotePickerRecordId(null);
-    setNotePickerCalendarDate(null);
     closeCalendarAddPopover();
   }, [closeCalendarAddPopover, setDatasetPresetMenuOpen, setNewFieldAnchor, setNewFieldOpen,
-    setNewFieldPresetMenuOpen, setNewFieldTypeMenuOpen, setNotePickerAnchorRect,
-    setNotePickerCalendarDate, setNotePickerOpen, setNotePickerRecordId]);
+    setNewFieldPresetMenuOpen, setNewFieldTypeMenuOpen]);
   useEffect(() => {
     if (!pageScroll || activeView?.layout !== 'table' || !collectionScrollRoot) return;
     collectionScrollRoot.addEventListener('scroll', handleRecordsScroll, { passive: true });
@@ -1174,6 +1231,14 @@ function TableDocumentViewSession({
       </div>}
     />
   </div>;
+  const addNoteAction = showAddNoteAction ? <button
+    type="button"
+    aria-label={t('collection.addNote')}
+    title={t('collection.addNote')}
+    disabled={!editable || saving || !noteField || !resolvedNotebookId}
+    onClick={() => { void createBlankNote(); }}
+    className={`inline-flex h-7 shrink-0 items-center rounded-lg border border-[var(--info)] bg-[var(--info)] px-2 ${collectionTabFontSizeClassName} font-medium text-[var(--info-foreground)] hover:opacity-90 disabled:opacity-50`}
+  >{t('collection.addNote')}</button> : null;
   // Include the zero-width control anchor and the trailing action cell in colSpan.
   const tableColumnCount = tableViewFields.length + visibleBuiltinFields.length + 2;
   const TABLE_LEADING_GUTTER_WIDTH = 48;
@@ -1294,7 +1359,7 @@ function TableDocumentViewSession({
         {/* 剩余空间由这个空块吸收：tab 少时按钮贴着 tab，右端操作区仍靠窗口右侧。 */}
         <div aria-hidden="true" className="min-w-0 flex-1" />
         {/* 内嵌表格的操作区；工作区集合通过 collectionActionsHost 接收操作。 */}
-        {!embeddedInEditor && datasetAction}{trailingActions ? trailingActions(datasetAction) : embeddedInEditor ? datasetAction : null}
+        {!embeddedInEditor && <>{datasetAction}{addNoteAction}</>}{trailingActions ? trailingActions(datasetAction) : embeddedInEditor ? datasetAction : null}
       </CollectionTabBar>;
   return <PropertyValueTypographyContext.Provider value={valueTypography}>
     {noteFilterSlot?.target && createPortal(<TableDatasetMenu {...datasetMenuProps}
@@ -1311,7 +1376,7 @@ function TableDocumentViewSession({
     <div className={pageScroll ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col overflow-hidden'}>
       {showNavigation ? navigation : <>
         {viewWizard.open ? viewMenu : null}
-        {collectionActionsHost ? <CollectionActionsPortal host={collectionActionsHost}>{datasetAction}</CollectionActionsPortal> : null}
+        {collectionActionsHost ? <CollectionActionsPortal host={collectionActionsHost}>{datasetAction}{addNoteAction}</CollectionActionsPortal> : null}
       </>}
       {/* 整页滚动下**按版式**决定这块的滚动角色（见 multidimensional-table.css）：
           表格 / 画廊是流式内容，交给整页滚动（thead 才能吸在 tab 条下沿）；
@@ -1335,7 +1400,7 @@ function TableDocumentViewSession({
         }} onClickCapture={(event) => {
           columnDrag.onClickCapture(event);
           rowDrag.onClickCapture(event);
-        }} aria-rowcount={virtualTable ? renderedTableRecords.length + 1 : undefined} className="multidimensional-table table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: tableMinWidth }}>
+        }} aria-rowcount={virtualTable ? virtualRecordIds.length + 1 : undefined} className="multidimensional-table table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: tableMinWidth }}>
           <colgroup>
             {/* Controls overflow into the leading gutter without taking data-column width. */}
             <col style={{ width: 0 }} />
@@ -1344,18 +1409,9 @@ function TableDocumentViewSession({
             <col />
           </colgroup>
           <thead className="sticky top-0 z-[1] bg-[var(--document-bg)] text-left text-sm text-[var(--muted-foreground)]">
-            <tr><th className="multidimensional-table__row-control-cell" aria-label="行操作">
-              {selectedRenderedRecordCount > 0 && <div className="multidimensional-table__leading-selection-control">
-                <FlowixCheckbox
-                  checked={renderedTableRecords.length > 0 && selectedRenderedRecordCount === renderedTableRecords.length}
-                  indeterminate={selectedRenderedRecordCount < renderedTableRecords.length}
-                  aria-label={virtualTable ? `全选当前筛选结果（${renderedTableRecords.length} 条）` : '全选已加载行'}
-                  onCheckedChange={toggleAllTableRecords}
-                />
-              </div>}
-            </th>{sortFields([...tableViewFields.map((field) => <th key={field.id} data-column-field-id={field.id} data-column-drag-preview={columnDrag.draggedId === field.id || undefined} aria-sort={tableSortDirection(activeView.sort, field.id) === 'asc' ? 'ascending' : tableSortDirection(activeView.sort, field.id) === 'desc' ? 'descending' : 'none'} className="group/table-column border-r border-[var(--border)] bg-[var(--document-bg)] p-0 text-left font-normal">
+            <tr><th className="multidimensional-table__row-control-cell" aria-label="行操作" />{sortFields([...tableViewFields.map((field) => <th key={field.id} data-column-field-id={field.id} data-column-drag-preview={columnDrag.draggedId === field.id || undefined} aria-sort={tableSortDirection(activeView.sort, field.id) === 'asc' ? 'ascending' : tableSortDirection(activeView.sort, field.id) === 'desc' ? 'descending' : 'none'} className="group/table-column border-r border-[var(--border)] bg-[var(--document-bg)] p-0 text-left font-normal">
               <div data-state={headerMenuFieldId === field.id ? 'open' : 'closed'} className="multidimensional-table__column-header flex min-w-0 items-center transition-colors hover:bg-[var(--muted)] data-[state=open]:bg-[var(--muted)]">
-                <div className="min-w-0 flex-1">
+                <div className="multidimensional-table__header-field relative min-w-0 flex-1" data-selection-control={field.type === 'primary' && renderedTableRecords.length > 0 ? 'true' : undefined} data-selection-active={selectedRenderedRecordCount > 0 ? 'true' : undefined}>
                   <TableFieldHeader
                     field={field}
                     label={fieldLabel(field, propertyFields, t)}
@@ -1377,10 +1433,28 @@ function TableDocumentViewSession({
                     onHide={field.type === 'primary' ? undefined : () => hideTableField(field.id)}
                     onDelete={isSystemPresetField(field) ? undefined : deleteField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
+                    grouped={tableGroupField === field.id}
+                    onGroupChange={field.type !== 'primary' ? () => void setTableGroup(field.id) : undefined}
                     onInsertColumn={canCreateFields ? (side) => openColumnInsertEditor(field.id, side) : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['primary', 'Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
+                    scoreDisplay={columnStyles[field.id]?.style.scoreDisplay ?? 'progress'}
+                    onScoreDisplayChange={field.type === 'Score' ? (scoreDisplay) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { scoreDisplay }); } : undefined}
+                    scoreMax={columnStyles[field.id]?.style.scoreMax ?? 100}
+                    onScoreMaxChange={field.type === 'Score' ? (scoreMax) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { scoreMax }); } : undefined}
                   />
+                  {field.type === 'primary' && renderedTableRecords.length > 0 && <div
+                    className="multidimensional-table__header-selection-control"
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <FlowixCheckbox
+                      checked={selectedRenderedRecordCount === renderedTableRecords.length}
+                      indeterminate={selectedRenderedRecordCount > 0 && selectedRenderedRecordCount < renderedTableRecords.length}
+                      aria-label={`${selectedRenderedRecordCount === renderedTableRecords.length ? '取消全选' : '全选'}${virtualTable ? '当前筛选结果' : '已加载行'}（${renderedTableRecords.length} 条）`}
+                      onCheckedChange={toggleAllTableRecords}
+                    />
+                  </div>}
                 </div>
                 <TableSortButton label={fieldLabel(field, propertyFields, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
               </div>
@@ -1415,9 +1489,12 @@ function TableDocumentViewSession({
                     onHide={() => hideTableField(field.id)}
                     onDelete={deleteBuiltinField}
                     onManagePresets={() => { void windows.openPreferences('noteSettings'); }}
+                    grouped={tableGroupField === field.id}
+                    onGroupChange={() => void setTableGroup(field.id)}
                     onInsertColumn={canCreateFields ? (side) => openColumnInsertEditor(field.id, side) : undefined}
                     wrap={columnStyles[field.id]?.style.wrap ?? false}
                     onWrapChange={['Text', 'URL', 'Tag', 'MultiSelect'].includes(field.type) ? (wrap) => { if (activeViewId) void saveColumnStyle(activeViewId, field.id, { wrap }); } : undefined}
+                    scoreDisplay={columnStyles[field.id]?.style.scoreDisplay ?? 'progress'}
                   />
                 </div>
                 <TableSortButton label={builtinTableFieldLabel(field, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
@@ -1444,8 +1521,16 @@ function TableDocumentViewSession({
           }} onFocusCapture={(event) => {
             const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
             if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
-          }}>{(virtualTable ? tableWindow.segments : renderedTableRecords.map((record, index) => ({ type: 'row' as const, index, id: record.id }))).map((segment) => {
-            if (segment.type === 'spacer') return <tr key={segment.key} aria-hidden="true"><td colSpan={tableColumnCount} style={{ height: segment.size, padding: 0, border: 0 }} /></tr>;
+          }}>{(virtualTable ? tableWindow.segments : groupedSegments ?? renderedTableRecords.map((record, index) => ({ type: 'row' as const, index, id: record.id }))).map((windowSegment) => {
+            if (windowSegment.type === 'spacer') return <tr key={windowSegment.key} aria-hidden="true"><td colSpan={tableColumnCount} style={{ height: windowSegment.size, padding: 0, border: 0 }} /></tr>;
+            const virtualIndex = virtualTable && windowSegment.type === 'row' ? windowSegment.index : undefined;
+            const segment = virtualTable && groupedSegments && windowSegment.type === 'row' ? groupedSegments[windowSegment.index] : windowSegment;
+            if (!segment) return null;
+            if (segment.type === 'group') {
+              const formatted = tableGroupField && segment.label && segment.sample && [NOTE_CREATED_AT_FIELD_ID, NOTE_UPDATED_AT_FIELD_ID, NOTE_SIZE_FIELD_ID].includes(tableGroupField)
+                ? builtinTableFieldValue(tableGroupField, noteForRecord(segment.sample), notebookPath) : segment.label;
+              return <tr key={segment.id} ref={virtualTable ? tableWindow.measureElement : undefined} data-index={virtualIndex} aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 2}><td colSpan={tableColumnCount} className="border-b border-[var(--border)] bg-[var(--document-bg)] py-1 text-left"><button type="button" aria-expanded={!collapsedGroups.has(segment.label)} onClick={() => setCollapsedGroups((current) => { const next = new Set(current); if (next.has(segment.label)) next.delete(segment.label); else next.add(segment.label); return next; })} className="inline-flex items-center px-[var(--multidimensional-table-content-inset)] py-1 font-semibold"><span className="mr-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center"><svg viewBox="0 0 12 12" aria-hidden="true" className={`relative -left-px h-3 w-3 transition-transform ${collapsedGroups.has(segment.label) ? '' : 'rotate-90'}`}><path d="M4 2.1 8.8 5.1a1.05 1.05 0 0 1 0 1.8L4 9.9a1.05 1.05 0 0 1-1.6-.9V3A1.05 1.05 0 0 1 4 2.1Z" fill="currentColor" /></svg></span>{formatted || '未设置'}</button></td></tr>;
+            }
             const record = renderedTableRecords[segment.index];
             if (!record) return null;
             const noteKey = noteKeyForRecord(record);
@@ -1453,12 +1538,12 @@ function TableDocumentViewSession({
             const noteStatus = !noteKey ? 'draft' : note ? 'linked' : notesLoadError ? 'unknown' : 'missing';
             const isDropPreview = tableDropPreview?.draggedPaths.includes(record.note_path.replace(/\\/g, '/')) ?? false;
             return <TableRecordRow
-              key={record.id}
-              virtualIndex={virtualTable ? segment.index : undefined}
+              key={segment.id}
+              virtualIndex={virtualIndex}
               measureRow={virtualTable ? tableWindow.measureElement : undefined}
               record={record}
               isDropPreview={isDropPreview}
-              canReorder={editable && explicitTableRecordIds.has(record.id)}
+              canReorder={editable && !tableGroupField && explicitTableRecordIds.has(record.id)}
               isDragging={rowDrag.draggedId === record.id}
               showBottomBorder
               imagePaths={imagePaths}
@@ -1467,16 +1552,14 @@ function TableDocumentViewSession({
               builtinFields={visibleBuiltinFields}
               fieldOrder={columnDrag.order}
               columnStyles={columnStyles}
-              allowSwitchNote
               titleField={titleField}
               note={note}
               isRuleLinked={conditionRecordIds.has(record.id)}
               notebookPath={notebookPath}
-              getAvailableNotes={getAvailableNotes}
-              subscribeAvailableNotes={subscribeAvailableNotes}
               noteStatus={noteStatus}
-              autoOpenPrimaryEditor={autoOpenPrimaryRecordId === record.id}
+              autoOpenPrimaryEditor={autoOpenPrimaryRecordId === record.id && (!groupedSegments || autoOpenGroupRowId === segment.id)}
               imageUrls={imageUrls}
+              onRetryImage={retryTableImage}
               saving={saving}
               cellStatuses={cellStatusesByRecord.get(record.id) ?? EMPTY_CELL_STATUSES}
               rowActionOpen={rowActionRecordId === record.id}
@@ -1485,10 +1568,10 @@ function TableDocumentViewSession({
               onRowContextMenu={handleRowContextMenu}
               onRetryNoteLookup={retryNoteLookup}
               onMissingNote={handleMissingNote}
-              onReplaceNote={replaceLinkedNote}
               onCreateAndLinkRecordNote={createAndLinkRecordNote}
               onAutoOpenHandled={handleAutoOpenHandled}
-              onRenameNote={renameLinkedNote}
+              pendingRenameTitle={note && pendingTableRenames[record.id]?.oldPath === note.relativePath ? pendingTableRenames[record.id].title : undefined}
+              onRenameNote={renameTableNote}
               onOpenNote={openLinkedNote}
               onDeleteNote={requestDeleteLinkedNote}
               onSelectImage={selectImageForCell}
@@ -1530,6 +1613,7 @@ function TableDocumentViewSession({
       {activeView?.layout === 'kanban' && groupField?.type === 'Select' && <TableKanbanView
         embeddedInEditor={embeddedInEditor}
         pageScroll={pageScroll}
+        pageScrollRoot={collectionScrollRoot}
         groupField={groupField}
         titleField={titleField ?? document.dataset.schema.fields[0]}
         records={secondaryViewRecords}
@@ -1626,9 +1710,12 @@ function TableDocumentViewSession({
       />}
       {activeView?.layout === 'gallery' && <TableGalleryView
         pageScroll={pageScroll}
+        scrollRoot={pageScroll ? collectionScrollRoot : recordsScroller}
+        virtualized={false}
+        onVisibleRecordIdsChange={onGalleryWindowChange}
         dropAreaRef={recordsScrollerRef}
         records={visibleGalleryRecords}
-        nextRecordId={secondaryViewRecords[(embeddedInEditor ? galleryCurrentPage * galleryPageSize : 0) + visibleGalleryRecords.length]?.id ?? null}
+        nextRecordId={secondaryViewRecords[visibleGalleryRecords.length]?.id ?? null}
         titleField={titleField ?? document.dataset.schema.fields[0]}
         fields={galleryFields}
         renderValue={displayFieldValue}
@@ -1636,71 +1723,66 @@ function TableDocumentViewSession({
           const path = imagePaths(notePropertyEditorValue(noteForRecord(record), field))[0];
           return path ? imageUrls[`${record.id}:${field.id}:${path}`] ?? null : null;
         }}
+        imageUnavailable={(record, field) => {
+          const path = imagePaths(notePropertyEditorValue(noteForRecord(record), field))[0];
+          const status = path && imageStatuses[`${record.id}:${field.id}:${path}`];
+          return status === 'failed' || status === 'budget';
+        }}
+        onRetryImage={(record, field) => {
+          const path = imagePaths(notePropertyEditorValue(noteForRecord(record), field))[0];
+          if (path) retryTableImage(path);
+        }}
         noteThumbnail={(record) => {
           const note = noteForRecord(record);
           const notePath = note && notebookPath ? joinNotebookMemoPath(notebookPath, note.relativePath) : null;
           return resolveNoteThumbnailSrc(note?.thumbnail, notePath);
         }}
-        onOpenRecord={(record, anchorRect) => {
+        notePreviewSource={(record) => {
+          const note = noteForRecord(record);
+          const path = note && notebookPath ? joinNotebookMemoPath(notebookPath, note.relativePath) : null;
+          return path && notebookPath && note ? { path, notebook: notebookPath, modified: note.updatedAt } : null;
+        }}
+        onOpenRecord={(record) => {
           const note = noteForRecord(record);
           if (note) openLinkedNote(note);
           else if (record.note_path) void cleanMissingRecord(record);
           else if (notesLoadError) retryNoteLookup();
-          else openNotePicker(anchorRect, record.id);
+          else void createAndLinkRecordNote(record.id, '未命名笔记');
         }}
-        onCreateBlankNote={() => { void createBlankGalleryNote(); }}
-        onChooseData={chooseGalleryData}
         recordStatus={noteStatusForRecord}
         noteIcon={(record) => noteForRecord(record)?.icon ?? null}
-        canAddData={editable && Boolean(noteField && resolvedNotebookId) && !saving}
         dropNotebookId={resolvedNotebookId}
         canDropExternal={editable && Boolean(noteField && notebookPath && resolvedNotebookId) && !saving}
         previewExternalNoteDrop={previewExternalGalleryDrop}
         onExternalNoteDrop={addExternalNotesToGallery}
       />}
-      {embeddedInEditor && activeView?.layout === 'gallery' && galleryPageCount > 1 && <footer className="flex flex-wrap items-center justify-end gap-3 px-0 py-1.5 text-sm text-[var(--muted-foreground)]" aria-label="画廊分页">
-        <span>{secondaryViewRecords.length} 条</span>
-        <button
-          type="button"
-          disabled={galleryCurrentPage === 0}
-          onClick={() => setGalleryPage(galleryCurrentPage - 1)}
-          className="p-0 text-inherit hover:text-[var(--foreground)] disabled:opacity-40"
-        >
-          上一页
-        </button>
-        <span>{galleryCurrentPage + 1} / {galleryPageCount}</span>
-        <button
-          type="button"
-          disabled={galleryCurrentPage >= galleryPageCount - 1}
-          onClick={() => setGalleryPage(galleryCurrentPage + 1)}
-          className="p-0 text-inherit hover:text-[var(--foreground)] disabled:opacity-40"
-        >
-          下一页
-        </button>
-      </footer>}
-      {!embeddedInEditor && activeView?.layout === 'gallery' && galleryCurrentPage < galleryPageCount - 1 && (
-        <div ref={loadMoreRecordsRef} className="h-8 shrink-0" aria-hidden="true" />
-      )}
       </OverlayScrollbar>
       </CollectionAreaMenu>
+      {activeView?.layout === 'gallery' && <TableRecordsFooter
+        embeddedInEditor={embeddedInEditor}
+        showAdd={false} canAdd={false} onAdd={() => {}}
+        hasMore={visibleGalleryRecords.length < secondaryViewRecords.length}
+        loadMoreCount={nextGalleryPageRecordCount}
+        onLoadMore={() => setGalleryPage((page) => page + 1)} count={secondaryViewRecords.length}
+      />}
       {activeView?.layout === 'table' && <TableRecordsFooter
         embeddedInEditor={embeddedInEditor}
+        manualLoading={!embeddedInEditor ? manualTableLoading : undefined}
+        canSwitchLoadingMode={!isSaving && !hasSaveError && !interactionIds.length && !autoOpenPrimaryRecordId && !rowDrag.draggedId}
+        onSwitchLoadingMode={() => {
+          setSelectedTableRecordIds(new Set());
+          setTablePage(0);
+          setPinnedTableRecordIds([]);
+          setPendingVirtualRecordId(null);
+          setManualTableLoading((current) => !current);
+        }}
         showAdd={showAssociateNoteButton} canAdd={editable && !saving && Boolean(noteField)}
-        onAdd={() => void addDraftRecordAndOpenNoteSelector()}
+        onAdd={() => void addDraftRecordAndOpenNoteEditor()}
         hasMore={!virtualTable && hasMoreTableRecords(visibleRecords, visibleTableRecords)}
         loadMoreCount={nextPageRecordCount}
         onLoadMore={() => setTablePage((page) => page + 1)} count={visibleRecords.length}
-        manualPagination={manualTablePagination}
-        onTogglePagination={embeddedInEditor ? undefined : () => {
-          if (tableElementRef.current?.querySelector('tr[data-table-record] [data-state="open"]')) {
-            toast.warning('请先完成当前单元格编辑');
-            return;
-          }
-          setSelectedTableRecordIds(new Set());
-          setTablePage(0);
-          setManualTablePagination((current) => !current);
-        }}
       />}
+      {!embeddedInEditor && <TableUnlinkedNotes notes={unlinkedTableNotes} missing={missingTableRecords} disabled={!editable || saving || !tableSession.canRepairReferences} onLink={(note) => void restoreUnlinkedNote(note)} onRelink={(note, id) => void restoreUnlinkedNote(note, id)} />}
     </div>
     <Popover open={newFieldOpen} onOpenChange={(open) => {
       setNewFieldOpen(open);
@@ -1733,6 +1815,8 @@ function TableDocumentViewSession({
           }}
           options={newFieldOptions}
           onOptionsChange={setNewFieldOptions}
+          scoreDisplay={newFieldScoreDisplay}
+          onScoreDisplayChange={setNewFieldScoreDisplay}
           customPresets={tablePresets.custom}
           systemPresets={tablePresets.system}
           showPresetMenu={false}
@@ -1811,7 +1895,7 @@ function TableDocumentViewSession({
       <PopoverContent scrollable={false} side="right" align="start" sideOffset={8} fitViewport ignorePopoverOutside style={{ zIndex: 160 }} className="calendar-note-create-popover flex max-h-[min(424px,100vh)] w-[320px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl px-2 py-2 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         <NoteCreatePicker
           value={calendarAddTitle} onChange={setCalendarAddTitle}
-          mode={calendarEditingRecord ? 'edit' : 'create'} allowSelect={false}
+          mode={calendarEditingRecord ? 'edit' : 'create'}
           disabled={saving || !editable || (!calendarEditingRecord && !resolvedNotebookId)}
           onCreate={calendarEditingRecord ? saveCalendarNoteEdit : createCalendarNote} onCancel={closeCalendarNoteDialog}
           showCreateButton={false}
@@ -1839,8 +1923,10 @@ function TableDocumentViewSession({
                             ? <TableTagValueInput value={Array.isArray(value) ? value.map(String) : []} disabled={saving} isNoteTags={canonicalizePropertyKey(field.property_key ?? '') === 'tags'} onChange={setValue} />
                             : field.type === 'Text'
                               ? <TableTextValueInput value={String(value ?? '')} disabled={saving} onChange={(next) => setValue(next ?? '')} />
-                              : field.type === 'Number'
-                                ? <TableNumberInput value={value} disabled={saving} placeholder="" onChange={setValue} />
+                              : field.type === 'Score'
+                                ? <TableNumberInput value={value} disabled={saving} placeholder="" min={0} max={100} stepSize={0.01} onChange={setValue} />
+                                : field.type === 'Number'
+                                  ? <TableNumberInput value={value} disabled={saving} placeholder="" onChange={setValue} />
                                 : field.type === 'Image'
                                   ? <NotePropertyImageValue
                                     value={value}
@@ -1866,24 +1952,20 @@ function TableDocumentViewSession({
         />
       </PopoverContent>
     </Popover>
-    <Popover open={notePickerOpen} onOpenChange={(open) => {
-      setNotePickerOpen(open);
-      if (!open) {
-        setNotePickerRecordId(null);
-        setNotePickerCalendarDate(null);
-      }
-    }} anchorRect={notePickerAnchorRect}>
-      <PopoverContent scrollable={false} side="bottom" align="start" sideOffset={6} fitViewport className="w-[280px] max-w-[calc(100vw-16px)] rounded-xl px-2 py-2 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
-        <NoteCreatePicker
-          value={newNoteTitle} onChange={setNewNoteTitle}
-          notes={availableNotes} allowSelect
-          disabled={saving || !editable || !resolvedNotebookId} error={notesLoadError}
-          onCreate={createAndLinkNote}
-          onSelect={(selectedNote) => linkSelectedNote(selectedNote.relativePath.replace(/\\/g, '/'))}
-          onCancel={() => setNotePickerOpen(false)}
-        />
-      </PopoverContent>
-    </Popover>
+    <Dialog open={pendingSortedRowReorder !== null} onOpenChange={(open) => {
+      if (!open) setPendingSortedRowReorder(null);
+    }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('editor.table.reorderRow')}</DialogTitle>
+          <DialogDescription>{t('editor.table.clearSortToReorderConfirm')}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => setPendingSortedRowReorder(null)}>{t('dialog.cancel')}</Button>
+          <Button type="button" onClick={confirmSortedRowReorder}>{t('editor.table.clearSortToReorderAction')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     {/* 内嵌表格的视图删除；工作区集合统一由外壳管理。 */}
     <Dialog open={viewPendingDelete !== null} onOpenChange={(open) => { if (!open) { cancelDeleteView(); } }}>
       <DialogContent>

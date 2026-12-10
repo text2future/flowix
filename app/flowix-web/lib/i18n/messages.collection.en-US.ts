@@ -91,6 +91,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "collection.readOnlySystemTime": "Created and updated times are maintained by the system and cannot be changed by dragging",
   "collection.filter.notes": "Note filters",
   "collection.filter.assets": "Asset filters",
+  "collection.addNote": "Add note",
   "collection.dataset.location": "Dataset",
   "collection.dataset.manage": "Manage dataset",
   "collection.save.conflictReloaded": "The collection file changed again — loaded the latest version, please retry",

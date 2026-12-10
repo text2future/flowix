@@ -463,19 +463,22 @@ export function validateTableDocument(parsed: unknown): MultidimensionalTableDoc
     if (referencedFields.some((id) => !fieldIds.has(id))) throw new Error(`视图“${view.name}”引用了不存在的字段`);
     // Keep accepting the old manual width so saved table documents remain readable.
     const allowedConfigKeys = view.layout === 'table'
-      ? ['visible_fields', 'tag_column_width', 'columns']
+      ? ['visible_fields', 'tag_column_width', 'columns', 'group_by']
       : view.layout === 'gallery'
         ? ['visible_fields']
       : view.layout === 'kanban' ? ['group_by'] : ['date_field', 'title_field', 'week_start'];
     if (!hasOnlyKeys(view.config, allowedConfigKeys)) throw new Error(`视图“${view.name}”包含未知配置`);
+    if (view.layout === 'table' && view.config.group_by !== undefined && (typeof view.config.group_by !== 'string' || (!fieldIds.has(view.config.group_by) && !isBuiltinTableFieldId(view.config.group_by)) || view.config.group_by === value.dataset.schema.primary_field_id)) throw new Error(`视图“${view.name}”的分组字段配置无效`);
     if (view.layout === 'table' && view.config.columns !== undefined) {
       if (!isRecord(view.config.columns)) throw new Error(`视图“${view.name}”的列配置无效`);
       for (const [id, column] of Object.entries(view.config.columns)) {
         if ((!fieldIds.has(id) && !isBuiltinTableFieldId(id)) || !isRecord(column)
           || !hasOnlyKeys(column, ['style']) || !isRecord(column.style)
-          || !hasOnlyKeys(column.style, ['width', 'wrap'])
+          || !hasOnlyKeys(column.style, ['width', 'wrap', 'scoreDisplay', 'scoreMax'])
           || (column.style.width !== undefined && (typeof column.style.width !== 'number' || !Number.isFinite(column.style.width) || column.style.width < 80 || column.style.width > 1200))
-          || (column.style.wrap !== undefined && typeof column.style.wrap !== 'boolean')) {
+          || (column.style.wrap !== undefined && typeof column.style.wrap !== 'boolean')
+          || (column.style.scoreDisplay !== undefined && column.style.scoreDisplay !== 'progress' && column.style.scoreDisplay !== 'stars')
+          || (column.style.scoreMax !== undefined && (typeof column.style.scoreMax !== 'number' || !Number.isSafeInteger(column.style.scoreMax) || column.style.scoreMax < 1 || column.style.scoreMax > 1_000_000))) {
           throw new Error(`视图“${view.name}”的列配置无效`);
         }
       }

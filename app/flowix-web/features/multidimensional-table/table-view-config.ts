@@ -1,6 +1,7 @@
 import type { TableView } from './model';
 
-export type TableColumnStyle = { width?: number; wrap?: boolean };
+export type TableScoreDisplayStyle = 'progress' | 'stars';
+export type TableColumnStyle = { width?: number; wrap?: boolean; scoreDisplay?: TableScoreDisplayStyle; scoreMax?: number };
 export type TableColumns = Record<string, { style: TableColumnStyle }>;
 
 export function tableColumns(view: TableView | undefined): TableColumns {

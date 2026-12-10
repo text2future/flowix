@@ -22,21 +22,26 @@ it('shows actions in order and hides load more after all records are visible', (
   } finally { act(() => root.unmount()); }
 });
 
-it('offers an accessible manual pagination fallback and a way back', () => {
+it('offers an explicit manual loading mode and blocks switching during edits', () => {
   const toggle = vi.fn();
   const container = document.createElement('div');
   const root = createRoot(container);
-  const render = (manualPagination: boolean) => <TableRecordsFooter showAdd={false} canAdd={false} onAdd={() => {}}
-    hasMore={manualPagination} loadMoreCount={20} onLoadMore={() => {}} count={100}
-    manualPagination={manualPagination} onTogglePagination={toggle} />;
+  const render = (manualLoading: boolean, canSwitchLoadingMode: boolean) => <TableRecordsFooter
+    showAdd={false} canAdd={false} onAdd={() => {}} hasMore={manualLoading} loadMoreCount={10}
+    onLoadMore={() => {}} count={200} manualLoading={manualLoading}
+    canSwitchLoadingMode={canSwitchLoadingMode} onSwitchLoadingMode={toggle} />;
   try {
-    act(() => root.render(render(false)));
-    const button = container.querySelector<HTMLButtonElement>('button')!;
-    expect(button.getAttribute('aria-label')).toContain('手动分页');
+    act(() => root.render(render(false, false)));
+    expect(container.querySelector('button')?.disabled).toBe(true);
+    act(() => container.querySelector('button')?.click());
+    expect(toggle).not.toHaveBeenCalled();
+    act(() => root.render(render(false, true)));
+    const button = container.querySelector('button')!;
+    expect(button.getAttribute('aria-pressed')).toBe('false');
     act(() => button.click());
     expect(toggle).toHaveBeenCalledOnce();
-    act(() => root.render(render(true)));
-    expect(container.textContent).toContain('加载更多 20 条');
-    expect(container.querySelector('[aria-label="切换到虚拟滚动"]')).not.toBeNull();
+    act(() => root.render(render(true, true)));
+    expect(container.textContent).toContain('加载更多 10 条');
+    expect(container.querySelector('[aria-pressed]')?.getAttribute('aria-pressed')).toBe('true');
   } finally { act(() => root.unmount()); }
 });

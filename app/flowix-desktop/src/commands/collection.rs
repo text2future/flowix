@@ -14,6 +14,89 @@ use flowix_core::{
 };
 use std::{fs, path::Path};
 use tauri::{Emitter, Manager, State};
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedCollectionNote {
+    entry: Option<flowix_core::memo_file::NoteEntry>,
+    note_path: String,
+    collection_content: Option<String>,
+}
+
+#[tauri::command]
+pub async fn scan_collection_note_directory(notebook_id: String, collection_id: String, referenced_paths: Option<Vec<String>>, state: State<'_, AppState>) -> Result<Vec<flowix_core::memo_file::NoteEntry>, String> {
+    if !flowix_core::collection::valid_id(&collection_id, "col_") { return Err("INVALID_COLLECTION_ID".into()); }
+    let memo = state.memo_file.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let memo = read_lock(&memo, "memo_file");
+        flowix_core::collection_store::scan_collection_notes(&memo, &notebook_id, &collection_id, referenced_paths.unwrap_or_default())
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn create_collection_note(
+    notebook_id: String,
+    collection_id: String,
+    title: String,
+    expected_revision: i64,
+    draft_id: Option<String>,
+    state: State<'_, AppState>,
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<CreatedCollectionNote, String> {
+    let memo = state.memo_file.clone();
+    let origin = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let memo = read_lock(&memo, "memo_file");
+        let created = flowix_core::collection_store::create_table_note(&memo, &notebook_id, &collection_id, &title, expected_revision, draft_id.as_deref())?;
+        let entry = memo.read_note_entry_by_path(&notebook_id, &created.note_path).ok().flatten();
+        let collection_content = memo.get_notebook_config_by_id(&notebook_id)
+            .and_then(|notebook| fs::read_to_string(Path::new(&notebook.path).join(&created.collection_path)).ok());
+        crate::events::path_change::NotebookPathCreated::from_window(notebook_id.clone(), created.note_path.clone(), origin).emit(&app);
+        let _ = app.emit("collection-changed", serde_json::json!({"notebookId":notebook_id,"collectionId":collection_id,"relativePath":created.collection_path}));
+        Ok(CreatedCollectionNote { entry, note_path: created.note_path, collection_content })
+    }).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn import_collection_note(
+    notebook_id: String,
+    collection_id: String,
+    source_path: String,
+    state: State<'_, AppState>,
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<CreatedCollectionNote, String> {
+    let source = Path::new(&source_path);
+    if !crate::commands::helpers::can_access_document_path(source, window.label(), &state) {
+        return Err("FILE_PERMISSION_DENIED".into());
+    }
+    if !source.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")) {
+        return Err("INVALID_NOTE_FILENAME".into());
+    }
+    let memo = state.memo_file.clone();
+    let origin = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = Path::new(&source_path);
+        let title = source.file_stem().and_then(|name| name.to_str()).filter(|name| !name.trim().is_empty()).ok_or("INVALID_NOTE_FILENAME")?;
+        let content = fs::read_to_string(source).map_err(|error| error.to_string())?;
+        let memo = read_lock(&memo, "memo_file");
+        let created = flowix_core::collection_store::import_table_note(&memo, &notebook_id, &collection_id, title, &content)?;
+        let entry = memo.read_note_entry_by_path(&notebook_id, &created.note_path).ok().flatten();
+        let collection_content = memo.get_notebook_config_by_id(&notebook_id)
+            .and_then(|notebook| fs::read_to_string(Path::new(&notebook.path).join(&created.collection_path)).ok());
+        crate::events::path_change::NotebookPathCreated::from_window(notebook_id.clone(), created.note_path.clone(), origin).emit(&app);
+        let _ = app.emit("collection-changed", serde_json::json!({"notebookId":notebook_id,"collectionId":collection_id,"relativePath":created.collection_path}));
+        Ok(CreatedCollectionNote { entry, note_path: created.note_path, collection_content })
+    }).await.map_err(|error| error.to_string())?
+}
+#[tauri::command]
+pub async fn recover_collection_note_moves(notebook_id: String, state: State<'_, AppState>) -> Result<Vec<flowix_core::collection_store::UnresolvedNoteMove>, String> {
+    let memo = state.memo_file.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let memo = read_lock(&memo, "memo_file");
+        flowix_core::collection_store::recover_note_reference_moves(&memo, &notebook_id)
+    }).await.map_err(|error| error.to_string())?
+}
 #[tauri::command]
 pub async fn list_collections(
     notebook_id: String,

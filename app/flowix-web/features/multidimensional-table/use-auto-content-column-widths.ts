@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { normalizeTagInput } from '@features/document/public/property-model-api';
-import { autoContentColumnWidth, autoTagColumnWidth } from './tag-column-width';
+import { autoContentColumnWidth, autoTagColumnWidth, TAG_COLUMN_MAX_WIDTH } from './tag-column-width';
 import { TABLE_FIELD_WIDTHS } from './table-view-helpers';
 
 export interface AutoColumnContent {
@@ -12,6 +12,16 @@ export interface AutoColumnContent {
   itemGapWidth?: number;
   values?: string[][];
   textValues?: { text: string; extraWidth?: number }[];
+}
+
+/** Once content reaches the maximum column width, later rows cannot change it. */
+function widestContent<T>(values: readonly T[], chromeWidth: number, widthOf: (value: T) => number): number {
+  let widest = 0;
+  for (const value of values) {
+    widest = Math.max(widest, widthOf(value));
+    if (Math.ceil(widest + chromeWidth) >= TAG_COLUMN_MAX_WIDTH) break;
+  }
+  return widest;
 }
 
 /** Measure natural content widths independently from mounted rows and their current column widths. */
@@ -30,6 +40,7 @@ export function useAutoContentColumnWidths(tableRef: RefObject<HTMLTableElement 
     probe.className = 'multidimensional-table multidimensional-table__content-width-probe text-sm';
     probe.setAttribute('aria-hidden', 'true');
     const cardCache = new Map<string, HTMLElement>();
+    const cardMetricKeys = new Map<Element, string>();
     const textCanvas = document.createElement('canvas');
     const context = textCanvas.getContext('2d');
     const measurements = columns.map((column) => {
@@ -108,6 +119,7 @@ export function useAutoContentColumnWidths(tableRef: RefObject<HTMLTableElement 
           chipStyles.set(card.className, signature);
         }
         const cacheKey = `${signature}|${key}`;
+        cardMetricKeys.set(card, cacheKey);
         let width = chipMetrics.current.get(cacheKey);
         if (width === undefined) {
           width = card.getBoundingClientRect().width;
@@ -119,16 +131,17 @@ export function useAutoContentColumnWidths(tableRef: RefObject<HTMLTableElement 
         const headerWidth = labelWidth(column.label) + 80;
         const width = column.type === 'tags' || column.type === 'chips'
           ? autoTagColumnWidth(
-            column.cardRows.map((row) => row.reduce((total, card) => total + (cardWidths.get(card) ?? 0), 0)
-              + Math.max(0, row.length - 1) * (column.itemGapWidth ?? 0)),
+            [widestContent(column.cardRows, chromeWidth + (column.type === 'chips' ? column.extraWidth ?? 0 : 0),
+              (row) => row.reduce((total, card) => total + (cardWidths.get(card) ?? 0), 0)
+                + Math.max(0, row.length - 1) * (column.itemGapWidth ?? 0))],
             chromeWidth + (column.type === 'chips' ? column.extraWidth ?? 0 : 0),
             headerWidth,
           )
-          : autoContentColumnWidth((column.textValues ?? []).map(({ text, extraWidth = 0 }) => {
+          : autoContentColumnWidth([widestContent(column.textValues ?? [], chromeWidth, ({ text, extraWidth = 0 }) => {
             const lines = text.split(/\r\n|\r|\n/);
             const textWidth = lines.reduce((widest, line) => Math.max(widest, measureTextWidth(line)), 0);
             return textWidth + extraWidth;
-          }), chromeWidth, headerWidth, column.type === 'primary' ? TABLE_FIELD_WIDTHS.primary : undefined);
+          })], chromeWidth, headerWidth, column.type === 'primary' ? TABLE_FIELD_WIDTHS.primary : undefined);
         return [column.id, width];
       }));
       setWidths((current) => Object.keys(current).length === Object.keys(next).length
@@ -136,7 +149,13 @@ export function useAutoContentColumnWidths(tableRef: RefObject<HTMLTableElement 
     };
     const labelWidth = (label: HTMLElement) => label.getBoundingClientRect().width;
     measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const key = cardMetricKeys.get(entry.target);
+        if (key) chipMetrics.current.delete(key);
+      }
+      measure();
+    });
     for (const element of probe.children) observer?.observe(element);
     const fontsChanged = () => {
       textMetrics.current.widths.clear();

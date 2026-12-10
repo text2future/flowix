@@ -1,13 +1,14 @@
 import type { I18nKey } from '@/lib/i18n';
 
 export type PropertyDisplayKind = 'text' | 'number' | 'date' | 'url' | 'boolean' | 'array' | 'color' | 'icon';
-export type PropertyIconKind = PropertyDisplayKind | 'note' | 'select' | 'image';
+export type PropertyIconKind = PropertyDisplayKind | 'note' | 'select' | 'image' | 'score';
 
 /** Shared semantic property types and the contexts that support each one. */
 export const PROPERTY_TYPE_CATALOG = [
   { kind: 'Text', labelKey: 'document.properties.type.text', displayKind: 'text', iconKind: 'text', custom: true, preset: true, table: true, tableAddable: true },
   { kind: 'Boolean', labelKey: 'document.properties.type.boolean', displayKind: 'boolean', iconKind: 'boolean', custom: true, preset: true, table: true, tableAddable: true },
   { kind: 'Number', labelKey: 'document.properties.type.number', displayKind: 'number', iconKind: 'number', custom: true, preset: true, table: true, tableAddable: true },
+  { kind: 'Score', labelKey: 'document.properties.type.score', displayKind: 'number', iconKind: 'score', custom: true, preset: true, table: true, tableAddable: true },
   { kind: 'Date', labelKey: 'document.properties.type.date', displayKind: 'date', iconKind: 'date', custom: true, preset: true, table: true, tableAddable: true },
   { kind: 'URL', labelKey: 'document.properties.type.url', displayKind: 'url', iconKind: 'url', custom: false, preset: true, table: true, tableAddable: true },
   { kind: 'Select', labelKey: 'document.properties.type.select', displayKind: 'text', iconKind: 'select', custom: false, preset: true, table: true, tableAddable: true },

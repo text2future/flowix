@@ -297,6 +297,14 @@ export function parsePropertyInput(
       }
       return number;
     }
+    case 'Score': {
+      if (!value.trim()) return '';
+      const score = Number(value);
+      if (!Number.isFinite(score) || score < 0 || score > 1_000_000) {
+        throw new FrontmatterPropertyError('invalid-number', 'Score must be from 0 to 1000000');
+      }
+      return score;
+    }
     case 'Boolean':
       return value.trim() === 'true';
     case 'MultiSelect':

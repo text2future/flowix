@@ -1,7 +1,7 @@
 {
   "name": "flowix",
   "private": true,
-  "version": "1.6.8",
+  "version": "1.6.9",
   "license": "AGPL-3.0-only",
   "type": "module",
   "packageManager": "npm@10.8.2",
@@ -128,6 +128,7 @@
     "date-fns": "^4.1.0",
     "docx-preview": "^0.4.1",
     "github-slugger": "^2.0.0",
+    "html2canvas": "^1.4.1",
     "katex": "^0.17.0",
     "lucide-react": "^1.33.0",
     "mammoth": "^1.13.0",

@@ -518,8 +518,8 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                     /></div> : <input
                       value={condition.value}
                       disabled={saving}
-                      type={selectedOption?.type === 'Number' ? 'number' : selectedOption?.type === 'URL' ? 'url' : 'text'}
-                      step={selectedOption?.type === 'Number' ? 'any' : undefined}
+                      type={selectedOption?.type === 'Number' || selectedOption?.type === 'Score' ? 'number' : selectedOption?.type === 'URL' ? 'url' : 'text'}
+                      step={selectedOption?.type === 'Number' ? 'any' : selectedOption?.type === 'Score' ? '1' : undefined}
                       onChange={(event) => updateConditionValue(event.target.value)}
                       placeholder="内容"
                       aria-label={`属性条件 ${index + 1} 匹配值`}

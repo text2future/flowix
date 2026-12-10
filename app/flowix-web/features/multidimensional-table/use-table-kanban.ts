@@ -1,3 +1,4 @@
+import { isTableDatabaseNote } from './table-database-filter';
 import { useCallback, useMemo } from 'react';
 
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
@@ -11,7 +12,6 @@ import { isMarkdownNoteDragResource, type NotebookNoteDragResource } from '@feat
 import { createUuidV7, type MultidimensionalTableDocument, type TableField, type TableRecord } from './model';
 import { groupRecordsByValue, KANBAN_UNASSIGNED_GROUP_ID } from './view-index';
 import { notePropertyEditorValue } from './table-note-properties';
-import { upsertTableRecord } from './table-view-helpers';
 import type { useTableSession } from './use-table-session';
 
 type TableSession = ReturnType<typeof useTableSession>;
@@ -107,8 +107,10 @@ export function useTableKanban(input: UseTableKanbanInput) {
     const title = `未命名任务 ${nextTaskNumber}`;
     const sequence = loadSequenceRef.current;
     setSaving(true);
+    let createdPath: string | null = null;
     try {
       const created = await createNoteInNotebook(title);
+      createdPath = created.entry.relativePath;
       if (!isCurrentSession(sequence)) return;
       let note = created.entry;
       const noteKey = note.relativePath.replace(/\\/g, '/');
@@ -119,21 +121,11 @@ export function useTableKanban(input: UseTableKanbanInput) {
         }
         note = { ...note, properties: { ...note.properties, [groupField.property_key!]: targetOption.label } };
       }
-      const record: TableRecord = {
-        id: `rec_${createUuidV7()}`,
-        updated_at: new Date().toISOString(),
-        note_path: noteKey,
-      };
-      const records = upsertTableRecord(document.dataset.records.include, record);
       setNotes((current) => [...current.filter((item) => item.relativePath.replace(/\\/g, '/') !== noteKey), note]);
-      await save({
-        ...document,
-        collection: reviseCollection(document.collection),
-        dataset: { ...document.dataset, records: { ...document.dataset.records, include: records } },
-      }, true, sequence);
     } catch (error) {
       reportSaveFailure(sequence);
       toast.error(friendlyErrorMessage(error, t, 'errors.friendly.taskCreate'));
+      if (createdPath && isCurrentSession(sequence)) toast.error(`笔记已创建并加入表格，但状态设置失败：${createdPath}。`);
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
@@ -157,6 +149,7 @@ export function useTableKanban(input: UseTableKanbanInput) {
     const resolved = uniqueNotes.map((draggedNote) => {
       if (!isMarkdownNoteDragResource(draggedNote) || draggedNote.notebookId !== resolvedNotebookId) return null;
       const relativePath = canonicalPath(draggedNote.relativePath).replace(/^\/+/, '');
+      if (!isTableDatabaseNote(document, relativePath)) return null;
       const note = notes.find((item) => item.relativePath.replace(/\\/g, '/') === relativePath);
       if (!note) return null;
       return { note, relativePath };

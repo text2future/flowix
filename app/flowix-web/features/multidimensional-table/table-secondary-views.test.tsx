@@ -224,3 +224,47 @@ describe('TableKanbanView pointer movement', () => {
     expect(onDropRecord).toHaveBeenCalledWith('second', 'todo', 'first');
   });
 });
+
+it('provides bounded keyboard browsing and an open action for each kanban lane', () => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  const records = Array.from({ length: 25 }, (_, index): TableRecord => ({ id: `lane-${index}`, note_path: `lane-${index}.md`, updated_at: '' }));
+  const open = vi.fn();
+  act(() => root?.render(<TableKanbanView groupField={groupField} titleField={titleField}
+    groups={new Map([['todo', records], ['done', []]])} renderValue={(record) => record.note_path}
+    recordStatus={() => 'linked'} onDropRecord={vi.fn()} onReorderLane={vi.fn()} onOpenRecord={open} />));
+  const lane = container.querySelector<HTMLElement>('[data-kanban-lane="todo"]')!;
+  const toggle = lane.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!;
+  act(() => toggle.click());
+  expect(lane.querySelectorAll('[data-kanban-record]')).toHaveLength(20);
+  const next = [...lane.querySelectorAll('button')].find((button) => button.textContent === '下一页')!;
+  act(() => next.click());
+  expect(lane.querySelectorAll('[data-kanban-record]')).toHaveLength(5);
+  const openLast = lane.querySelector<HTMLButtonElement>('[aria-label="打开 lane-24.md"]')!;
+  expect(openLast).not.toBeNull();
+  act(() => openLast.click());
+  expect(open).toHaveBeenCalledWith('lane-24');
+  container.remove();
+});
+
+it.each([false, true])('drops after the last rendered card before the next lane record (manual=%s)', async (manual) => {
+  container = document.createElement('div');
+  root = createRoot(container);
+  const target = Array.from({ length: 25 }, (_, index): TableRecord => ({ id: `target-${index}`, note_path: `target-${index}.md`, updated_at: '' }));
+  const onDropRecord = vi.fn();
+  act(() => root?.render(<TableKanbanView groupField={groupField} titleField={titleField}
+    groups={new Map([['todo', target], ['done', [first]]])} renderValue={(record) => record.note_path}
+    onDropRecord={onDropRecord} onReorderLane={vi.fn()} />));
+  const lane = container.querySelector<HTMLElement>('[data-kanban-lane="todo"]')!;
+  if (manual) act(() => lane.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!.click());
+  const mounted = lane.querySelectorAll('[data-kanban-record]').length;
+  expect(mounted).toBe(manual ? 20 : 12);
+  const source = container.querySelector<HTMLElement>('[data-kanban-record="first"]')!;
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => container!.querySelector('[data-kanban-lane="todo"]') });
+  pointer(source, 'pointerdown', 10, 10);
+  pointer(source, 'pointermove', 30, 1000);
+  pointer(source, 'pointerup', 30, 1000);
+  await act(async () => {});
+  expect(onDropRecord).toHaveBeenCalledWith('first', 'todo', `target-${mounted}`);
+});

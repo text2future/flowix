@@ -142,7 +142,7 @@ export function CollectionAgentComposer({
         composer-dom-factory 的 DOM 顺序一致），发送按钮是深色圆形 → 箭头。
         收起 120px，聚焦后以中心为锚点向两侧伸展（mx-auto 保证对称生长）。 */}
     <div
-      className={`pointer-events-auto mx-auto flex items-center gap-1.5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--input-bg,var(--card))] py-[5px] pl-2 pr-[5px] transition-[width,box-shadow] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+      className={`pointer-events-auto mx-auto flex items-center gap-1.5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] py-[5px] pl-2 pr-[5px] transition-[width,box-shadow] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
         expanded
           ? 'shadow-[0_8px_32px_-8px_rgb(0_0_0/0.16)]'
           : 'shadow-[0_2px_24px_-3px_rgb(0_0_0/0.06)]'

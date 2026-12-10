@@ -32,38 +32,37 @@ let renderPopupContent = false;
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?: NoteEntry, showBuiltinFields = false, allowSwitchNote = true, options: { autoOpen?: boolean; availableNotes?: NoteEntry[] } = {}) {
+function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?: NoteEntry, showBuiltinFields = false, options: { autoOpen?: boolean; imagePath?: string; pendingRenameTitle?: string; renameNote?: (recordId: string, note: NoteEntry, title: string) => Promise<NoteEntry | null> } = {}) {
   container = document.createElement('div');
   root = createRoot(container);
   const handlers = {
     retryNoteLookup: vi.fn(),
     missingNote: vi.fn(),
     updateCell: vi.fn(),
+    retryImage: vi.fn(),
   };
   act(() => root?.render(<table><tbody><TableRecordRow
     record={{ ...record, note_path: noteStatus === 'draft' ? '' : record.note_path }}
-    imagePaths={() => []}
+    imagePaths={() => options.imagePath ? [options.imagePath] : []}
     notePropertyEditorValue={(currentNote, field) => field.type === 'primary' ? currentNote?.relativePath : currentNote?.properties.done}
-    fields={fields}
+    fields={options.imagePath ? [...fields, { id: 'image', type: 'Image', property_key: 'image' }] : fields}
     builtinFields={showBuiltinFields ? BUILTIN_TABLE_FIELDS : []}
     note={note}
     isRuleLinked={false}
     notebookPath="/notebook"
-    getAvailableNotes={() => options.availableNotes ?? []}
-    subscribeAvailableNotes={() => () => {}}
     noteStatus={noteStatus}
-    allowSwitchNote={allowSwitchNote}
     autoOpenPrimaryEditor={options.autoOpen ?? false}
     imageUrls={{}}
+    onRetryImage={handlers.retryImage}
     saving={false}
     cellStatuses={new Map()}
     rowActionOpen={false}
     onRetryNoteLookup={handlers.retryNoteLookup}
     onMissingNote={handlers.missingNote}
-    onReplaceNote={vi.fn()}
     onCreateAndLinkRecordNote={vi.fn(async () => true)}
     onAutoOpenHandled={vi.fn()}
-    onRenameNote={vi.fn(async () => null)}
+    pendingRenameTitle={options.pendingRenameTitle}
+    onRenameNote={options.renameNote ?? vi.fn(async () => null)}
     onOpenNote={vi.fn()}
     onDeleteNote={vi.fn()}
     onSelectImage={vi.fn(async () => {})}
@@ -161,10 +160,10 @@ describe('TableRecordRow builtin metadata', () => {
 
 });
 
-describe('folder table note switching', () => {
+describe('table row title editor', () => {
   it('retains title editing without editor action buttons', () => {
     renderPopupContent = true;
-    const view = renderRow('linked', linkedNote, false, false);
+    const view = renderRow('linked', linkedNote);
     expect(view.container.querySelector('button[aria-label="跳转到目标文档"]')).toBeNull();
     expect(view.container.querySelector('button[aria-label="切换文档"]')).toBeNull();
     expect(view.container.querySelector('button[aria-label="从表格移除此行"]')).toBeNull();
@@ -172,29 +171,58 @@ describe('folder table note switching', () => {
     expect(view.container.querySelector('input[type="search"]')).toBeNull();
   });
 
-  it('disables switching draft notes while retaining title creation', () => {
+  it('shows the submitted title while rename is pending and restores it on failure', async () => {
     renderPopupContent = true;
-    const view = renderRow('draft', undefined, false, false);
+    let finish!: (note: NoteEntry | null) => void;
+    const renameNote = vi.fn(() => new Promise<NoteEntry | null>((resolve) => { finish = resolve; }));
+    const view = renderRow('linked', linkedNote, false, { renameNote });
+    const input = view.container.querySelector<HTMLTextAreaElement>('textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'New title');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(renameNote).toHaveBeenCalled();
+    expect(view.container.querySelector('.multidimensional-table__primary-title')?.textContent).toContain('New title');
+    await act(async () => finish(null));
+    expect(view.container.querySelector('.multidimensional-table__primary-title')?.textContent).toContain('missing');
+  });
+
+  it('retains a pending title after remount and prevents another rename until sync', () => {
+    const view = renderRow('linked', linkedNote, false, { pendingRenameTitle: 'New title' });
+    const title = view.container.querySelector<HTMLButtonElement>('.multidimensional-table__primary-title')!;
+    expect(title.textContent).toContain('New title');
+    expect(title.disabled).toBe(true);
+    act(() => root?.unmount());
+    root = null;
+    const remounted = renderRow('linked', linkedNote, false, { pendingRenameTitle: 'New title' });
+    expect(remounted.container.querySelector('.multidimensional-table__primary-title')?.textContent).toContain('New title');
+  });
+
+  it('retains title creation for draft rows without offering note search', () => {
+    renderPopupContent = true;
+    const view = renderRow('draft');
     expect(view.container.querySelector('[role="listbox"]')).toBeNull();
-    // allowSwitchNote=false 时 picker 退化为“只建标题”，aria-label 随之变成「笔记名称」。
     expect(view.container.querySelector('textarea[aria-label="笔记名称"]')).toBeTruthy();
     expect(view.container.querySelector('button[aria-label="从表格移除此行"]')).toBeNull();
     expect(view.container.querySelector('button[aria-label="创建笔记"]')?.textContent).toBe('');
     expect(view.container.querySelector('input[type="search"]')).toBeNull();
   });
 
-  it('loads candidates when an empty row opens without a separate switching control', () => {
+  it('opens the title editor for an empty row without loading note candidates', () => {
     renderPopupContent = true;
-    const view = renderRow('draft', undefined, false, true, { autoOpen: true, availableNotes: [linkedNote] });
+    const view = renderRow('draft', undefined, false, { autoOpen: true });
     expect(view.container.querySelector('[role="option"]')).toBeNull();
     expect(view.container.querySelector('textarea[aria-label="笔记名称"]')).toBeTruthy();
     expect(view.container.querySelector('input[type="search"]')).toBeNull();
   });
 
-  it('keeps switching available for standalone tables', () => {
-    renderPopupContent = true;
-    const view = renderRow('draft');
-    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
-    expect(view.container.querySelector('textarea[aria-label="笔记名称"]')).toBeTruthy();
-  });
+});
+
+it('allows a keyboard-accessible retry for an unavailable image', () => {
+  const view = renderRow('linked', linkedNote, false, { imagePath: 'image.png' });
+  const retry = view.container.querySelector<HTMLButtonElement>('[aria-label="重试图片：image.png"]');
+  expect(retry).not.toBeNull();
+  act(() => retry?.click());
+  expect(view.retryImage).toHaveBeenCalledWith('image.png');
 });

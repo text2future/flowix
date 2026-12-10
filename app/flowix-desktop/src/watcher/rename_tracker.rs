@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 pub struct RenameTracker {
     roots: HashSet<PathBuf>,
     known: HashMap<PathBuf, (u64, u64)>,
+    expected_moves: HashMap<PathBuf, ((u64, u64), Instant)>,
     known_directories: HashSet<PathBuf>,
     pending: HashMap<PathBuf, ((u64, u64), Instant)>,
     pending_removals: HashMap<PathBuf, Instant>,
@@ -50,6 +51,17 @@ impl RenameTracker {
         tracker
             .add_root_while(root, &keep_running)
             .then_some(tracker)
+    }
+    // A destination is only known if it has the source file's identity.
+    pub fn expect_move_target(&mut self, source: &Path, target: &Path) {
+        if !target.exists() {
+            if let Some(identity) = filesystem_identity(source) {
+                self.expected_moves.insert(target.to_path_buf(), (identity, Instant::now()));
+            }
+        }
+    }
+    pub fn cancel_move_target(&mut self, target: &Path) {
+        self.expected_moves.remove(target);
     }
     pub fn register_root(&mut self, root: &NotebookWatchContext) {
         self.roots.insert(root.root.clone());
@@ -152,11 +164,16 @@ impl RenameTracker {
             self.known.remove(&path);
             self.known_directories.remove(&path);
         }
+        self.expected_moves.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(10));
         let mut history: HashMap<PathBuf, bool> = event
             .paths
             .iter()
-            .map(|path| (path.clone(), self.known.contains_key(path)))
+            .map(|path| (path.clone(), self.known.contains_key(path) || self.expected_moves.get(path)
+                .is_some_and(|(identity, _)| filesystem_identity(path) == Some(*identity))))
             .collect();
+        for path in &event.paths {
+            if path.exists() { self.expected_moves.remove(path); }
+        }
         let (event, renamed_to) = self.correlate_inner(event);
         // A correlated rename reuses an existing filesystem identity, so the
         // new path counts as "known" and must not surface as a created file.
@@ -341,6 +358,39 @@ mod tests {
         assert_eq!(history[&new], true);
         assert!(tracker.known.contains_key(&new));
         assert!(!tracker.known.contains_key(&old));
+    }
+
+    #[test]
+    fn expected_move_target_is_known_without_a_baseline_and_failure_can_be_cancelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("Old.md");
+        let new = dir.path().join("New.md");
+        std::fs::write(&old, "note").unwrap();
+        let mut tracker = RenameTracker::default();
+        tracker.expect_move_target(&old, &new);
+        tracker.cancel_move_target(&new);
+        assert!(!tracker.expected_moves.contains_key(&new));
+        tracker.expect_move_target(&old, &new);
+        std::fs::rename(&old, &new).unwrap();
+        let created = Event::new(EventKind::Create(notify::event::CreateKind::File)).add_path(new.clone());
+        let (_, history) = tracker.correlate_with_path_history(created);
+        assert_eq!(history[&new], true);
+    }
+
+    #[test]
+    fn expected_target_does_not_hide_a_different_created_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("Old.md");
+        let new = dir.path().join("New.md");
+        std::fs::write(&old, "old").unwrap();
+        let mut tracker = RenameTracker::default();
+        tracker.expect_move_target(&old, &new);
+        std::fs::write(&new, "new").unwrap();
+        let created = Event::new(EventKind::Create(notify::event::CreateKind::File)).add_path(new.clone());
+        let (_, history) = tracker.correlate_with_path_history(created);
+        assert!(!history[&new]);
+        tracker.cancel_move_target(&new);
+        assert!(!tracker.expected_moves.contains_key(&new));
     }
 
     #[test]

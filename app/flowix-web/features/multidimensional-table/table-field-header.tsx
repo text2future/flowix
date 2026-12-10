@@ -1,238 +1,16 @@
 'use client';
 
 import { useRef, useState, useEffect, type ReactNode } from 'react';
-import { ChevronRight, Plus, X } from 'lucide-react';
-import { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-preset-menu-api';
+import { FieldTypeIcon, TableFieldEditorForm } from '@features/document/public/table-field-editor-api';
+export { FieldTypeIcon, TableFieldEditorForm } from '@features/document/public/table-field-editor-api';
+import { Check } from 'lucide-react';
 import type { PropertyPreset } from '@features/document/public/property-model-api';
 export { PropertyPresetMenu as TablePresetMenu } from '@features/document/public/property-preset-menu-api';
-import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
-import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import type { I18nKey } from '@/lib/i18n';
 import type { PropertyIconKind, PropertyKind } from '@/lib/property-types';
 import { createUuidV7, type TableField, type TableFieldOption, type TableFieldType } from './model';
-import { TableFieldList } from './table-field-list';
-
-export function FieldTypeIcon({ kind, title, compact = false }: { kind: PropertyIconKind; title: string; compact?: boolean }) {
-  const hostRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const icon = createPropertySvgIcon(kind);
-    hostRef.current?.replaceChildren(icon);
-    return () => icon.remove();
-  }, [kind]);
-
-  return <span ref={hostRef} title={title} aria-hidden="true" className={`inline-flex ${compact ? 'h-4 w-4' : 'h-5 w-5'} shrink-0 items-center justify-center text-[var(--muted-foreground)]`} />;
-}
-
-export interface TableFieldEditorFormProps {
-  name: string;
-  onNameChange: (name: string) => void;
-  nameDisabled?: boolean;
-  /** 名称输入框的 placeholder / aria-label，默认「名称」。 */
-  namePlaceholder?: string;
-  onNameSubmit?: () => void;
-  type: TableFieldType;
-  typeChoices: TableFieldType[];
-  onTypeChange: (type: TableFieldType) => void;
-  typeDisabled?: boolean;
-  typeMenuOpen: boolean;
-  onTypeMenuOpenChange: (open: boolean) => void;
-  options: TableFieldOption[];
-  onOptionsChange: (options: TableFieldOption[]) => void;
-  onDraftCommit?: (name: string, options: TableFieldOption[]) => void;
-  focusOptionId?: string | null;
-  onOptionFocusHandled?: (optionId: string) => void;
-  customPresets: PropertyPreset[];
-  systemPresets: PropertyPreset[];
-  presetMenuOpen: boolean;
-  onPresetMenuOpenChange: (open: boolean) => void;
-  afterFooter?: ReactNode;
-  actionFooter?: ReactNode;
-  primaryActionsDisabled?: boolean;
-  showPresetMenu?: boolean;
-  showOptions?: boolean;
-  isPresetAdded?: (preset: PropertyPreset) => boolean;
-  onSelectPreset: (preset: PropertyPreset) => void;
-  onRemovePreset?: (preset: PropertyPreset) => void;
-  onManagePresets: () => void;
-  onHide?: () => void;
-  onDelete?: () => void;
-  disabled?: boolean;
-  t: (key: I18nKey) => string;
-  typeLabel: (type: PropertyKind | 'primary') => string;
-  typeIconKind: (type: TableFieldType) => PropertyIconKind;
-}
-
-export function TableFieldEditorForm({
-  name,
-  onNameChange,
-  nameDisabled = false,
-  namePlaceholder = '名称',
-  onNameSubmit,
-  type,
-  typeChoices,
-  onTypeChange,
-  typeDisabled = false,
-  typeMenuOpen,
-  onTypeMenuOpenChange,
-  options,
-  onOptionsChange,
-  onDraftCommit,
-  focusOptionId,
-  onOptionFocusHandled,
-  customPresets,
-  systemPresets,
-  presetMenuOpen,
-  onPresetMenuOpenChange,
-  afterFooter,
-  actionFooter,
-  primaryActionsDisabled = false,
-  showPresetMenu = true,
-  showOptions = true,
-  isPresetAdded,
-  onSelectPreset,
-  onRemovePreset,
-  onManagePresets,
-  onHide,
-  onDelete,
-  disabled = false,
-  t,
-  typeLabel,
-  typeIconKind,
-}: TableFieldEditorFormProps) {
-  const supportsOptions = type === 'Select' || type === 'MultiSelect';
-  return <div className="space-y-1">
-    <input
-      autoFocus
-      value={name}
-      disabled={nameDisabled || disabled}
-      onChange={(event) => onNameChange(event.target.value)}
-      onBlur={() => onDraftCommit?.(name, options)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' || !onNameSubmit) return;
-        event.preventDefault();
-        onNameSubmit();
-      }}
-      aria-label={namePlaceholder}
-      placeholder={namePlaceholder}
-      className="h-8 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus-visible:border-[var(--input-ring)] disabled:opacity-50"
-    />
-    <Popover open={typeMenuOpen} onOpenChange={onTypeMenuOpenChange}>
-      <PopoverTrigger asChild>
-        <button type="button" disabled={typeDisabled || disabled} className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)] data-[state=open]:bg-[var(--hover-bg)] data-[state=open]:text-[var(--foreground)] disabled:cursor-not-allowed disabled:opacity-50">
-          <span>类型</span>
-          <span className="flex min-w-0 items-center gap-0 text-[var(--muted-foreground)]">
-            <span className="truncate">{typeLabel(type)}</span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent scrollable side="left" align="start" sideOffset={0} ignoreSelectOutside={false} fitViewport style={{ zIndex: 170 }} className="max-h-[min(70vh,420px)] w-[180px] max-w-[calc(100vw-16px)] rounded-xl p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
-        <div className="space-y-1">
-          {typeChoices.map((choice) => <button
-            key={choice}
-            type="button"
-            disabled={disabled}
-            aria-pressed={type === choice}
-            onClick={() => {
-              onTypeChange(choice);
-              onTypeMenuOpenChange(false);
-            }}
-            className={`flex h-8 w-full items-center gap-1.5 rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50 ${type === choice ? 'bg-[var(--muted)] text-[var(--foreground)]' : ''}`}
-          >
-            <FieldTypeIcon kind={typeIconKind(choice)} title={typeLabel(choice)} />
-            <span className="truncate">{typeLabel(choice)}</span>
-          </button>)}
-        </div>
-      </PopoverContent>
-    </Popover>
-    {showPresetMenu && <TablePresetMenu
-      triggerLabel="选择属性"
-      customGroupLabel={t('preferences.documentProperties.group.mine')}
-      customPresets={customPresets}
-      systemPresets={systemPresets}
-      disabled={disabled}
-      open={presetMenuOpen}
-      onOpenChange={onPresetMenuOpenChange}
-      t={t}
-      onSelect={onSelectPreset}
-      onRemove={onRemovePreset}
-      isAdded={isPresetAdded}
-      onManage={onManagePresets}
-    />}
-    {showOptions && supportsOptions && <div>
-      <p className="agent-conversation__codex-settings-title px-2">选项</p>
-      <TableFieldList
-        ids={options.map((option) => option.id)}
-        disabled={disabled}
-        itemTypeLabel="选项"
-        rowHover={false}
-        label={(id) => options.find((option) => option.id === id)?.label || '未命名选项'}
-        onReorder={(ids) => {
-          const nextOptions = ids.map((id) => options.find((option) => option.id === id)!);
-          onOptionsChange(nextOptions);
-          onDraftCommit?.(name, nextOptions);
-        }}
-        renderField={(id) => {
-          const index = options.findIndex((option) => option.id === id);
-          const option = options[index];
-          return <div className="flex min-w-0 items-center gap-1">
-          <input
-            value={option.label}
-            autoFocus={option.id === focusOptionId}
-            onFocus={(event) => {
-              if (option.id !== focusOptionId) return;
-              event.currentTarget.select();
-              onOptionFocusHandled?.(option.id);
-            }}
-            disabled={disabled}
-            onChange={(event) => onOptionsChange(options.map((item) => item.id === option.id ? { ...item, label: event.target.value } : item))}
-            onBlur={() => onDraftCommit?.(name, options)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              onOptionsChange([...options, { id: `opt_${createUuidV7()}`, label: '' }]);
-            }}
-            placeholder={`选项 ${index + 1}`}
-            aria-label={`选项 ${index + 1}`}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-transparent px-1.5 text-sm outline-none disabled:opacity-50"
-          />
-          <button
-            type="button"
-            aria-label={`删除选项 ${index + 1}`}
-            title="删除选项"
-            disabled={disabled}
-            onClick={() => onOptionsChange(options.filter((item) => item.id !== option.id))}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--destructive)] disabled:opacity-50"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          </div>;
-        }}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onOptionsChange([...options, { id: `opt_${createUuidV7()}`, label: '' }])}
-        className="mt-1.5 flex h-7 w-full items-center gap-1.5 rounded-lg px-2 text-left text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] disabled:opacity-50"
-      >
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />添加选项
-      </button>
-    </div>}
-    {afterFooter}
-    {(onHide || onDelete || actionFooter || primaryActionsDisabled) && <div>
-      <div role="separator" aria-hidden="true" className={POPUP_SEPARATOR_CLASS} />
-      {actionFooter}
-      {(onHide || primaryActionsDisabled) && <button type="button" aria-label="隐藏此列" title="隐藏此列" disabled={disabled || primaryActionsDisabled} onClick={onHide} className="flex h-8 w-full min-w-0 items-center justify-between gap-3 rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">
-        隐藏
-      </button>}
-      {(onDelete || primaryActionsDisabled) && <button type="button" aria-label="删除属性" title="删除属性" disabled={disabled || primaryActionsDisabled} onClick={onDelete} className="flex min-h-8 w-full min-w-0 flex-col items-start justify-center rounded-lg px-1.5 py-1 text-left text-sm hover:bg-[var(--hover-bg)] hover:text-[var(--destructive)] disabled:cursor-default disabled:opacity-50">
-        <span>删除属性</span>
-      </button>}
-    </div>}
-  </div>;
-}
+import type { TableScoreDisplayStyle } from './table-view-config';
 
 interface TableFieldHeaderProps {
   field: TableField;
@@ -247,6 +25,12 @@ interface TableFieldHeaderProps {
   datasetMenu?: (onOpenChange: (open: boolean) => void) => ReactNode;
   wrap?: boolean;
   onWrapChange?: (wrap: boolean) => void;
+  scoreDisplay?: TableScoreDisplayStyle;
+  onScoreDisplayChange?: (style: TableScoreDisplayStyle) => void;
+  scoreMax?: number;
+  onScoreMaxChange?: (max: number) => void;
+  grouped?: boolean;
+  onGroupChange?: () => void;
   onInsertColumn?: (side: 'left' | 'right') => void;
   saving: boolean;
   open: boolean;
@@ -281,7 +65,13 @@ export function TableFieldHeader({
   datasetMenu,
   wrap,
   onWrapChange,
+  scoreDisplay = 'progress',
+  onScoreDisplayChange,
+  scoreMax = 100,
+  onScoreMaxChange,
   onInsertColumn,
+  grouped,
+  onGroupChange,
   saving,
   open,
   focusOptionId,
@@ -463,6 +253,10 @@ export function TableFieldHeader({
           if (nextOpen) setTypeMenuOpen(false);
         }}
         afterFooter={<>
+          {onGroupChange && <button type="button" aria-pressed={Boolean(grouped)} disabled={saving} onClick={() => { onGroupChange(); handleOpenChange(false); }} className="flex h-8 w-full items-center justify-between rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
+            <span>按此列分组</span>
+            {grouped && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+          </button>}
           {onInsertColumn && <>
             <button type="button" disabled={saving || field.type === 'primary'} onClick={() => onInsertColumn('left')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在左侧增加列</button>
             <button type="button" disabled={saving} onClick={() => onInsertColumn('right')} className="flex h-8 w-full items-center rounded-lg px-1.5 text-left text-sm hover:bg-[var(--hover-bg)] disabled:cursor-default disabled:opacity-50">在右侧增加列</button>
@@ -478,6 +272,10 @@ export function TableFieldHeader({
         primaryActionsDisabled={field.type === 'primary' && !compact}
         showPresetMenu={false}
         showOptions={!readOnly}
+        scoreDisplay={scoreDisplay}
+        onScoreDisplayChange={onScoreDisplayChange}
+        scoreMax={scoreMax}
+        onScoreMaxChange={onScoreMaxChange}
         isPresetAdded={isPresetAdded}
         onSelectPreset={(preset) => void selectPreset(preset)}
         onRemovePreset={onRemovePreset}

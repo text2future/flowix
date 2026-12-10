@@ -57,7 +57,7 @@ it('shows a same-size translucent card at the sorted destination even when the p
     const cards = [...container.querySelectorAll<HTMLElement>('[data-gallery-record], [data-gallery-preview]')];
     expect(cards.map((card) => card.textContent?.split('更新')[0])).toEqual(['automatic.md', 'incoming.md', 'old.md']);
     expect(cards[1].classList.contains('opacity-50')).toBe(true);
-    expect(cards.every((card) => card.classList.contains('h-[210px]'))).toBe(true);
+    expect(cards.every((card) => card.classList.contains('h-full'))).toBe(true);
     await act(async () => { endDragSession('gallery-sorted-drop', { x: 5, y: 5 }); });
     expect(onDrop).toHaveBeenCalledOnce();
     expect(container.querySelector('[data-gallery-preview]')).toBeNull();
@@ -67,4 +67,46 @@ it('shows a same-size translucent card at the sorted destination even when the p
     container.remove();
     Reflect.deleteProperty(document, 'elementFromPoint');
   }
+});
+
+it('renders every card in a bounded manual page and opens the last card', () => {
+  const model = createTableDocument('gallery');
+  const records: TableRecord[] = Array.from({ length: 50 }, (_, index) => ({
+    id: `record-${index}`, note_path: `note-${index}.md`, updated_at: '',
+  }));
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const open = vi.fn();
+  try {
+    act(() => root.render(<TableGalleryView records={records} virtualized={false}
+      titleField={model.dataset.schema.fields[0]} fields={model.dataset.schema.fields}
+      renderValue={(record) => record.note_path} imageUrl={() => null} onOpenRecord={open} />));
+    const cards = container.querySelectorAll<HTMLButtonElement>('[data-gallery-record]');
+    expect(cards).toHaveLength(50);
+    act(() => { cards[49].focus(); cards[49].click(); });
+    expect(document.activeElement).toBe(cards[49]);
+    expect(open).toHaveBeenCalledWith(records[49], expect.anything());
+  } finally { act(() => root.unmount()); container.remove(); }
+});
+
+it('retries an unavailable cover without opening the card', () => {
+  const model = createTableDocument('gallery');
+  const record: TableRecord = { id: 'one', note_path: 'one.md', updated_at: '' };
+  const imageField = { id: 'cover', type: 'Image' as const, property_key: 'cover' };
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const retry = vi.fn();
+  const open = vi.fn();
+  try {
+    act(() => root.render(<TableGalleryView records={[record]} virtualized={false}
+      titleField={model.dataset.schema.fields[0]} fields={[imageField]}
+      renderValue={(item) => item.note_path} imageUrl={() => null} imageUnavailable={() => true}
+      onRetryImage={retry} onOpenRecord={open} />));
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="重试封面：one.md"]')!;
+    expect(button).not.toBeNull();
+    act(() => button.click());
+    expect(retry).toHaveBeenCalledWith(record, imageField);
+    expect(open).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); }
 });

@@ -90,9 +90,7 @@ export function CollectionHostNavigation({ tabs, actions, editable, bannerVisibl
   const widthRef = useRef(0);
   const host = useHostTabActions({ edit, renameHostTab: tabs.renameTab, removeHostTab: tabs.removeTab, editable, saving: busy });
   const sections = collectionTabList(tabs.list, noteViews, viewOrder);
-  const viewScope = tabs.activeDomain !== null
-    ? t('collection.viewScope.assets')
-    : tabs.active === null ? t('collection.viewScope.notes') : null;
+  const viewScope = tabs.activeDomain !== null ? t('collection.viewScope.assets') : null;
   const bindings = {
     // 表格视图激活时 `tabs.active` 为 null，高亮要回落到当前笔记视图的键。
     activeKey: tabs.active ?? (activeNoteViewId ? noteTabKey(activeNoteViewId) : null),

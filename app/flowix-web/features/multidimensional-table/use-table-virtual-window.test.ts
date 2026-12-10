@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, createElement, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { tableGroupRows } from './view-index';
 import { tableVirtualSegments, useTableVirtualWindow } from './use-table-virtual-window';
 
 describe('table virtual segments', () => {
@@ -116,4 +117,26 @@ it('removes its scroll listener when the collection scroll root changes', async 
     second.remove();
     container.remove();
   }
+});
+
+
+it('bounds the initial grouped window for thousands of records and retains an offscreen row', async () => {
+  const records = Array.from({ length: 5000 }, (_, index) => ({ id: String(index), note_path: `${index}.md`, updated_at: '' }));
+  const items = tableGroupRows([{ label: 'A', records }], records, new Set());
+  const ids = items.map((item) => item.id);
+  let result!: ReturnType<typeof useTableVirtualWindow>;
+  function Probe() {
+    const bodyRef = useRef<HTMLTableSectionElement>(null);
+    result = useTableVirtualWindow({ ids, scrollRoot: null, bodyRef, enabled: true, retainedIds: [ids[4000]] });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(createElement(Probe)));
+    const mounted = result.segments.filter((segment) => segment.type === 'row');
+    expect(mounted).toHaveLength(17);
+    expect(mounted[0]).toMatchObject({ id: ids[0] });
+    expect(mounted.at(-1)).toMatchObject({ id: ids[4000] });
+    expect(result.totalSize).toBe(ids.length * 40);
+  } finally { act(() => root.unmount()); }
 });

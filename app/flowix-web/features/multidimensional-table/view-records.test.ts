@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NoteEntry } from '@platform/tauri/client';
 import { createTableDocument, type TableRecord } from './model';
 import { applyTableView } from './view-records';
@@ -21,6 +21,18 @@ const note = (path: string, updatedAt: number, workflow: string): NoteEntry => (
 });
 
 describe('applyTableView', () => {
+  it('preserves natural, stable multi-field ordering while resolving each note once for sorting', () => {
+    const document = createTableDocument();
+    const records = [record('item10.md'), record('item2.md'), record('item02.md')];
+    const lookup = vi.fn((item: TableRecord) => note(item.note_path, 1, 'same'));
+    const view = { ...document.views.items[0], sort: [
+      { field: 'workflow', direction: 'asc' as const },
+      { field: 'file_name', direction: 'asc' as const },
+    ] };
+    expect(applyTableView(records, view, document.dataset.schema.fields, document.dataset.schema.primary_field_id, lookup))
+      .toEqual([records[1], records[2], records[0]]);
+    expect(lookup).toHaveBeenCalledTimes(records.length);
+  });
   it('orders new views by creation time, regardless of subsequent edits', () => {
     const document = createTableDocument();
     const records = [record('new.md'), record('old.md')];
@@ -47,8 +59,10 @@ describe('applyTableView', () => {
       ['new.md', note('new.md', 20, 'keep')],
     ]);
 
-    expect(applyTableView(records, view, document.dataset.schema.fields, document.dataset.schema.primary_field_id, (item) => notes.get(item.note_path)))
+    const lookup = vi.fn((item: TableRecord) => notes.get(item.note_path));
+    expect(applyTableView(records, view, document.dataset.schema.fields, document.dataset.schema.primary_field_id, lookup))
       .toEqual([records[2], records[0]]);
+    expect(lookup).toHaveBeenCalledTimes(records.length);
   });
 
   it('keeps draft records when a view has no filter rules', () => {
@@ -91,4 +105,19 @@ it('sorts pin and description presets using pending property values and keeps mi
   expect(apply('__note_pinned__', 'desc')).toEqual([records[1], records[0], records[2]]);
   expect(apply('__note_pinned__', 'asc')).toEqual(records);
   expect(apply('__note_description__', 'asc')).toEqual([records[1], records[0], records[2]]);
+});
+
+it('sorts array properties naturally and keeps missing values last in either direction', () => {
+  const document = createTableDocument();
+  const records = [record('ten.md'), record('two.md'), record('empty.md'), record('missing.md')];
+  const notes = [
+    { ...note('ten.md', 0, ''), properties: { labels: ['item10', 'x'] } },
+    { ...note('two.md', 0, ''), properties: { labels: ['item2', 'x'] } },
+    { ...note('empty.md', 0, ''), properties: { labels: [] } },
+  ];
+  const apply = (direction: 'asc' | 'desc') => applyTableView(records,
+    { ...document.views.items[0], sort: [{ field: 'labels', direction }] }, document.dataset.schema.fields,
+    document.dataset.schema.primary_field_id, (item) => notes.find((entry) => entry.relativePath === item.note_path));
+  expect(apply('asc')).toEqual([records[2], records[1], records[0], records[3]]);
+  expect(apply('desc')).toEqual([records[0], records[1], records[2], records[3]]);
 });

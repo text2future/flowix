@@ -113,6 +113,20 @@ fn tree_metadata_reads_only_requested_paths_in_bounded_batches() {
 }
 
 #[test]
+fn batch_note_entries_include_only_requested_indexed_paths() {
+    let (_temp, memo, root) = background_fixture();
+    fs::write(root.join("a.md"), "# A").unwrap();
+    fs::write(root.join("unrelated.md"), "# Unrelated").unwrap();
+    memo.reconcile_note_index("background").unwrap();
+    let mut paths: Vec<String> = (0..650).map(|i| format!("missing-{i}.md")).collect();
+    paths.push("a.md".into());
+    let entries = memo.read_indexed_note_entries_for_paths("background", &paths).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].relative_path, "a.md");
+    assert_eq!(entries[0].title, "a");
+}
+
+#[test]
 fn note_refresh_can_reuse_a_watcher_content_snapshot() {
     let (_temp, memo, root) = background_fixture();
     let snapshot = "body read by the watcher\nsecond line";

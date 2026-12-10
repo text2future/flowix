@@ -31,7 +31,7 @@ export function TableSortButton({ label, direction, disabled, onClick }: {
   const state = direction === 'asc' ? '升序' : direction === 'desc' ? '降序' : '未排序';
   const next = direction === 'asc' ? '降序' : direction === 'desc' ? '取消排序' : '升序';
   return <button type="button" aria-label={`${label}：${state}，点击${next}`} title={`${state}，点击${next}`} aria-pressed={direction !== null} disabled={disabled}
-    className={`mr-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed ${direction ? 'text-[var(--brand)] disabled:text-[var(--muted-foreground)]' : 'text-[var(--muted-foreground)] opacity-0 group-hover/table-column:opacity-100 focus-visible:opacity-100'}`}
+    className={`inline-flex h-6 shrink-0 items-center justify-center overflow-hidden rounded-md p-0 disabled:cursor-not-allowed ${direction ? 'mr-1 w-6 text-[var(--brand)] disabled:text-[var(--muted-foreground)]' : 'mr-0 w-0 text-[var(--muted-foreground)] opacity-0 group-hover/table-column:mr-1 group-hover/table-column:w-6 group-hover/table-column:opacity-100 focus-visible:mr-1 focus-visible:w-6 focus-visible:opacity-100'}`}
     onClick={(event) => { event.stopPropagation(); onClick(); }}>
     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
   </button>;

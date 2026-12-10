@@ -172,6 +172,7 @@ export function validateCollectionProperty(property: unknown): property is Colle
   const value = property.value;
   switch (property.type) {
     case 'Number': return typeof value === 'number' && Number.isFinite(value);
+    case 'Score': return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000;
     case 'Boolean': return typeof value === 'boolean';
     case 'Date': return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
       && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;

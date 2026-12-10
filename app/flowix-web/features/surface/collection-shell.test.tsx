@@ -139,7 +139,7 @@ describe('collection shell', () => {
     expect(node.querySelector('h2')?.textContent).toBe('客户周报');
     // 文件树 tab 只属于文件夹类型的集合：直接打开集合文件时没有它。
     expect(node.querySelector('[aria-label="集合视图"]')?.textContent).not.toContain('全部');
-    expect(node.querySelector('[data-view-scope]')?.textContent).toBe('仅笔记');
+    expect(node.querySelector('[data-view-scope]')).toBeNull();
     // 名字已经在大标题上，表格 nav 的小标题关掉（一个集合只出现一处名字）。
     expect(calls.tableProps.current?.showNavTitle).toBe(false);
     // 集合图标（此场景无媒体域 → 头图隐藏，图标退到标题行左侧）：无容器盒

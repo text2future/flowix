@@ -24,3 +24,22 @@ it('retains object identity when a single indexed note has not changed', () => {
   const list = [current];
   expect(mergeTableNotes(list, [note({ key: 'value' })], false, new Map())).toBe(list);
 });
+
+it('retains identity when a stale update only differs in pending properties', () => {
+  const current = note({ edited: 'local', untouched: 'same' });
+  const list = [current];
+  const incoming = note({ edited: 'stale', untouched: 'same' });
+  const pending = new Map([['folder/note.md', new Set(['edited'])]]);
+  expect(mergeTableNotes(list, [incoming], false, pending)).toBe(list);
+  expect(mergeTableNotes(list, [incoming], true, pending)).toBe(list);
+});
+
+it('merges an individual update by normalized path and appends new notes', () => {
+  const current = note({ value: 'old' });
+  const incoming = { ...note({ value: 'new' }), relativePath: 'folder\\note.md' };
+  const other = { ...note({ value: 'another' }), relativePath: 'other.md' };
+  expect(mergeTableNotes([current], [incoming], false, new Map())).toEqual([incoming]);
+  expect(mergeTableNotes([current], [other], false, new Map())).toEqual([current, other]);
+  const list = [current];
+  expect(mergeTableNotes(list, [], false, new Map())).toBe(list);
+});

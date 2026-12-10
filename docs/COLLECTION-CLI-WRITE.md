@@ -12,7 +12,7 @@ flowix collection add --path '产品库.index.yaml' --file record.json --request
 flowix collection query --path '产品库.index.yaml' --where '状态=已核验' --fields '状态,评分' --json
 ```
 
-`title` 用作笔记标题和文件名，同名时按现有规则增加后缀。`--request-id` 用于当前进程内的去重：相同 ID 和内容返回第一次的结果，内容不同时返回 `REQUEST_ID_CONFLICT`。进程退出后记录消失，独立 CLI 命令各自运行在不同进程中，无法依靠该 ID 跨命令去重。结果不明或进程重启后，请先查询是否已创建，再决定是否重试；中断后的自动恢复不受保证。旧版已创建的哈希文件仍按原有规则识别。没有请求 ID 时，每次调用都会新增记录。
+`title` 用作笔记标题和文件名，同名时按现有规则增加后缀。`--request-id` 用于当前进程内的短期去重（最多保留 1 小时及最近 1024 条成功请求；过期或被淘汰后重试前需先检查集合）：相同 ID 和内容返回第一次的结果，内容不同时返回 `REQUEST_ID_CONFLICT`。进程退出后记录消失，独立 CLI 命令各自运行在不同进程中，无法依靠该 ID 跨命令去重。结果不明或进程重启后，请先查询是否已创建，再决定是否重试；中断后的自动恢复不受保证。旧版已创建的哈希文件仍按原有规则识别。没有请求 ID 时，每次调用都会新增记录。
 
 字段错误返回 `INVALID_FIELD_VALUE` 和 `details.field`、`details.expected`，选择字段还提供 `details.allowed`。结构化写入期间字段定义发生变化时返回 `COLLECTION_SCHEMA_CHANGED`，调用方应重新读取字段后再决定如何重试。
 

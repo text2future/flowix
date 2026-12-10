@@ -20,10 +20,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+export const collectionTabFontSizeClassName = 'text-sm';
+
 export function collectionTabClassName(active: boolean, extra = ''): string {
   return [
     // `select-none`：tab 是点击目标不是文本，拖选时不应被划蓝（改名输入框不走这个类，不受影响）。
-    'shrink-0 select-none whitespace-nowrap rounded-md px-2.5 py-1 text-sm transition-colors disabled:opacity-50',
+    `shrink-0 select-none whitespace-nowrap rounded-md px-2.5 py-1 ${collectionTabFontSizeClassName} transition-colors disabled:opacity-50`,
     active
       ? 'bg-[var(--muted)] font-medium text-[var(--foreground)]'
       : 'text-[var(--muted-foreground)] hover:bg-[var(--muted)]/60',

@@ -59,6 +59,18 @@ pub(crate) fn mark_self_write_missing_for(app: &AppHandle, path: &Path) {
     }
 }
 
+pub(crate) fn expect_move_target_for(app: &AppHandle, source: &Path, target: &Path) {
+    if let Some(w) = current_watcher(app) {
+        if let Ok(g) = w.read() { g.expect_move_target(source, target); }
+    }
+}
+
+pub(crate) fn cancel_move_target_for(app: &AppHandle, target: &Path) {
+    if let Some(w) = current_watcher(app) {
+        if let Ok(g) = w.read() { g.cancel_move_target(target); }
+    }
+}
+
 /// Announce the folder a backend command is about to create a document in.
 /// Call this before writing the file so the native create event is recognized
 /// even when it reaches the watcher first.

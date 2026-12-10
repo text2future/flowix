@@ -13,6 +13,7 @@ export function valueMatchesFieldType(value: unknown, type: TableFieldType, opti
     case 'URL': return typeof value === 'string' && PROPERTY_URL_RE.test(value);
     case 'Boolean': return typeof value === 'boolean';
     case 'Number': return typeof value === 'number' && Number.isFinite(value);
+    case 'Score': return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000;
     case 'Date': return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
     case 'Select': return typeof value === 'string' && options.some((option) => option.id === value || option.label === value);
     case 'MultiSelect': return Array.isArray(value) && value.every((item) => typeof item === 'string' && options.some((option) => option.id === item || option.label === item));
@@ -74,6 +75,10 @@ export function calendarCreatePropertyValue(field: TableField, value: unknown): 
   if (field.type === 'Number') {
     const number = typeof value === 'number' ? value : Number(String(value ?? '').trim());
     return { include: Number.isFinite(number) && String(value ?? '').trim() !== '', value: number };
+  }
+  if (field.type === 'Score') {
+    const score = typeof value === 'number' ? value : Number(String(value ?? '').trim());
+    return { include: Number.isFinite(score) && score >= 0 && score <= 1_000_000 && String(value ?? '').trim() !== '', value: score };
   }
   if (field.type === 'Select') {
     const option = field.options?.find((item) => item.id === value);

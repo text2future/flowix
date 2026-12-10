@@ -501,6 +501,7 @@ impl PropertyPresetStore {
                 "Icon",
                 "Boolean",
                 "Number",
+                "Score",
                 "Date",
                 "Select",
                 "MultiSelect",

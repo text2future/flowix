@@ -214,6 +214,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "document.properties.type.text": "Text",
   "document.properties.type.boolean": "Yes / No",
   "document.properties.type.number": "Number",
+  "document.properties.type.score": "Score",
   "document.properties.type.date": "Date",
   "document.properties.type.url": "URL",
   "document.properties.type.icon": "Icon",

@@ -1,4 +1,5 @@
 import type { PropertyIconKind } from '@/lib/property-types';
+import { SCORE_STAR_ROUNDED_PATH } from '@/lib/score-star-path';
 
 export function createPropertySvgIcon(
   kind: PropertyIconKind | 'properties',
@@ -8,8 +9,9 @@ export function createPropertySvgIcon(
   if (kind === 'date') return stylePropertyTypeSvgIcon(createDatePropertySvgIcon());
   if (kind === 'boolean') return stylePropertyTypeSvgIcon(createBooleanPropertySvgIcon());
   if (kind === 'note') return stylePropertyTypeSvgIcon(createNotePropertySvgIcon());
+  if (kind === 'score') return stylePropertyTypeSvgIcon(createScorePropertySvgIcon());
 
-  const paths: Record<Exclude<PropertyIconKind, 'number' | 'date' | 'boolean' | 'color' | 'note'> | 'properties', string> = {
+  const paths: Record<Exclude<PropertyIconKind, 'number' | 'date' | 'boolean' | 'color' | 'note' | 'score'> | 'properties', string> = {
     properties: 'M5 6h14M5 12h14M5 18h14M3.5 6h.01M3.5 12h.01M3.5 18h.01',
     text: 'M5 6h14M5 12h14M5 18h9',
     url: 'M7 17 17 7M8 7h9v9',
@@ -58,6 +60,19 @@ function createNotePropertySvgIcon(): SVGSVGElement {
   foldedCorner.setAttribute('stroke-width', '2.12');
   group.append(page, foldedCorner);
   svg.append(group);
+  return svg;
+}
+
+function createScorePropertySvgIcon(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.classList.add('frontmatter-property__svg-icon');
+
+  const star = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  star.setAttribute('d', SCORE_STAR_ROUNDED_PATH);
+  svg.append(star);
   return svg;
 }
 

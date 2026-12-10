@@ -2,7 +2,6 @@ import type { NoteEntry } from '@platform/tauri/client';
 import { noteMatchesCollectionFilter, type NoteFilterField } from '@features/collection/public/note-filter-api';
 import type { MultidimensionalTableDocument, TableRecord, TableView } from './model';
 import { isTableDatabaseNote, tableDatabaseFilter } from './table-database-filter';
-import { legacyTableLocationFilter } from './table-legacy-location';
 import { noteKeyForRecord } from './table-view-helpers';
 import { applyTableView } from './view-records';
 
@@ -10,8 +9,8 @@ import { applyTableView } from './view-records';
  * Which notes a table holds. Two sources answer that question:
  *
  *   - `records.include` — the table links these explicitly;
- *   - a condition (auto-collect) or a legacy location — the table collects
- *     whatever note in the notebook matches.
+ *   - a condition (auto-collect) — the table collects matching notes in its
+ *     database directory. Historical explicit links remain readable.
  *
  * The second source is why a filter-driven collection has an empty `include`.
  * The table surface and the embedded-page data bridge must agree on it, so the
@@ -53,17 +52,14 @@ export function collectionConditionRecords({
 }: CollectionRecordOptions): TableRecord[] {
   const primaryFieldId = document.dataset.schema.fields[0]?.id;
   if (!primaryFieldId) return [];
-  const legacyFilter = legacyTableLocationFilter(document);
   const databaseFilter = tableDatabaseFilter(document);
+  if (!databaseFilter) return [];
   const linkedPaths = new Set(document.dataset.records.include.map((record) => slash(record.note_path)).filter(Boolean));
   const excludedPaths = new Set(document.dataset.records.exclude.map((record) => slash(record.note_path)));
   return notes.flatMap((note) => {
     const notePath = slash(note.relativePath);
-    const matchesLegacy = legacyFilter
-      && noteMatchesCollectionFilter(note, filterFields, primaryFieldId, legacyFilter);
-    const matchesDatabase = databaseFilter
-      && noteMatchesCollectionFilter(note, filterFields, primaryFieldId, tableDatabaseFilter(document, notePath)!);
-    if (linkedPaths.has(notePath) || excludedPaths.has(notePath) || (!matchesLegacy && !matchesDatabase)) return [];
+    if (linkedPaths.has(notePath) || excludedPaths.has(notePath) || !isTableDatabaseNote(document, notePath)
+      || !noteMatchesCollectionFilter(note, filterFields, primaryFieldId, databaseFilter)) return [];
     return [{
       id: recordIdFor ? recordIdFor(notePath) : '',
       updated_at: new Date(note.updatedAt).toISOString(),
@@ -84,12 +80,14 @@ export function collectionDatasetRecords(
   const conditionRecords = options.conditionRecords ?? collectionConditionRecords(options);
   const filter = tableDatabaseFilter(document);
   const primaryFieldId = document.dataset.schema.primary_field_id;
-  const noteForRecord = noteLookup(notes);
+  const noteForRecord = filter ? noteLookup(notes) : null;
   const explicit = document.dataset.records.include.filter((record) => {
-    if (!filter || !isTableDatabaseNote(document, record.note_path)) return true;
-    const note = noteForRecord(record);
-    return !note
-      || noteMatchesCollectionFilter(note, filterFields, primaryFieldId, tableDatabaseFilter(document, record.note_path)!);
+    if (!filter || !record.note_path) return true;
+    const note = noteForRecord!(record);
+    // Legacy explicit links may point outside the collection directory; apply
+    // the same property criteria without excluding them solely by location.
+    const recordFilter = isTableDatabaseNote(document, record.note_path) ? filter : { ...filter, path: null };
+    return !note || noteMatchesCollectionFilter(note, filterFields, primaryFieldId, recordFilter);
   });
   return [...explicit, ...conditionRecords];
 }
