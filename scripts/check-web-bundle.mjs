@@ -70,8 +70,9 @@ const startupGzipBytes = startupGraph.gzip;
 // 2026-12-01 实测 994,585 raw / 309,150 gzip（入口 chunk 992KB + theme-boot.js；
 // 其余界面由动态 chunk 加载）。上一版按 manifest 闭包记成 1,132,537 / 360,463，
 // 那 168KB 差额是清单把「已被动态 chunk 承载的共享块」也算进了启动图。
-const STARTUP_RAW_BUDGET = 1_014_000;
-const STARTUP_GZIP_BUDGET = 315_000;
+// 2026-12-10 1.6.9 多维表格交互增加启动图 4,670 raw / 89 gzip；保留约 0.4% 实测余量。
+const STARTUP_RAW_BUDGET = 1_023_000;
+const STARTUP_GZIP_BUDGET = 317_000;
 if (startupRawBytes > STARTUP_RAW_BUDGET) {
   failures.push(`desktop startup JavaScript is ${startupRawBytes} bytes, budget is ${STARTUP_RAW_BUDGET}`);
 }
@@ -147,7 +148,8 @@ if (startupGrammarKeys.length > 0) {
 // 633,974 raw / 94,370 gzip；只在打开 PDF 时下载，但仍计入这一口径。
 // 2026-12-04 1.6.7 的登录/注册入口改版把入口 CSS 推到 556,286（v1.6.6 为
 // 554,207），按实测值上方约 1.7% 记录新基线；总量口径不变。
-const CSS_RAW_BUDGET = 640_000;
+// 2026-12-10 1.6.9 多维表格交互增加总 CSS 2,918 raw；保留约 0.2% 实测余量。
+const CSS_RAW_BUDGET = 644_000;
 const CSS_GZIP_BUDGET = 96_000;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
