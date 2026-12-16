@@ -17,7 +17,7 @@ import { insertComposerAttachmentToken } from './composer-attachment-document';
 import { COMPOSER_ATTACHMENT_NODE_NAME } from './composer-attachment-compat';
 import { ComposerAttachmentController, type AgentInputAttachment } from './composer-attachment-controller';
 import { captureComposerInsertionAnchor } from './composer-insertion-anchor';
-import { NotebookTreeResourceIcon } from '@features/memo/public/file-icon-api';
+import { ContentIcon } from '@features/content/public/content-api';
 
 const mocks = vi.hoisted(() => ({ cacheAttachment: vi.fn(), deleteCachedAttachment: vi.fn(), readCachedAttachment: vi.fn() }));
 vi.mock('@platform/tauri/client', () => ({ agent: mocks }));
@@ -119,8 +119,8 @@ describe('Inline composer attachments', () => {
     insertComposerAttachmentToken(editor, { path: '/tmp/report.pdf', name: 'report.pdf', mimeType: 'application/pdf' });
     const icon = input.querySelector<SVGSVGElement>('.agent-composer__attachment-token-icon');
     const expectedTemplate = document.createElement('template');
-    expectedTemplate.innerHTML = renderToStaticMarkup(createElement(NotebookTreeResourceIcon, {
-      path: 'report.pdf',
+    expectedTemplate.innerHTML = renderToStaticMarkup(createElement(ContentIcon, {
+      content: { kind: 'file', path: 'report.pdf', mimeType: 'application/pdf' },
       className: 'agent-composer__attachment-token-icon',
     }));
     expect(icon?.outerHTML).toBe(expectedTemplate.content.firstElementChild?.outerHTML);

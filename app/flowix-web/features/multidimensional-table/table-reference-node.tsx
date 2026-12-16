@@ -14,7 +14,7 @@ import { toast } from '@/lib/toast';
 import { Button } from '@shared/ui/button';
 import { ReactPortalNodeView } from '@shared/lib/node-view-portal/react-portal-node-view';
 import type { NodeViewPortalActions } from '@shared/lib/node-view-portal/store';
-import { NotebookTreeResourceIcon } from '@features/memo/public/file-icon-api';
+import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
 import {
   TABLE_REFERENCE_MARKER,
   TABLE_REFERENCE_VERSION,
@@ -368,7 +368,7 @@ function TableReferenceContent({ attrs, currentNotebookId, editable, onViewChang
           ? <>
             <div className="mb-1.5 flex items-center gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
-                <NotebookTreeResourceIcon path={attrs.relativePath ?? 'table.yaml'} collectionType="table" className="h-5 w-5 shrink-0" />
+                <CollectionResourceIcon filePath={attrs.relativePath} notebookPath={null} className="h-5 w-5 shrink-0" />
                 <span className="min-w-0 truncate px-0.5 py-1 text-sm font-medium leading-none text-[var(--foreground)]">{displayName}</span>
               </div>
               <div className="flex shrink-0 items-center gap-0">
@@ -387,7 +387,7 @@ function TableReferenceContent({ attrs, currentNotebookId, editable, onViewChang
           ? <>
             {reference.error && <div className="mb-1.5 flex items-center gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
-                <NotebookTreeResourceIcon path={attrs.relativePath ?? 'table.yaml'} collectionType="table" className="h-5 w-5 shrink-0" />
+                <CollectionResourceIcon filePath={attrs.relativePath} notebookPath={null} className="h-5 w-5 shrink-0" />
                 <span className="min-w-0 truncate px-0.5 py-1 text-sm font-medium leading-none text-[var(--foreground)]">{displayName}</span>
               </div>
               <div className="flex shrink-0 items-center gap-0">

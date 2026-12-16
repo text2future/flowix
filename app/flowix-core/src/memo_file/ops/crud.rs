@@ -95,7 +95,7 @@ impl MemoFile {
                 .map_err(|message| std::io::Error::new(std::io::ErrorKind::NotFound, message))?;
             fs::create_dir_all(&base)?;
             fs::create_dir_all(base.join(".flowix"))?;
-            fs::create_dir_all(base.join("attachments"))?;
+            fs::create_dir_all(base.join(crate::memo_file::resource_folder_for_notebook(&base)))?;
             (base, notebook_id.to_string())
         } else {
             self.ensure_dirs()?;
@@ -421,7 +421,7 @@ impl MemoFile {
         let base = PathBuf::from(location.notebook.path);
         fs::create_dir_all(&base)?;
         fs::create_dir_all(base.join(".flowix"))?;
-        fs::create_dir_all(base.join("attachments"))?;
+        fs::create_dir_all(base.join(crate::memo_file::resource_folder_for_notebook(&base)))?;
 
         let mut memo = MemoFile::index_entry_to_memo(&location.memo);
         let merged = body.to_string();

@@ -1,7 +1,17 @@
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
 import { getSelectedWorkspaceNotebookId, getWorkspaceMemoState } from '@features/memo/public/workspace-api';
 import { getWorkspaceAgentResourceFolders } from '@features/agent/public/workspace-api';
-import { resolveFileBrowserRoot, type FileBrowserContext } from '../store/file-browser-target';
+import { resolveFileBrowserRoot, type FileBrowserContext, type FileBrowserTarget } from '../store/file-browser-target';
+
+/** File changes keep browser layout and resolve collection metadata for the new path. */
+export function retargetFileBrowser(
+  target: FileBrowserTarget,
+  activeFilePath: string | null,
+  folderPath = target.folderPath,
+): FileBrowserTarget {
+  return { ...target, activeFilePath, folderPath,
+    collectionDisplay: undefined, collectionType: undefined, collectionUnavailableReason: undefined };
+}
 
 /** Resolve file ownership at the workspace boundary, including restored content. */
 export function resolveFileBrowserContext(

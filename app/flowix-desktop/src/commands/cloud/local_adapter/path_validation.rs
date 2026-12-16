@@ -9,7 +9,9 @@ pub(in crate::commands::cloud) fn safe_cloud_file_path(
     let user_data =
         !attachment && flowix_core::memo_file::FileManagementPolicy::is_user_data_path(candidate);
     if (!attachment && !candidate.is_md())
-        || (attachment && !filename.starts_with("attachments/"))
+        || (attachment
+            && (!flowix_core::memo_file::is_notebook_resource_path(base, candidate)
+                || candidate.components().count() < 2))
         || filename.contains('\\')
         || filename.starts_with('/')
         || candidate

@@ -129,12 +129,23 @@ impl NotebookPathDeleted {
     }
 
     pub fn emit(&self, app: &tauri::AppHandle) {
-        let payload = serde_json::json!({
+        self.emit_with_batch_flag(app, false);
+    }
+
+    pub fn emit_in_batch(&self, app: &tauri::AppHandle) {
+        self.emit_with_batch_flag(app, true);
+    }
+
+    fn emit_with_batch_flag(&self, app: &tauri::AppHandle, in_batch: bool) {
+        let mut payload = serde_json::json!({
             "changeId": self.change_id,
             "notebookId": self.notebook_id,
             "relativePath": self.relative_path,
             "deleted": true,
         });
+        if in_batch {
+            payload["batchMember"] = serde_json::json!(true);
+        }
         let _ = app.emit("flowix:path-note-changed", payload);
     }
 }

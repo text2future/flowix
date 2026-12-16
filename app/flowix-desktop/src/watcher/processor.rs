@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use flowix_core::memo_file::{
-    notebook_relative_path, resource_kind_for_path, FileManagementPolicy, MemoFile,
+    is_notebook_resource_path, notebook_relative_path, resource_kind_for_path,
+    FileManagementPolicy, MemoFile,
 };
 use tauri::{AppHandle, Emitter};
 
@@ -280,12 +281,6 @@ fn process_indexed_resource_event(
             .is_some_and(|path| is_markdown_path(path))
 }
 
-/// Ignore attachments even when a user preference broadens the watcher filter.
-fn is_under_attachments_dir(ctx: &NotebookWatchContext, path: &Path) -> bool {
-    let attachments = crate::watcher::path::normalize_for_compare(&ctx.root.join("attachments"));
-    crate::watcher::path::normalize_for_compare(path).starts_with(&attachments)
-}
-
 pub(crate) fn wait_for_markdown_copy_to_settle(path: &Path) {
     let mut last_len = None;
     let mut stable_samples = 0;
@@ -381,7 +376,7 @@ impl PathNoteEventProcessor {
         let collection_path = |root: &Path, path: &Path| {
             path.strip_prefix(root).ok().is_some_and(|relative| {
                 flowix_core::collection::is_collection_document_path(relative)
-                    && !relative.starts_with("attachments")
+                    && !is_notebook_resource_path(root, relative)
                     && !relative.starts_with(".flowix")
             })
         };
@@ -426,21 +421,13 @@ impl PathNoteEventProcessor {
                     };
                     if collection_path(&old_ctx.root, old) {
                         if let Ok(relative) = notebook_relative_path(&old_ctx.root, old) {
-                            if !relative.starts_with("attachments/")
-                                && !relative.starts_with(".flowix/")
-                            {
-                                record_cloud_path_change(app, &old_ctx, &relative, true);
-                            }
+                            record_cloud_path_change(app, &old_ctx, &relative, true);
                         }
                     }
                 }
                 if collection_path(&ctx.root, &event.path) {
                     if let Ok(relative) = notebook_relative_path(&ctx.root, &event.path) {
-                        if !relative.starts_with("attachments/")
-                            && !relative.starts_with(".flowix/")
-                        {
-                            record_cloud_path_change(app, ctx, &relative, !event.path.exists());
-                        }
+                        record_cloud_path_change(app, ctx, &relative, !event.path.exists());
                     }
                 }
             }
@@ -509,12 +496,13 @@ impl PathNoteEventProcessor {
                 notebook_relative_path(&old_ctx.root, old_path)
                     .ok()
                     .filter(|path| {
-                        path.starts_with("attachments/") && old_ctx.notebook_id == ctx.notebook_id
+                        old_ctx.notebook_id == ctx.notebook_id
+                            && is_notebook_resource_path(&old_ctx.root, Path::new(path))
                     })
             });
             let new_media_path = notebook_relative_path(&ctx.root, &event.path)
                 .ok()
-                .filter(|path| path.starts_with("attachments/"));
+                .filter(|path| is_notebook_resource_path(&ctx.root, Path::new(path)));
             let moved = old_media_path
                 .as_ref()
                 .zip(new_media_path.as_ref())
@@ -522,7 +510,7 @@ impl PathNoteEventProcessor {
                     record_confirmed_cloud_move(app, &ctx.notebook_id, old, new)
                 });
             if let Ok(relative) = notebook_relative_path(&ctx.root, &event.path) {
-                if relative.starts_with("attachments/") && !moved {
+                if !moved && is_notebook_resource_path(&ctx.root, Path::new(&relative)) {
                     record_cloud_path_change(app, ctx, &relative, !event.path.exists());
                 }
             }
@@ -538,7 +526,7 @@ impl PathNoteEventProcessor {
                         .unwrap_or_else(|| ctx.root.clone()),
                 };
                 if let Ok(relative) = notebook_relative_path(&old_ctx.root, old_path) {
-                    if relative.starts_with("attachments/") && !moved {
+                    if !moved && is_notebook_resource_path(&old_ctx.root, Path::new(&relative)) {
                         record_cloud_path_change(app, &old_ctx, &relative, true);
                     }
                 }
@@ -546,9 +534,10 @@ impl PathNoteEventProcessor {
             return;
         }
         if event.rename_from.is_none()
-            && is_under_attachments_dir(ctx, &event.path)
-            && FileManagementPolicy::from_notebook_root(&ctx.root)
-                .is_index_hidden_at(&ctx.root, Path::new("attachments"))
+            && event
+                .path
+                .strip_prefix(&ctx.root)
+                .is_ok_and(|relative| is_notebook_resource_path(&ctx.root, relative))
         {
             return;
         }

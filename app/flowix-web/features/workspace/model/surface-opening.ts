@@ -1,6 +1,7 @@
 import type { MarkdownLocation } from '@platform/tauri/client';
 import type { OpenableWorkspaceSurfaceTarget } from './surface-target';
 import type { WorkspaceColumnId } from './workspace-session';
+import type { SessionHistoryReplay } from './session-navigation';
 
 export type RuntimeWorkspaceContentLocation =
   | { host: 'column-1'; state: 'active' | 'pending' }
@@ -14,7 +15,7 @@ export type WorkspaceContentLocation = RuntimeWorkspaceContentLocation & {
 export interface WorkspaceOpenNavigationOptions {
   history?: 'push' | 'skip';
   /** Replay an existing session entry without changing its Surface identity. */
-  navigationEntryId?: string;
+  historyReplay?: SessionHistoryReplay;
   /** Re-resolve and commit an already-open collection after its backing file changes. */
   refresh?: boolean;
 }

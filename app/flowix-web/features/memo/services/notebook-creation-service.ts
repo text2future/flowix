@@ -112,11 +112,10 @@ async function ensureDefaultNoteFolder(notebook: Notebook): Promise<void> {
     const folderName = await resolveDefaultNoteFolderName();
     // Reuse a folder seeded by a template, or create it when missing.
     await files.ensureNotebookFolder(notebook.path, folderName);
-    // Read-modify-write to keep any other stored preference fields.
+    // Skip the preference write if the template already points to this folder.
     const preferences = await files.getNotebookViewPreferences(notebook.path);
     if ((preferences.defaultCreateFolder ?? null) !== folderName) {
       await files.setNotebookViewPreferences(notebook.path, {
-        ...preferences,
         defaultCreateFolder: folderName,
       });
     }

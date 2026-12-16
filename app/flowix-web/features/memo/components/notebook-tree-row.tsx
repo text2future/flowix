@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import folderIcon from '@/assets/folder-outline.svg?raw';
 import folderIconDefault from '@/assets/folder-outline-default.svg?raw';
 import { useNoteMetadata } from '../hooks/use-note-metadata';
+import { NotebookNoteIcon } from './notebook-note-icon';
 import { noteMetadata } from '../services/note-metadata-service';
 import { ContentIcon, HtmlFileIcon } from '@features/content/public/content-api';
 import { treeEntryPresentation } from '@features/content/public/tree-entry-api';
@@ -255,11 +256,10 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
   const folderResourceIcon = isFolder ? <CollectionResourceIcon
     folderPath={item.fullPath} notebookPath={notebookPath} notebookId={notebookId}
     className="h-[18px] w-[18px] object-contain"
-    fallback={sidebarFolderDefault} folderDefault={sidebarFolderDefault}
+    folderDefault={sidebarFolderDefault}
   /> : null;
   const collectionResourceIcon = iconKind === 'collection'
-    ? <CollectionResourceIcon filePath={item.fullPath} notebookPath={notebookPath} fallbackType={collectionRowType}
-      folderDefault={/^\.index\.ya?ml$/i.test(item.fullPath.split(/[\\/]/).pop() ?? '') ? sidebarFolderDefault : undefined}
+    ? <CollectionResourceIcon filePath={item.fullPath} notebookPath={notebookPath}
       className="h-[18px] w-[18px] object-contain" /> : null;
   const [pathNote, setPathNote] = useState<NoteListItem | null>(null);
   const storeNote = useNoteStore((state) => {
@@ -274,22 +274,6 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
   const displayedMetadata = useNoteMetadata(item.fullPath, item.memoMeta, isNote);
   const displayedIcon = displayedMetadata?.icon ?? null;
   const displayedColors = displayedMetadata?.colors ?? [];
-  const [noteIconSrc, setNoteIconSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    setNoteIconSrc(null);
-    if (!isNote || !displayedIcon) return () => { active = false; };
-
-    void import('@features/document/public/property-display-api')
-      .then(({ getPropertyIconOption }) => {
-        if (active) setNoteIconSrc(getPropertyIconOption(displayedIcon)?.src ?? null);
-      })
-      .catch(() => {
-        if (active) setNoteIconSrc(null);
-      });
-    return () => { active = false; };
-  }, [displayedIcon, isNote]);
-  const noteIcon = noteIconSrc ? { src: noteIconSrc } : null;
   /** 列表里选中图标后写回 frontmatter flowix_icon；保存后由 notebook-change 事件驱动 useNoteMetadata 刷新。 */
   const persistNoteIcon = useCallback((next: string) => {
     void (async () => {
@@ -616,17 +600,8 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             </button>
           ) : isNote ? (
             <TreeIconPicker value={displayedIcon ?? ''} onChange={persistNoteIcon}>
-              {noteIcon ? (
-                <img
-                  src={noteIcon.src}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-[18px] w-[18px] object-contain"
-                  draggable={false}
-                />
-              ) : (
-                <ContentIcon content={{ kind: 'note' }} className="notebook-file-tree__default-file-icon h-[18px] w-[18px]" />
-              )}
+              <NotebookNoteIcon icon={displayedIcon} className="h-[18px] w-[18px] object-contain"
+                defaultClassName="notebook-file-tree__default-file-icon" />
             </TreeIconPicker>
           ) : (
             <span className={`relative flex h-[18px] w-[18px] shrink-0 items-center justify-center ${TREE_ICON_COLOR_CLASS}`}>

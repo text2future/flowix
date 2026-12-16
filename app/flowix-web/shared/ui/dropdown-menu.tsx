@@ -384,6 +384,9 @@ function DropdownMenuItem({
 	trailingActionLabel,
 	inset,
 	title,
+	role,
+	ariaChecked,
+	ariaLabel,
 	keepOpenOnClick = false,
 }: {
 	children: React.ReactNode;
@@ -396,6 +399,9 @@ function DropdownMenuItem({
 	trailingActionLabel?: string;
 	inset?: boolean;
 	title?: string;
+	role?: React.AriaRole;
+	ariaChecked?: boolean;
+	ariaLabel?: string;
 	keepOpenOnClick?: boolean;
 }) {
 	const { setOpen } = useDropdownContext();
@@ -461,6 +467,9 @@ function DropdownMenuItem({
 	return (
 		<button
 			disabled={disabled}
+			role={role}
+			aria-checked={ariaChecked}
+			aria-label={ariaLabel}
 			onClick={handleClick}
 			onMouseDown={handleMouseDown}
 			title={title}

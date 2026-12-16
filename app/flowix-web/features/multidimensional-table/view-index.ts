@@ -39,7 +39,7 @@ export function groupTableRecordIndexes(records: TableRecord[], valueForRecord: 
 export function tableGroupRows(groups: Array<{ label: string; records: TableRecord[] }>, loaded: TableRecord[], collapsed: ReadonlySet<string>) {
   const indexes = new Map(loaded.map((record, index) => [record.id, index]));
   return groups.flatMap((group) => [
-    { type: 'group' as const, label: group.label, count: group.records.length, sample: group.records[0], id: JSON.stringify(['group', group.label]) },
+    { type: 'group' as const, label: group.label, count: group.records.length, records: group.records, sample: group.records[0], id: JSON.stringify(['group', group.label]) },
     ...(collapsed.has(group.label) ? [] : group.records.flatMap((record) => {
       const index = indexes.get(record.id);
       return index === undefined ? [] : [{ type: 'row' as const, index, recordId: record.id, group: group.label, id: JSON.stringify(['row', group.label, record.id]) }];

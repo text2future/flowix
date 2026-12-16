@@ -11,14 +11,84 @@ use super::file_rules::{
 /// `.index.yaml` 在这里必须放行（集合的读写、重命名与恢复都靠它），在展示
 /// 口径里则作为文件夹元数据被隐藏。
 ///
-/// The former notebook-local `fileManagement` overrides (user-configured index
-/// exclusions in `.flowix/view-preferences.json`) have been removed; this type
-/// now carries only static rules, but stays a type so every scope check keeps a
-/// single entry point. The `defaultCreateFolder` preference that lives in the
-/// same file is unrelated to the policy and is handled by the note-creation
-/// layer.
 #[derive(Debug, Clone, Default)]
-pub struct FileManagementPolicy;
+pub struct FileManagementPolicy {
+    resource_folders: Vec<String>,
+}
+
+pub const DEFAULT_RESOURCE_FOLDER: &str = "attachments";
+
+/// A portable, single directory name at the root of the notebook.
+pub fn validate_resource_folder(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 255
+        && name.trim() == name
+        && !name.starts_with('.')
+        && !name.ends_with('.')
+        && !name
+            .chars()
+            .any(|c| c.is_control() || "/\\<>:\"|?*".contains(c))
+        && !EXCLUDED_DIRECTORY_NAMES.iter().any(|reserved| {
+            *reserved != DEFAULT_RESOURCE_FOLDER && reserved.eq_ignore_ascii_case(name)
+        })
+        && !matches!(
+            name.split('.')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_uppercase()
+                .as_str(),
+            "CON"
+                | "PRN"
+                | "AUX"
+                | "NUL"
+                | "COM1"
+                | "COM2"
+                | "COM3"
+                | "COM4"
+                | "COM5"
+                | "COM6"
+                | "COM7"
+                | "COM8"
+                | "COM9"
+                | "LPT1"
+                | "LPT2"
+                | "LPT3"
+                | "LPT4"
+                | "LPT5"
+                | "LPT6"
+                | "LPT7"
+                | "LPT8"
+                | "LPT9"
+        )
+}
+
+fn resource_preferences(root: &Path) -> Option<serde_json::Value> {
+    let path = root.join(".flowix/view-preferences.json");
+    if std::fs::symlink_metadata(root.join(".flowix"))
+        .ok()?
+        .is_symlink()
+        || !std::fs::symlink_metadata(&path).ok()?.is_file()
+    {
+        return None;
+    }
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+pub fn resource_folder_for_notebook(root: &Path) -> String {
+    resource_preferences(root)
+        .and_then(|value| {
+            value
+                .get("resourceFolder")?
+                .as_str()
+                .filter(|name| validate_resource_folder(name))
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| DEFAULT_RESOURCE_FOLDER.to_owned())
+}
+
+pub fn is_notebook_resource_path(root: &Path, relative: &Path) -> bool {
+    FileManagementPolicy::from_notebook_root(root).is_resource_path(relative)
+}
 
 impl FileManagementPolicy {
     /// Directory names skipped by every index and by the watcher: app
@@ -31,10 +101,36 @@ impl FileManagementPolicy {
             || EXCLUDED_DIRECTORY_NAMES.contains(&name)
     }
 
-    /// Kept for call-site stability: the policy no longer reads any
-    /// notebook-local configuration file.
-    pub fn from_notebook_root(_root: &Path) -> Self {
-        Self
+    pub fn from_notebook_root(root: &Path) -> Self {
+        let Some(preferences) = resource_preferences(root) else {
+            return Self::default();
+        };
+        let resource_folders = preferences
+            .get("resourceFolder")
+            .into_iter()
+            .chain(
+                preferences
+                    .get("previousResourceFolders")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten(),
+            )
+            .filter_map(serde_json::Value::as_str)
+            .filter(|name| validate_resource_folder(name))
+            .map(str::to_owned)
+            .collect();
+        Self { resource_folders }
+    }
+
+    pub fn is_resource_path(&self, relative: &Path) -> bool {
+        let Some(Component::Normal(name)) = relative.components().next() else {
+            return false;
+        };
+        name == DEFAULT_RESOURCE_FOLDER
+            || self
+                .resource_folders
+                .iter()
+                .any(|folder| name == folder.as_str())
     }
 
     /// Lenient access scope: only app internals and file noise are hidden, so
@@ -56,13 +152,13 @@ impl FileManagementPolicy {
     /// what is monitorable.
     pub fn is_index_hidden_at(&self, root: &Path, relative: &Path) -> bool {
         let anchor = Self::scope_anchor(relative);
-        self.is_hidden_for(root, anchor, true)
+        self.is_resource_path(anchor) || self.is_hidden_for(root, anchor, true)
     }
 
     /// Index and watcher scope for a path already known to be a directory,
     /// including directories that no longer exist on disk.
     pub fn is_index_hidden_directory(&self, relative: &Path) -> bool {
-        Self::is_hidden_directory_for(relative, true)
+        self.is_resource_path(relative) || Self::is_hidden_directory_for(relative, true)
     }
 
     /// Traversal must enter the internal root to discover its database subtree.
@@ -199,6 +295,9 @@ pub fn default_create_folder_for_notebook(root: &Path) -> Result<Option<String>,
         .any(|component| !matches!(component, Component::Normal(_)))
     {
         return Err("INVALID_NOTEBOOK_FOLDER_PREFERENCE".to_string());
+    }
+    if is_notebook_resource_path(root, path) {
+        return Ok(None);
     }
     match std::fs::metadata(root.join(path)) {
         Ok(metadata) if !metadata.is_dir() => return Ok(None),

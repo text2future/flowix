@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { collections, externalDocuments, notebooks, type CollectionIndexItem } from '@platform/tauri/client';
 import { createTableDocument, serializeTableDocument } from '@features/multidimensional-table/model';
 import { createMediaLibrary, serializeMediaLibrary } from '@features/media-library/model';
+import { createWorkDocumentsCollection, serializeWorkDocumentsCollection } from '@features/collection/public/work-documents-model-api';
 import { serializeHybridCollectionDocument } from '@features/collection/model';
 import { ensureCollectionDisplay } from '@/lib/collection-display-registry';
 import { useMainColumnStore } from '../store/main-column-store';
 import { useBrowserColumnStore } from '../store/browser-column-store';
 import type { SessionSurfaceTarget } from '../model/session-target';
+import { resolveWorkspaceFileSurfaceKind } from '../surface-registry';
 import { resetBrowserColumnCoordinator } from './browser-column-coordinator';
 import { openBrowserColumnText, openSessionTargetInBrowserColumn, selectBrowserColumnFile } from './browser-column-navigation';
 
@@ -59,6 +61,26 @@ describe('browser column collection navigation', () => {
     expect(useBrowserColumnStore.getState().current!.target).toMatchObject({
       activeFilePath: '/notes/plan.md', collectionType: undefined, collectionDisplay: undefined,
     });
+  });
+
+  it('resolves a standalone work-documents file through the collection index', async () => {
+    const filename = 'Documents.WORKDOCS.YML';
+    const item = fixture('table', filename);
+    const document = createWorkDocumentsCollection('Documents');
+    vi.mocked(externalDocuments.read).mockResolvedValue(serializeWorkDocumentsCollection(document));
+    vi.mocked(collections.resolve).mockResolvedValue({
+      ...item, collectionType: 'work_documents', collectionId: document.collection.id,
+    });
+    await openBrowserColumnText(`/notes/${filename}`, '/notes');
+    expect(collections.resolve).toHaveBeenCalledWith('notes', document.collection.id);
+    expect(useBrowserColumnStore.getState().current?.target).toMatchObject({
+      collectionType: 'work_documents', collectionDisplay: { collectionId: document.collection.id },
+    });
+  });
+
+  it('uses the resolved type before the filename when selecting a renderer', () => {
+    expect(resolveWorkspaceFileSurfaceKind('/notes/Projects.lib.yaml', null, false, 'hybrid')).toBe('table');
+    expect(resolveWorkspaceFileSurfaceKind('/notes/Projects.index.yml')).toBe('code');
   });
 
   it('opens a second collection view at the current path and retains the main column', async () => {

@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import { updateMainColumnTargets } from '../store/session-mutations';
 import { parseCollectionDocumentV2 } from '@features/collection/public/model-api';
 import { collections, externalDocuments, notebooks, type CollectionChangedEvent, type CollectionIndexItem } from '@platform/tauri/client';
@@ -153,7 +154,7 @@ export function ensureCollectionDisplayTrackingStarted(): void {
   });
   subscribeNotebookChanges((event) => {
     const collectionMutation = event.changeId?.startsWith(`collection:${event.notebookId}:`);
-    if (!collectionMutation && (!event.relativePath || (event.kind === 'path-moved' && event.directory) || /(?:\.(table|lib)\.ya?ml|\.index\.yaml)$/i.test(event.relativePath))) {
+    if (!collectionMutation && (!event.relativePath || (event.kind === 'path-moved' && event.directory) || collectionFileKind(event.relativePath))) {
       void refreshCollectionDisplays({ notebookId: event.notebookId });
     }
   });

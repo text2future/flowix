@@ -1,6 +1,6 @@
 /** Pure URL contract shared by navigation and the market bridge. */
 export const MARKET_CONTENT_ORIGIN = 'https://skills.flowix.cc';
-const LOCAL_ENTRY = /(?:^|\/)(?:skill|plugin)-market-ui\/(?:staging\/|prod\/)?versions\/\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?\/(?:en\/)?index\.html$/;
+const LOCAL_ENTRY = /(?:^|\/)(skill|plugin)-market-ui\/(?:(?:cn-staging|staging|prod)\/)?versions\/(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)\/(?:en\/)?index\.html$/;
 
 export function isLocalMarketUiUrl(value: string): boolean {
   try {
@@ -20,6 +20,14 @@ export function marketUiAssetUrl(assetUrl: string): URL {
   url.pathname = decodeURIComponent(url.pathname).replace(/\\/g, '/')
     .split('/').map(encodeURIComponent).join('/');
   return url;
+}
+
+/** Only the installed plugin page can select a local plugin bundle version. */
+export function pluginMarketBundleVersion(value: string): string | undefined {
+  if (!isLocalMarketUiUrl(value)) return;
+  const path = decodeURIComponent(new URL(value).pathname).replace(/\\/g, '/');
+  const match = LOCAL_ENTRY.exec(path);
+  return match?.[1] === 'plugin' ? match[2] : undefined;
 }
 
 /** Root of one installed release, independent of the selected language or view. */

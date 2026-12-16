@@ -7,34 +7,34 @@
     <title>Flowix</title>
     <style>
       /* Critical first-paint frame colors, before the main theme CSS loads.
-       * Keep aligned with styles/theme/{rock,light,dark,everforest,ayu-mirage,rose-pine-dawn,ember,ulysses,tokyo}.css.
+       * Keep aligned with styles/theme/{light,whale-blue,dark,everforest,ayu-mirage,rose-pine-dawn,ember,ulysses,tokyo}.css.
        * Zero specificity lets the full theme palette take over in any load order. */
       :where(:root) {
-        --frame-bg: #F4F3F1;
+        --frame-bg: #edecea;
       }
-      :where([data-theme="light"]) {
-        --frame-bg: oklch(0.988 0.006 255);
+      :where([data-theme="whale-blue"]) {
+        --frame-bg: oklch(0.968 0.006 255);
       }
       :where([data-theme="dark"]) {
-        --frame-bg: oklch(0.173 0.009 265);
+        --frame-bg: oklch(0.153 0.009 265);
       }
       :where([data-theme="ayu-mirage"]) {
-        --frame-bg: #1f2430;
+        --frame-bg: #1a1f2b;
       }
       :where([data-theme="rose-pine-dawn"]) {
-        --frame-bg: #faf4ed;
+        --frame-bg: #f3ede6;
       }
       :where([data-theme="ember"]) {
-        --frame-bg: oklch(0.985 0.005 50);
+        --frame-bg: oklch(0.965 0.005 50);
       }
       :where([data-theme="everforest"]) {
-        --frame-bg: #f8f3de;
+        --frame-bg: #e5e1d2;
       }
       :where([data-theme="ulysses"]) {
-        --frame-bg: #f5f6f8;
+        --frame-bg: #eeeff1;
       }
       :where([data-theme="tokyo"]) {
-        --frame-bg: #d6d8df;
+        --frame-bg: #d0d2d8;
       }
       html, body, #root {
         height: 100%;

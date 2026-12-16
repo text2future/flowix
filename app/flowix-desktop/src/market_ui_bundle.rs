@@ -50,6 +50,8 @@ struct MarketUiManifest {
     size_bytes: usize,
     sha256: String,
     bundle_path: String,
+    #[serde(default)]
+    active_release: bool,
     entrypoints: MarketUiEntrypoints,
 }
 
@@ -165,7 +167,7 @@ async fn ensure_latest_bundle(
             .map_err(|error| format!("read cached market UI version: {error}"))?;
         let latest = semver::Version::parse(&manifest.version)
             .map_err(|error| format!("read published market UI version: {error}"))?;
-        if current_version == manifest.version || current > latest {
+        if current_version == manifest.version || (!manifest.active_release && current > latest) {
             return Ok(current_version.to_string());
         }
     }
@@ -423,11 +425,18 @@ fn valid_bundle_path(path: &str) -> bool {
         })
 }
 
-/// Root of the currently activated version's directory, if the pointer is valid.
-pub(crate) fn installed_version_dir(root: &Path, spec: &MarketUiBundleSpec) -> Option<std::path::PathBuf> {
-    let version = read_current_version(root, spec)?;
-    let directory = root.join("versions").join(version);
-    directory.is_dir().then_some(directory)
+/// Root of a verified local release, selected explicitly or by the current pointer.
+pub(crate) fn installed_version_dir(
+    root: &Path,
+    spec: &MarketUiBundleSpec,
+    version: Option<&str>,
+) -> Option<std::path::PathBuf> {
+    let version = match version {
+        Some(version) if valid_installed_version(root, version, spec) => version.to_owned(),
+        Some(_) => return None,
+        None => read_current_version(root, spec)?,
+    };
+    Some(root.join("versions").join(version))
 }
 
 #[cfg(test)]

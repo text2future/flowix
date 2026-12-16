@@ -17,6 +17,7 @@ export function DocumentTitlebar({ platform, ...props }: DocumentTitlebarProps &
     actions={(_, iconButtonClass) => props.document.isolated && target ? <WorkspaceDocumentHeaderActions
       columnId="column-1" path={target.fileIdentity.path} scopePath={target.scopePath} notebookId={target.notebookId}
       collectionPath={collectionDisplay?.indexPath ?? null} iconButtonClass={iconButtonClass}
+      isMultidimensionalTable={collectionDisplay?.isMultidimensionalTable}
       header={{ sourceKind: `file-${resolveWorkspaceFileSurfaceKind(target.fileIdentity.path)}`,
         documentControls: props.contentCapabilities,
         showEditorFontSwitcher: Boolean(props.showEditorFontSwitcher), showEditorModeToggle: Boolean(props.showEditorModeToggle) }}

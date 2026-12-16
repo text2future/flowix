@@ -198,22 +198,21 @@ impl Default for ProductUpdatesConfig {
     }
 }
 
-/// Serde enum for persisted themes. Missing or invalid preference files fall
-/// back to `PreferenceFile::default()`, whose default theme is Rock. Member
-/// themes are entitlement-gated; Mist also opts into native backdrop styling.
+/// Runtime theme IDs shared with the webview. Light is the default theme.
+/// Member themes are gated; Mist also opts into native backdrop styling.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
     System,
+    #[default]
     Light,
+    #[serde(rename = "whale-blue")]
+    WhaleBlue,
     Dark,
     #[serde(rename = "ayu-mirage")]
     AyuMirage,
     Mist,
-    #[default]
-    Rock,
-    /// 暖米纸面 + 珊瑚橙焦�?(主色 #FB6A42), �?rock 占据同一"克制�?
-    /// �?+ 单色�?槽位但走暖色�?���?前�? css/theme/ember.css 提供色板�?
+    /// Warm paper palette with a coral accent.
     Ember,
     /// Everforest Light palette adapted from MarkText.
     Everforest,
@@ -784,14 +783,14 @@ impl UserConfigStore {
         let _ = fs::create_dir_all(&config_dir);
         // Restrict the configuration directory to its owner.
         set_dir_owner_only_perms(&config_dir);
-        let preference = flowix_core::memo_file::read_or_create_json(
-            &preference_file_path(&config_dir),
-            PreferenceFile::default,
-        )
-        .unwrap_or_else(|error| {
-            tracing::warn!(%error, "preferences unavailable; using defaults");
-            PreferenceFile::default()
-        });
+        let StoredPreference(preference) =
+            flowix_core::memo_file::read_or_create_json(&preference_file_path(&config_dir), || {
+                StoredPreference(PreferenceFile::default())
+            })
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "preferences unavailable; using defaults");
+                StoredPreference(PreferenceFile::default())
+            });
         let property_presets = PropertyPresetStore::new(config_dir.join("db").join("local.db"));
         // Once the official DSH settings document exists, do not even load
         // the legacy TOML into the compatibility accessor. If it does not
@@ -969,7 +968,7 @@ impl UserConfigStore {
             preference_json_without_property_registry(&p)?
         } else {
             p.properties = self.read_preference().properties.clone();
-            serde_json::to_string_pretty(&p)?
+            serde_json::to_string_pretty(&preference_storage_value(&p)?)?
         };
         let path = preference_file_path(&self.config_dir);
         atomic_write_json(&path, &content)?;
@@ -996,7 +995,7 @@ impl UserConfigStore {
         let mut document = match fs::read(&path) {
             Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                serde_json::to_value(&*preference)?
+                preference_storage_value(&preference)?
             }
             Err(error) => return Err(error.into()),
         };
@@ -1056,7 +1055,7 @@ impl UserConfigStore {
             preference_json_without_property_registry(&next)?
         } else {
             next.properties = legacy_properties;
-            serde_json::to_string_pretty(&next)?
+            serde_json::to_string_pretty(&preference_storage_value(&next)?)?
         };
         atomic_write_json(&preference_file_path(&self.config_dir), &content)?;
         *preference = next;
@@ -1391,10 +1390,46 @@ fn preference_file_path(config_dir: &Path) -> PathBuf {
     config_dir.join(BOOT_DIR_NAME).join(PREFERENCE_FILE_NAME)
 }
 
+// Development and release builds can share preference.json with older versions.
+// Its legacy IDs are confined to this adapter, while IPC uses the runtime IDs.
+struct StoredPreference(PreferenceFile);
+
+impl<'de> Deserialize<'de> for StoredPreference {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut value = serde_json::Value::deserialize(deserializer)?;
+        match value.get("theme").and_then(serde_json::Value::as_str) {
+            Some("rock") => value["theme"] = "light".into(),
+            Some("light") => value["theme"] = "whale-blue".into(),
+            _ => {}
+        }
+        serde_json::from_value(value)
+            .map(Self)
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+impl Serialize for StoredPreference {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        preference_storage_value(&self.0)
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
+    }
+}
+
+fn preference_storage_value(preference: &PreferenceFile) -> serde_json::Result<serde_json::Value> {
+    let mut value = serde_json::to_value(preference)?;
+    match preference.theme {
+        Theme::Light => value["theme"] = "rock".into(),
+        Theme::WhaleBlue => value["theme"] = "light".into(),
+        _ => {}
+    }
+    Ok(value)
+}
+
 fn preference_json_without_property_registry(
     preference: &PreferenceFile,
 ) -> Result<String, UserConfigError> {
-    let mut value = serde_json::to_value(preference)?;
+    let mut value = preference_storage_value(preference)?;
     if let Some(object) = value.as_object_mut() {
         object.remove("properties");
     }
@@ -1785,7 +1820,8 @@ mod tests {
         std::fs::write(config.join(AI_CONFIG_FILE_NAME), [0xff, 0xfe]).unwrap();
         let _store = test_user_config_store(home.path().to_path_buf());
         let json = std::fs::read(config.join("boot/preference.json")).unwrap();
-        serde_json::from_slice::<PreferenceFile>(&json).unwrap();
+        let StoredPreference(preference) = serde_json::from_slice(&json).unwrap();
+        assert_eq!(preference.theme, Theme::Light);
         let toml = std::fs::read_to_string(config.join(AI_CONFIG_FILE_NAME)).unwrap();
         toml::from_str::<AiConfigFile>(&toml).unwrap();
         assert!(config.join("boot/rebuild-backups").exists());
@@ -2142,7 +2178,7 @@ apiKey = "k"
             "preference should be written under boot/"
         );
         let content = std::fs::read_to_string(new_path).unwrap();
-        let saved: PreferenceFile = serde_json::from_str(&content).unwrap();
+        let StoredPreference(saved) = serde_json::from_str(&content).unwrap();
         assert_eq!(saved.language, "en");
         assert_eq!(saved.memo_list_view, "folders");
     }
@@ -2150,6 +2186,30 @@ apiKey = "k"
     #[test]
     fn default_preferences_select_the_file_tree_view() {
         assert_eq!(PreferenceFile::default().memo_list_view, "folders");
+    }
+
+    #[test]
+    fn theme_ids_preserve_shared_preferences_and_use_new_names_in_ipc() {
+        let home = tempfile::tempdir().unwrap();
+        let path = preference_file_path(&home.path().join(USER_CONFIG_DIR_NAME));
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, r#"{"theme":"light","language":"en"}"#).unwrap();
+        let store = test_user_config_store(home.path().to_path_buf());
+        assert_eq!(store.get_preference().theme, Theme::WhaleBlue);
+        assert_eq!(
+            serde_json::to_value(store.get_preference()).unwrap()["theme"],
+            "whale-blue"
+        );
+
+        store
+            .patch_preference(serde_json::json!({"theme": "light"}))
+            .unwrap();
+        let disk: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(disk["theme"], "rock");
+        assert_eq!(disk["language"], "en");
+
+        let reopened = test_user_config_store(home.path().to_path_buf());
+        assert_eq!(reopened.get_preference().theme, Theme::Light);
     }
 
     #[test]

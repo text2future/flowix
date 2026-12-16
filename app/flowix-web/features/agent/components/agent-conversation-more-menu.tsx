@@ -10,7 +10,7 @@ import { Tooltip } from '@shared/ui/tooltip';
 import { toast } from '@/lib/toast';
 import { describeError } from '@/lib/friendly-error-message';
 import type { AgentConversationInstance } from '@features/agent/store/agent-conversation-types';
-import { AgentMessageFontSwitcher, useAgentMessageFontSwitch } from '@features/agent/components/agent-message-font-switcher';
+import { AgentMessageTypographyMenu, useAgentMessageFontSwitch } from '@features/agent/components/agent-message-font-switcher';
 import {
   isFavoriteConversation,
   subscribeToFavoriteConversationChanges,
@@ -49,7 +49,7 @@ export function AgentConversationMoreMenu({
           </button>
         </Tooltip>
       </DropdownMenuTrigger>
-      <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[202px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+      <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[208px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
         <AgentConversationMoreMenuItems instance={instance} onRename={onRename} />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -66,6 +66,7 @@ export function AgentConversationMoreMenuItems({
   const { t } = useI18n();
   const fontSwitch = useAgentMessageFontSwitch();
   const [isFavorite, setIsFavorite] = useState(() => isFavoriteConversation(instance.instanceId));
+  const typographyItemClass = 'h-7 items-center justify-start gap-2 rounded-lg px-2 py-0 text-left hover:bg-[var(--hover-bg)]';
 
   useEffect(() => {
     setIsFavorite(isFavoriteConversation(instance.instanceId));
@@ -88,11 +89,12 @@ export function AgentConversationMoreMenuItems({
 
   return (
     <>
-      <AgentMessageFontSwitcher
+      <AgentMessageTypographyMenu
         fontMode={fontSwitch.fontMode}
         sizeMode={fontSwitch.sizeMode}
         downloadingMode={fontSwitch.downloadingMode}
         onSelect={fontSwitch.selectFontMode}
+        triggerClassName={typographyItemClass}
       />
       <ConversationActionItems
         favorite={isFavorite}

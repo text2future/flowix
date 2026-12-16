@@ -5,6 +5,7 @@ import { notebookRelativeDirectoryPath, samePath } from '@/lib/path';
 
 export interface WorkspaceHeaderCollectionContext {
   indexPath: string;
+  isMultidimensionalTable?: boolean;
   notebookPath?: string | null;
   notebookId?: string | null;
   collectionPath?: string | null;

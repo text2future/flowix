@@ -31,8 +31,9 @@ const FOLDER_LIST_MAX_HEIGHT_CLASS = 'max-h-[calc(min(60vh,280px)_-_36px)]';
 const FOLDER_LIST_WITH_CLEAR_MAX_HEIGHT_CLASS = 'max-h-[calc(min(60vh,280px)_-_72px)]';
 const autoCollectValueFrameClassName = 'min-w-0 flex-1 rounded-lg px-2 ring-1 ring-inset ring-[var(--border)]';
 
-export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields = EMPTY_FILTER_FIELDS, config: autoCollectConfig = null, notebookId, notebookPath, fixedFolderPath, saving, t, onSave, onSavePath, open: controlledOpen, onOpenChange, children, assetFilter, ignoreOutside = false, filterOnly = false, embedded = false, showLocation = true, folderLabel, folderPickerTitle, clearLabel, folderPickerBanner, folderIcon, filterIcon, filterLabel, filterOpen, onFilterOpenChange }: {
+export function NoteFilterMenu({ defaultFieldId = '', scopedFieldId, fields: autoCollectFields = EMPTY_FILTER_FIELDS, config: autoCollectConfig = null, notebookId, notebookPath, fixedFolderPath, saving, t, onSave, onSavePath, open: controlledOpen, onOpenChange, children, assetFilter, ignoreOutside = false, filterOnly = false, embedded = false, showLocation = true, folderLabel, folderPickerTitle, clearLabel, folderPickerBanner, folderIcon, filterIcon, filterLabel, filterOpen, onFilterOpenChange }: {
   defaultFieldId?: string;
+  scopedFieldId?: string;
   fields?: NoteFilterEditorField[];
   config?: NoteFilterConfig | null;
   notebookId?: string | null;
@@ -110,7 +111,20 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
   const propertyOptions = useMemo(() => propertyOptionGroups.flatMap((group) => group.options), [propertyOptionGroups]);
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
-  const [autoCollectDraft, setAutoCollectDraft] = useState(() => readNoteFilterDraft(defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions));
+  const savedDraft = useMemo(() => readNoteFilterDraft(defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions),
+    [defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions]);
+  const scopedOption = propertyOptions.find((option) => option.value === scopedFieldId);
+  const emptyScopedCondition = useMemo(() => scopedFieldId ? {
+    field_id: scopedFieldId,
+    operator: 'equals' as const,
+    value: scopedOption?.type === 'Boolean' ? 'false' : '',
+  } : null, [scopedFieldId, scopedOption?.type]);
+  const initialDraft = useMemo(() => {
+    if (!emptyScopedCondition) return savedDraft;
+    const conditions = savedDraft.property_conditions?.filter((condition) => condition.field_id === emptyScopedCondition.field_id);
+    return { ...savedDraft, property_conditions: conditions?.length ? conditions : [emptyScopedCondition] };
+  }, [savedDraft, emptyScopedCondition]);
+  const [autoCollectDraft, setAutoCollectDraft] = useState(initialDraft);
   const [localAutoCollectMenuOpen, setLocalAutoCollectMenuOpen] = useState(false);
   const autoCollectMenuOpen = filterOpen ?? localAutoCollectMenuOpen;
   const wasFilterOpen = useRef(autoCollectMenuOpen);
@@ -162,7 +176,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
     hoverCloseTimerRef.current = null;
   };
   const scheduleHoverClose = (close: () => void) => {
-    if (!embedded) return;
+    if (!embedded || scopedFieldId) return;
     cancelHoverClose();
     hoverCloseTimerRef.current = window.setTimeout(() => {
       hoverCloseTimerRef.current = null;
@@ -189,7 +203,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
     changeFolderPickerOpen(true);
   };
   const openFilterOnHover = () => {
-    if (!embedded || saving) return;
+    if (!embedded || saving || scopedFieldId) return;
     cancelHoverClose();
     changeFilterOpen(true);
   };
@@ -213,19 +227,17 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
     setFolderPickerOpen(false);
     setOpenValuePickerIds((current) => current.size ? new Set() : current);
     if (draftOpen) {
-      const draft = readNoteFilterDraft(defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions);
-      setAutoCollectDraft(draft);
+      setAutoCollectDraft(initialDraft);
     }
-  }, [draftOpen, defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions, filterOnly, filterOpen]);
+  }, [draftOpen, initialDraft, filterOnly, filterOpen]);
   useEffect(() => {
     if (wasFilterOpen.current === autoCollectMenuOpen) return;
     wasFilterOpen.current = autoCollectMenuOpen;
     // The standalone filter already uses its own open state as draftOpen.
     if (filterOnly) return;
-    const saved = readNoteFilterDraft(defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions);
-    setAutoCollectDraft((current) => ({ ...saved, path: current.path }));
+    setAutoCollectDraft((current) => ({ ...initialDraft, path: current.path }));
     setOpenValuePickerIds((current) => current.size ? new Set() : current);
-  }, [autoCollectMenuOpen, filterOnly, defaultFieldId, autoCollectFields, autoCollectConfig, propertyOptions]);
+  }, [autoCollectMenuOpen, filterOnly, initialDraft]);
   useEffect(() => {
     if (!folderPickerOpen || !notebookPath) return;
     let active = true;
@@ -352,19 +364,32 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
     </Popover>;
 
   const dataSelectionConfigured = Boolean(
-    autoCollectDraft.property_conditions?.some((condition) => condition.field_id.trim() && condition.value.trim()),
+    (scopedFieldId ? savedDraft.property_conditions?.filter((condition) => condition.field_id === scopedFieldId)
+      : autoCollectDraft.property_conditions)?.some((condition) => condition.field_id.trim() && condition.value.trim()),
   );
   const propertyMatchAll = (autoCollectDraft.match ?? 'all') === 'all';
   const hasMultiplePropertyConditions = (autoCollectDraft.property_conditions ?? [])
     .filter((condition) => condition.field_id.trim()).length > 1;
+  const saveDataSelection = (draft: NoteFilterCondition) => {
+    const resolved = resolveNoteFilterDraft(draft, autoCollectFields);
+    if (!scopedFieldId) return onSave(normalizeNoteFilterCondition(resolved));
+    // Match using editor IDs, but preserve the stored IDs and operators of other fields.
+    const otherConditions = autoCollectConfig?.condition.property_conditions?.filter(
+      (_, index) => savedDraft.property_conditions?.[index]?.field_id !== scopedFieldId,
+    ) ?? [];
+    return onSave(normalizeNoteFilterCondition({
+      ...autoCollectConfig?.condition,
+      property_conditions: [...otherConditions, ...(resolved.property_conditions ?? [])],
+    }));
+  };
   const resetDataSelection = async () => {
     // 重置要立刻落盘：只清本地 draft 的话，列表仍按旧条件筛选，重新打开还会读回旧值。
     const reset = {
       ...readNoteFilterDraft(defaultFieldId, autoCollectFields, null, propertyOptions),
       path: autoCollectDraft.path,
     };
-    setAutoCollectDraft(reset);
-    const saved = await onSave(normalizeNoteFilterCondition(resolveNoteFilterDraft(reset, autoCollectFields)));
+    setAutoCollectDraft(scopedFieldId ? { ...initialDraft, property_conditions: emptyScopedCondition ? [emptyScopedCondition] : [] } : reset);
+    const saved = await saveDataSelection(scopedFieldId ? { ...reset, property_conditions: [] } : reset);
     if (saved) closeMenu();
   };
   const filterMenu = <div
@@ -410,7 +435,8 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                   }));
                   return <div key={index} className="flex min-w-0 items-center gap-1">
                     <div className="w-[100px] shrink-0">
-                      <Select value={selectedOption?.value ?? condition.field_id} disabled={saving} onValueChange={(fieldId) => {
+                      {scopedFieldId ? <span className="block truncate px-2 text-sm" title={selectedOption?.label}>{selectedOption?.label ?? scopedFieldId}</span>
+                        : <Select value={selectedOption?.value ?? condition.field_id} disabled={saving} onValueChange={(fieldId) => {
                         setValuePickerOpen(index, false);
                         const selectedFieldType = propertyOptions.find((option) => option.value === fieldId)?.type;
                         setAutoCollectDraft((current) => ({
@@ -436,7 +462,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                             {group.options.map((option) => <SelectItem key={`${group.label}:${option.value}`} value={option.value}>{option.label}</SelectItem>)}
                           </div>)}
                         </SelectContent>
-                      </Select>
+                      </Select>}
                     </div>
                     {selectedOption?.type !== 'Boolean' && <Select value={condition.operator} disabled={saving} onValueChange={(operator) => setAutoCollectDraft((current) => ({
                       ...current,
@@ -542,12 +568,12 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
                   disabled={saving}
                   onClick={() => setAutoCollectDraft((current) => ({
                     ...current,
-                    property_conditions: [...(current.property_conditions ?? []), { field_id: '', operator: 'equals', value: '' }],
+                    property_conditions: [...(current.property_conditions ?? []), emptyScopedCondition ?? { field_id: '', operator: 'equals', value: '' }],
                   }))}
                   className="flex h-7 items-center gap-1 rounded-lg px-1.5 text-left text-sm text-[var(--muted-foreground)] hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)] disabled:opacity-50"
                 ><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>
               </div>
-              {hasMultiplePropertyConditions && (
+              {!scopedFieldId && hasMultiplePropertyConditions && (
                 <div role="group" aria-label="属性匹配方式" className="!mt-0 flex items-center justify-start gap-3">
                   {(['all', 'any'] as const).map((match) => {
                     const checked = propertyMatchAll === (match === 'all');
@@ -572,7 +598,7 @@ export function NoteFilterMenu({ defaultFieldId = '', fields: autoCollectFields 
               )}
               <div className="flex gap-2">
                 <button type="button" disabled={saving} className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--inverse-background)] px-2 text-sm text-[var(--inverse-foreground)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" onClick={async () => {
-                  if (await onSave(normalizeNoteFilterCondition(resolveNoteFilterDraft(autoCollectDraft, autoCollectFields)))) closeMenu();
+                  if (await saveDataSelection(autoCollectDraft)) closeMenu();
                 }}>应用</button>
                 <button type="button" disabled={saving} className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] px-2 text-sm text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => { void resetDataSelection(); }}>{t('multidimensionalTable.autoCollect.reset')}</button>
               </div>

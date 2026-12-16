@@ -94,11 +94,11 @@ pub(crate) fn open_preferences_window_inner(
 
     let boot_theme = match state.user_config.get_preference().theme {
         Theme::System => None,
-        Theme::Light => Some("light"),
+        Theme::WhaleBlue => Some("whale-blue"),
         Theme::Dark => Some("dark"),
         Theme::AyuMirage => Some("ayu-mirage"),
-        Theme::Mist => Some("rock"),
-        Theme::Rock => Some("rock"),
+        Theme::Mist => Some("light"),
+        Theme::Light => Some("light"),
         Theme::Everforest => Some("everforest"),
         Theme::RosePineDawn => Some("rose-pine-dawn"),
         Theme::Ember => Some("ember"),
@@ -148,7 +148,7 @@ pub(crate) fn open_preferences_window_inner(
     // 新窗口即刻对齐主题背景色 (与主窗口一致, 避免冷启动白闪)
     let mut theme = state.user_config.get_preference().theme;
     if theme.requires_cloud_membership() {
-        theme = Theme::Rock;
+        theme = Theme::Light;
     }
     crate::window_chrome::apply_window_chrome_theme(&window, theme);
     // 立刻显示: 点击后必须马上有反馈。webview 冷启动期间窗口内先呈现主题底色与
@@ -185,7 +185,7 @@ pub async fn apply_window_theme(
         if has_membership {
             theme
         } else {
-            Theme::Rock
+            Theme::Light
         }
     } else {
         theme

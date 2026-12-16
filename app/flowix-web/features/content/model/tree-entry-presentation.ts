@@ -1,7 +1,8 @@
-import { displayTitleFromFilename, isCollectionIndexFilename, isMediaLibraryFilename, isTableDocumentFilename } from '@/lib/utils';
+import { collectionFileKind } from '@/lib/collection-file-kind';
+import { displayTitleFromFilename, isCollectionIndexFilename } from '@/lib/utils';
 import { classifyFileContent, resourceKindFromPath, type ResourceKind } from './content-kind';
 
-export type RowCollectionType = 'table' | 'media_library' | 'work_documents';
+export type RowCollectionType = 'table' | 'media_library' | 'work_documents' | 'hybrid';
 
 export interface RowCollectionTypeSource {
   collectionType?: string | null;
@@ -13,15 +14,12 @@ export interface RowCollectionTypeSource {
 
 export function resolveRowCollectionType(source: RowCollectionTypeSource): RowCollectionType | undefined {
   const { collectionType, fileName, workDocumentsCollection, hasTableIdentity, hasMediaLibraryIdentity } = source;
-  if (collectionType === 'table' || collectionType === 'media_library' || collectionType === 'work_documents') return collectionType;
+  if (collectionType === 'table' || collectionType === 'media_library' || collectionType === 'work_documents' || collectionType === 'hybrid') return collectionType;
   if (workDocumentsCollection) return 'work_documents';
   if (hasTableIdentity) return 'table';
   if (hasMediaLibraryIdentity) return 'media_library';
-  const isTable = isTableDocumentFilename(fileName);
-  const isMedia = isMediaLibraryFilename(fileName);
-  if (isTable && !isMedia) return 'table';
-  if (isMedia && !isTable) return 'media_library';
-  return undefined;
+  const kind = collectionFileKind(fileName);
+  return kind === 'legacy-index' ? undefined : kind;
 }
 
 export function treeEntryPresentation(entry: {
@@ -34,11 +32,10 @@ export function treeEntryPresentation(entry: {
   const contentKind = isFolder ? null : classifyFileContent(entry.fullPath);
   const resourceKind = isFolder ? null : entry.resourceKind ?? resourceKindFromPath(entry.name);
   const isNote = resourceKind === 'note';
-  const collectionType = isFolder ? undefined : resolveRowCollectionType({ ...source, fileName: entry.name });
-  const isCollectionIndex = !isFolder && isCollectionIndexFilename(entry.name);
+  const collectionType = isFolder ? undefined : resolveRowCollectionType({ ...source, fileName: entry.fullPath });
+  const isCollectionIndex = !isFolder && collectionFileKind(entry.fullPath) === 'legacy-index';
   const isHtmlFile = contentKind === 'html';
-  const isExtensionlessDocument = isNote || collectionType === 'table' || collectionType === 'media_library'
-    || isCollectionIndex || Boolean(source.isPinnedCollection);
+  const isExtensionlessDocument = isNote || Boolean(collectionType) || (!isFolder && isCollectionIndexFilename(entry.fullPath)) || Boolean(source.isPinnedCollection);
   const folderName = isFolder ? entry.fullPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? entry.name : '';
   const isHiddenFolder = isFolder && folderName.startsWith('.') && folderName !== '.' && folderName !== '..';
   const iconKind = isFolder ? 'folder' : isNote ? 'note' : isHtmlFile ? 'html'

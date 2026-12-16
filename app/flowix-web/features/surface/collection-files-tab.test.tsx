@@ -51,7 +51,8 @@ vi.mock('@features/workspace/public/session-opening-api', () => ({
   openSurfaceInColumn: calls.openSurfaceInColumn,
 }));
 // 图标只关心「行里有没有」，不关心具体画法。
-vi.mock('@features/content/public/content-api', () => ({
+vi.mock('@features/content/public/content-api', async (original) => ({
+  ...await original<typeof import('@features/content/public/content-api')>(),
   ContentIcon: ({ content }: { content: { kind: string } }) => <span data-icon-kind={content.kind} />,
   HtmlFileIcon: () => null,
   getFileIconKind: () => 'other',

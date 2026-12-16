@@ -16,7 +16,13 @@ import { breadcrumbSignature, useBreadcrumbCollapse } from '@shared/hooks/use-br
 import { markRepositoryBreadcrumbItems, resolveFileBrowserBreadcrumbItems, type FileBrowserBreadcrumbItem } from './file-browser-breadcrumb';
 import { files, type FileBrowserDirectoriesChangedEvent } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
-import { canonicalPath } from '@/lib/path';
+import { canonicalPath, notebookForPath } from '@/lib/path';
+import { collectionFileKind } from '@/lib/collection-file-kind';
+import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
+import { isMarkdownFilePath } from '@features/content/public/content-api';
+import { useNotebooks } from '@features/memo/public/notebook-api';
+import { NotebookNoteResourceIcon } from '@features/memo/public/tree-metadata-api';
+import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
 import { createLogger } from '@/lib/logger';
 import { resolveFileBrowserRoot, type FileBrowserTarget } from '@features/workspace/store/file-browser-target';
 import { ResourceFileIcon, ResourceFolderIcon } from '@features/content/public/resource-icon-api';
@@ -41,6 +47,18 @@ export interface FileBrowserViewSurface extends FileBrowserTarget {
   onTreeWidthChange: (width: number) => void;
 }
 
+function BrowserCollectionFileIcon({ path, className }: { path: string; className?: string }) {
+  const notebook = notebookForPath(path, useNotebooks());
+  return <CollectionResourceIcon filePath={path} notebookPath={notebook?.path ?? null}
+    className={`${className ?? ''} object-contain ${TREE_ICON_COLOR_CLASS}`} loadWhenVisible />;
+}
+
+function BrowserFileIcon({ path, className }: { path: string; className?: string }) {
+  if (collectionFileKind(path)) return <BrowserCollectionFileIcon path={path} className={className} />;
+  if (isMarkdownFilePath(path)) return <NotebookNoteResourceIcon path={path} className={`${className ?? ''} object-contain`} />;
+  return <ResourceFileIcon path={path} className={className} />;
+}
+
 function BrowserBreadcrumbFolderTree({
   folderPath,
   folderName,
@@ -63,7 +81,7 @@ function BrowserBreadcrumbFolderTree({
       <FolderFileTree
         folderPath={folderPath}
         folderName={folderName}
-        fileIcon={ResourceFileIcon}
+        fileIcon={BrowserFileIcon}
         folderIcon={ResourceFolderIcon}
         activeFilePath={activeFilePath}
         expandToActiveFile={false}
@@ -605,7 +623,7 @@ function BrowserFileBrowserTreePane({
       <FolderFileTree
         folderPath={surface.folderPath}
         folderName={surface.folderPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? surface.folderPath}
-        fileIcon={ResourceFileIcon}
+        fileIcon={BrowserFileIcon}
         folderIcon={ResourceFolderIcon}
         embedded
         activeFilePath={surface.activeFilePath}

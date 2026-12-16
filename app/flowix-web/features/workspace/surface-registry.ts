@@ -1,3 +1,5 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
+import type { CollectionIndexItem } from '@platform/tauri/client';
 import { externalFileViewKind } from '@features/editor/public/code-file';
 
 import type {
@@ -91,10 +93,14 @@ export function resolveWorkspaceFileSurfaceKind(
   path: string,
   mimeType?: string | null,
   detectedTextContent = false,
+  collectionType?: CollectionIndexItem['collectionType'],
 ): WorkspaceFileSurfaceKind {
-  if (/\.lib\.ya?ml$/i.test(path)) return 'media-library';
-  if (/\.workdocs\.ya?ml$/i.test(path)) return 'work-documents';
-  if (/\.table\.ya?ml$/i.test(path)) return 'table';
+  switch (collectionType ?? collectionFileKind(path)) {
+    // The table renderer hosts the shared collection shell for all hybrids.
+    case 'table': case 'hybrid': return 'table';
+    case 'media_library': return 'media-library';
+    case 'work_documents': return 'work-documents';
+  }
   switch (externalFileViewKind(path, mimeType, detectedTextContent)) {
     case 'markdown': return 'markdown';
     case 'code': return 'code';

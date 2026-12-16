@@ -3,7 +3,7 @@ import { useCloudAccountState } from '@features/preferences/hooks/use-cloud-acco
 import { isMembershipActive } from '@/lib/membership';
 
 /** Account-level access shared by all member-only features. */
-export function useMembershipAccess() {
+export function useMembershipAccess(options: { allowCachedOnError?: boolean } = {}) {
   const { state, membershipError, membershipLoading } = useCloudAccountState();
   const [now, setNow] = useState(Date.now);
   const expiresAt = state?.membership?.expiresAt;
@@ -14,7 +14,7 @@ export function useMembershipAccess() {
       Math.min(Math.max(0, expiresAt - Date.now() + 1), 2_147_483_647));
     return () => window.clearTimeout(timer);
   }, [expiresAt, state?.revision]);
-  const active = Boolean(state?.authenticated && !membershipError
+  const active = Boolean(state?.authenticated && (!membershipError || options.allowCachedOnError)
     && isMembershipActive(state.membership, Math.max(now, Date.now())));
   return {
     active,

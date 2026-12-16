@@ -6,7 +6,7 @@ import { memo, useCallback, useMemo } from 'react';
 import type { CollectionIndexItem } from '@platform/tauri/client';
 import { type CollectionDisplayDescriptor } from '@/lib/collection-display-registry';
 import { requireFileDisplayIdentity, type FileDisplayIdentity } from '@/lib/file-display-registry';
-import { resolveFileBrowserContext, setCollectionActiveView, updatePrimaryFileBrowserContext } from '@features/workspace/public/session-runtime-api';
+import { resolveFileBrowserContext, retargetFileBrowser, setCollectionActiveView, updatePrimaryFileBrowserContext } from '@features/workspace/public/session-runtime-api';
 import { selectBrowserColumnFile } from '@features/workspace/public/browser-column-api';
 import { openSurfaceInColumn } from '@features/workspace/public/session-opening-api';
 import { browserSessionRuntime, type BrowserColumnEntry, type BrowserColumnWebRuntime } from '@features/workspace/public/browser-column-api';
@@ -120,10 +120,7 @@ export function resolveBrowserColumnSurface(
       const updatePrimaryContext = (patch: Partial<import('@features/workspace/public/surface-api').FileBrowserContext>) =>
         updatePrimaryFileBrowserContext(sourceTarget, patch);
       const selectPrimary = (activeFilePath: string | null, folderPath?: string) => {
-        void openSurfaceInColumn({ columnId: 'column-1', target: {
-          ...sourceTarget, ...(folderPath === undefined ? {} : { folderPath }),
-          activeFilePath, collectionDisplay: undefined, collectionType: undefined,
-        } });
+        void openSurfaceInColumn({ columnId: 'column-1', target: retargetFileBrowser(sourceTarget, activeFilePath, folderPath) });
       };
       const target = { ...entry.target, ...resolveFileBrowserContext(entry.target.activeFilePath, entry.target) };
       const surface: SurfaceBase & FileBrowserViewSurface & Pick<BrowserFileBrowserSurface, 'documentProps'> = {
@@ -139,7 +136,7 @@ export function resolveBrowserColumnSurface(
         onSelectFile: (path) => { if (columnId === 'column-1') selectPrimary(path); else void selectBrowserColumnFile(entry.id, path); },
         onOpenFileInNewTab: (path) => { void openSurfaceAtHost({
           index: 1,
-          target: { ...target, activeFilePath: path, collectionDisplay: undefined, folderPath: null },
+          target: retargetFileBrowser(target, path, null),
         }); },
         onContextChange: (patch) => columnId === 'column-1' ? updatePrimaryContext(patch) : browserSessionRuntime().updateFileBrowserContext(entry.id, patch),
         onSelectFolder: (path) => { if (columnId === 'column-1') selectPrimary(null, path); else void selectBrowserColumnFile(entry.id, null, path); },

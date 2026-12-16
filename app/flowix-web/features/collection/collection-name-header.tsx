@@ -23,8 +23,9 @@
  * 「···」→「显示标题」对两者行为一致。
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CollectionDatabaseIcon, CollectionFolderIcon, type CollectionDefaultIcon } from './collection-icon';
+import { CollectionIcon, type CollectionDefaultIcon } from './collection-icon';
 import { cn } from '@/lib/utils';
+import { isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
 import { collectionDisplayName } from './model';
 import { EditableCollectionName, type CollectionNameEditControls } from './editable-collection-name';
 
@@ -35,9 +36,7 @@ export interface CollectionHeaderTitle {
 
 /** 从集合文件路径派生标题头的名称与路径类别。 */
 export function collectionHeaderTitle(filePath: string): CollectionHeaderTitle {
-  const fileName = filePath.split(/[\\/]/).filter(Boolean).pop() ?? '';
-  // `.index.yaml` 本身不是名字：集合名就是它所在的文件夹（v3 hybrid 与文件夹集合一致）。
-  if (/^\.index\.ya?ml$/i.test(fileName)) return { name: collectionDisplayName(filePath, 'folder'), kind: 'folder' };
+  if (isFolderCollectionIndexPath(filePath)) return { name: collectionDisplayName(filePath, 'folder'), kind: 'folder' };
   return { name: collectionDisplayName(filePath, 'standalone'), kind: 'file' };
 }
 
@@ -53,9 +52,8 @@ export function CollectionHeaderIcon({ iconSrc, defaultIcon, iconClassName }: {
   /** 覆盖默认尺寸类（banner 变体用它让图标本体以 h-12 w-12 直接展示）。 */
   iconClassName?: string;
 }) {
-  if (iconSrc) return <img src={iconSrc} alt="" className={iconClassName ?? 'h-6 w-6 object-contain'} draggable={false} />;
-  if (defaultIcon === 'folder') return <CollectionFolderIcon className={iconClassName ?? 'h-[18px] w-[18px]'} />;
-  return <CollectionDatabaseIcon className={iconClassName ?? 'h-[18px] w-[18px]'} />;
+  return <CollectionIcon iconSrc={iconSrc} defaultIcon={defaultIcon}
+    className={iconClassName ?? (iconSrc ? 'h-6 w-6 object-contain' : 'h-[18px] w-[18px]')} />;
 }
 
 /**

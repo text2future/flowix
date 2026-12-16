@@ -1,4 +1,4 @@
-export { CollectionIcon, CollectionResourceIcon, collectionDefaultIcon, type CollectionDefaultIcon } from '../collection-icon';
+export { CollectionIcon, CollectionResourceIcon, type CollectionDefaultIcon } from '../collection-icon';
 export {
   folderAppearanceKey,
   rebaseFolderAppearance,

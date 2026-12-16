@@ -101,6 +101,8 @@ import { NavigationCancelledError } from '@/lib/navigation-cancelled-error';
 import { useBrowserColumnStore } from '../store/browser-column-store';
 import { registerWorkspaceColumnIdView, registerWorkspaceSurfaceLifecycle } from '../store/surface-lifecycle-store';
 import {
+  clearWorkspaceTargetForDeletedFile,
+  clearWorkspaceTargetsForDeletedDirectory,
   openExternalTarget,
   openFolderCollectionChooserTarget,
   reconcileDeletedNotebook,
@@ -257,6 +259,58 @@ describe('workspace navigation transaction', () => {
     expect(mocks.memoState.loadNotes.mock.calls.map(call => call[0])).toEqual([
       { notebookId: 'b' }, { notebookId: 'a' }, { notebookId: 'b' },
     ]);
+  });
+
+  it('prunes deleted targets in both columns without replacing the current surfaces', async () => {
+    const store = useWorkspaceSessionStore.getState();
+    store.reset();
+    for (const id of ['column-1', 'column-2'] as const) {
+      for (const path of ['/removed.md', '/folder/gone.md', '/removed-notebook/gone.md', '/keep.md']) {
+        store.commitTarget(id, { kind: 'external', path, scopePath: null, transitionId: null }, { history: 'push' });
+      }
+      store.updateSession(id, (session) => ({ ...session, navigation: { ...session.navigation,
+        forwardStack: session.navigation.backStack.slice(1), backStack: session.navigation.backStack.slice(0, 1),
+      } }));
+    }
+    const before = useWorkspaceSessionStore.getState().sessions;
+
+    await clearWorkspaceTargetForDeletedFile('/removed.md');
+    await clearWorkspaceTargetsForDeletedDirectory('/folder');
+    await reconcileDeletedNotebook('removed-notebook', [], '/removed-notebook');
+
+    for (const id of ['column-1', 'column-2'] as const) {
+      const { navigation } = useWorkspaceSessionStore.getState().sessions[id];
+      expect(navigation.current).toBe(before[id].navigation.current);
+      expect(navigation.backStack).toEqual([]);
+      expect(navigation.forwardStack).toEqual([]);
+    }
+  });
+
+  it('moves the current entry and stacks together through the actual primary opening route', async () => {
+    const store = useWorkspaceSessionStore.getState();
+    store.reset();
+    const notebook = { id: 'book', path: '/book' };
+    mocks.memoState.notebooks = [notebook];
+    for (const name of ['a', 'b', 'c']) {
+      await openFolderCollectionChooserTarget({
+        kind: 'folder-collection', notebookId: notebook.id, notebookPath: notebook.path,
+        folderPath: `/book/${name}`, folderName: name,
+      }, undefined, 'push');
+    }
+    const before = useWorkspaceSessionStore.getState().sessions['column-1'].navigation;
+    const [a, b] = before.backStack;
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    try {
+      expect(await navigateWorkspaceSession('column-1', 'back', a.id)).toBe(true);
+      const snapshots = writes.mock.calls.filter(([key]) => key === 'flowix.workspace.session-placement')
+        .map(([, json]) => JSON.parse(json).state.sessions['column-1'].navigation)
+        .filter((navigation) => navigation.current?.id === a.id);
+      expect(snapshots).not.toHaveLength(0);
+      for (const snapshot of snapshots) {
+        expect(snapshot.backStack).toEqual([]);
+        expect(snapshot.forwardStack.map((entry: { id: string }) => entry.id)).toEqual([before.current!.id, b.id]);
+      }
+    } finally { writes.mockRestore(); }
   });
 
   it('uses the same notebook/list updates for popup selection and folder navigation', async () => {

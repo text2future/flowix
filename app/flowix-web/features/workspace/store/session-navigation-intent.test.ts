@@ -4,11 +4,11 @@ import { reserveSessionNavigationIntent, releaseSessionNavigationIntent, isSessi
 import { canSwapSessions } from '../model/column-swap';
 beforeEach(() => useWorkspaceSessionStore.getState().reset());
 it('blocks exchange during save preparation and releases a refused or unused intent', () => {
-  const intent = reserveSessionNavigationIntent('column-1', 'history-entry');
+  const intent = reserveSessionNavigationIntent('column-1', { entryId: 'history-entry', direction: 'back', preserveCrossed: true });
   expect(canSwapSessions(useWorkspaceSessionStore.getState().sessions)).toBe(false);
   releaseSessionNavigationIntent(intent);
   expect(canSwapSessions(useWorkspaceSessionStore.getState().sessions)).toBe(true);
-  expect(useWorkspaceSessionStore.getState().sessions['column-1'].navigation.transaction).toMatchObject({ phase: 'idle', entryId: undefined });
+  expect(useWorkspaceSessionStore.getState().sessions['column-1'].navigation.transaction).toMatchObject({ phase: 'idle', historyReplay: undefined });
 });
 it('uses session identity when both sessions happen to have the same request number', () => {
   const first = reserveSessionNavigationIntent('column-1');

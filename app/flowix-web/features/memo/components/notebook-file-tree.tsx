@@ -1,5 +1,6 @@
 'use client';
 
+import { isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
 import type { ContentKind } from '@features/content/public/content-api';
 import { useCollectionIdentityRepair } from './use-collection-identity-repair';
 import { useNotebookTreeRename } from './use-notebook-tree-rename';
@@ -192,7 +193,7 @@ export function NotebookFileTree({
     ) {
       return target.folderPath;
     }
-    if ((target.kind === 'collection' || target.kind === 'table' || target.kind === 'media-library') && canonicalPath(target.filePath).endsWith('/.index.yaml')) {
+    if ((target.kind === 'collection' || target.kind === 'table' || target.kind === 'media-library') && isFolderCollectionIndexPath(target.filePath)) {
       return parentDirectoryPath(target.filePath, target.notebookPath ?? '');
     }
     return null;
@@ -287,9 +288,9 @@ export function NotebookFileTree({
     return fullPath ? [[canonicalPath(fullPath), collection] as const] : [];
   })), [notebookPath, workDocumentCollections]);
   const selectionContentKinds = useMemo(() => new Map<string, ContentKind>([
-    ...Array.from(tableDocumentByPath.keys(), (path) => [path, 'multidimensional-table'] as const),
-    ...Array.from(mediaLibraryByPath.keys(), (path) => [path, 'media-library'] as const),
-    ...Array.from(workDocumentCollectionByPath.keys(), (path) => [path, 'work-documents'] as const),
+    ...Array.from(tableDocumentByPath.keys(), (path) => [path, 'collection'] as const),
+    ...Array.from(mediaLibraryByPath.keys(), (path) => [path, 'collection'] as const),
+    ...Array.from(workDocumentCollectionByPath.keys(), (path) => [path, 'collection'] as const),
   ]), [tableDocumentByPath, mediaLibraryByPath, workDocumentCollectionByPath]);
   const [pinnedCollapsed, setPinnedCollapsed] = useState(false);
   const [filesCollapsed, setFilesCollapsed] = useState(false);

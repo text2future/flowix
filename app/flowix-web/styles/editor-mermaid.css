@@ -119,7 +119,7 @@
  * mermaid 自带 theme (default / dark / forest / ...) 是硬编码色
  * 板, 跟应用主题不同源。这里把所有颜色
  * 强制改写到 CSS vars, 让 mermaid 跟随应用主题 ── 不论是
- * 切到 dark 还是 rock, 图表颜色都跟着变。
+ * 切到 dark 还是 light, 图表颜色都跟着变。
  *
  * 分组 ──
  *   1. 文字 (text + label)   → 前景色

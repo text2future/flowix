@@ -86,8 +86,7 @@ export async function setThemePreference(theme: UserSettings['theme']): Promise<
     try {
       const state = await cloud.getState();
       if (!state.authenticated) return false;
-      const membership = await cloud.refreshMembership();
-      if (!isMembershipActive(membership)) return false;
+      if (!isMembershipActive(state.membership)) return false;
     } catch {
       return false;
     }

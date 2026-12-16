@@ -22,15 +22,15 @@ describe('ColumnSelectionView', () => {
     environment.IS_REACT_ACT_ENVIRONMENT = false;
   });
 
-  it('uses catalog types for collection files sharing the index.yaml suffix', async () => {
+  it('uses one icon for known collections', async () => {
     const paths = ['/notes/Media.index.yaml', '/notes/Table.index.yaml', '/notes/Resources.index.yaml'];
     await act(async () => root.render(
       <ColumnSelectionView paths={paths} label="3 个文档" contentKinds={new Map([
-        [paths[0], 'media-library'], [paths[1], 'multidimensional-table'], [paths[2], 'work-documents'],
+        [paths[0], 'collection'], [paths[1], 'collection'], [paths[2], 'collection'],
       ])} />,
     ));
     expect(Array.from(host.querySelectorAll('[data-content-kind]'), icon => icon.getAttribute('data-content-kind')))
-      .toEqual(['media-library', 'multidimensional-table', 'work-documents']);
+      .toEqual(['collection', 'collection', 'collection']);
   });
 
   it('adds and removes cards without remounting existing cards or restarting their entrance', async () => {

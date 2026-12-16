@@ -3,19 +3,27 @@ import type { CollectionPlacement, CollectionSource } from './model';
 import { resolveCollectionLocationScope } from './collection-scope';
 
 /** Shared Browse and Save policy for media uploads and notes created from a table. */
-export function resolveCollectionSaveDirectory({ filePath, notebookPath, placement, source, filter = null, defaultDirectory }: {
+type CollectionSaveLocation = {
   filePath: string;
   notebookPath: string;
   placement: CollectionPlacement;
   source: CollectionSource;
   filter?: Record<string, unknown> | null;
-  defaultDirectory: string;
-}): string {
+};
+export function resolveCollectionSaveDirectory(options: CollectionSaveLocation & { defaultDirectory: string }): string;
+export function resolveCollectionSaveDirectory(options: CollectionSaveLocation & { defaultDirectory: null }): string | null;
+export function resolveCollectionSaveDirectory({
+  filePath, notebookPath, placement, source, filter = null, defaultDirectory,
+}: CollectionSaveLocation & { defaultDirectory: string | null }): string | null {
   const root = canonicalDirectoryPath(notebookPath);
   const libraryDirectory = parentDirectoryPath(filePath, root);
   const folder = resolveCollectionLocationScope({ collection: { placement }, dataset: { source, filter } }, filePath, notebookPath)?.relativePath;
   const target = placement === 'folder' ? libraryDirectory
     : folder ? joinNotebookMemoPath(root, folder) : defaultDirectory;
+  if (target === null && !folder && placement !== 'folder') {
+    if (source.scope === 'notebook' || (source.scope === 'containing_folder' && libraryDirectory === root)
+      || (source.scope === 'folder' && joinNotebookMemoPath(root, source.path) === root)) return null;
+  }
   if (!target || notebookRelativeDirectoryPath(root, target) === null
     || target.split('/').some((part) => part === '..' || part === '.')) {
     throw new Error('集合保存目录无效');

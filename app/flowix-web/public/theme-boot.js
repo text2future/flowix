@@ -6,26 +6,31 @@
  * paint and uses, in order:
  *   1. one-shot ?bootTheme= injected by the desktop window command;
  *   2. localStorage cache written by applyTheme();
- *   3. the default Rock theme.
+ *   3. the default Light theme.
  *
  * Keep VALID_RESOLVED_THEMES aligned with the non-gated resolved themes in
- * app/flowix-web/features/theme/palette.ts. Member themes are applied later,
+ * app/flowix-web/lib/theme/palette.ts. Member themes are applied later,
  * after Cloud verifies the current account entitlement.
  */
 (function () {
   try {
     // Member themes are applied after Cloud confirms the current account
     // entitlement in the React theme provider.
-    var VALID_RESOLVED_THEMES = ['dark', 'light', 'rock', 'ember'];
+    var VALID_RESOLVED_THEMES = ['dark', 'light', 'whale-blue', 'ember'];
     var params = new URLSearchParams(window.location.search || '');
     var bootTheme = params.get('bootTheme');
-    var cached = bootTheme || localStorage.getItem('flowix-theme');
+    var cached = bootTheme || localStorage.getItem('flowix-theme-v2');
+    if (!cached) {
+      // The original cache used "light" for Whale Blue.
+      var legacy = localStorage.getItem('flowix-theme');
+      cached = legacy === 'light' ? 'whale-blue' : legacy === 'rock' ? 'light' : legacy;
+    }
     var resolved;
 
     if (VALID_RESOLVED_THEMES.indexOf(cached) !== -1) {
       resolved = cached;
     } else {
-      resolved = 'rock';
+      resolved = 'light';
     }
 
     var root = document.documentElement;
@@ -52,7 +57,7 @@
     // Invalid cache / storage read errors should still resolve to the default.
     try {
       var root = document.documentElement;
-      root.setAttribute('data-theme', 'rock');
+      root.setAttribute('data-theme', 'light');
       root.style.colorScheme = 'light';
     } catch (_) {}
   }

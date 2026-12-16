@@ -7,7 +7,7 @@ import { NOTEBOOK_SKILLS_CHANGED_EVENT, notifyNotebookSkillsChanged } from '@fea
 import { toast } from '@/lib/toast';
 import { handleMarketInstall, isRecord } from './market-install-handler';
 import { handlePluginMarketInstall } from './plugin-market-install-handler';
-import type { MarketUiView } from '@shared/lib/market-ui-url';
+import { pluginMarketBundleVersion, type MarketUiView } from '@shared/lib/market-ui-url';
 
 const TEMPLATES_CHANGED = 'flowix:notebook-templates-changed';
 const PLUGINS_CHANGED = 'flowix:notebook-plugins-changed';
@@ -28,6 +28,7 @@ export function useMarketBridge({ iframeRef, origin: frameOrigin, currentUrl, re
     const pluginMarket = view === 'plugins';
     const messageType = (name: string) => `flowix:${pluginMarket ? 'plugin-market' : 'skill-market'}:${name}`;
     const frame = iframeRef.current;
+    const pluginVersion = pluginMarket ? pluginMarketBundleVersion(currentUrl) : undefined;
     const contentOrigin = skillMarketContentOriginForUrl(currentUrl, import.meta.env.DEV);
     if (!frameOrigin || !frame || !contentOrigin) return;
     const messageTargetOrigin = frameOrigin === 'null' ? '*' : frameOrigin;
@@ -43,6 +44,8 @@ export function useMarketBridge({ iframeRef, origin: frameOrigin, currentUrl, re
         const value = style.getPropertyValue(`--${token}`).trim();
         if (value) colors[token] = value;
       }
+      // The plugin bundle reads the background token directly. Match the document canvas.
+      if (pluginMarket && colors['document-bg']) colors.background = colors['document-bg'];
       target.postMessage({ type: messageType('language'), language: latest.current.language }, messageTargetOrigin);
       target.postMessage({
         type: messageType('theme'),
@@ -125,7 +128,9 @@ export function useMarketBridge({ iframeRef, origin: frameOrigin, currentUrl, re
         void handlePluginMarketInstall(event.data, {
           isActive: () => active,
           getSelectedNotebook: getSelectedNotebookSnapshot,
-          installPlugin: notebookPlugins.install,
+          installPlugin: pluginVersion
+            ? (path, id) => notebookPlugins.install(path, id, pluginVersion)
+            : notebookPlugins.install,
           respond: message => frame.contentWindow?.postMessage(message, messageTargetOrigin),
           onInstalled: () => window.dispatchEvent(new Event(PLUGINS_CHANGED)),
         });

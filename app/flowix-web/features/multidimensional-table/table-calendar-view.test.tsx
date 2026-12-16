@@ -224,3 +224,27 @@ it('allows keyboard opening of calendar records and bounded page navigation in a
   act(() => last.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })));
   expect(open).toHaveBeenCalledWith('key-24');
 });
+
+it('displays a newly positioned note even when its day has more cards than fit', () => {
+  container = document.createElement('div');
+  root = createRoot(container);
+  const days = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(2026, 9, index + 1);
+    return { date, iso: `day-${index}`, inMonth: date.getMonth() === 9 };
+  });
+  act(() => root?.render(<TableCalendarView
+    cursor={new Date(2026, 9, 1)}
+    onCursorChange={vi.fn()}
+    days={days}
+    groups={new Map([['day-0', [first, second]]])}
+    positionedRecordId={second.id}
+    dateFieldId="created"
+    titleField={titleField}
+    renderValue={(record) => record.note_path}
+    onMoveRecord={vi.fn()}
+  />));
+
+  const cell = container.querySelector('[data-calendar-date="day-0"]');
+  expect(cell?.querySelector('[data-calendar-record="second"]')).not.toBeNull();
+  expect(cell?.querySelector('button[aria-label*="查看全部"]')).not.toBeNull();
+});

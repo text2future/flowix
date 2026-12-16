@@ -4,7 +4,7 @@ import { sessionTargetKey } from '../model/session-target-key';
 import { useWorkspaceSessionStore } from '../store/workspace-session-store';
 import type { FileBrowserContext, FileBrowserTarget } from '../model/surface-target';
 
-export { resolveFileBrowserContext } from '../use-cases/file-browser-context';
+export { resolveFileBrowserContext, retargetFileBrowser } from '../use-cases/file-browser-context';
 export { setCollectionActiveView } from '../use-cases/collection-view-state';
 
 /** Ignore events from a file-browser view retired by a newer navigation. */

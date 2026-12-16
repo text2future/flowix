@@ -24,7 +24,7 @@ export async function importMediaLibraryFiles({ paths, notebookId, notebookPath,
 }): Promise<MediaImportResult> {
   const destination = resolveMediaLibraryAddDirectory({ filePath, notebookPath, document });
   const root = canonicalDirectoryPath(notebookPath);
-  const destinationKey = pathKey(destination ?? `${root.replace(/\/$/, '')}/attachments`);
+  const destinationKey = destination === null ? null : pathKey(destination);
   const rootPrefix = root === '/' ? '/' : `${root}/`;
   const imported = new Map<string, { path: string; created: boolean; record: MediaLibraryRecord }>();
   const result: MediaImportResult = { completed: [], failed: 0, recordSaveFailed: false, cleanupFailed: 0 };
@@ -55,8 +55,9 @@ export async function importMediaLibraryFiles({ paths, notebookId, notebookPath,
   let saved = false;
   try {
     saved = await persist((current) => {
+      const currentDestination = resolveMediaLibraryAddDirectory({ filePath, notebookPath, document: current });
       if (current.collection.id !== document.collection.id
-        || pathKey(resolveMediaLibraryAddDirectory({ filePath, notebookPath, document: current }) ?? `${root.replace(/\/$/, '')}/attachments`) !== destinationKey) {
+        || (currentDestination === null ? null : pathKey(currentDestination)) !== destinationKey) {
         throw new Error('媒体库上传目录或身份已变化，请重试');
       }
       const linked = new Set(current.dataset.records.include.map((record) => pathKey(record.relative_path)));

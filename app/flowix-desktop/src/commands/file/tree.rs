@@ -351,7 +351,14 @@ pub(crate) fn read_dir_single_level_with_policy(
 
             // 全局「访问空间显示隐藏文件夹 / 显示系统文件夹」开关（两个都默认开）
             // 只作用在目录上；文件永远按通配表过滤。
-            if visibility.hides_entry(&name, is_dir) {
+            if visibility.hides_entry(&name, is_dir)
+                || (is_dir
+                    && !visibility.show_system
+                    && policy.is_some_and(|(root, rules)| {
+                        path.strip_prefix(root)
+                            .is_ok_and(|relative| rules.is_resource_path(relative))
+                    }))
+            {
                 continue;
             }
 

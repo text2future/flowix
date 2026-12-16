@@ -52,12 +52,16 @@ pub fn valid_plugin_id(id: &str) -> bool {
 }
 
 /// Local copy of an official plugin page, ready to be installed into a notebook.
-pub fn bundled_plugin_path(bundle_root: &Path, plugin_id: &str) -> Option<PathBuf> {
+pub fn bundled_plugin_path(
+    bundle_root: &Path,
+    plugin_id: &str,
+    bundle_version: Option<&str>,
+) -> Option<PathBuf> {
     if !valid_plugin_id(plugin_id) {
         return None;
     }
     let directory =
-        crate::market_ui_bundle::installed_version_dir(bundle_root, &SPEC)?;
+        crate::market_ui_bundle::installed_version_dir(bundle_root, &SPEC, bundle_version)?;
     let path = directory.join("plugins").join(format!("{plugin_id}.html"));
     path.is_file().then_some(path)
 }
@@ -89,14 +93,21 @@ mod tests {
     fn bundled_plugin_requires_an_installed_version() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().to_path_buf();
-        assert!(bundled_plugin_path(&root, "workbench").is_none());
+        assert!(bundled_plugin_path(&root, "workbench", None).is_none());
         let mut files: Vec<&'static str> = SPEC.required_files.to_vec();
         files.push("plugins/workbench.html");
         crate::market_ui_bundle::test_support::write_files(&root, "1.0.0", &files);
         crate::market_ui_bundle::test_support::write_version_pointer(&root, "1.0.0");
-        let path = bundled_plugin_path(&root, "workbench").unwrap();
+        let path = bundled_plugin_path(&root, "workbench", None).unwrap();
         assert_eq!(path.file_name().unwrap(), "workbench.html");
-        assert!(bundled_plugin_path(&root, "missing").is_none());
-        assert!(bundled_plugin_path(&root, "../escape").is_none());
+        crate::market_ui_bundle::test_support::write_files(&root, "2.0.0", &files);
+        crate::market_ui_bundle::test_support::write_version_pointer(&root, "2.0.0");
+        assert_eq!(
+            bundled_plugin_path(&root, "workbench", Some("1.0.0")),
+            Some(path)
+        );
+        assert!(bundled_plugin_path(&root, "workbench", Some("../escape")).is_none());
+        assert!(bundled_plugin_path(&root, "missing", None).is_none());
+        assert!(bundled_plugin_path(&root, "../escape", None).is_none());
     }
 }

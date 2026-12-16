@@ -104,11 +104,13 @@ pub async fn create_html_note(
             return Err("INVALID_FOLDER".to_string());
         }
         let mut unique = std::collections::HashSet::new();
+        let policy = flowix_core::memo_file::FileManagementPolicy::from_notebook_root(&root);
         for image in &images {
             let path = Path::new(image);
             if image.len() > 4096
                 || image.contains('\\')
-                || !image.starts_with("attachments/")
+                || !policy.is_resource_path(path)
+                || path.components().count() < 2
                 || path
                     .components()
                     .any(|part| !matches!(part, Component::Normal(_)))
@@ -140,8 +142,16 @@ pub async fn create_html_note(
                 return Err("INVALID_IMAGES".into());
             }
             let target = fs::canonicalize(root.join(path)).map_err(|_| "INVALID_IMAGES")?;
-            let attachments =
-                fs::canonicalize(root.join("attachments")).map_err(|_| "INVALID_IMAGES")?;
+            let attachments = root.join(
+                path.components()
+                    .next()
+                    .ok_or("INVALID_IMAGES")?
+                    .as_os_str(),
+            );
+            if !fs::symlink_metadata(&attachments).is_ok_and(|metadata| metadata.is_dir()) {
+                return Err("INVALID_IMAGES".into());
+            }
+            let attachments = fs::canonicalize(attachments).map_err(|_| "INVALID_IMAGES")?;
             if !attachments.starts_with(&root)
                 || !target.starts_with(&attachments)
                 || !target.is_file()

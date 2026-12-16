@@ -63,6 +63,26 @@ describe('market bridge', () => {
     await unmount();
   });
 
+  it('installs the version displayed by the local plugin market', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const unmount = await mountBridge(frame);
+    await unmount.update({
+      view: 'plugins', origin: 'null',
+      currentUrl: 'asset://localhost/flowix/plugin-market-ui/cn-staging/versions/1.0.4/index.html',
+    });
+    await act(async () => {
+      for (const data of [
+        { type: 'flowix:plugin-market:ready' },
+        { type: 'flowix:plugin-market:install', requestId: 'plugin-pin', notebookId: 'A', plugin: { id: 'workbench', version: '2.0.0' } },
+      ]) {
+        window.dispatchEvent(new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data }));
+      }
+    });
+    expect(mocks.installNotebookPlugin).toHaveBeenCalledWith('/A', 'workbench', '1.0.4');
+    await unmount();
+  });
+
   it('advertises toast support and discovers templates without a fixed catalog', async () => {
     const frame = document.createElement('iframe'); document.body.append(frame);
     const post = vi.spyOn(frame.contentWindow!, 'postMessage');

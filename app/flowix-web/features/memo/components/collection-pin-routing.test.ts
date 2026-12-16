@@ -110,6 +110,10 @@ describe('resolveTreePinRoute', () => {
     expect(resolveTreePinRoute(documentRow('.index.yaml', 'other'), undefined)).toEqual({ kind: 'none' });
   });
 
+  it.each(['.index.yml', 'Projects.INDEX.YML', 'settings.yaml'])('hides pinning for unindexed YAML file %s', (name) => {
+    expect(resolveTreePinRoute(documentRow(name, 'other'), undefined)).toEqual({ kind: 'none' });
+  });
+
   it('never offers a pin entry for notes or folders', () => {
     expect(resolveTreePinRoute(documentRow('note.md', 'note'), undefined)).toEqual({ kind: 'none' });
     // A note row without a resource kind still resolves from the filename.

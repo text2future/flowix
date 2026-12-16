@@ -15,13 +15,14 @@ import { useMediaActions } from '../hooks/use-media-actions';
 import { WorkspaceHeaderContentActions } from './workspace-header-content-actions';
 
 /** File-browser sessions bind commands to their own editor, regardless of physical placement. */
-export function WorkspaceDocumentHeaderActions({ path, scopePath, notebookId, header, collectionPath, surfaceId, onToggleMemoEditorMode, iconButtonClass, columnId }: {
+export function WorkspaceDocumentHeaderActions({ path, scopePath, notebookId, header, collectionPath, isMultidimensionalTable = false, surfaceId, onToggleMemoEditorMode, iconButtonClass, columnId }: {
   columnId: WorkspaceColumnId;
   path: string;
   scopePath: string | null;
   notebookId: string | null;
   header: Pick<WorkspaceHeaderModel, 'sourceKind' | 'documentControls' | 'showEditorFontSwitcher' | 'showEditorModeToggle'>;
   collectionPath: string | null;
+  isMultidimensionalTable?: boolean;
   surfaceId?: string;
   onToggleMemoEditorMode?: (surfaceId: string) => void | Promise<void>;
   iconButtonClass: string;
@@ -62,7 +63,7 @@ export function WorkspaceDocumentHeaderActions({ path, scopePath, notebookId, he
     })); },
   };
   return <WorkspaceHeaderContentActions iconButtonClass={iconButtonClass}
-    collection={collectionPath ? { indexPath: collectionPath, notebookPath: scopePath, notebookId } : null}
+    collection={collectionPath ? { indexPath: collectionPath, notebookPath: scopePath, notebookId, isMultidimensionalTable } : null}
     collectionHost={columnId}
     document={{ target, capabilities: header.documentControls, actions,
       showEditorFontSwitcher: header.showEditorFontSwitcher, showEditorModeToggle: header.showEditorModeToggle,

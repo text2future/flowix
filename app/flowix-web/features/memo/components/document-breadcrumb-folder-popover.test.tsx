@@ -17,7 +17,13 @@ vi.mock('@shared/ui/popover', () => ({
     </div>
   ),
   PopoverTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  PopoverContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  PopoverContent: ({ children, onMouseEnter, onMouseLeave }: {
+    children: React.ReactNode;
+    onMouseEnter?: React.MouseEventHandler;
+    onMouseLeave?: React.MouseEventHandler;
+  }) => (
+    <div data-testid="content" onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>{children}</div>
+  ),
 }));
 vi.mock('./use-folder-tree', () => ({ useFolderTree: () => ({}) }));
 vi.mock('./folder-file-tree', () => ({
@@ -26,6 +32,7 @@ vi.mock('./folder-file-tree', () => ({
     folderName: string;
     folderIcon?: unknown;
     showRowMenu?: boolean;
+    compactHeader?: boolean;
     headerLeading?: React.ReactNode;
     onFileSelect?: (path: string) => void;
   }) => (
@@ -34,6 +41,7 @@ vi.mock('./folder-file-tree', () => ({
       data-folder-path={props.folderPath}
       data-has-sidebar-folder-icon={props.folderIcon === ResourceFolderIcon ? 'yes' : 'no'}
       data-row-menu={props.showRowMenu === false ? 'off' : 'on'}
+      data-compact-header={props.compactHeader ? 'yes' : 'no'}
     >
       <div data-testid="tree-header">
         {props.headerLeading}
@@ -69,6 +77,8 @@ it('renders folders with the access-space sidebar icon and hands the pick back o
   expect(tree.dataset.hasSidebarFolderIcon).toBe('yes');
   // 下拉窗里只要切换目标，行尾「…」菜单不出现。
   expect(tree.dataset.rowMenu).toBe('off');
+  // 标题走历史记录那种小字、次要色的紧凑样式。
+  expect(tree.dataset.compactHeader).toBe('yes');
   // 面包屑段自己开出来的树没有「返回」，标题行只放文件夹名。
   expect(node.querySelector('[data-testid="tree-header"] button')).toBeNull();
 
@@ -111,4 +121,69 @@ it('lists the folded folders behind the marker and walks into the chosen one', a
   await act(async () => node.querySelector<HTMLButtonElement>('[title="/repo/a/b"]')!.click());
   await act(async () => node.querySelector<HTMLButtonElement>('[data-testid="tree-file"]')!.click());
   expect(onFileSelect).toHaveBeenCalledExactlyOnceWith('/repo/a/b/picked.md');
+});
+
+it('opens the folder tree on hover and keeps it open while the pointer moves into the popover', async () => {
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(
+      <DocumentBreadcrumbFolderPopover folderPath="/repo/docs" folderName="docs" onFileSelect={vi.fn()}>
+        <button type="button">docs</button>
+      </DocumentBreadcrumbFolderPopover>,
+    ));
+    const trigger = node.querySelector<HTMLButtonElement>('button:not([data-testid])')!;
+    expect(node.querySelector('[data-testid="tree"]')).toBeNull();
+
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+    });
+    expect(node.querySelector('[data-testid="tree"]')).not.toBeNull();
+
+    // 鼠标从触发器移向浮层：触发器的 mouseleave 排了收起，浮层的 mouseenter 必须取消掉。
+    const content = node.querySelector<HTMLElement>('[data-testid="content"]')!;
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      content.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(500);
+    });
+    expect(node.querySelector('[data-testid="tree"]')).not.toBeNull();
+
+    // 真正离开浮层后才收起。
+    await act(async () => {
+      content.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+    });
+    expect(node.querySelector('[data-testid="tree"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('lists the folded folders on hover and hides them after the pointer leaves', async () => {
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(
+      <DocumentBreadcrumbCollapsedPopover items={[{ label: 'a', path: '/repo/a' }]} onFileSelect={vi.fn()}>
+        <button type="button">···</button>
+      </DocumentBreadcrumbCollapsedPopover>,
+    ));
+    const trigger = node.querySelector<HTMLButtonElement>('button:not([data-testid])')!;
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+    });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(node.querySelector('[title="/repo/a"]')).not.toBeNull();
+
+    await act(async () => {
+      trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      vi.advanceTimersByTime(250);
+    });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    vi.useRealTimers();
+  }
 });

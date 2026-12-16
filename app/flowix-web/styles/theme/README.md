@@ -1,15 +1,30 @@
 # Theme tokens
 
 Each resolved theme owns a complete set of semantic tokens in its CSS file.
-Light defines the `:root` fallback; the other palettes apply via `data-theme` on
-the document. Components consume semantic roles instead of a particular
-theme's colors. Keep token names consistent across themes and preserve distinct
-roles even when their current values match.
+Settings display localized names for the runtime theme IDs.
+
+| Settings name | Theme ID | Palette file |
+| --- | --- | --- |
+| Light / 浅色 | `light` | `light.css` |
+| Whale Blue / 鲸蓝 | `whale-blue` | `whale-blue.css` |
+| Dark / 深色 | `dark` | `dark.css` |
+
+The app defaults to `light`. The System setting selects `light` or `dark`
+according to the operating system appearance. In the CSS cascade, Light defines
+the `:root` fallback and the other palettes apply via `data-theme`.
+The desktop preference file still encodes these two selections as `rock` and
+`light`, respectively, so installed and development builds can share settings.
+The desktop IPC and webview always use the IDs in the table.
+
+Components consume semantic roles for colors. Keep token names consistent
+across themes and preserve distinct roles even when their values match.
 
 - `--background`, `--card`, `--popover`, `--input-bg`, `--document-bg`,
   `--agent-bg`, `--frame-bg`, and `--list-bg` describe different surfaces.
 - `--foreground`, `--muted-foreground`, `--document-foreground` and
   `--primary-foreground` describe text on their respective surfaces.
+- `--border` outlines controls and surfaces, `--border-popup` outlines popups,
+  and `--divider` marks structural separators such as workspace column edges.
 - `--primary` is a control color; `--brand` is the accent and can differ from
   it. Do not assume their foreground colors are interchangeable in new UI.
 - `--info`, `--success`, `--warning`, and `--destructive` represent states.

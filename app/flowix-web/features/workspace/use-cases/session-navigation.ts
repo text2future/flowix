@@ -1,5 +1,3 @@
-import { getSessionId } from '../store/workspace-session-store';
-import { SESSION_HISTORY_LIMIT } from '../model/session-limits';
 import { sessionFor } from '../model/workspace-session';
 import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
 import { useWorkspaceSessionStore, getColumnSessionId, getColumnIdForSession } from '../store/workspace-session-store';
@@ -16,7 +14,11 @@ export function getWorkspaceSessionNavigation(sessionId: WorkspaceSessionReferen
 }
 
 /** One history algorithm for both containers, with save/load delegated to Surface opening. */
-export async function navigateWorkspaceSession(sessionId: WorkspaceSessionReference, direction: 'back' | 'forward'): Promise<boolean | null> {
+export async function navigateWorkspaceSession(
+  sessionId: WorkspaceSessionReference,
+  direction: 'back' | 'forward',
+  entryId?: string,
+): Promise<boolean | null> {
   sessionId = sessionFor(useWorkspaceSessionStore.getState(), sessionId).id;
   const sequence = (sequences.get(sessionId) ?? 0) + 1;
   sequences.set(sessionId, sequence);
@@ -24,13 +26,14 @@ export async function navigateWorkspaceSession(sessionId: WorkspaceSessionRefere
   const before = session.navigation;
   const stack = direction === 'back' ? before.backStack : before.forwardStack;
   const currentKey = before.current ? sessionTargetKey(before.current.target) : null;
-  let discardCount = 0;
-  let next: SessionNavigationEntry | undefined;
-  for (let index = stack.length - 1; index >= 0; index--) {
-    discardCount++;
-    if (sessionTargetKey(stack[index].target) !== currentKey) { next = stack[index]; break; }
+  let index = stack.length - 1;
+  for (; index >= 0; index--) {
+    const entry = stack[index];
+    if (entryId === undefined ? sessionTargetKey(entry.target) !== currentKey : entry.id === entryId) break;
   }
+  const next: SessionNavigationEntry | undefined = stack[index];
   if (!next || next.target.kind === 'empty') return false;
+  if (entryId !== undefined && sessionTargetKey(next.target) === currentKey) return false;
   let target = next.target;
   if (target.kind === 'folder-collection' && !target.notebookPath) {
     const notebookId = target.notebookId;
@@ -41,31 +44,17 @@ export async function navigateWorkspaceSession(sessionId: WorkspaceSessionRefere
   try {
     // Loading the renderer adapter is optional; session state itself has no renderer dependency.
     const { openWorkspaceSurface } = await import('./surface-opening');
-    if (sequences.get(sessionId) !== sequence) return false;
+    if (sequences.get(sessionId) !== sequence
+      || getWorkspaceSessionNavigation(sessionId).transaction.requestId !== before.transaction.requestId) return null;
     const result = await openWorkspaceSurface({
       host: getColumnIdForSession(session.id), target,
-      options: { history: 'skip', navigationEntryId: next.id },
+      options: { history: 'skip', historyReplay: { entryId: next.id, direction, preserveCrossed: entryId !== undefined } },
     });
     if (result.status === 'cancelled') return null;
   } catch {
     return false;
   }
-  if (sequences.get(sessionId) !== sequence) return false;
-  let committed = false;
-  useWorkspaceSessionStore.getState().updateSession(getSessionId(sessionId), (latest) => {
-    const navigation = latest.navigation;
-    const currentStack = direction === 'back' ? navigation.backStack : navigation.forwardStack;
-    if (currentStack !== stack || navigation.current?.id !== next.id
-      || sessionTargetKey(navigation.current.target) !== sessionTargetKey(next.target)) return latest;
-    const append = (items: SessionNavigationEntry[]) => before.current
-      ? [...items, before.current].slice(-SESSION_HISTORY_LIMIT) : items;
-    committed = true;
-    return { ...latest, navigation: { ...navigation,
-      backStack: direction === 'back' ? stack.slice(0, -discardCount) : append(before.backStack),
-      forwardStack: direction === 'forward' ? stack.slice(0, -discardCount) : append(before.forwardStack),
-    } };
-  });
-  return committed;
+  return getWorkspaceSessionNavigation(sessionId).current?.id === next.id;
 }
 
 export function navigateWorkspaceHost(host: WorkspaceColumnId, direction: 'back' | 'forward') {

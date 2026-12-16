@@ -20,9 +20,11 @@ export function mountMainWindowNotebookEvents(): () => void {
   let disposed = false;
   const unsubscribe = subscribeNotebookChanges((change) => {
     const { notebookId } = change;
-    invalidateMentionNotes(notebookId);
-    invalidateMentionTags();
-    refreshAppPathNoteMetadata(notebookId);
+    if (change.kind !== 'resource-deleted' || !change.batchMember) {
+      invalidateMentionNotes(notebookId);
+      invalidateMentionTags();
+      refreshAppPathNoteMetadata(notebookId);
+    }
 
     if (change.kind === 'resource-created'
       && change.source === 'external_tool'

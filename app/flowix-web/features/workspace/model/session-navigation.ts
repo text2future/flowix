@@ -1,5 +1,6 @@
 import type { SessionSurfaceTarget } from './session-target';
 import type { WorkspaceSurfaceOpenTarget } from './surface-target';
+import { sessionTargetKey } from './session-target-key';
 
 export interface SessionNavigationEntry {
   /** Stable within the runtime's retained history. */
@@ -17,10 +18,20 @@ export interface SessionNavigationState {
   transaction: SessionNavigationTransaction;
 }
 
+/** Entries pointing at the active content cannot be reached by navigation. */
+export function navigableSessionEntries(stack: SessionNavigationEntry[], currentKey: string | null) {
+  return stack.filter((entry) => entry.target.kind !== 'empty' && sessionTargetKey(entry.target) !== currentKey);
+}
+
 export type SessionCurrentEntry = Omit<SessionNavigationEntry, 'target'> & {
   target: SessionSurfaceTarget;
 };
 export type SessionNavigationPhase = 'idle' | 'preparing' | 'loading' | 'committed' | 'failed';
+export interface SessionHistoryReplay {
+  entryId: string;
+  direction: 'back' | 'forward';
+  preserveCrossed: boolean;
+}
 export interface SessionNavigationFailure {
   code: 'navigation-failed' | 'navigation-stale' | 'navigation-save-blocked';
   message: string;
@@ -35,7 +46,7 @@ export interface SessionNavigationTransaction {
   previousTarget: SessionSurfaceTarget | null;
   failure: SessionNavigationFailure | null;
   retryToken: string | null;
-  entryId?: string;
+  historyReplay?: SessionHistoryReplay;
 }
 
 export function emptySessionTransaction(): SessionNavigationTransaction {

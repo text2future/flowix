@@ -531,10 +531,10 @@ pub fn run() {
                 crate::window_responsiveness::start(&window);
                 // �?��即�?齐主题背�?��, 消除冷启动白�?(尤其深色主�?)�?
                 let saved_theme = app.state::<AppState>().user_config.get_preference().theme;
-                // Member themes are gated. Keep native chrome on Rock until
+                // Member themes are gated. Keep native chrome on Light until
                 // the frontend has confirmed the signed-in account entitlement.
                 let theme = if saved_theme.requires_cloud_membership() {
-                    crate::config::Theme::Rock
+                    crate::config::Theme::Light
                 } else {
                     saved_theme
                 };
@@ -866,6 +866,7 @@ pub fn run() {
             commands::memo::versions::create_path_version,
             commands::memo::versions::restore_path_version,
             commands::memo::deletes::delete_memo,
+            commands::memo::deletes::delete_memos,
             commands::memo::deletes::prune_missing_memo,
             // tag
             commands::tag::get_all_tags,

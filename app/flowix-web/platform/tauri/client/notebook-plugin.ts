@@ -7,8 +7,8 @@ export const pluginMarketUi = {
 };
 
 export const notebookPlugins = {
-  install: (cwd: string, pluginId: string) =>
-    invoke<{ path: string; pluginId: string }>('notebook_plugin_install', { cwd, pluginId }),
+  install: (cwd: string, pluginId: string, bundleVersion?: string) =>
+    invoke<{ path: string; pluginId: string }>('notebook_plugin_install', { cwd, pluginId, bundleVersion }),
   listInstalled: (cwd: string) =>
     invoke<string[]>('notebook_plugin_list_installed', { cwd }),
   isInstalled: (cwd: string, pluginId: string) =>

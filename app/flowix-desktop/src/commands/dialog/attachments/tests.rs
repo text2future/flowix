@@ -37,6 +37,45 @@ fn explicit_destination_does_not_switch_current_notebook() {
 }
 
 #[test]
+fn changing_resource_folder_keeps_all_previous_assets_at_their_paths() {
+    let (directory, store) = fixture();
+    let root = dunce::canonicalize(directory.path().join("first")).unwrap();
+    let old = save(&store, Some("first"), "original.md", &mut &b"original"[..]).unwrap();
+    assert_eq!(old, root.join("attachments/original.md"));
+
+    fs::create_dir_all(root.join(".flowix")).unwrap();
+    let preferences = root.join(".flowix/view-preferences.json");
+    fs::write(&preferences, r#"{"resourceFolder":"图片 素材"}"#).unwrap();
+    let first = save(&store, Some("first"), "image.png", &mut &b"one"[..]).unwrap();
+    assert_eq!(
+        first,
+        dunce::canonicalize(root.join("图片 素材/image.png")).unwrap()
+    );
+
+    fs::write(
+        &preferences,
+        r#"{"resourceFolder":"Resources","previousResourceFolders":["图片 素材"]}"#,
+    )
+    .unwrap();
+    let second = save(&store, Some("first"), "image.png", &mut &b"two"[..]).unwrap();
+    assert_eq!(second, root.join("Resources/image.png"));
+
+    for (path, bytes) in [
+        (&old, &b"original"[..]),
+        (&first, &b"one"[..]),
+        (&second, &b"two"[..]),
+    ] {
+        assert_eq!(authorized_attachment(&store, path).unwrap(), *path);
+        assert_eq!(fs::read(path).unwrap(), bytes);
+        assert!(store
+            .file_management_policy("first")
+            .is_index_hidden_at(&root, path.strip_prefix(&root).unwrap(),));
+    }
+    let synced = flowix_core::memo_file::scan_syncable_notebook_files(&root).unwrap();
+    assert_eq!(synced.len(), 3);
+}
+
+#[test]
 fn repository_assets_use_the_repository_attachments_directory() {
     let (directory, store) = fixture();
     let repository = directory.path().join("repository");

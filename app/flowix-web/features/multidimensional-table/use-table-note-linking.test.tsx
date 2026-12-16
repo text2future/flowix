@@ -4,11 +4,13 @@ import { expect, it, vi } from 'vitest';
 import { createTableDocument, type TableRecord } from './model';
 import { useTableNoteLinking, type UseTableNoteLinkingInput } from './use-table-note-linking';
 import type { NoteEntry } from '@platform/tauri/client';
+import type { NoteDeleteBatchRequest } from '@/types/note-item';
 
-const mocks = vi.hoisted(() => ({ pruneMissing: vi.fn(), create: vi.fn(), error: vi.fn(), rename: vi.fn() }));
+const mocks = vi.hoisted(() => ({ pruneMissing: vi.fn(), create: vi.fn(), error: vi.fn(), rename: vi.fn(), setProperties: vi.fn() }));
 vi.mock('@platform/tauri/client', () => ({ notes: { pruneMissing: mocks.pruneMissing }, collections: { createNote: mocks.create }, files: {} }));
 vi.mock('@/lib/toast', () => ({ toast: { error: mocks.error } }));
 vi.mock('@features/document/public/file-operations-api', () => ({ renameMarkdownTitle: mocks.rename }));
+vi.mock('@features/document/public/path-properties', () => ({ setDocumentProperties: mocks.setProperties }));
 
 it('creates and links a draft through the backend in one operation', async () => {
   const table = createTableDocument();
@@ -82,7 +84,7 @@ it('appends a new draft to the stored records and opens its primary cell', async
   } finally { act(() => root.unmount()); }
 });
 
-it('requests confirmed physical note deletion without excluding or saving the record', async () => {
+it.each(['deleteRecord', 'deleteTableRow'] as const)('%s requests file deletion for a linked note', async (action) => {
   const table = createTableDocument();
   const record: TableRecord = { id: 'rec_1', note_path: 'database/test/note.md', updated_at: new Date().toISOString() };
   table.dataset.records.include = [record];
@@ -99,7 +101,7 @@ it('requests confirmed physical note deletion without excluding or saving the re
   const root = createRoot(document.createElement('div'));
   try {
     await act(async () => root.render(<Probe />));
-    act(() => linking.deleteRecord(record.id));
+    act(() => linking[action](record.id));
     expect(listener).toHaveBeenCalledOnce();
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ notebookId: 'nb', relativePath: record.note_path });
     expect(save).not.toHaveBeenCalled();
@@ -180,6 +182,90 @@ it('removes an empty draft without requesting deletion of a file', async () => {
     act(() => { void linking.deleteTableRow(record.id); });
     expect(listener).not.toHaveBeenCalled();
     expect(save.mock.calls[0][0].dataset.records.include).toEqual([]);
+  } finally {
+    window.removeEventListener('flowix:request-delete-memo', listener);
+    act(() => root.unmount());
+  }
+});
+
+it('retries the date on the committed calendar note before allowing a new note', async () => {
+  mocks.create.mockClear();
+  mocks.error.mockClear();
+  mocks.setProperties.mockReset();
+  const table = createTableDocument();
+  const fieldId = 'fld_due';
+  table.dataset.schema.fields.push({ id: fieldId, type: 'Date', property_key: 'due' });
+  const notePath = `.flowix/database/${table.collection.id}/new.md`;
+  const nextPath = `.flowix/database/${table.collection.id}/next.md`;
+  mocks.create
+    .mockResolvedValueOnce({ entry: { relativePath: notePath, title: 'new', properties: {} }, notePath, collectionContent: null })
+    .mockResolvedValueOnce({ entry: { relativePath: nextPath, title: 'next', properties: {} }, notePath: nextPath, collectionContent: null });
+  mocks.setProperties.mockResolvedValueOnce(false).mockResolvedValue(true);
+  const input = {
+    session: {
+      document: table, saving: false, setSaving: vi.fn(), setNotes: vi.fn(), requestTableReload: vi.fn(),
+      reportSaveFailure: vi.fn(), resolvedNotebookId: 'nb', loadSequenceRef: { current: 1 }, isCurrentSession: () => true,
+    },
+    noteField: table.dataset.schema.fields[0], editable: true, notebookPath: '/book',
+  } as unknown as UseTableNoteLinkingInput;
+  let linking!: ReturnType<typeof useTableNoteLinking>;
+  function Probe() { linking = useTableNoteLinking(input); return null; }
+  const root = createRoot(document.createElement('div'));
+  const calendar = { viewId: 'calendar', fieldId, date: '2026-12-12' };
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => {
+      expect(await linking.createBlankNote('未命名笔记', calendar)).toBeUndefined();
+    });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining(notePath));
+    await act(async () => {
+      const retried = await linking.createBlankNote('未命名笔记', { ...calendar, date: '2026-12-13' });
+      expect(retried?.entry).toMatchObject({ relativePath: notePath, properties: { due: '2026-12-12' } });
+    });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.setProperties).toHaveBeenLastCalledWith(`/book/${notePath}`, { due: '2026-12-12' }, { due: 'Date' });
+    await act(async () => {
+      expect((await linking.createBlankNote('未命名笔记', calendar))?.entry.relativePath).toBe(nextPath);
+    });
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+  } finally { act(() => root.unmount()); }
+});
+
+
+it('queues one batch confirmation for distinct files and removes only selected empty rows after confirmation', async () => {
+  const table = createTableDocument();
+  const draft: TableRecord = { id: 'draft', note_path: '', updated_at: '' };
+  const keep: TableRecord = { id: 'keep', note_path: '', updated_at: '' };
+  const first: TableRecord = { id: 'first', note_path: 'notes/first.md', updated_at: '' };
+  const second: TableRecord = { id: 'second', note_path: 'notes/second.md', updated_at: '' };
+  table.dataset.records.include = [draft, keep, first, second];
+  const save = vi.fn(async () => true);
+  const input = {
+    session: {
+      document: table, saving: false, save, resolvedNotebookId: 'nb',
+      loadSequenceRef: { current: 1 }, isCurrentSession: () => true,
+    },
+    editable: true,
+  } as unknown as UseTableNoteLinkingInput;
+  let linking!: ReturnType<typeof useTableNoteLinking>;
+  function Probe() { linking = useTableNoteLinking(input); return null; }
+  const listener = vi.fn();
+  window.addEventListener('flowix:request-delete-memo', listener);
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    act(() => linking.requestDeleteTableRows([draft, first, second], () => table));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    const { detail } = listener.mock.calls[0][0] as CustomEvent<NoteDeleteBatchRequest>;
+    expect(detail).toMatchObject({
+      kind: 'note-delete-batch', notebookId: 'nb', rowCount: 3, relativePaths: ['notes/first.md', 'notes/second.md'],
+    });
+    await act(async () => { expect(await detail.removeDrafts?.()).toBe(true); });
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      dataset: expect.objectContaining({ records: expect.objectContaining({ include: [keep, first, second] }) }),
+    }), false, 1);
   } finally {
     window.removeEventListener('flowix:request-delete-memo', listener);
     act(() => root.unmount());

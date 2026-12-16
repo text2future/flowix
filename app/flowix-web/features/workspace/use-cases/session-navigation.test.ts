@@ -9,13 +9,16 @@ import { navigateWorkspaceSession } from './session-navigation';
 import type { WorkspaceSessionReference } from '../model/workspace-session';
 import type { WorkspaceSurfaceOpenRequest } from '../model/surface-opening';
 import type { SessionSurfaceTarget } from '../model/session-target';
+import { reserveSessionNavigationIntent } from '../store/session-navigation-intent';
+import { navigableSessionEntries } from '../model/session-navigation';
+import { sessionTargetKey } from '../model/session-target-key';
 
 beforeEach(() => {
   useWorkspaceSessionStore.getState().reset();
   open.mockReset().mockImplementation(async (request: WorkspaceSurfaceOpenRequest) => {
-    const id: WorkspaceSessionReference = request.host === 'column-1' ? 0 : 1;
-    useWorkspaceSessionStore.getState().commitTarget(getSessionId(id), request.target as SessionSurfaceTarget, {
-      history: 'skip', entryId: request.options?.navigationEntryId,
+    const { requestId } = reserveSessionNavigationIntent(request.host, request.options?.historyReplay);
+    useWorkspaceSessionStore.getState().commitTarget(request.host, request.target as SessionSurfaceTarget, {
+      history: 'skip', expectedRequestId: requestId,
     });
     return { status: 'opened', host: request.host };
   });
@@ -54,6 +57,34 @@ describe.each([0, 1] as const)('shared history transaction: %s', (id) => {
     expect(sessionFor(useWorkspaceSessionStore.getState(), id).navigation).toBe(before);
   });
 
+  it('jumps directly to a selected entry and retains the visits crossed in order', async () => {
+    const { a, b } = seed(id);
+    const before = sessionFor(useWorkspaceSessionStore.getState(), id).navigation;
+    const other = sessionFor(useWorkspaceSessionStore.getState(), id === 0 ? 1 : 0);
+    const c = before.current!;
+    useWorkspaceSessionStore.getState().swapColumnContents();
+    const host = id === 0 ? 'column-1' : 'column-2';
+
+    const snapshots: typeof before[] = [];
+    const unsubscribe = useWorkspaceSessionStore.subscribe((state) => snapshots.push(state.sessions[host].navigation));
+    try {
+      await expect(navigateWorkspaceSession(host, 'back', a.id)).resolves.toBe(true);
+    } finally { unsubscribe(); }
+    let navigation = sessionFor(useWorkspaceSessionStore.getState(), host).navigation;
+    expect(navigation.current?.id).toBe(a.id);
+    expect(navigation.forwardStack.map((entry) => entry.id)).toEqual([c.id, b.id]);
+    expect(snapshots.filter((snapshot) => snapshot.current?.id === a.id)).toEqual([navigation]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ host, target: a.target }));
+
+    await expect(navigateWorkspaceSession(host, 'forward', c.id)).resolves.toBe(true);
+    navigation = sessionFor(useWorkspaceSessionStore.getState(), host).navigation;
+    expect(navigation.current?.id).toBe(c.id);
+    expect(navigation.backStack.map((entry) => entry.id)).toEqual([a.id, b.id]);
+    expect(navigation.forwardStack).toEqual([]);
+    expect(sessionFor(useWorkspaceSessionStore.getState(), other.id)).toBe(other);
+  });
+
   it('does not let a delayed history open overwrite the history of a newer visit', async () => {
     seed(id);
     let finish!: () => void;
@@ -73,5 +104,16 @@ describe.each([0, 1] as const)('shared history transaction: %s', (id) => {
     const { b } = seed(id);
     await expect(navigateWorkspaceSession(id, 'back')).resolves.toBe(true);
     expect(sessionFor(useWorkspaceSessionStore.getState(), id).navigation.current?.id).toBe(b.id);
+  });
+
+  it('excludes visits to the current target from available history', () => {
+    seed(id);
+    const store = useWorkspaceSessionStore.getState();
+    store.commitTarget(getSessionId(id), target('a'), { history: 'push' });
+    const navigation = sessionFor(useWorkspaceSessionStore.getState(), id).navigation;
+    const key = sessionTargetKey(navigation.current!.target);
+    expect(navigableSessionEntries(navigation.backStack, key).map((entry) => entry.target))
+      .toEqual([target('b'), target('c')]);
+    expect(navigableSessionEntries([navigation.backStack[0]], key)).toEqual([]);
   });
 });

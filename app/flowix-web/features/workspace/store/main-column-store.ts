@@ -45,6 +45,7 @@ export const useMainColumnStore = createMainColumnView<MainColumnStore>({
     const requestId = navigation().transaction.requestId + 1;
     updateNavigation((state) => ({ ...state, transaction: { ...state.transaction,
       phase: 'loading', showBlockingLoading, requestId, pendingTarget,
+      historyReplay: state.transaction.phase === 'preparing' ? state.transaction.historyReplay : undefined,
       previousTarget: preservePreviousTarget ? state.transaction.previousTarget : state.current?.target ?? EMPTY_SESSION_TARGET,
       failure: null, retryToken } }));
     return requestId;
@@ -66,7 +67,7 @@ export const useMainColumnStore = createMainColumnView<MainColumnStore>({
     if (state.transaction.phase !== 'failed') return null;
     updateNavigation((current) => ({ ...current, transaction: { ...current.transaction,
       phase: current.current ? 'committed' : 'idle', showBlockingLoading: false,
-      pendingTarget: null, failure: null, retryToken: null } }));
+      pendingTarget: null, failure: null, retryToken: null, historyReplay: undefined } }));
     return state.transaction.retryToken;
   },
   beginNotebookSwitch: () => useWorkspaceSessionStore.getState().updateSession(getColumnSessionId('column-1'),

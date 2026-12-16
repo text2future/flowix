@@ -6,6 +6,11 @@ import type zhCN from './messages.preferences-note.zh-CN';
  */
 const enUS: Record<keyof typeof zhCN, string> = {
   "preferences.groups.notes": "Notes",
+  "preferences.noteOther.resourceFolder.label": "Resource folder",
+  "preferences.noteOther.resourceFolder.description": "New resources go here by default, under the notebook root. Leave blank to use attachments.",
+  "preferences.noteOther.resourceFolder.save": "Save",
+  "preferences.noteOther.resourceFolder.invalid": "Enter a valid folder name.",
+  "preferences.noteOther.resourceFolder.notEmpty": "This folder already contains files. Use a new name or choose an empty folder.",
   "preferences.tabs.noteOther": "Other settings",
   "preferences.noteOther.interface": "Note management",
   "preferences.noteOther.notebook.title": "Notebook",

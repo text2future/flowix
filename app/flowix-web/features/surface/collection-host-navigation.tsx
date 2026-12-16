@@ -1,7 +1,7 @@
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { useRef, useState, type ReactNode } from 'react';
-import { DotsThreeIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
+import { DotsThreeIcon } from '@phosphor-icons/react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { useI18n } from '@/lib/i18n';
 import { noteTabKey, noteViewIdFromTabKey } from '@/lib/collection-tab-key';
@@ -38,17 +38,17 @@ function FolderDisplayMenu({ editable, bannerVisible, onToggleBanner, titleVisib
     </PopoverTrigger>
     <PopoverContent align="end" side="bottom" sideOffset={5} className="w-[190px] rounded-xl p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
       <div className="space-y-0.5">
-        <button type="button" aria-label={titleVisible ? t('collection.display.hideTitle') : t('collection.display.title')} aria-pressed={titleVisible} onClick={onToggleTitle} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)]">
+        <button type="button" role="switch" aria-label={t('collection.display.title')} aria-checked={titleVisible} onClick={onToggleTitle} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)]">
           <span>{t('collection.display.title')}</span>
-          {titleVisible
-            ? <EyeIcon size={16} weight="bold" className="text-[var(--brand)]" aria-hidden="true" />
-            : <EyeSlashIcon size={16} weight="bold" className="text-[var(--muted-foreground)]" aria-hidden="true" />}
+          <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${titleVisible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+            <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${titleVisible ? 'translate-x-4' : 'translate-x-0'}`} />
+          </span>
         </button>
-        <button type="button" disabled={!editable} aria-label={bannerVisible ? t('collection.display.hideBanner') : t('collection.display.banner')} aria-pressed={bannerVisible} onClick={onToggleBanner} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
+        <button type="button" role="switch" disabled={!editable} aria-label={t('collection.display.banner')} aria-checked={bannerVisible} onClick={onToggleBanner} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
           <span>{t('collection.display.banner')}</span>
-          {bannerVisible
-            ? <EyeIcon size={16} weight="bold" className="text-[var(--brand)]" aria-hidden="true" />
-            : <EyeSlashIcon size={16} weight="bold" className="text-[var(--muted-foreground)]" aria-hidden="true" />}
+          <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${bannerVisible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+            <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${bannerVisible ? 'translate-x-4' : 'translate-x-0'}`} />
+          </span>
         </button>
       </div>
     </PopoverContent>

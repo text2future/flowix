@@ -126,6 +126,7 @@ export interface DocumentTitlebarProps {
    */
   collectionDisplay?: {
     isFolder?: boolean;
+    isMultidimensionalTable?: boolean;
     indexPath: string;
     notebookPath?: string | null;
     notebookId?: string | null;

@@ -1150,7 +1150,7 @@ describe('NotebookFileTree pointer dragging', () => {
       await act(async () => libraryRow.dispatchEvent(clickEvent(modifiers)));
       expect(useNotebookTreeSelectionStore.getState().paths).toEqual([first.fullPath, library.fullPath]);
       expect(libraryRow.getAttribute('aria-selected')).toBe('true');
-      expect(useNotebookTreeSelectionStore.getState().contentKinds.get(library.fullPath)).toBe('media-library');
+      expect(useNotebookTreeSelectionStore.getState().contentKinds.get(library.fullPath)).toBe('collection');
       expect(openSurface).not.toHaveBeenCalled();
       expect(onNoteSelect).toHaveBeenCalledTimes(1);
       if (!modifiers.shiftKey) {

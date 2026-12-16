@@ -1,7 +1,7 @@
 'use client';
 
 /** Shared collection header menu: display preferences and content commands. */
-import { Ellipsis, Eye, EyeOff } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
 import { Tooltip } from '@shared/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
@@ -26,17 +26,17 @@ export function CollectionDisplayMenuItems({ indexPath }: Omit<CollectionDisplay
   const banner = useCollectionBannerControl(indexPath);
 
   return <>
-    <DropdownMenuItem onClick={toggleTitleVisibility} className={ITEM_CLASS}>
-      {titleVisible
-        ? <Eye size={16} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
-        : <EyeOff size={16} className="shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
+    <DropdownMenuItem onClick={toggleTitleVisibility} role="switch" ariaChecked={titleVisible} ariaLabel={t('collection.display.title')} className={ITEM_CLASS}>
       <span className="flex-1">{t('collection.display.title')}</span>
+      <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${titleVisible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+        <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${titleVisible ? 'translate-x-4' : 'translate-x-0'}`} />
+      </span>
     </DropdownMenuItem>
-    {banner.available ? <DropdownMenuItem onClick={banner.toggle} className={ITEM_CLASS}>
-      {banner.visible
-        ? <Eye size={16} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
-        : <EyeOff size={16} className="shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
+    {banner.available ? <DropdownMenuItem onClick={banner.toggle} role="switch" ariaChecked={banner.visible} ariaLabel={t('collection.display.banner')} className={ITEM_CLASS}>
       <span className="flex-1">{t('collection.display.banner')}</span>
+      <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${banner.visible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+        <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${banner.visible ? 'translate-x-4' : 'translate-x-0'}`} />
+      </span>
     </DropdownMenuItem> : null}
   </>;
 }

@@ -11,7 +11,7 @@ vi.mock('@shared/ui/popover', () => ({
 }));
 
 import { BUILTIN_TABLE_FIELDS, NOTE_PATH_FIELD_ID, NOTE_SIZE_FIELD_ID, builtinPresetTableField } from './builtin-fields';
-import { TableRecordRow } from './table-record-row';
+import { TableRecordRow, TableRowSelectionCount } from './table-record-row';
 
 const record: TableRecord = {
   id: `rec_${'a'.repeat(32)}`,
@@ -32,7 +32,7 @@ let renderPopupContent = false;
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?: NoteEntry, showBuiltinFields = false, options: { autoOpen?: boolean; imagePath?: string; pendingRenameTitle?: string; renameNote?: (recordId: string, note: NoteEntry, title: string) => Promise<NoteEntry | null> } = {}) {
+function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?: NoteEntry, showBuiltinFields = false, options: { autoOpen?: boolean; imagePath?: string; pendingRenameTitle?: string; renameNote?: (recordId: string, note: NoteEntry, title: string) => Promise<NoteEntry | null>; selectedCount?: number } = {}) {
   container = document.createElement('div');
   root = createRoot(container);
   const handlers = {
@@ -40,8 +40,9 @@ function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?
     missingNote: vi.fn(),
     updateCell: vi.fn(),
     retryImage: vi.fn(),
+    deleteRow: vi.fn(),
   };
-  act(() => root?.render(<table><tbody><TableRecordRow
+  act(() => root?.render(<TableRowSelectionCount.Provider value={options.selectedCount ?? 0}><table><tbody><TableRecordRow
     record={{ ...record, note_path: noteStatus === 'draft' ? '' : record.note_path }}
     imagePaths={() => options.imagePath ? [options.imagePath] : []}
     notePropertyEditorValue={(currentNote, field) => field.type === 'primary' ? currentNote?.relativePath : currentNote?.properties.done}
@@ -57,6 +58,7 @@ function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?
     saving={false}
     cellStatuses={new Map()}
     rowActionOpen={false}
+    isSelected={Boolean(options.selectedCount)}
     onRetryNoteLookup={handlers.retryNoteLookup}
     onMissingNote={handlers.missingNote}
     onCreateAndLinkRecordNote={vi.fn(async () => true)}
@@ -68,8 +70,9 @@ function renderRow(noteStatus: 'draft' | 'linked' | 'unknown' | 'missing', note?
     onSelectImage={vi.fn(async () => {})}
     onUpdateCell={handlers.updateCell}
     onDeleteRecord={vi.fn()}
+    onDeleteRow={handlers.deleteRow}
     onRowActionOpenChange={vi.fn()}
-  /></tbody></table>));
+  /></tbody></table></TableRowSelectionCount.Provider>));
   return { container, ...handlers };
 }
 
@@ -225,4 +228,17 @@ it('allows a keyboard-accessible retry for an unavailable image', () => {
   expect(retry).not.toBeNull();
   act(() => retry?.click());
   expect(view.retryImage).toHaveBeenCalledWith('image.png');
+});
+
+
+it('disables opening a note and offers batch deletion for a selected row', () => {
+  const view = renderRow('linked', linkedNote, false, { selectedCount: 3 });
+  const row = view.container.querySelector('tr')!;
+  act(() => row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
+  const items = document.querySelectorAll<HTMLButtonElement>('.multidimensional-table__row-context-menu [role="menuitem"]');
+  expect(items[0].textContent).toBe('打开笔记');
+  expect(items[0].disabled).toBe(true);
+  expect(items[1].textContent).toBe('删除选中的 3 行');
+  act(() => items[1].click());
+  expect(view.deleteRow).toHaveBeenCalledWith(record.id);
 });

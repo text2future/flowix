@@ -1,4 +1,4 @@
-import type { FileBrowserTarget, WorkspaceContentTarget } from './surface-target';
+import type { FileBrowserTarget, WorkspaceContentTarget, WorkspaceSurfaceOpenTarget } from './surface-target';
 
 /** A resolved target has the same shape in every session and container. */
 export type SessionSurfaceTarget = FileBrowserTarget | Exclude<WorkspaceContentTarget, { kind: 'external' }>
@@ -8,7 +8,7 @@ export type SessionSurfaceTarget = FileBrowserTarget | Exclude<WorkspaceContentT
 export const EMPTY_SESSION_TARGET = { kind: 'empty' } as const satisfies SessionSurfaceTarget;
 
 /** Local file path the target presents, if any. */
-export function sessionTargetFilePath(target: SessionSurfaceTarget): string | null {
+export function sessionTargetFilePath(target: WorkspaceSurfaceOpenTarget): string | null {
   switch (target.kind) {
     case 'file-browser': return target.activeFilePath;
     case 'external':
@@ -23,6 +23,13 @@ export function sessionTargetFilePath(target: SessionSurfaceTarget): string | nu
     default:
       return null;
   }
+}
+
+export function sessionTargetPaths(target: WorkspaceSurfaceOpenTarget): string[] {
+  if (target.kind === 'file-browser') return [target.activeFilePath, target.folderPath].filter((path): path is string => Boolean(path));
+  const path = target.kind === 'folder-collection' ? target.folderPath
+    : target.kind === 'collection-reference' ? target.filePath : sessionTargetFilePath(target);
+  return path ? [path] : [];
 }
 
 /**

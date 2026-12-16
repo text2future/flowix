@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import { collections, externalDocuments, type CollectionChangedEvent, type CollectionIndexItem } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
 import { subscribeNotebookChanges } from '@platform/tauri/notebook-change-events';
@@ -166,7 +167,7 @@ function subscribeEvents(entry: Entry): Array<() => void> {
     if (
       !collectionMutation
       && matches(event, target)
-      && ((event.kind === 'path-moved' && event.directory) || !event.relativePath || /(?:\.(table|lib)\.ya?ml|\.index\.yaml)$/i.test(event.relativePath))
+      && ((event.kind === 'path-moved' && event.directory) || !event.relativePath || collectionFileKind(event.relativePath))
     ) scheduleRefresh(entry);
   });
   const stopCatalog = subscribe<{ notebookId: string; operationId?: string }>('file-management-changed', (event) => {

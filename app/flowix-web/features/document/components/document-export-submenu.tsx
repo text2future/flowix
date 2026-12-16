@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, SquareArrowRightExit } from 'lucide-react';
+import { ArrowUpFromLine, ChevronRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { DropdownMenuItem } from '@shared/ui/dropdown-menu';
 import { Popover, PopoverContent } from '@shared/ui/popover';
@@ -49,12 +49,12 @@ export function DocumentExportSubmenu({ onExportMarkdown, onExportWord, onExport
         keepOpen();
       }}
     >
-      <SquareArrowRightExit className="h-4 w-4 -rotate-90" aria-hidden="true" />
+      <ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />
       <span className="flex-1">{t('document.action.exportAs')}</span>
       <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" aria-hidden="true" />
     </button>
     <PopoverContent side="left" align="start" sideOffset={0} fitViewport keepParentMenuOpen
-      className="w-[176px] rounded-xl p-1 !z-[151]" onMouseEnter={keepOpen} onMouseLeave={scheduleClose}>
+      className="w-[176px] rounded-xl p-1 !z-[151] shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]" onMouseEnter={keepOpen} onMouseLeave={scheduleClose}>
       <div ref={content} role="menu" aria-label={t('document.action.exportAs')}
         onKeyDown={(event) => {
           if (event.key === 'Escape' || event.key === 'ArrowLeft') {

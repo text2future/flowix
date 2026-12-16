@@ -1,8 +1,5 @@
 //! 笔记本视图偏好（`.flowix/view-preferences.json`）的读写与随移动而 rebase。
 //!
-//! 文件里只剩 `defaultCreateFolder` 一项，但它是全仓唯一「不可从磁盘推导」的
-//! 状态：目录改名/移动之后必须跟着改，否则新建笔记会悄悄落回根目录。所以两个
-//! rebase 入口也留在这里，调用方只负责给出 source / target。
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -21,15 +18,15 @@ pub struct NotebookFolderOption {
     pub depth: usize,
 }
 
-/// Notebook-local view preferences. The former `fileManagement` policy
-/// (user-configured index exclusions) has been removed; only the default
-/// note folder remains. Unknown keys in existing `view-preferences.json`
-/// files are ignored on read and dropped on the next write.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotebookViewPreferences {
     #[serde(default)]
     pub default_create_folder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_folder: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    previous_resource_folders: Vec<String>,
 }
 
 fn notebook_preferences_path(root: &Path) -> Result<std::path::PathBuf, String> {
@@ -267,7 +264,7 @@ fn set_notebook_view_preferences_blocking(
     }
     let root = fs::canonicalize(root)
         .map_err(|error| format!("resolve notebook directory failed: {error}"))?;
-    let default_create_folder_changed = with_registered_notebook_change(
+    let (default_create_folder_changed, resource_folder_changed) = with_registered_notebook_change(
         &root,
         &read_lock(&state.memo_file, "memo_file"),
         "set_notebook_view_preferences",
@@ -279,24 +276,72 @@ fn set_notebook_view_preferences_blocking(
                 .expect("notebook preferences have a parent directory");
             fs::create_dir_all(parent)
                 .map_err(|error| format!("create notebook config directory failed: {error}"))?;
-            let preferences = NotebookViewPreferences {
-                default_create_folder: normalize_default_create_folder(
-                    preferences.default_create_folder,
-                )?,
-            };
-            let bytes = serde_json::to_vec_pretty(&preferences)
+            let mut updated = previous_preferences.clone();
+            if let Some(requested) = preferences.resource_folder {
+                let requested = requested.trim();
+                let default = flowix_core::memo_file::DEFAULT_RESOURCE_FOLDER;
+                let requested = if requested.is_empty() {
+                    default
+                } else {
+                    requested
+                };
+                if !flowix_core::memo_file::validate_resource_folder(requested) {
+                    return Err("INVALID_RESOURCE_FOLDER_NAME".into());
+                }
+                let requested = if requested.eq_ignore_ascii_case(default) {
+                    default
+                } else {
+                    requested
+                };
+                let directory = root.join(requested);
+                match fs::symlink_metadata(&directory) {
+                    Ok(metadata) if !metadata.is_dir() => {
+                        return Err("INVALID_RESOURCE_FOLDER_DIRECTORY".into())
+                    }
+                    Ok(_)
+                        if !FileManagementPolicy::from_notebook_root(&root)
+                            .is_resource_path(Path::new(requested))
+                            && fs::read_dir(&directory)
+                                .map_err(|error| error.to_string())?
+                                .next()
+                                .is_some() =>
+                    {
+                        return Err("RESOURCE_FOLDER_NOT_EMPTY".into());
+                    }
+                    Ok(_) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error.to_string()),
+                }
+                if let Some(old) = updated.resource_folder.take() {
+                    if old != requested
+                        && old != default
+                        && !updated.previous_resource_folders.contains(&old)
+                    {
+                        updated.previous_resource_folders.push(old);
+                    }
+                }
+                updated.resource_folder = (requested != default).then(|| requested.to_owned());
+            } else {
+                updated.default_create_folder =
+                    normalize_default_create_folder(preferences.default_create_folder)?;
+            }
+            let bytes = serde_json::to_vec_pretty(&updated)
                 .map_err(|error| format!("serialize notebook preferences failed: {error}"))?;
             flowix_core::memo_file::atomic_write_bytes(&path, &bytes)
                 .map_err(|error| format!("write notebook preferences failed: {error}"))?;
-            Ok(previous_preferences.default_create_folder != preferences.default_create_folder)
+            Ok((
+                previous_preferences.default_create_folder != updated.default_create_folder,
+                previous_preferences.resource_folder != updated.resource_folder,
+            ))
         },
     )?;
-    if default_create_folder_changed {
+    if default_create_folder_changed || resource_folder_changed {
         let _ = app.emit(
             "notebook-view-preferences-changed",
             serde_json::json!({
                 "notebookPath": notebook_path,
-                "defaultCreateFolderChanged": true,
+                "defaultCreateFolderChanged": default_create_folder_changed,
+                "resourceFolderChanged": resource_folder_changed,
             }),
         );
     }

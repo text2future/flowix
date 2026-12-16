@@ -126,7 +126,7 @@ export function useMainWindowBusinessController(): MainWindowBusinessController 
       }
       const notebooks = await notebooksClient.getAll();
       if (!notebooks) throw new Error('Notebook list is unavailable after deletion');
-      await reconcileDeletedNotebook(target.id, notebooks);
+      await reconcileDeletedNotebook(target.id, notebooks, target.path);
       toast.success(t('shell.notebook.deleted'));
       triggerRefresh();
     } catch (error) {

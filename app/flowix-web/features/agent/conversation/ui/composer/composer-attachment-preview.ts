@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { agent } from "@platform/tauri/client";
-import { NotebookTreeResourceIcon } from "@features/memo/public/file-icon-api";
+import { ContentIcon } from "@features/content/public/content-api";
 import { renderReactElementToDom } from "@/lib/render-react-element";
 
 const IMAGE_MIME_RE = /^image\//i;
@@ -20,8 +20,8 @@ export function createComposerAttachmentPreview(
 ): ComposerAttachmentPreview {
   if (!IMAGE_MIME_RE.test(mimeType)) {
     const fileIcon = renderReactElementToDom(
-      createElement(NotebookTreeResourceIcon, {
-        path: name,
+      createElement(ContentIcon, {
+        content: { kind: "file", path: name, mimeType },
         className: "agent-composer__attachment-token-icon",
       }),
     );

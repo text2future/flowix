@@ -29,8 +29,8 @@ export function useDocumentTitlebarActions(target: DocumentTitlebarTarget) {
   }, []);
   const fontSwitch = useEditorFontSwitch();
   const { fontSize, setFontSize } = useEditorFontSize();
-  const selectedFontSizeMode: FontSizeMode | null = fontSize === 15 ? 'small'
-    : fontSize === 16 ? 'medium' : fontSize === 17 ? 'large' : null;
+  const selectedFontSizeMode: FontSizeMode = fontSize < 15.5 ? 'small'
+    : fontSize < 16.5 ? 'medium' : 'large';
   const setEditorFontSizeMode = (mode: FontSizeMode) => {
     void setFontSize({ small: 15, medium: 16, large: 17 }[mode]);
   };

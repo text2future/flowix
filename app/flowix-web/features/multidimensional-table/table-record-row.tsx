@@ -1,6 +1,6 @@
 import { sortFields } from './field-order';
 import { builtinTableFieldValue, builtinPresetTableField, builtinPresetValue, type BuiltinTableField } from './builtin-fields';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GripVertical, Minus, MoreHorizontal, Plus } from 'lucide-react';
 import { ArrowUpRightIcon, LightningIcon, MinusCircleIcon, TrashSimpleIcon } from '@phosphor-icons/react';
 import type { NoteEntry } from '@platform/tauri/client';
@@ -606,7 +606,7 @@ export const TableRecordRow = memo(function TableRecordRow({
             if (note) onDeleteNote(note);
             else if (noteStatus === 'missing') onMissingNote(record);
           }} className="flex h-7 w-full items-center justify-start rounded-lg px-2 py-0 text-left text-sm text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--destructive)] disabled:opacity-50">
-            <TrashSimpleIcon className="mr-2 h-4 w-4" aria-hidden="true" />删除笔记
+            <TrashSimpleIcon className="mr-2 h-4 w-4" aria-hidden="true" />{t('multidimensionalTable.deleteNote')}
           </button>
           {!record.note_path && <button type="button" disabled={saving} onClick={() => onDeleteRecord(record.id)} className="flex h-7 w-full items-center justify-start rounded-lg px-2 py-0 text-left text-sm text-[var(--foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--destructive)] disabled:opacity-50">
             <MinusCircleIcon className="mr-2 h-4 w-4" aria-hidden="true" />删除空记录
@@ -616,9 +616,25 @@ export const TableRecordRow = memo(function TableRecordRow({
     </td>
     </tr>
     </ContextMenuTrigger>
-    <ContextMenuContent scrollerClassName="space-y-0.5" className="min-w-[160px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+    <ContextMenuContent scrollerClassName="space-y-0.5" className="multidimensional-table__row-context-menu min-w-[160px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+      <TableRowContextActions record={record} note={note} saving={saving} isSelected={isSelected}
+        onOpenNote={onOpenNote} onDeleteRow={onDeleteRow} />
+    </ContextMenuContent>
+  </ContextMenu>;
+});
+
+
+export const TableRowSelectionCount = createContext(0);
+
+function TableRowContextActions({ record, note, saving, isSelected, onOpenNote, onDeleteRow }: Pick<
+  TableRecordRowProps, 'record' | 'note' | 'saving' | 'isSelected' | 'onOpenNote' | 'onDeleteRow'
+>) {
+  const { t } = useI18n();
+  const selectedCount = useContext(TableRowSelectionCount);
+  const batchSelected = isSelected && selectedCount > 1;
+  return <>
       <ContextMenuItem
-        disabled={saving || !note}
+        disabled={saving || !note || batchSelected}
         onSelect={() => { if (note) onOpenNote(note); }}
         className="group h-7 items-center justify-start gap-2 rounded-lg px-2 py-0 text-left text-sm hover:bg-[var(--brand)] hover:text-[var(--primary-foreground)]"
       >
@@ -626,13 +642,14 @@ export const TableRecordRow = memo(function TableRecordRow({
         <span>{t('editor.noteLink.openNote')}</span>
       </ContextMenuItem>
       <ContextMenuItem
-        disabled={!onDeleteRow}
+        disabled={saving || !onDeleteRow}
         onSelect={() => onDeleteRow?.(record.id)}
         className="group h-7 items-center justify-start gap-2 rounded-lg px-2 py-0 text-left text-sm hover:bg-[var(--brand)] hover:text-[var(--primary-foreground)]"
       >
         <TrashSimpleIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{t('editor.table.deleteRow')}</span>
+        <span>{batchSelected
+          ? t('multidimensionalTable.deleteSelectedRows', { count: selectedCount })
+          : t(record.note_path ? 'multidimensionalTable.deleteNote' : 'editor.table.deleteRow')}</span>
       </ContextMenuItem>
-    </ContextMenuContent>
-  </ContextMenu>;
-});
+  </>;
+}

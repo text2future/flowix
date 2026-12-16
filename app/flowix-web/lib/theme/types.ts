@@ -1,10 +1,11 @@
 /**
  * 主题 id 联合类型。
  *
- * - 'system' 是调度器: 跟随 prefers-color-scheme 在 light / dark 间切换, 不直接持色。
- * - 其余主题是静态色板, 由 css/theme/*.css 提供变量。
+ * - 'system' 跟随系统外观，解析为 'light'（浅色）或 'dark'（深色）。
+ * - 'light' 是默认浅色主题，'whale-blue' 是鲸蓝主题。
+ * - 具体主题的颜色定义在 styles/theme/<id>.css。
  */
-export type ThemeId = 'system' | 'light' | 'dark' | 'mist' | 'rock' | 'everforest' | 'ayu-mirage' | 'rose-pine-dawn' | 'ember' | 'ulysses' | 'tokyo';
+export type ThemeId = 'system' | 'whale-blue' | 'dark' | 'mist' | 'light' | 'everforest' | 'ayu-mirage' | 'rose-pine-dawn' | 'ember' | 'ulysses' | 'tokyo';
 
 /** 'system' 被解析后落到具体主题 (永远不会是 'system')。 */
 export type ResolvedThemeId = Exclude<ThemeId, 'system'>;

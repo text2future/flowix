@@ -194,7 +194,7 @@ pub(super) fn save_for_owner(
     )
 }
 
-/// Save into a canonical notebook directory; `None` selects `attachments/`.
+/// Save into a canonical notebook directory; `None` selects the resource folder.
 pub(super) fn save_for_owner_in_directory(
     store: &MemoFile,
     notebook_id: Option<&str>,
@@ -218,7 +218,7 @@ pub(super) fn save_for_owner_in_directory(
 }
 
 /// Resolve an enabled repository attached to a notebook and save the asset in
-/// that repository's own `attachments/` directory.
+/// the resource folder inside that repository.
 pub(super) fn save_for_repository(
     store: &MemoFile,
     notebook_id: &str,
@@ -337,8 +337,17 @@ fn save_locked_in_scope(
 ) -> io::Result<SavedNotebookAsset> {
     let root = dunce::canonicalize(scope_root)?;
     let lock_id = notebook_id;
-    let attachments_directory = root.join("attachments");
-    if !path_is_inside(&attachments_directory, &root) {
+    let preference_root = if repository_path.is_some() {
+        notebook_root(store, Some(notebook_id))?
+    } else {
+        root.clone()
+    };
+    let attachments_directory = root.join(flowix_core::memo_file::resource_folder_for_notebook(
+        &preference_root,
+    ));
+    if fs::symlink_metadata(&attachments_directory).is_ok_and(|metadata| !metadata.is_dir())
+        || !path_is_inside(&attachments_directory, &root)
+    {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             "attachment directory escapes notebook",
@@ -388,7 +397,7 @@ fn save_locked_in_scope(
     // Prefer an already stored attachment when a caller selected a custom
     // notebook folder. This lets the editor and media library share assets.
     if deduplicate && reuse_existing_attachment && directory != attachments_directory {
-        if let Ok(attachment_directory) = dunce::canonicalize(root.join("attachments")) {
+        if let Ok(attachment_directory) = dunce::canonicalize(&attachments_directory) {
             if attachment_directory.starts_with(&root) {
                 let attachment = attachment_directory.join(&name);
                 if existing_file_matches(store, &lock_id, &attachment, &fingerprint)? {
@@ -550,9 +559,14 @@ pub(super) fn authorized_attachment(store: &MemoFile, source: &Path) -> io::Resu
     }
     for notebook in store.read_notebook_configs()? {
         let root = Path::new(&notebook.path);
-        let directory = root.join("attachments");
-        if path_is_inside(&directory, root) && path_is_inside(&source, &directory) {
-            return Ok(source);
+        if let Ok(root) = dunce::canonicalize(root) {
+            if source
+                .strip_prefix(&root)
+                .ok()
+                .is_some_and(|path| flowix_core::memo_file::is_notebook_resource_path(&root, path))
+            {
+                return Ok(source);
+            }
         }
     }
     Err(io::Error::new(

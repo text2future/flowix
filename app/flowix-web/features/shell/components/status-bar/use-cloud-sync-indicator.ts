@@ -66,20 +66,23 @@ export function useCloudSyncIndicator(notebookId: string) {
     setStorageSignedOut(false);
     if (enabled !== true) return;
     let cancelled = false;
+    let generation = 0;
     const check = () => {
+      const current = ++generation;
+      const isCurrent = () => !cancelled && current === generation;
       void cloud.getStorageAccess().then(async (access) => {
-        if (cancelled) return;
+        if (!isCurrent()) return;
         if (!access.canUpload) {
           try {
             const state = await cloud.getState();
-            if (!cancelled) setStorageSignedOut(!state.authenticated);
+            if (isCurrent()) setStorageSignedOut(!state.authenticated);
           } catch {
-            if (!cancelled) setStorageSignedOut(false);
+            if (isCurrent()) setStorageSignedOut(false);
           }
-        } else if (!cancelled) setStorageSignedOut(false);
-        if (!cancelled) setStorageReachable(access.canUpload);
+        } else if (isCurrent()) setStorageSignedOut(false);
+        if (isCurrent()) setStorageReachable(access.canUpload);
       }).catch((error) => {
-        if (!cancelled) setStorageReachable(false);
+        if (isCurrent()) setStorageReachable(false);
         console.warn('[CloudSync] Failed to check storage access:', error);
       });
     };

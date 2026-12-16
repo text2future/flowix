@@ -163,10 +163,11 @@ impl MemoFile {
 
     fn path_archive_location(&self, notebook_id: &str, relative_path: &str) -> Option<PathBuf> {
         let relative = Path::new(relative_path);
+        let notebook = self.get_notebook_config_by_id(notebook_id)?;
         if relative.is_absolute()
             || !(super::is_syncable_notebook_file_path(relative)
                 || relative.is_md()
-                || relative_path.starts_with("attachments/")
+                || super::is_notebook_resource_path(Path::new(&notebook.path), relative)
                 || (!relative.starts_with(".flowix")
                     && crate::collection::is_collection_document_path(relative)))
             || relative
@@ -175,7 +176,6 @@ impl MemoFile {
         {
             return None;
         }
-        let notebook = self.get_notebook_config_by_id(notebook_id)?;
         let root = PathBuf::from(notebook.path).canonicalize().ok()?;
         let key = format!(
             "{:x}",

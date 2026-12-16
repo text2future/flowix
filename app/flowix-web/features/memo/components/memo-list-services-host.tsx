@@ -40,7 +40,7 @@ import {
 } from '@features/agent/public/workspace-api';
 import { noteRepository } from '@features/memo/services/note-repository';
 import { getVisibleCreateFilter, useNoteStore, useTagStore, type NoteListItem, type Notebook } from '@features/memo/store';
-import { noteListItemRelativePath } from '@/types/note-item';
+import type { NoteDeleteBatchRequest } from '@/types/note-item';
 import {
   DEFAULT_NOTEBOOK_ICON_ID,
   NotebookIcon,
@@ -241,7 +241,7 @@ export function MemoListServicesHost({
     })),
   );
 
-  const [deleteMemo, setDeleteMemo] = useState<NoteListItem | null>(null);
+  const [deleteMemo, setDeleteMemo] = useState<NoteListItem | NoteDeleteBatchRequest | null>(null);
   const [deleteMedia, setDeleteMedia] = useState<MediaDeleteRequest | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [cloudImportOpen, setCloudImportOpen] = useState(false);
@@ -464,7 +464,7 @@ export function MemoListServicesHost({
       }
     };
     const handleDeleteMemo = (event: Event) => {
-      const memo = (event as CustomEvent<NoteListItem>).detail;
+      const memo = (event as CustomEvent<NoteListItem | NoteDeleteBatchRequest>).detail;
       if (memo) setDeleteMemo(memo);
     };
     const handleDeleteMedia = (event: Event) => {
@@ -524,35 +524,55 @@ export function MemoListServicesHost({
 
   const handleDeleteConfirm = useCallback(() => {
     if (!deleteMemo) return;
-    const memo = deleteMemo;
+    const request = deleteMemo;
     setDeleteMemo(null);
-    void (async () => {
-      const targetNotebook = useNoteStore.getState().notebooks.find((notebook) => notebook.id === memo.notebookId)
-        ?? (selectedNotebook?.id === memo.notebookId ? selectedNotebook : null);
-      const path = targetNotebook
-        ? joinNotebookMemoPath(targetNotebook.path, noteListItemRelativePath(memo))
-        : null;
-      if (!path) return;
+    const targetNotebook = useNoteStore.getState().notebooks.find((notebook) => notebook.id === request.notebookId)
+      ?? (selectedNotebook?.id === request.notebookId ? selectedNotebook : null);
+    const prepareNotePath = async (relativePath: string) => {
+      const path = targetNotebook ? joinNotebookMemoPath(targetNotebook.path, relativePath) : null;
+      if (!path) return null;
       const saved = await saveWorkspaceDocumentPath(
         documentIdentityFromFile(ensureFileDisplayIdentity(path)),
         path,
         targetNotebook?.path ?? null,
       );
-      if (!saved) {
-        const status = await notes.pathStatus(path);
-        if (status === 'present') {
-          toast.error(t('document.save.currentTabFailed'));
-          return;
+      if (!saved && await notes.pathStatus(path) === 'present') {
+        if (request.kind === 'path-note') toast.error(t('document.save.currentTabFailed'));
+        return null;
+      }
+      return path;
+    };
+    void (async () => {
+      if (request.kind === 'path-note') {
+        const path = await prepareNotePath(request.relativePath);
+        const outcome = path ? await noteRepository.delete(path) : null;
+        if (outcome === 'missingCleaned') toast.success(t('memo.delete.missingCleaned'));
+        else if (outcome) toast.success(t('status.deleteCompleted'));
+        return;
+      }
+      // Save empty-row removals first so this write cannot restore deleted note references.
+      if (request.removeDrafts && !await request.removeDrafts()) {
+        toast.error(t('memo.delete.batchDraftsFailed'));
+        return;
+      }
+      const paths: string[] = [];
+      let failed = 0;
+      for (const relativePath of request.relativePaths) {
+        try {
+          const path = await prepareNotePath(relativePath);
+          if (path) paths.push(path);
+          else failed += 1;
+        } catch {
+          failed += 1;
         }
       }
-      const outcome = await noteRepository.delete(path);
-      // MemoEvent or the path-deleted fallback owns list and workspace cleanup.
-      if (outcome === 'missingCleaned') toast.success(t('memo.delete.missingCleaned'));
+      if (paths.length) failed += await noteRepository.deleteBatch(request.notebookId, paths);
+      if (failed) toast.error(t('memo.delete.batchIncomplete', { count: failed }));
       else toast.success(t('status.deleteCompleted'));
     })().catch((error) => {
       toast.error(describeError(error, t, 'errors.friendly.generic'));
     });
-  }, [deleteMemo, t, triggerRefresh]);
+  }, [deleteMemo, selectedNotebook, t]);
 
   const handleMediaDeleteConfirm = useCallback(() => {
     if (!deleteMedia) return;
@@ -854,7 +874,9 @@ export function MemoListServicesHost({
           <DialogHeader>
             <DialogTitle>{t('memo.delete.title')}</DialogTitle>
             <DialogDescription>
-              {t('memo.delete.description', { name: deleteMemo?.title ?? '' } satisfies I18nParams)}
+              {deleteMemo?.kind === 'note-delete-batch'
+                ? t('memo.delete.batchDescription', { count: deleteMemo.rowCount })
+                : t('memo.delete.description', { name: deleteMemo?.title ?? '' } satisfies I18nParams)}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

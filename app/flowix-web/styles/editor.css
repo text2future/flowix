@@ -1727,14 +1727,10 @@ html[data-platform="mac"] .markdown-editor .editor-content {
  * transition 只动画会被改动的属性, 避免影响光标闪烁等 ProseMirror 内部更新。 */
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .is-block-selected {
   position: relative;
-  background-color: var(--editor-block-selection-background);
+  background-color: var(--editor-selection-background);
   border-radius: 6px;
   transition:
     background-color 120ms ease-out;
-}
-
-.markdown-editor .ProseMirror:not(.agent-composer__input-content) .is-block-selected:hover {
-  background-color: color-mix(in oklch, var(--editor-info) 19%, transparent);
 }
 
 .markdown-editor .ProseMirror:not(.agent-composer__input-content) .flowix-block-drop-indicator {
@@ -1792,14 +1788,8 @@ html[data-platform="mac"] .markdown-editor .editor-content {
   transition: outline-color 120ms ease-out;
 }
 
-/* 编辑器内文本选区 (拖动选中): 与 .is-block-selected 的块选中底色保持
- * 同源 —— info 状态色派生透明度, 让文本选区和块高亮读作同一种"选中"
- * 语义, 各主题下视觉一致。限定在 .markdown-editor 内, 避免影响侧栏 /
- * 输入框等非编辑区域的选区色。 */
-.markdown-editor .ProseMirror:not(.agent-composer__input-content) ::selection {
-  background: var(--editor-selection-background) !important;
-  color: inherit !important;
-}
+/* Text selection lives with the global ::selection rule in workspace-shell.css
+ * to ensure the editor override wins in the important cascade layer. */
 
 /* 浮动工具条容器: 底部工具栏与表格气泡菜单 (.table-style-controls) 共用。
  * 表格气泡覆写 position: static; 底部工具栏已移除, 仅保留共用基础。 */

@@ -1121,7 +1121,8 @@ fn restore_local_path_version_blocking(
         .get_notebook_config_by_id(&notebook_id)
         .ok_or_else(|| "NOTEBOOK_NOT_FOUND".to_string())?;
     let root = Path::new(&notebook.path);
-    let attachment = relative_path.starts_with("attachments/");
+    let attachment =
+        flowix_core::memo_file::is_notebook_resource_path(root, Path::new(&relative_path));
     let collection = !attachment
         && flowix_core::collection::is_collection_document_path(Path::new(&relative_path));
     if !attachment && !collection && !Path::new(&relative_path).is_md() {

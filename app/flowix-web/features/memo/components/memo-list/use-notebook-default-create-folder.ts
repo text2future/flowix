@@ -70,10 +70,8 @@ export function useNotebookDefaultCreateFolder(notebook: NotebookIdentity | null
     if (folder !== root && !folder.startsWith(`${root}/`)) return;
     const relative = folder === root ? null : folder.slice(root.length + 1);
     try {
-      const preferences = await files.getNotebookViewPreferences(notebook.path);
       const nextDefaultFolder = defaultCreateFolder === relative ? null : relative;
       await files.setNotebookViewPreferences(notebook.path, {
-        ...preferences,
         defaultCreateFolder: nextDefaultFolder,
       });
       setState({ notebookId: notebook.id, path: nextDefaultFolder });
@@ -90,9 +88,7 @@ export function useNotebookDefaultCreateFolder(notebook: NotebookIdentity | null
     if (!notebook) return false;
     const normalizedPath = folderPath?.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') || null;
     try {
-      const preferences = await files.getNotebookViewPreferences(notebook.path);
       await files.setNotebookViewPreferences(notebook.path, {
-        ...preferences,
         defaultCreateFolder: normalizedPath,
       });
       setState({ notebookId: notebook.id, path: normalizedPath });

@@ -29,3 +29,23 @@ export function useEditorFontSize() {
   const updateSettings = useUserSettingsStore((state) => state.updateSettings);
   return { fontSize, setFontSize: (size: number) => updateSettings({ format: { fontSize: size } }) };
 }
+
+/** Document typography width controls used by the editor chrome. */
+export function useEditorDocumentWidth() {
+  const documentWidth = useUserSettingsStore((state) => state.settings.format.documentWidth);
+  const updateSettings = useUserSettingsStore((state) => state.updateSettings);
+  return {
+    documentWidth,
+    setDocumentWidth: (width: number) => updateSettings({ format: { documentWidth: width } }),
+  };
+}
+
+/** First-line indentation control used by the document typography menu. */
+export function useEditorFirstLineIndent() {
+  const firstLineIndent = useUserSettingsStore((state) => state.settings.format.firstLineIndent);
+  const updateSettings = useUserSettingsStore((state) => state.updateSettings);
+  return {
+    firstLineIndent,
+    setFirstLineIndent: (value: 0 | 2) => updateSettings({ format: { firstLineIndent: value } }),
+  };
+}

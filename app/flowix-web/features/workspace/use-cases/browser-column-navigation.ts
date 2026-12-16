@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import { createNotebookNavigationScope } from './notebook-navigation-scope';
 import { getSessionId } from '../store/workspace-session-store';
 import { navigateWorkspaceSession } from './session-navigation';
@@ -8,7 +9,7 @@ import { parseCollectionDocumentV2, type CollectionType } from '@features/collec
 import { inspectCollectionRecoveryType } from '@features/collection/public/recovery-api';
 import { ensureCollectionDisplay, bindCollectionDisplayPath } from '@/lib/collection-display-registry';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
-import { captureFileBrowserContext, resolveFileBrowserContext } from './file-browser-context';
+import { captureFileBrowserContext, resolveFileBrowserContext, retargetFileBrowser } from './file-browser-context';
 import type { FileBrowserTarget } from '../store/file-browser-target';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
@@ -74,7 +75,7 @@ export function targetContentIcon(target: BrowserViewTarget): string | null {
   }
 }
 
-export function openBrowserColumnTarget(target: BrowserViewTarget, options?: { history?: 'push' | 'skip'; navigationEntryId?: string }, isCurrent?: () => boolean): Promise<BrowserColumnNavigationResult> {
+export function openBrowserColumnTarget(target: BrowserViewTarget, options?: import('../model/surface-opening').WorkspaceOpenNavigationOptions, isCurrent?: () => boolean): Promise<BrowserColumnNavigationResult> {
   return enqueueBrowserColumnNavigation(async () => {
     if (isCurrent && !isCurrent()) return null;
     target = await prepareCollectionBrowserTarget(target);
@@ -90,13 +91,18 @@ export function openBrowserColumnTarget(target: BrowserViewTarget, options?: { h
       const identity = sessionTargetIdentity(target);
       const alreadyOpen = !!identity && !!findWorkspaceContentLocations(identity).browserColumn;
       ensureBrowserTargetFileIdentity(target);
-      const id = options?.navigationEntryId ?? `browser:${crypto.randomUUID()}`;
+      const replay = options?.historyReplay;
+      const id = replay?.entryId ?? `browser:${crypto.randomUUID()}`;
       const surfaceId = useBrowserColumnStore.getState().openContent({
         id,
         title: targetContentTitle(target),
         icon: targetContentIcon(target),
         target,
       }, options);
+      if (replay && surfaceId !== replay.entryId) {
+        await scope.rollback(0);
+        return null;
+      }
       return { host: 'column-2', surfaceId, alreadyOpen };
     } catch (error) {
       await scope.rollback(0);
@@ -115,9 +121,7 @@ export function selectBrowserColumnFile(surfaceId: string, filePath: string | nu
   // mounted tree may queue before the first navigation retires that surface.
   const entry = useBrowserColumnStore.getState().current;
   if (entry?.id !== surfaceId || entry.target.kind !== 'file-browser') return Promise.resolve(false);
-  const target = { ...entry.target,
-    ...(folderPath !== undefined ? { folderPath } : {}), activeFilePath: filePath,
-    collectionDisplay: undefined, collectionType: undefined, collectionUnavailableReason: undefined };
+  const target = retargetFileBrowser(entry.target, filePath, folderPath);
   return enqueueBrowserColumnNavigation(async () => {
     const prepared = await prepareCollectionBrowserTarget(target);
     ensureBrowserTargetFileIdentity(prepared);
@@ -243,7 +247,10 @@ export async function prepareCollectionBrowserTarget(target: BrowserViewTarget):
   if (target.kind === 'file-browser') {
     target = { ...target, ...resolveFileBrowserContext(target.activeFilePath, target) };
   }
-  if (target.kind !== 'file-browser' || !target.activeFilePath || (!target.collectionDisplay && !/(?:\.(table|lib)\.ya?ml|\.index\.yaml)$/i.test(target.activeFilePath))) return target.kind === 'file-browser' ? { ...target, collectionType: undefined, collectionUnavailableReason: undefined } : target;
+  if (target.kind !== 'file-browser') return target;
+  if (!target.activeFilePath || (!target.collectionDisplay && !target.collectionType && !collectionFileKind(target.activeFilePath))) {
+    return { ...target, collectionType: undefined, collectionUnavailableReason: undefined };
+  }
   const registered = (await notebooks.getAll()).find((notebook) => target.notebookId ? notebook.id === target.notebookId : canonicalPath(target.activeFilePath!).startsWith(`${canonicalDirectoryPath(notebook.path)}/`));
   const root = registered ? canonicalDirectoryPath(registered.path) : null;
   if (!root) throw new Error('集合需要笔记本上下文');

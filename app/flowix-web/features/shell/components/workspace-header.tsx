@@ -11,6 +11,7 @@ import { WorkspaceColumnContextMenu } from './workspace-column-context-menu';
 import { WorkspaceHeaderShell } from './workspace-header-shell';
 import { WorkspaceHeaderBreadcrumb, type WorkspaceHeaderBreadcrumbItem } from './workspace-header-breadcrumb';
 import { WorkspaceHeaderIdentity } from './workspace-header-identity';
+import { WorkspaceHeaderHistory } from './workspace-header-history';
 import { WorkspaceHeaderNavigation } from './workspace-header-navigation';
 import { BrowserColumnExpandButton } from './browser-column-expand-button';
 
@@ -52,6 +53,7 @@ export function WorkspaceHeader({ columnId, isWindows, presentation, sidebar, na
   const header = useWorkspaceHeader(columnId, presentation);
   const iconButtonClass = `${TITLEBAR_ICON_BUTTON_CLASS} [-webkit-app-region:no-drag]`;
   const expandButton = <BrowserColumnExpandButton columnId={columnId} iconButtonClass={iconButtonClass} />;
+  const renderTitle = (title: string) => <WorkspaceHeaderHistory columnId={columnId} title={title} />;
   return <WorkspaceColumnContextMenu isWindows={isWindows} onCreateNote={onCreateNote}
     onCreateAgentConversation={onCreateAgentConversation} columnId={columnId}>
     <WorkspaceHeaderShell as="header" isWindows={isWindows} header={header}
@@ -66,9 +68,9 @@ export function WorkspaceHeader({ columnId, isWindows, presentation, sidebar, na
           breadcrumb && breadcrumb.length > 0
             ? <>
               {icon ?? <SurfaceHeaderIcon icon={header.identity?.icon ?? null} web={Boolean(onToggleWebAddressBar)} />}
-              <WorkspaceHeaderBreadcrumb items={breadcrumb} onOpenFile={onBreadcrumbFileOpen} />
+              <WorkspaceHeaderBreadcrumb items={breadcrumb} onOpenFile={onBreadcrumbFileOpen} renderFileTitle={renderTitle} />
             </>
-            : header.identity && <WorkspaceHeaderIdentity title={header.identity.title}
+            : header.identity && <WorkspaceHeaderIdentity title={header.identity.title} renderTitle={renderTitle}
               icon={icon ?? <SurfaceHeaderIcon icon={header.identity.icon} web={Boolean(onToggleWebAddressBar)} />}
               className="font-medium" />
         )}

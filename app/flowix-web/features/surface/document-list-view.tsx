@@ -454,6 +454,7 @@ export function DocumentListView({ listContext, mediaLibrary = false, workDocume
     folderTitle={folderTitle}
     libraryName={libraryName}
     libraryFilePath={libraryFilePath}
+    notebookPath={listContext.notebookPath}
     visibleCount={visibleItems.length}
     hasMore={hasMore}
     filter={filter}

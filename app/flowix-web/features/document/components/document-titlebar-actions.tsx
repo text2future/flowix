@@ -1,3 +1,4 @@
+import { isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
 
 import { DialogFooter } from '@shared/ui/dialog-footer';
 import { Button } from '@shared/ui/button';
@@ -8,10 +9,10 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Tooltip } from '@shared/ui/tooltip';
 import { POPUP_SEPARATOR_CLASS } from '@shared/ui/popup-separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@shared/ui/dialog';
-import { FontSizeSwitcher } from '@shared/ui/font-size-switcher';
 import { CollectionDisplayMenuItems } from '@features/collection/public/header-api';
 import { useI18n, type I18nParams } from '@/lib/i18n';
-import { EditorFontSwitcher } from './editor-font-switcher';
+import { DocumentTypographyMenu } from './document-typography-menu';
+import { DocumentMetadataFooter } from './document-metadata-footer';
 import { NoteColorPicker } from './document-titlebar-controls';
 import { VersionHistorySubmenu, formatVersionTime } from './document-version-history-menu';
 import { DocumentExportSubmenu } from './document-export-submenu';
@@ -65,7 +66,8 @@ export function DocumentTitlebarActions({
   const collectionDisplayIndexPath = collectionDisplay?.indexPath;
   const filePath = target.fileIdentity.path;
   const indexable = target.indexable;
-  const folderCollection = Boolean(collectionDisplayIndexPath && /[\\/]\.index\.yaml$/i.test(collectionDisplayIndexPath));
+  const showCollectionPathActions = !collectionDisplay?.isMultidimensionalTable;
+  const folderCollection = isFolderCollectionIndexPath(collectionDisplayIndexPath);
   const hideDeleteAction = folderCollection || target.isOutsideCurrentNotebook;
   const itemClass = 'group h-7 items-center justify-start gap-2 rounded-lg px-2 py-0 text-left hover:bg-[var(--hover-bg)] hover:text-[var(--foreground)]';
   const handleCopyPath = () => folderCollection ? copyFolderPath() : copyDocumentPath();
@@ -98,33 +100,37 @@ export function DocumentTitlebarActions({
           </button>
         </Tooltip>
       </DropdownMenuTrigger>
-      <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[200px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+      <DropdownMenuContent scrollerClassName="space-y-0.5" align="end" className="w-[208px] rounded-xl border-[var(--border-popup)] p-1 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
+        <DocumentMetadataFooter target={target} />
+        <div role="separator" aria-hidden="true" className={POPUP_SEPARATOR_CLASS} />
         {collectionDisplay && <>
           <CollectionDisplayMenuItems {...collectionDisplay} />
           <div role="separator" aria-hidden="true" className={POPUP_SEPARATOR_CLASS} />
         </>}
-        {showEditorFontSwitcher ? <>
-          <EditorFontSwitcher
+        {showEditorFontSwitcher && (
+          <DocumentTypographyMenu
             fontMode={fontSwitch.fontMode}
             downloadingMode={fontSwitch.downloadingMode}
-            onSelect={(mode) => { void fontSwitch.selectFontMode(mode); }}
+            onSelectFont={(mode) => { void fontSwitch.selectFontMode(mode); }}
+            fontSizeMode={selectedFontSizeMode}
+            onSelectFontSize={setEditorFontSizeMode}
+            triggerClassName={itemClass}
           />
-          <FontSizeSwitcher sizeMode={selectedFontSizeMode} onSelect={setEditorFontSizeMode} />
-        </> : null}
-        <DropdownMenuItem onClick={() => void handleCopyPath()} className={itemClass}>
+        )}
+        {showCollectionPathActions && <DropdownMenuItem onClick={() => void handleCopyPath()} className={itemClass}>
           <Link className="h-4 w-4" /> {t('memo.fileTree.copyPath')}
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         {canCopyFullText && (
           <DropdownMenuItem onClick={onCopyFullText} className={itemClass}>
             <Copy className="h-4 w-4" /> {t('document.action.copyFullText')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
+        {showCollectionPathActions && <DropdownMenuItem
           onClick={() => { void revealFile(); }}
           className={itemClass}
         >
           <FolderOpen className="h-4 w-4" /> {t('document.file.reveal')}
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         {showEditorModeToggle && (
           <DropdownMenuItem
             onClick={() => onSetEditorMode?.(editorMode === 'source' ? 'rich' : 'source')}
@@ -162,7 +168,6 @@ export function DocumentTitlebarActions({
               restoringVersionId={restoringVersionId}
               onSelectVersion={setConfirmVersion}
             />
-            <div role="separator" aria-hidden="true" className={POPUP_SEPARATOR_CLASS} />
           </>
         )}
         {!hideDeleteAction && <DropdownMenuItem

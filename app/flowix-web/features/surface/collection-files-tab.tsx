@@ -19,7 +19,7 @@ import { CollectionResourceIcon } from '@features/collection/public/appearance-a
 import { ContentIcon, HtmlFileIcon } from '@features/content/public/content-api';
 import { treeEntryPresentation } from '@features/content/public/tree-entry-api';
 import { createPropertySvgIcon } from '@features/document/public/property-type-icon-api';
-import { NOTE_COLOR_HEX, useNoteMetadata } from '@features/memo/public/tree-metadata-api';
+import { NOTE_COLOR_HEX, NotebookNoteIcon, useNoteMetadata } from '@features/memo/public/tree-metadata-api';
 import { openFolderCollectionFromFolder } from '@features/workspace/public/main-window-api';
 import { TREE_ICON_COLOR_CLASS } from '@shared/ui/tree-icon-color';
 import { createLogger } from '@/lib/logger';
@@ -93,42 +93,22 @@ function TreeRowIcon({ item, notebookPath, notebookId, presentation, isDefaultFo
   isDefaultFolder: boolean;
 }) {
   const isFolder = item.type === 'folder';
-  const { isNote, isHiddenFolder, collectionType, iconKind } = presentation;
+  const { isNote, isHiddenFolder, iconKind } = presentation;
   const noteMetadata = useNoteMetadata(item.fullPath, item.memoMeta, isNote);
   const noteIcon = isNote ? noteMetadata?.icon?.trim() || null : null;
   const noteColors = isNote ? noteMetadata?.colors ?? [] : [];
-  const [noteIconSrc, setNoteIconSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    setNoteIconSrc(null);
-    if (!noteIcon) return () => { active = false; };
-    void import('@features/document/public/property-display-api')
-      .then(({ getPropertyIconOption }) => {
-        if (active) setNoteIconSrc(getPropertyIconOption(noteIcon)?.src ?? null);
-      })
-      .catch(() => { if (active) setNoteIconSrc(null); });
-    return () => { active = false; };
-  }, [noteIcon]);
-
   const folderDefault = <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
     dangerouslySetInnerHTML={{ __html: isDefaultFolder ? folderIconDefault : folderIcon }} />;
-  const indexFileFolderDefault = !isFolder && /^\.index\.ya?ml$/i.test(item.name)
-    ? <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
-        dangerouslySetInnerHTML={{ __html: folderIcon }} />
-    : undefined;
   let icon: ReactNode;
   if (isFolder) {
     icon = <CollectionResourceIcon folderPath={item.fullPath} notebookPath={notebookPath} notebookId={notebookId}
-      className="h-[18px] w-[18px] shrink-0 object-contain" fallback={folderDefault} folderDefault={folderDefault} />;
+      className="h-[18px] w-[18px] shrink-0 object-contain" folderDefault={folderDefault} />;
   } else if (iconKind === 'collection') {
-    icon = <CollectionResourceIcon filePath={item.fullPath} notebookPath={notebookPath} fallbackType={collectionType}
-      folderDefault={indexFileFolderDefault}
+    icon = <CollectionResourceIcon filePath={item.fullPath} notebookPath={notebookPath}
       className="h-[18px] w-[18px] shrink-0 object-contain" />;
-  } else if (isNote && noteIconSrc) {
-    icon = <img src={noteIconSrc} alt="" aria-hidden="true" className="h-[18px] w-[18px] object-contain" />;
   } else if (isNote) {
-    icon = <ContentIcon content={{ kind: 'note' }} className="notebook-file-tree__default-file-icon h-[18px] w-[18px] shrink-0" />;
+    icon = <NotebookNoteIcon icon={noteIcon} className="h-[18px] w-[18px] shrink-0 object-contain"
+      defaultClassName="notebook-file-tree__default-file-icon" />;
   } else if (iconKind === 'html') {
     icon = <HtmlFileIcon className="h-[18px] w-[18px] shrink-0" />;
   } else {

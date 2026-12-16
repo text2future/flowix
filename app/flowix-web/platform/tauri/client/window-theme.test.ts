@@ -15,20 +15,20 @@ it('waits for native completion so the last selected theme wins', async () => {
       resolve('vibrancy');
     };
   })).mockImplementationOnce(async () => {
-    completed.push('rock');
+    completed.push('light');
     return 'none';
   });
 
   const mist = applyWindowTheme('mist');
-  const rock = applyWindowTheme('rock');
+  const light = applyWindowTheme('light');
   await Promise.resolve();
   expect(invoke).toHaveBeenCalledTimes(1);
   expect(invoke).toHaveBeenLastCalledWith('apply_window_theme', { theme: 'mist' });
   completeMist();
   await expect(mist).resolves.toBe('vibrancy');
-  await expect(rock).resolves.toBe('none');
-  expect(completed).toEqual(['mist', 'rock']);
-  expect(invoke).toHaveBeenLastCalledWith('apply_window_theme', { theme: 'rock' });
+  await expect(light).resolves.toBe('none');
+  expect(completed).toEqual(['mist', 'light']);
+  expect(invoke).toHaveBeenLastCalledWith('apply_window_theme', { theme: 'light' });
 });
 
 it('continues applying newer themes after an IPC failure', async () => {

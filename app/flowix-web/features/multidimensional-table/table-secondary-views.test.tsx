@@ -268,3 +268,32 @@ it.each([false, true])('drops after the last rendered card before the next lane 
   await act(async () => {});
   expect(onDropRecord).toHaveBeenCalledWith('first', 'todo', `target-${mounted}`);
 });
+
+it('reveals a new card beyond the initial virtual window in a collapsed lane', async () => {
+  container = document.createElement('div');
+  root = createRoot(container);
+  const records = Array.from({ length: 30 }, (_, index) => ({
+    id: `record-${index}`, note_path: `note-${index}.md`, updated_at: '',
+  }));
+  const last = records[records.length - 1];
+  const onRecordRevealed = vi.fn();
+  const render = (revealRecordId?: string) => root?.render(<TableKanbanView
+    groupField={groupField}
+    titleField={titleField}
+    records={records}
+    groups={new Map()}
+    renderValue={(record) => record.note_path}
+    onDropRecord={vi.fn()}
+    onReorderLane={vi.fn()}
+    revealRecordId={revealRecordId}
+    onRecordRevealed={onRecordRevealed}
+  />);
+
+  act(() => render());
+  expect(container.querySelector(`[data-kanban-record="${last.id}"]`)).toBeNull();
+  act(() => container?.querySelector<HTMLButtonElement>('[aria-label="折叠未分配泳道"]')?.click());
+  expect(container.querySelector('[data-kanban-record]')).toBeNull();
+  act(() => render(last.id));
+  expect(container.querySelector(`[data-kanban-record="${last.id}"]`)).not.toBeNull();
+  await vi.waitFor(() => expect(onRecordRevealed).toHaveBeenCalled());
+});

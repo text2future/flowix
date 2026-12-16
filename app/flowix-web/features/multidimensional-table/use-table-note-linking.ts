@@ -1,5 +1,5 @@
 import { isTableDatabaseNote } from './table-database-filter';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/lib/friendly-error-message';
 import { joinNotebookMemoPath } from '@/lib/path';
@@ -11,9 +11,9 @@ import { replaceExternalDocumentPath } from '@features/workspace/public/note-nav
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
 import { reviseCollection } from '@features/collection/public/model-api';
 import { collections, notes as notesClient, type NoteEntry } from '@platform/tauri/client';
-import type { NoteListItem } from '@/types/note-item';
+import type { NoteDeleteBatchRequest, NoteListItem } from '@/types/note-item';
 import { useI18n } from '@/lib/i18n';
-import { createUuidV7, parseTableDocument, type TableField, type TableRecord } from './model';
+import { createUuidV7, parseTableDocument, type MultidimensionalTableDocument, type TableField, type TableRecord } from './model';
 import { builtinPresetTableField } from './builtin-fields';
 import { selectPropertyImage, propertyImagePaths } from '@features/document/public/table-property-input-api';
 import { notePropertyEditorValue } from './table-note-properties';
@@ -31,11 +31,9 @@ export interface UseTableNoteLinkingInput {
   notebookPath: string | null;
   notebookId: string | null;
   visibleRecords: TableRecord[];
-  activeViewLayout: string | undefined;
   noteForRecord: NoteForRecord;
   setPendingTablePageRecordId: (recordId: string | null) => void;
   setAutoOpenPrimaryRecordId: (recordId: string | null) => void;
-  setTablePage: (page: number) => void;
   updateCell: (record: TableRecord, note: NoteEntry | undefined, field: TableField, value: unknown) => void;
 }
 
@@ -49,8 +47,8 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
   const {
     session,
     editable, notebookPath, notebookId,
-    visibleRecords, activeViewLayout,
-    noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId, setTablePage, updateCell,
+    visibleRecords,
+    noteForRecord, setPendingTablePageRecordId, setAutoOpenPrimaryRecordId, updateCell,
   } = input;
   const { document, saving, setSaving, save, loadSequenceRef, isCurrentSession, resolvedNotebookId,
     setNotes, reportSaveFailure, requestTableSync, requestTableReload, acceptContent } = session;
@@ -256,10 +254,46 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     const note = record ? noteForRecord(record) : undefined;
     if (note) requestDeleteLinkedNote(note);
     else if (record?.note_path) void cleanMissingRecord(record);
-  }, [cleanMissingRecord, document, editable, noteForRecord, requestDeleteLinkedNote, saving, visibleRecords]);
+    else if (record) void removeTableRow(record.id);
+  }, [cleanMissingRecord, document, editable, noteForRecord, removeTableRow, requestDeleteLinkedNote, saving, visibleRecords]);
 
   const deleteRecord = deleteLinkedNote;
-  const deleteTableRow = removeTableRow;
+  const deleteTableRow = deleteLinkedNote;
+
+  const requestDeleteTableRows = useCallback((
+    records: readonly TableRecord[],
+    getCurrentDocument: () => MultidimensionalTableDocument | null,
+  ) => {
+    const targetNotebookId = resolvedNotebookId ?? notebookId;
+    if (!editable || !document || saving || !targetNotebookId || records.length < 2) return;
+    const sequence = loadSequenceRef.current;
+    const relativePaths = new Set<string>();
+    const draftIds = new Set<string>();
+    for (const record of records) {
+      const path = record.note_path.replace(/\\/g, '/');
+      if (path.trim()) relativePaths.add(path);
+      else draftIds.add(record.id);
+    }
+    const request: NoteDeleteBatchRequest = {
+      kind: 'note-delete-batch',
+      rowCount: records.length,
+      notebookId: targetNotebookId,
+      relativePaths: [...relativePaths],
+      removeDrafts: draftIds.size ? async () => {
+        const current = getCurrentDocument();
+        if (!isCurrentSession(sequence) || current?.collection.id !== document.collection.id) return false;
+        const { records: currentRecords } = current.dataset;
+        const include = currentRecords.include.filter((record) => record.note_path || !draftIds.has(record.id));
+        if (include.length === currentRecords.include.length) return true;
+        return save({
+          ...current,
+          collection: reviseCollection(current.collection),
+          dataset: { ...current.dataset, records: { ...currentRecords, include } },
+        }, false, sequence);
+      } : undefined,
+    };
+    window.dispatchEvent(new CustomEvent<NoteDeleteBatchRequest>('flowix:request-delete-memo', { detail: request }));
+  }, [document, editable, isCurrentSession, loadSequenceRef, notebookId, resolvedNotebookId, save, saving]);
 
   const updateRecordField = useCallback((recordId: string, fieldId: string, value: unknown) => {
     if (!document) return;
@@ -281,25 +315,50 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     }
   }, [editable, notebookId, notebookPath, saving, t, updateCell]);
 
-  const createBlankNote = useCallback(async (title: string) => {
+  const pendingCalendarNotes = useRef<{
+    sequence: number;
+    byView: Map<string, {
+      title: string;
+      fieldId: string;
+      date: string;
+      created: Awaited<ReturnType<typeof createNoteInNotebook>>;
+    }>;
+  } | null>(null);
+  const createBlankNote = useCallback(async (title: string, calendarDate?: { viewId: string; fieldId: string; date: string }) => {
     if (!editable || !document || !noteField || !resolvedNotebookId || saving) return;
     const sequence = loadSequenceRef.current;
+    if (pendingCalendarNotes.current?.sequence !== sequence) {
+      pendingCalendarNotes.current = { sequence, byView: new Map() };
+    }
+    const pendingByView = pendingCalendarNotes.current.byView;
+    let committedPath: string | undefined;
     setSaving(true);
     try {
-      const created = await createNoteInNotebook(title);
+      const pending = calendarDate && pendingByView.get(calendarDate.viewId);
+      const retry = pending && pending.title === title && pending.fieldId === calendarDate?.fieldId ? pending : undefined;
+      const created = retry?.created ?? await createNoteInNotebook(title);
       if (!isCurrentSession(sequence)) return;
-      if (activeViewLayout === 'table' && created.recordId) setPendingTablePageRecordId(created.recordId);
-      else setTablePage(0);
+      if (!calendarDate) return created;
+
+      committedPath = created.entry.relativePath;
+      const assignment = retry ?? { title, fieldId: calendarDate.fieldId, date: calendarDate.date, created };
+      pendingByView.set(calendarDate.viewId, assignment);
+      const entry = await applyCalendarDateToNote(created.entry, assignment);
+      if (!isCurrentSession(sequence)) return;
+      pendingByView.delete(calendarDate.viewId);
+      const noteKey = entry.relativePath.replace(/\\/g, '/');
+      setNotes((current) => [...current.filter((note) => note.relativePath.replace(/\\/g, '/') !== noteKey), entry]);
+      return { ...created, entry };
     } catch (error) {
+      if (!isCurrentSession(sequence)) return;
       reportSaveFailure(sequence);
-      toast.error(friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
+      toast.error(committedPath
+        ? t('multidimensionalTable.calendar.dateSaveRetry', { path: committedPath })
+        : friendlyErrorMessage(error, t, 'errors.friendly.tableCreateLink'));
     } finally {
       if (isCurrentSession(sequence)) setSaving(false);
     }
-  }, [activeViewLayout, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, saving, setPendingTablePageRecordId, setSaving, setTablePage, t]);
-
-
-
+  }, [applyCalendarDateToNote, createNoteInNotebook, document, editable, isCurrentSession, loadSequenceRef, noteField, reportSaveFailure, resolvedNotebookId, saving, setNotes, setSaving, t]);
 
   return {
     rowActionRecordId, setRowActionRecordId,
@@ -317,5 +376,6 @@ export function useTableNoteLinking(input: UseTableNoteLinkingInput) {
     selectImageForCell,
     createBlankNote,
     requestDeleteLinkedNote,
+    requestDeleteTableRows,
   };
 }

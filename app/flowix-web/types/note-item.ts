@@ -34,6 +34,14 @@ export interface NoteListItem {
   properties: Record<string, unknown>;
 }
 
+export interface NoteDeleteBatchRequest {
+  kind: 'note-delete-batch';
+  rowCount: number;
+  notebookId: string;
+  relativePaths: string[];
+  removeDrafts?: () => Promise<boolean>;
+}
+
 export function noteListItemKey(item: NoteListItem): string {
   return item.renderKey ?? `path:${item.notebookId}:${item.relativePath}`;
 }

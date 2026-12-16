@@ -192,7 +192,7 @@ export function useLocalHtmlPreview(
         dataInflight.current += 1;
         const filename = `pasted-${crypto.randomUUID()}.${extensions[file.type]}`;
         void uploadInChunks(file, filename, { notebookId }).then((saved) => {
-          const prefix = `${notebookRoot}/attachments/`;
+          const prefix = `${notebookRoot}/`;
           const path = canonicalPath(saved.path);
           if (!path.startsWith(prefix)) throw new Error('图片保存位置无效');
           respond(requestId, { payload: { relativePath: path.slice(notebookRoot.length + 1) } });
@@ -210,7 +210,7 @@ export function useLocalHtmlPreview(
           if (!/\.(png|jpe?g|gif|webp|svg|bmp|ico|avif|tiff?|heic|heif)$/i.test(path)) throw new Error('请选择图片文件');
           const saved = await notebookAssets.saveFromPath(path, { notebookId });
           const absolute = saved?.path && canonicalPath(saved.path);
-          if (!absolute || !absolute.startsWith(prefix + 'attachments/')) throw new Error('图片保存位置无效');
+          if (!absolute || !absolute.startsWith(prefix)) throw new Error('图片保存位置无效');
           images.push(absolute.slice(prefix.length));
         }
         return { images };

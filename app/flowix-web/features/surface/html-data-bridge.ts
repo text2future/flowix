@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import YAML from 'yaml';
 
 import { collections, externalDocuments, files, memos, notebooks, notes, system, tags } from '@platform/tauri/client';
@@ -410,10 +411,9 @@ function noteHref(notebookId: string, notePath: string): string {
  * A collection *id* would not help: a page has no way to address one, and the
  * id is not what the caller who clicks a card wants — the surface is.
  */
-const COLLECTION_FILE = /\.(?:table|workdocs|lib)\.ya?ml$|\.index\.yaml$/i;
 
 function collectionHref(notebookId: string, relativePath: string): string {
-  return COLLECTION_FILE.test(relativePath) ? notebookOpenHref(notebookId, relativePath) : '';
+  return collectionFileKind(relativePath) ? notebookOpenHref(notebookId, relativePath) : '';
 }
 
 /** Title for records the note index does not cover (e.g. `.flowix/` records). */

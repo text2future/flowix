@@ -11,7 +11,7 @@ it('keeps note and asset filters together before field actions in the dataset me
   const root = createRoot(container);
   try {
     await act(async () => root.render(<TableDatasetMenu open saving={false}
-      t={(key) => key} onSave={async () => true} filterLabel="笔记筛选"
+      t={(key) => key} onSave={async () => true} filterLabel="笔记过滤"
       assetFilter={<button type="button">资料筛选</button>}>
       <button type="button">展示字段</button>
     </TableDatasetMenu>));
@@ -19,7 +19,7 @@ it('keeps note and asset filters together before field actions in the dataset me
     const menu = asset.parentElement!;
     const rows = [...menu.children];
     expect(rows[0]?.textContent).toContain('multidimensionalTable.autoCollect.browseAndSave');
-    expect(rows[1]?.textContent).toContain('笔记筛选');
+    expect(rows[1]?.textContent).toContain('笔记过滤');
     expect(rows[2]).toBe(asset);
     expect(rows[3]?.getAttribute('role')).toBe('separator');
     expect(rows[4]?.textContent).toBe('展示字段');
@@ -83,7 +83,7 @@ it.each((['Select', 'MultiSelect'] as const).flatMap((type) =>
     });
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith([second, first]);
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="管理数据集"]')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="字段管理"]')!.click());
     if (close === 'outside') {
       await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="编辑属性 Status"]')!.click());
     }
@@ -93,5 +93,56 @@ it.each((['Select', 'MultiSelect'] as const).flatMap((type) =>
     act(() => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+it.each(['应用', 'multidimensionalTable.autoCollect.reset'])('keeps other database criteria when a column filter uses %s', async (action) => {
+  const field: TableField = { id: 'fld_summary', property_key: 'summary', type: 'Text' };
+  const otherCondition = { field_id: '__note_filename__', operator: 'contains' as const, value: '发布' };
+  const onSave = vi.fn(async () => true);
+  function Harness() {
+    const [open, setOpen] = useState(false);
+    return <TableFieldHeader field={field} label="摘要" saving={false} open={open}
+      onOpenChange={setOpen} typeChoices={[]} customPresets={[]} systemPresets={[]}
+      t={(key) => key} typeLabel={(kind) => kind} typeIconKind={() => 'text'}
+      onSaveEdits={async () => true} onChangeType={async () => true} onApplyPreset={async () => true}
+      onManagePresets={() => {}}
+      datasetMenu={(onFilterOpenChange) => <TableDatasetMenu filterOnly embedded
+        scopedFieldId="summary" filterLabel="过滤" saving={false} t={(key) => key}
+        fields={[{ id: field.id, propertyKey: 'summary', label: '摘要', type: 'Text' }]}
+        config={{ condition: { match: 'any', path: '笔记', property_conditions: [
+          otherCondition, { field_id: field.id, operator: 'equals', value: '旧值' },
+        ] } }}
+        onFilterOpenChange={onFilterOpenChange} onSave={onSave}
+      />}
+    />;
+  }
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) => [...document.querySelectorAll('button')]
+    .find((element) => element.textContent === label);
+  try {
+    await act(async () => root.render(<Harness />));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="编辑属性 摘要"]')!.click());
+    const filterButton = [...document.querySelectorAll('button')].find((element) => element.textContent === '过滤已设置');
+    expect(filterButton).toBeDefined();
+    await act(async () => filterButton!.click());
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[aria-label^="属性条件"]');
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].value).toBe('旧值');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(inputs[0], '新值');
+      inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => button(action)!.click());
+    expect(onSave).toHaveBeenCalledWith({
+      match: 'any', path: '笔记', property_conditions: action === '应用'
+        ? [otherCondition, { field_id: field.id, operator: 'equals', value: '新值' }]
+        : [otherCondition],
+    });
+  } finally {
+    act(() => root.unmount());
+    host.remove();
   }
 });

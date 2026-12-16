@@ -213,19 +213,9 @@
       "count": 1
     }
   },
-  "app/flowix-web/features/media-library/media-library-reference-node.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/flowix-web/features/media-library/media-library-view.tsx": {
     "@typescript-eslint/no-restricted-imports": {
       "count": 2
-    }
-  },
-  "app/flowix-web/features/memo/components/file-type-icon.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
     }
   },
   "app/flowix-web/features/memo/components/memo-list.tsx": {
@@ -275,11 +265,6 @@
   },
   "app/flowix-web/features/memo/components/use-notebook-todo-count.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "app/flowix-web/features/memo/public/file-icon-api.ts": {
-    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },

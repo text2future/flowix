@@ -9,7 +9,6 @@
  * 同一个按钮、同一套「位置行」视觉，筛选按 tab 类型各自取舍。
  */
 import { useState } from 'react';
-import { useI18n } from '@/lib/i18n';
 import { CollectionDatasetMenu } from '@shared/ui/collection-dataset-menu';
 import { MediaLibraryFilterPanel } from '@features/media-library/public/surface-api';
 
@@ -19,11 +18,9 @@ export function FilesTabDatasetMenu({ fixedFolderPath, notebookAvailable, busy =
   notebookAvailable: boolean;
   busy?: boolean;
 }) {
-  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <CollectionDatasetMenu open={open} onOpenChange={setOpen} disabled={busy}
-      title={t('collection.dataset.location')} label={t('collection.dataset.manage')}
       location={<MediaLibraryFilterPanel
           fileName=""
           fileTypes={[]}

@@ -29,9 +29,7 @@ export async function selectPropertyImage(
     const prefix = `${canonicalDirectoryPath(notebook.path)}/`;
     const savedPath = canonicalPath(attachment.path);
     if (!savedPath.startsWith(prefix)) throw new Error('Saved image is outside the notebook');
-    const relativePath = savedPath.slice(prefix.length);
-    if (!relativePath.startsWith('attachments/')) throw new Error('Saved image is outside attachments');
-    return relativePath;
+    return savedPath.slice(prefix.length);
   } catch (error) {
     console.error('[PropertyImage] Failed to save image:', error);
     toast.error(t('document.properties.imageUploadFailed'));

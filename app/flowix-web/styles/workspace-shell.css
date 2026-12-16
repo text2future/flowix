@@ -79,7 +79,7 @@
 	}
 
 	/* Markdown viewer & Tiptap 编辑器: 跟随主题背景色,
-	 * 否则 dark/rock 下会出现白底与背景不同步。 */
+	 * 否则 dark/light 下会出现白底与背景不同步。 */
 	.markdown-body {
 		background: var(--card) !important;
 		--bgColor-default: var(--card);
@@ -119,6 +119,13 @@
 	 * (侧边栏 / 命令面板 / 输入框) 的默认选区色。 */
 	::selection {
 		background: color-mix(in oklch, var(--brand) 22%, transparent) !important;
+		color: inherit !important;
+	}
+
+	/* Important declarations in this layer outrank unlayered ones, so the
+	 * editor selection override must live here alongside the global rule. */
+	.markdown-editor .ProseMirror:not(.agent-composer__input-content):not(.ProseMirror-hideselection) ::selection {
+		background: var(--editor-selection-background) !important;
 		color: inherit !important;
 	}
 

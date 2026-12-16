@@ -3,6 +3,7 @@ import type { SessionSurfaceTarget } from '../model/session-target';
 import type { SessionNavigationEntry } from '../model/session-navigation';
 import { emptySessionTransaction } from '../model/session-navigation';
 import { getColumnSessionId, useWorkspaceSessionStore } from './workspace-session-store';
+import type { WorkspaceSurfaceOpenTarget } from '../model/surface-target';
 
 /** In-place target maintenance must preserve entry identity and navigation intent. */
 export function updateMainColumnTargets(transform: (target: SessionSurfaceTarget) => SessionSurfaceTarget) {
@@ -40,4 +41,17 @@ export function mapSessionEntries(id: WorkspaceSessionId, transform: (entry: Ses
         ? { ...emptySessionTransaction(), requestId: navigation.transaction.requestId + 1 } : navigation.transaction,
     } };
   });
+}
+
+export function pruneWorkspaceHistory(matches: (target: WorkspaceSurfaceOpenTarget) => boolean) {
+  const store = useWorkspaceSessionStore.getState();
+  for (const id of ['column-1', 'column-2'] as const) {
+    store.updateSession(id, (session) => {
+      const { navigation } = session;
+      const backStack = navigation.backStack.filter((entry) => !matches(entry.target));
+      const forwardStack = navigation.forwardStack.filter((entry) => !matches(entry.target));
+      if (backStack.length === navigation.backStack.length && forwardStack.length === navigation.forwardStack.length) return session;
+      return { ...session, navigation: { ...navigation, backStack, forwardStack } };
+    });
+  }
 }

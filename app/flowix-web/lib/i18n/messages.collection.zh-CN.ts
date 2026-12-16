@@ -111,16 +111,14 @@ const zhCN = {
   // 系统维护的时间字段：可读取、不可拖动修改
   "collection.readOnly": "只读",
   "collection.readOnlySystemTime": "创建时间和更新时间由系统维护，不能通过拖动修改",
-  "collection.filter.notes": "笔记筛选",
+  "collection.filter.notes": "笔记过滤",
   "collection.filter.assets": "资料筛选",
   "collection.addNote": "添加笔记",
   // 列表区域右键菜单（各 tab 共用一套，条目按 tab 类型给）
   "collection.areaMenu.importNotes": "导入笔记 .md",
   "collection.areaMenu.importFilesFailed": "{count} 个文件导入失败",
   "collection.areaMenu.onlyMarkdown": "只能导入 Markdown 笔记（.md）",
-  // 文件树 tab 的数据集合按钮：位置固定（= 集合所在文件夹），只有一条只读位置行
-  "collection.dataset.location": "数据集合",
-  "collection.dataset.manage": "管理数据集",
+  "collection.dataset.manage": "字段管理",
   // 保存冲突：自动重放一次仍撞车时载入磁盘版（用户需要知道自己看到的已是最新版）
   "collection.save.conflictReloaded": "集合文件再次发生变化，已载入最新版本，请重试",
   // 列表（work_documents）集合文件读盘失败：主表没有对应的友好文案 key，放分片里

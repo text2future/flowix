@@ -1,3 +1,4 @@
+import { isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
 import { canonicalPath, findOwningRoot, notebookRelativeDirectoryPath, samePath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
 
@@ -103,19 +104,6 @@ export function resolveFileBrowserBreadcrumbItems(
   ];
 }
 
-/** `.index.yaml` has no name of its own: the folder holding it IS the collection. */
-const COLLECTION_INDEX_FILE = /^\.index\.ya?ml$/i;
-/** Standalone collection files (`x.table.yaml` / `x.lib.yaml` / `x.workdocs.yaml`). */
-const COLLECTION_FILE_SUFFIX = /\.(?:table|lib|workdocs)\.ya?ml$/i;
-
-/** 集合文档的末段标签：集合名不是文件名，去掉集合后缀即可（`.workdocs` 也一样）。 */
-function documentSegmentLabel(label: string): string {
-  const stripped = COLLECTION_FILE_SUFFIX.test(label)
-    ? label.replace(COLLECTION_FILE_SUFFIX, '')
-    : displayTitleFromFilename(label);
-  return stripped || label;
-}
-
 /**
  * Breadcrumb for a document header: identical path split as the file browser,
  * but the current file is labelled with the file tree's display rule, so
@@ -137,12 +125,12 @@ export function resolveDocumentBreadcrumbItems(
   const items = resolveFileBrowserBreadcrumbItems(folderPath, activeFilePath);
   const last = items[items.length - 1];
   // `.index.yaml` 只是集合的索引文件：末两段（文件夹 + 索引文件）合并成一段当前文档。
-  if (items.length > 1 && last?.type === 'file' && COLLECTION_INDEX_FILE.test(last.label)) {
+  if (items.length > 1 && last?.type === 'file' && isFolderCollectionIndexPath(last.label)) {
     const collectionFolder = items[items.length - 2]!;
     return [...items.slice(0, -2), { ...collectionFolder, type: 'file' }];
   }
   return items.map((item) => (
-    item.type === 'file' ? { ...item, label: documentSegmentLabel(item.label) } : item
+    item.type === 'file' ? { ...item, label: displayTitleFromFilename(item.label) || item.label } : item
   ));
 }
 
@@ -186,7 +174,7 @@ function absolutePathTrail(filePath: string): FileBrowserBreadcrumbItem[] {
     return {
       path: current,
       type: isFile ? 'file' : 'folder',
-      label: isFile ? documentSegmentLabel(segment) : segment,
+      label: isFile ? displayTitleFromFilename(segment) || segment : segment,
       ...(isFile ? {} : { detached: true }),
     } satisfies FileBrowserBreadcrumbItem;
   });

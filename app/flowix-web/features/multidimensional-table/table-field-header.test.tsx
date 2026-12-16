@@ -495,7 +495,7 @@ describe('dataset panel close', () => {
       onSaveEdits={vi.fn(async () => true)}
       onSaveAutoCollect={onSaveAutoCollect}
     />));
-    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="管理数据集"]');
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="字段管理"]');
     await act(async () => trigger?.click());
     await act(async () => trigger?.click());
     expect(onSaveAutoCollect).not.toHaveBeenCalled();

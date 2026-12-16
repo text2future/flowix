@@ -1,6 +1,4 @@
-import { resourceKindFromPath } from '@features/content/public/content-api';
-
-import { isCollectionIndexFilename, isMediaLibraryFilename, isTableDocumentFilename } from '@/lib/utils';
+import { fileExtension, resourceKindFromPath } from '@features/content/public/content-api';
 
 import type {
   CollectionIndexItem,
@@ -74,11 +72,9 @@ export function resolveTreePinRoute(
   const resourceKind = item.resourceKind ?? resourceKindFromPath(item.name);
   if (item.type !== 'document' || resourceKind === 'note') return { kind: 'none' };
   if (target) return { kind: 'collection', target };
-  if (
-    isTableDocumentFilename(item.name)
-    || isMediaLibraryFilename(item.name)
-    || isCollectionIndexFilename(item.name)
-  ) {
+  // The document catalog rejects YAML. An indexed collection was handled above.
+  const extension = fileExtension(item.fullPath);
+  if (extension === 'yaml' || extension === 'yml') {
     return { kind: 'none' };
   }
   return { kind: 'document' };

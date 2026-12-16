@@ -27,7 +27,7 @@ import { PopupScrollArea } from '@shared/ui/popup-scroll-area';
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
-import { DotsThreeIcon, EyeIcon, EyeSlashIcon, PencilSimpleIcon, TrashSimpleIcon } from '@phosphor-icons/react';
+import { DotsThreeIcon, PencilSimpleIcon, TrashSimpleIcon } from '@phosphor-icons/react';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { Tooltip } from '@shared/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
@@ -269,17 +269,17 @@ export function CollectionViewMenu<TableField extends MenuField, TableView exten
           <span>{t('collection.menu.manageViews')}</span>
           <ChevronRight className="h-3.5 w-3.5 text-[var(--muted-foreground)]" aria-hidden="true" />
         </button>
-        <button type="button" aria-label={display.titleVisible ? t('collection.display.hideTitle') : t('collection.display.title')} aria-pressed={display.titleVisible} onClick={display.onToggleTitleVisibility} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)]">
+        <button type="button" role="switch" aria-label={t('collection.display.title')} aria-checked={display.titleVisible} onClick={display.onToggleTitleVisibility} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)]">
           <span>{t('collection.display.title')}</span>
-          {display.titleVisible
-            ? <EyeIcon size={16} weight="bold" className="text-[var(--brand)]" aria-hidden="true" />
-            : <EyeSlashIcon size={16} weight="bold" className="text-[var(--muted-foreground)]" aria-hidden="true" />}
+          <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${display.titleVisible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+            <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${display.titleVisible ? 'translate-x-4' : 'translate-x-0'}`} />
+          </span>
         </button>
-        {display.bannerVisible !== null ? <button type="button" disabled={!editable || saving} aria-label={display.bannerVisible ? t('collection.display.hideBanner') : t('collection.display.banner')} aria-pressed={display.bannerVisible} onClick={display.onToggleBannerVisibility} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
+        {display.bannerVisible !== null ? <button type="button" role="switch" disabled={!editable || saving} aria-label={t('collection.display.banner')} aria-checked={display.bannerVisible} onClick={display.onToggleBannerVisibility} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-[var(--hover-bg)] disabled:opacity-50">
           <span>{t('collection.display.banner')}</span>
-          {display.bannerVisible
-            ? <EyeIcon size={16} weight="bold" className="text-[var(--brand)]" aria-hidden="true" />
-            : <EyeSlashIcon size={16} weight="bold" className="text-[var(--muted-foreground)]" aria-hidden="true" />}
+          <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${display.bannerVisible ? 'bg-[var(--primary)]' : 'bg-[var(--muted)]'}`}>
+            <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--card)] shadow-sm transition-transform ${display.bannerVisible ? 'translate-x-4' : 'translate-x-0'}`} />
+          </span>
         </button> : null}
       </div> : step === 'manage' ? <div className="flex min-h-0 flex-col space-y-0.5">
         <div className="flex min-w-0 items-center gap-0.5 px-1.5 py-[0.35rem]">

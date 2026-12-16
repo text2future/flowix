@@ -18,6 +18,18 @@ describe('ContentIcon file mapping', () => {
     }
   });
 
+  it('shares one glyph across database suffixes and preserves ordinary YAML files', () => {
+    const database = markupFor('Projects.table.yaml');
+    expect(database).toContain('<ellipse');
+    for (const path of ['C:\\book\\Assets.LIB.YML', 'Work.workdocs.yaml', 'Projects.index.yaml']) {
+      expect(markupFor(path)).toBe(database);
+    }
+    expect(markupFor('folder/.index.yaml')).toContain('stroke-width="1.2"');
+    for (const path of ['folder/.index.yml', '.table.yaml', 'config.yaml', 'Projects.index.yaml.bak']) {
+      expect(markupFor(path)).not.toContain('<ellipse');
+    }
+  });
+
   it('keeps dedicated glyphs for categories that have them', () => {
     expect(markupFor('manual.pdf')).toContain('#FF5959'); // PdfFileIcon 红色纸面
     expect(markupFor('budget.xlsx')).toContain('#2BBC6B'); // SpreadsheetFileIcon 绿色表头

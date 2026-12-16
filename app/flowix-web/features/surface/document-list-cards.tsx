@@ -1,6 +1,8 @@
 'use client';
 
 import { matchesAssetCollectionFilter } from '@features/collection/public/asset-filter-api';
+import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
+import { collectionFileKind } from '@/lib/collection-file-kind';
 
 /**
  * 集合列表里的三种卡片：图墙卡（媒体库）、工作文档卡、普通文件/文件夹卡。
@@ -15,7 +17,7 @@ import { externalFileViewKind, fileExtension, isCodeTextFilePath } from '@featur
 import { canonicalPath } from '@/lib/path';
 import { useI18n } from '@/lib/i18n';
 import { matchesMediaCollectionFilter } from '@features/media-library/public/model-api';
-import { NoteContentIcon as NotebookTreeFileIcon, NotebookTreeResourceIcon } from '@features/content/public/content-api';
+import { NoteContentIcon as NotebookTreeFileIcon, ContentIcon } from '@features/content/public/content-api';
 import { requestMediaPreview } from './media-preview-tasks';
 import { Button } from '@shared/ui/button';
 import { formatUpdatedAt, formatUpdatedAgo } from '@/lib/collection-updated-time';
@@ -263,7 +265,9 @@ export const WorkDocumentListRow = memo(function WorkDocumentListRow({ item, not
       {preview
         ? <img src={preview} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
         : <span className="flex h-full w-full items-center justify-center">
-          <NotebookTreeResourceIcon path={item.fullPath} className="h-12 w-12 text-[var(--muted-foreground)]" />
+          {collectionFileKind(item.fullPath)
+            ? <CollectionResourceIcon filePath={item.fullPath} notebookPath={notebookPath} className="h-12 w-12 object-contain text-[var(--muted-foreground)]" loadWhenVisible />
+            : <ContentIcon content={{ kind: 'file', path: item.fullPath }} className="h-12 w-12 text-[var(--muted-foreground)]" />}
         </span>}
     </span>
     <span className="mt-1.5 h-5 w-full min-w-0 truncate px-3 text-sm font-medium leading-5 text-[var(--foreground)]">{item.resourceKind === 'folder' ? item.name : item.name.replace(/\.[^.]+$/, '')}</span>

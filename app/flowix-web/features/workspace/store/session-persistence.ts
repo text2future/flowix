@@ -10,6 +10,25 @@ import { clampSplitRatio } from '../model/browser-column-layout';
 export function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+export function persistWorkspaceSession({ navigation, headerState, viewStates }: WorkspaceSession) {
+  const { current, backStack, forwardStack } = navigation;
+  return { headerState, viewStates, navigation: { current, backStack, forwardStack } };
+}
+
+export function migrateWorkspaceSnapshot(value: unknown, version: number) {
+  if (version >= 6 || !record(value) || !record(value.sessions)) return {};
+  if (record(value.sessions['column-1']) || record(value.sessions['column-2'])) return value;
+  const { 'primary-session': primary, 'secondary-session': secondary } = value.sessions;
+  if (!record(primary) && !record(secondary)) return {};
+  const hosts = record(value.hosts) ? value.hosts : {};
+  const swapped = hosts['main-third'] === 'secondary-session' && hosts['browser-column'] === 'primary-session';
+  return {
+    sessions: { 'column-1': primary, 'column-2': secondary },
+    placement: swapped ? { 0: 'column-2', 1: 'column-1' } : undefined,
+    browserLayout: value.browserLayout,
+  };
+}
 export function parseSessionTarget(value: unknown): WorkspaceSurfaceOpenTarget | null {
   if (!record(value)) return null;
   const text = (key: string) => typeof value[key] === 'string' && Boolean(value[key]);
@@ -27,7 +46,8 @@ export function parseSessionTarget(value: unknown): WorkspaceSurfaceOpenTarget |
     case 'table': case 'media-library': if (!text('filePath')) return null; break;
     case 'collection':
       if (!text('notebookId') || !text('collectionId') || !text('displayId') || !text('filePath')
-        || !text('notebookPath') || !['table', 'media_library', 'work_documents'].includes(String(value.collectionType))) return null;
+        || !text('notebookPath') || typeof value.collectionType !== 'string'
+        || !['table', 'media_library', 'work_documents', 'hybrid'].includes(value.collectionType)) return null;
       break;
     case 'collection-reference': if (!text('notebookId') || !text('collectionId')) return null; break;
     case 'plugin-workbench':
@@ -58,8 +78,18 @@ export function restoreCanonicalSession(value: unknown, fallback: WorkspaceSessi
     const current: SessionCurrentEntry | null = parsed && parsed.target.kind !== 'collection-reference'
       ? { ...parsed, target: parsed.target.kind === 'external'
         ? { ...parsed.target, transitionId: null } : parsed.target } : null;
-    const stack = (items: unknown) => Array.isArray(items)
-      ? items.flatMap((entry) => { const next = parseEntry(entry); return next ? [next] : []; }).slice(-SESSION_HISTORY_LIMIT) : [];
+    const seen = new Set(current ? [current.id] : []);
+    const stack = (items: unknown): SessionNavigationEntry[] => {
+      if (!Array.isArray(items)) return [];
+      const entries: SessionNavigationEntry[] = [];
+      for (let index = items.length - 1; index >= 0 && entries.length < SESSION_HISTORY_LIMIT; index--) {
+        const entry = parseEntry(items[index]);
+        if (!entry || seen.has(entry.id)) continue;
+        seen.add(entry.id);
+        entries.push(entry);
+      }
+      return entries.reverse();
+    };
     navigation = { current, backStack: stack(saved.backStack), forwardStack: stack(saved.forwardStack),
       transaction: { ...emptySessionTransaction(), phase: current ? 'committed' : 'idle' } };
   }

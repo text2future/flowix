@@ -15,10 +15,9 @@ export async function deleteMainExternalDocument(expectedFilePath?: string): Pro
   if (expectedFilePath && !samePath(session.fileIdentity.path, expectedFilePath)) return 'different-file';
   if (!await deleteExternalDocument(session)) return 'unsaved';
   useBrowserColumnStore.getState().clearExternalPath(session.fileIdentity.path);
-  if (getWorkspaceDocumentState().activeExternalSession?.fileIdentity.displayId === session.fileIdentity.displayId) {
+  const cleared = await clearWorkspaceTargetForDeletedFile(session.fileIdentity.path);
+  if (!cleared && getWorkspaceDocumentState().activeExternalSession?.fileIdentity.displayId === session.fileIdentity.displayId) {
     await clearWorkspaceDocument();
-  } else {
-    await clearWorkspaceTargetForDeletedFile(session.fileIdentity.path);
   }
   return 'deleted';
 }

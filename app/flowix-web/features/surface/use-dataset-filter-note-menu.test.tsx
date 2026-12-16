@@ -10,15 +10,15 @@ it('expands note conditions inside the asset dataset menu without forwarding to 
   const forward = vi.fn();
   function AssetMenu() {
     const filter = useDatasetFilter({ condition: {}, notebookPath: '', onChange: async () => true });
-    return filter.renderMenu({ title: '资料筛选', set: '已设置', empty: '未设置', label: '数据集合',
-      otherFilter: { label: '笔记筛选', onSelect: forward } });
+    return filter.renderMenu({ title: '资料筛选', set: '已设置', empty: '未设置',
+      otherFilter: { label: '笔记过滤', onSelect: forward } });
   }
   function Harness() {
     const [target, setTarget] = useState<HTMLDivElement | null>(null);
     return <CollectionNoteFilterSlot.Provider value={{ target, setTarget }}>
       <AssetMenu />
       {target && createPortal(<NoteFilterMenu filterOnly embedded saving={false}
-        t={(key) => key} onSave={async () => true} filterLabel="笔记筛选" />, target)}
+        t={(key) => key} onSave={async () => true} filterLabel="笔记过滤" />, target)}
     </CollectionNoteFilterSlot.Provider>;
   }
   const container = document.createElement('div');
@@ -26,8 +26,8 @@ it('expands note conditions inside the asset dataset menu without forwarding to 
   const root = createRoot(container);
   try {
     await act(async () => root.render(<Harness />));
-    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="数据集合"]')!.click());
-    const note = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('笔记筛选'))!;
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="字段管理"][title="字段管理"]')!.click());
+    const note = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('笔记过滤'))!;
     await act(async () => note.click());
     expect(forward).not.toHaveBeenCalled();
     expect(document.body.contains(note)).toBe(true);

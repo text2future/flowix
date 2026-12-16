@@ -64,6 +64,7 @@ export interface DocTreeItem {
  */
 export interface NotebookViewPreferences {
   defaultCreateFolder: string | null;
+  resourceFolder?: string;
 }
 
 export interface NotebookFolderOption {
@@ -294,7 +295,7 @@ export interface DocxMarkdownImage {
   // ancestors. Folder surfaces must never re-derive it from folder names.
   isIndexExcluded: (filePath: string) =>
     invoke<boolean>('is_path_index_excluded', { filePath }),
-  setNotebookViewPreferences: (notebookPath: string, preferences: NotebookViewPreferences) =>
+  setNotebookViewPreferences: (notebookPath: string, preferences: Partial<NotebookViewPreferences>) =>
     invoke<void>('set_notebook_view_preferences', { notebookPath, preferences }),
   watchRoot: (rootPath: string) =>
     invoke<string>('watch_file_browser_root', { rootPath }),

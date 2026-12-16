@@ -8,7 +8,7 @@
  * 默认展示色块背景；用户可在悬浮工具条里「切换图片」打开换图弹窗，
  * 三个 tab 切换图源：「内部选择」从笔记本内图片里选一张、「在线图库」选一条
  * 在线链接（统一按 900×200 裁切后写 `banner_image`）、「上传」从本地上传
- * （落盘到笔记本 `attachments/` 后引用其相对路径）。本地相对路径与在线 URL
+ * （落盘到笔记本的资源文件夹 后引用其相对路径）。本地相对路径与在线 URL
  * 共用集合属性 `banner_image`（Text），渲染时按 `http(s)://` 前缀区分；也可在
  * 「···」菜单里隐藏头图（属性 `banner_hidden`）。没有可用图片、或在线图加载
  * 失败时（离线 / 链接失效）铺一条同高的浅色纯色占位，色相由集合标题派生且
@@ -41,16 +41,16 @@ const IMAGE_FILE_PATTERN = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif|tif|tiff|heic
 /** 在线图库链接（Unsplash 直链等）：`banner_image` 里以 http(s) 开头即为在线图。 */
 const REMOTE_IMAGE_PATTERN = /^https?:\/\//i;
 
-/** 下拉列表项：来自媒体库的资源，或刚上传到 `attachments/` 的图（不在媒体库里）。 */
+/** 下拉列表项：来自媒体库的资源，或刚上传到资源文件夹的图（不在媒体库里）。 */
 interface BannerImageOption {
   relativePath: string;
   modifiedMs: number;
 }
 
 /**
- * 把本机图片存进笔记本 `attachments/`，返回可直接写进 `banner_image` 的笔记本相对路径。
+ * 把本机图片存进笔记本的资源文件夹，返回可直接写进 `banner_image` 的笔记本相对路径。
  * 相对路径是唯一可信的引用形式（集合文件可能被移动/分享），所以这里拒绝任何
- * 落在 attachments/ 之外的落点。
+ * 笔记本之外的落点。
  */
 export async function saveBannerImage(
   notebook: { id: string; path: string },
@@ -62,15 +62,13 @@ export async function saveBannerImage(
       toast.error(t('collection.banner.imageOnly'));
       return null;
     }
-    // 不传 reuseNotebookFile：顶图一律落到 attachments/，避免引用集合范围外的路径。
+    // 不传 reuseNotebookFile：顶图一律落到资源文件夹，避免引用集合范围外的路径。
     const saved = await notebookAssets.saveFromPath(sourcePath, { notebookId: notebook.id });
     if (!saved?.path) throw new Error('Attachment save returned no path');
     const prefix = `${canonicalDirectoryPath(notebook.path)}/`;
     const savedPath = canonicalPath(saved.path);
     if (!savedPath.startsWith(prefix)) throw new Error('Saved banner image is outside the notebook');
-    const relative = savedPath.slice(prefix.length);
-    if (!relative.startsWith('attachments/')) throw new Error('Saved banner image is outside attachments');
-    return relative;
+    return savedPath.slice(prefix.length);
   } catch (error) {
     console.error('[CollectionBanner] Failed to save banner image:', error);
     toast.error(t('collection.banner.uploadFailed'));
@@ -80,7 +78,7 @@ export async function saveBannerImage(
 
 export interface CollectionBannerProps {
   notebookPath: string | null;
-  /** 上传落盘要用（`save_notebook_asset` 按笔记本归属找 `attachments/`）。 */
+  /** 上传落盘要用（`save_notebook_asset` 按笔记本归属找资源文件夹）。 */
   notebookId: string | null;
   /** 集合标题：没有可用图片时用它派生占位渐变（不落库）。 */
   title: string;
@@ -125,7 +123,7 @@ export function CollectionBanner({
   }, [depth, notebookPath, relativePath]);
 
   /**
-   * 下拉列表：媒体库图片；若当前头图是上传来的（在 `attachments/`，不进媒体库索引），
+   * 下拉列表：媒体库图片；若当前头图是上传来的（在资源文件夹，不进媒体库索引），
    * 把它补到最前面，保证「现在用的是哪张」在列表里始终可见。
    * 在线链接头图不属于本地列表，单独在「在线图库」分组里高亮。
    */
@@ -160,7 +158,7 @@ export function CollectionBanner({
   }, [images, notebookPath, selectedImage]);
 
   /**
-   * 上传图片并直接用作头图：`save_notebook_asset` 默认落在笔记本 `attachments/`
+   * 上传图片并直接用作头图：`save_notebook_asset` 默认落在笔记本的资源文件夹
    * （同名同内容会复用已有文件），拿到绝对路径后换算成笔记本相对路径写进
    * `banner_image`，横幅与媒体库都不需要重新扫描。
    */
@@ -386,7 +384,7 @@ function OnlineImageGrid({
   </div>;
 }
 
-/** 「上传」tab：点到本地面板选一张，落盘到 `attachments/` 后立刻用作头图。 */
+/** 「上传」tab：点到本地面板选一张，落盘到资源文件夹后立刻用作头图。 */
 function UploadPanel({ uploading, onUpload }: { uploading: boolean; onUpload: () => void }) {
   const { t } = useI18n();
   return <div className="p-1 pb-1">

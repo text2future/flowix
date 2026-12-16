@@ -92,6 +92,7 @@ export function FolderFileTree({
   folderIcon: FolderIcon,
   headerLeading,
   showRowMenu = true,
+  compactHeader = false,
 }: {
   folderPath: string;
   folderName: string;
@@ -115,6 +116,8 @@ export function FolderFileTree({
   headerLeading?: ReactNode;
   /** Popover trees hide the row-end `···` menu; right-click still offers the same actions. */
   showRowMenu?: boolean;
+  /** Breadcrumb popovers use the history-title look: small muted label on a shorter row. */
+  compactHeader?: boolean;
 }) {
   const { t } = useI18n();
   const [showScrollTopHint, setShowScrollTopHint] = useState(false);
@@ -540,8 +543,12 @@ export function FolderFileTree({
       className,
       embedded && 'border-l-0',
     )}>
-      {/* 标题行 ── 标题右侧下拉菜单用于在访达中显示当前资料文件夹。 */}
-      <div className={cn('flex items-center justify-between py-1.5 gap-2', contentSized ? 'px-3' : 'px-2')}>
+      {/* 标题行 ── 面包屑弹层整体套用历史记录标题的样式：shrink-0 px-2 py-1
+          text-xs text-[var(--muted-foreground)]，常规树保留原有主标题。 */}
+      <div className={cn('flex items-center justify-between gap-2',
+        compactHeader
+          ? 'shrink-0 px-3 py-1 text-xs text-[var(--muted-foreground)]'
+          : contentSized ? 'px-3 py-1.5' : 'px-2 py-1.5')}>
         <div className="flex min-w-0 flex-1 items-center gap-0">
           {headerLeading}
           {embedded && onRequestClose && (
@@ -556,7 +563,7 @@ export function FolderFileTree({
             </button>
           )}
           <div
-            className="truncate text-sm font-medium text-[var(--foreground)]"
+            className={cn('truncate', compactHeader ? '' : 'text-sm font-medium text-[var(--foreground)]')}
             title={tree.error ? t('memo.fileTree.unreadable') : folderPath}
           >
             {closeLabel}
@@ -569,11 +576,12 @@ export function FolderFileTree({
               aria-label={t('memo.fileTree.collapseAll')}
               onClick={() => tree.collapseAll()}
               className={cn(
-                'flex h-7 w-7 items-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]',
+                'flex items-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]',
+                compactHeader ? 'h-6 w-6' : 'h-7 w-7',
                 contentSized ? 'justify-end' : 'justify-center',
               )}
             >
-              <FoldVertical aria-hidden="true" className="h-3.5 w-3.5" />
+              <FoldVertical aria-hidden="true" className={compactHeader ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
             </button>
           </Tooltip>
         </div>

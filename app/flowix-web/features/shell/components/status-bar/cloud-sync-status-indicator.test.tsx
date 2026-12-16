@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CloudSyncStatusIndicator } from './cloud-sync-status-indicator';
 
-type TestStatus = { notebookId: string; runId: string; startedAt: number; state: string; phase: string };
+type TestStatus = { notebookId: string; runId: string; startedAt: number; state: string; phase: string; lastError?: string; writable?: boolean; quotaFull?: boolean };
 
 const mocks = vi.hoisted(() => ({
   access: vi.fn(), state: vi.fn(), notebook: vi.fn(), enable: vi.fn(), sync: vi.fn(),
@@ -149,4 +149,52 @@ it('shows the signed-out tooltip when the account signs out while the notebook s
   await act(async () => { mocks.onCloudState?.(); });
   await flush();
   expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
+});
+
+it('shows only cloud-off after signing out with a retained sync failure', async () => {
+  mocks.notebook.mockResolvedValue({ notebookId: 'linked', enabled: true });
+  mocks.access.mockResolvedValueOnce({ target: 'official', canUpload: true })
+    .mockResolvedValue({ target: 'official', canUpload: false });
+  mocks.state.mockResolvedValue({ authenticated: false });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="linked" />); });
+  await flush();
+  await act(async () => { mocks.onStatus!({ notebookId: 'linked', runId: 'run', startedAt: 1, state: 'error', phase: 'complete', lastError: 'not authenticated' }); });
+  expect(host.querySelector('button[aria-label="cloudSync.failed.title"]')).not.toBeNull();
+  await act(async () => { mocks.onCloudState?.(); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
+  expect(host.querySelector('button[aria-label="cloudSync.failed.title"]')).toBeNull();
+  expect(host.querySelectorAll('svg')).toHaveLength(1);
+});
+
+it('prioritizes a retained failure over a retry and degraded state', async () => {
+  mocks.notebook.mockResolvedValue({ notebookId: 'linked', enabled: true });
+  mocks.access.mockResolvedValue({ target: 'customS3', canUpload: true });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="linked" />); });
+  await flush();
+  await act(async () => {
+    mocks.onStatus!({ notebookId: 'linked', runId: 'first', startedAt: 1, state: 'error', phase: 'complete', lastError: 'network unavailable' });
+    mocks.onStatus!({ notebookId: 'linked', runId: 'retry', startedAt: 2, state: 'syncing', phase: 'upload', writable: false, quotaFull: true });
+  });
+  expect(host.querySelector('button[aria-label="cloudSync.failed.title"]')).not.toBeNull();
+  expect(host.querySelectorAll('svg')).toHaveLength(1);
+  expect(host.querySelector('[aria-label="shell.statusBar.uploading"]')).toBeNull();
+  expect(host.querySelector('[aria-label="cloudSync.readOnly.title"]')).toBeNull();
+});
+
+it('ignores an older storage check that finishes after sign-out', async () => {
+  let resolveOldAccess!: (value: { target: string; canUpload: boolean }) => void;
+  mocks.notebook.mockResolvedValue({ notebookId: 'linked', enabled: true });
+  mocks.access.mockReturnValueOnce(new Promise((resolve) => { resolveOldAccess = resolve; }))
+    .mockResolvedValue({ target: 'official', canUpload: false });
+  mocks.state.mockResolvedValue({ authenticated: false });
+  await act(async () => { root.render(<CloudSyncStatusIndicator notebookId="linked" />); });
+  await flush();
+  await act(async () => { mocks.onCloudState?.(); });
+  await flush();
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
+
+  await act(async () => { resolveOldAccess({ target: 'official', canUpload: true }); });
+  expect(host.querySelector(`button[aria-label="${SIGNED_OUT_LABEL}"]`)).not.toBeNull();
+  expect(host.querySelectorAll('svg')).toHaveLength(1);
 });

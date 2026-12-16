@@ -1,6 +1,5 @@
 'use client';
 
-import { collectionDefaultIcon } from '@features/collection/public/appearance-api';
 
 import { CollectionNoteFilterSlot } from '@shared/ui/collection-note-filter-slot';
 
@@ -129,7 +128,7 @@ export function CollectionShell({ host, filePath: filePathProp = null, folderPat
   const collectionKey = expectedCollectionId ?? existing?.collectionId ?? sourceIndexPath;
   useEffect(() => { setNoteViewId(tableProps.initialViewId ?? null); }, [collectionKey, tableProps.initialViewId]);
   /** 自定义图标（属性图标 URL）：文件夹与集合都从各自的外观属性 `icon` 读。 */
-  const defaultIcon = folderOnly ? 'folder' as const : collectionDefaultIcon(existing?.views ?? []);
+  const defaultIcon = headerTitle.kind === 'folder' ? 'folder' as const : 'database' as const;
   const collectionIconSrc = usePropertyIconSrc(icon.value);
   const { active: activeHostTab, activeDomain, list: hostTabList, mountDomain, selectNoteView } = tabs;
   /** Which panel temporarily owns the shared action slot while its filter menu is open. */

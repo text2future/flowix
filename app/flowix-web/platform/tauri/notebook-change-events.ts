@@ -12,6 +12,7 @@ interface PathNoteChangedPayload {
   created?: boolean;
   directory?: boolean;
   deleted?: boolean;
+  batchMember?: boolean;
   source?: 'external_tool';
   originWindowLabel?: string;
   entry?: NoteEntry;
@@ -43,7 +44,7 @@ export type NotebookChange = (
   | { kind: 'path-moved'; notebookId: string; relativePath: string; previousRelativePath: string; directory: boolean }
   | { kind: 'resource-created'; notebookId: string; relativePath: string; source?: 'external_tool'; originWindowLabel?: string }
   | { kind: 'resource-updated'; notebookId: string; relativePath: string; entry: NoteEntry; originWindowLabel?: string; previousFavorited?: boolean }
-  | { kind: 'resource-deleted'; notebookId: string; relativePath: string }
+  | { kind: 'resource-deleted'; notebookId: string; relativePath: string; batchMember?: true }
   | { kind: 'query-invalidated'; notebookId: string; relativePath: string | null }
 ) & { changeId?: string };
 
@@ -122,7 +123,10 @@ export function normalizeNotebookChange(payload: PathNoteChangedPayload): Notebo
     };
   }
   if (relativePath && payload.deleted) {
-    return { kind: 'resource-deleted', notebookId, relativePath, changeId: payload.changeId };
+    return {
+      kind: 'resource-deleted', notebookId, relativePath, changeId: payload.changeId,
+      ...(payload.batchMember ? { batchMember: true } : {}),
+    };
   }
   if (relativePath && previousRelativePath && relativePath !== previousRelativePath) {
     return {

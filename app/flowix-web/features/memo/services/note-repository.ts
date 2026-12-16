@@ -44,6 +44,7 @@ export const noteRepository = {
   create: (tag: string | undefined, notebookId: string, parentRelativePath?: string, title?: string) =>
     notes.create(notebookId, tag, parentRelativePath, title),
   delete: (path: string) => notes.delete(path),
+  deleteBatch: (notebookId: string, paths: string[]) => notes.deleteBatch(notebookId, paths),
   favorite: (path: string, _expectedCacheId?: string) => setFavorite(path, true),
   unfavorite: (path: string, _expectedCacheId?: string) => setFavorite(path, false),
   setColors: (path: string, colors: NoteColor[], _expectedCacheId?: string) => setDocumentProperties(path, { flowix_colors: colors }),

@@ -365,7 +365,9 @@ impl ExternalDocumentWatchState {
                     .filter_map(|config| {
                         let root = Path::new(&config.path);
                         let relative = path.strip_prefix(root).ok()?;
-                        if relative.starts_with("attachments") || relative.starts_with(".flowix") {
+                        if flowix_core::memo_file::is_notebook_resource_path(root, relative)
+                            || relative.starts_with(".flowix")
+                        {
                             return None;
                         }
                         Some((config, relative))

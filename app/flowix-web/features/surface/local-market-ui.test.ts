@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalUrl } from '@/lib/url';
-import { isLocalMarketUiUrl, marketUiAssetUrl, marketUiEntryUrl, marketUiViewForUrl } from '@shared/lib/market-ui-url';
+import { isLocalMarketUiUrl, marketUiAssetUrl, marketUiEntryUrl, marketUiViewForUrl, pluginMarketBundleVersion } from '@shared/lib/market-ui-url';
 import { skillMarketContentOriginForUrl, skillMarketLanguageForUrl, skillMarketUrlForLanguage } from '@features/surface/skill-market-origin';
 
 describe('local market URL contract', () => {
@@ -37,10 +37,12 @@ describe('local market URL contract', () => {
     }
   }
   it('recognizes plugin-market bundle paths and preserves language navigation', () => {
-    const raw = 'asset://localhost/%2FUsers%2Fdemo%2Fplugin-market-ui%2Fprod%2Fversions%2F1.0.0%2Findex.html';
+    const raw = 'asset://localhost/%2FUsers%2Fdemo%2Fplugin-market-ui%2Fcn-staging%2Fversions%2F1.0.0%2Findex.html';
     expect(isLocalMarketUiUrl(raw)).toBe(true);
+    expect(pluginMarketBundleVersion(raw)).toBe('1.0.0');
+    expect(pluginMarketBundleVersion(raw.replace('plugin-market-ui', 'skill-market-ui'))).toBeUndefined();
     const english = skillMarketUrlForLanguage(raw, 'en-US')!;
-    expect(decodeURIComponent(new URL(english).pathname)).toMatch(/plugin-market-ui\/prod\/versions\/1\.0\.0\/en\/index\.html$/);
+    expect(decodeURIComponent(new URL(english).pathname)).toMatch(/plugin-market-ui\/cn-staging\/versions\/1\.0\.0\/en\/index\.html$/);
     expect(skillMarketLanguageForUrl(english)).toBe('en-US');
     expect(skillMarketUrlForLanguage(english, 'zh-CN')).toBe(marketUiAssetUrl(raw).href);
   });

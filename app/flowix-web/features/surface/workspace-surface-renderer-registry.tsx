@@ -138,10 +138,7 @@ export function getWorkspaceSurfaceRendererDefinition(surface: WorkspaceSurfaceR
   const definition = workspaceSurfaceRendererRegistry[surface.kind];
   if (surface.kind !== 'file-browser' || !surface.props.activeFilePath) return definition;
   const props = surface.props;
-  const fileKind = props.collectionType === 'table' || props.collectionType === 'hybrid' ? 'table'
-    : props.collectionType === 'media_library' ? 'media-library'
-    : props.collectionType === 'work_documents' ? 'work-documents'
-    : resolveWorkspaceFileSurfaceKind(props.activeFilePath!);
+  const fileKind = resolveWorkspaceFileSurfaceKind(props.activeFilePath!, null, false, props.collectionType);
   const contentKind = `file-${fileKind}` as const;
   return { ...definition, appearance: workspaceSurfaceAppearance(contentKind), capabilities: workspaceSurfaceCapabilities(contentKind) };
 }
@@ -160,10 +157,7 @@ function initialSurfaceSkeleton(surface: WorkspaceSurfaceRendererData): InitialS
   if (surface.kind === 'file-work-documents') return 'work-documents';
   if (surface.kind === 'collection') return null;
   if (surface.kind !== 'file-browser' || !surface.props.activeFilePath) return null;
-  const fileKind = surface.props.collectionType === 'table' || surface.props.collectionType === 'hybrid' ? 'table'
-    : surface.props.collectionType === 'media_library' ? 'media-library'
-    : surface.props.collectionType === 'work_documents' ? 'work-documents'
-    : resolveWorkspaceFileSurfaceKind(surface.props.activeFilePath);
+  const fileKind = resolveWorkspaceFileSurfaceKind(surface.props.activeFilePath!, null, false, surface.props.collectionType);
   return fileKind === 'csv' || fileKind === 'table' || fileKind === 'media-library' || fileKind === 'work-documents'
     ? fileKind : null;
 }

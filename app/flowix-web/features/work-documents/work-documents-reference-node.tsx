@@ -112,7 +112,8 @@ function WorkDocumentsReferenceContent({ attrs, currentNotebookId, editable, onR
       <div className="mb-1.5 flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
           <CollectionTitle
-            kind="work_documents"
+            filePath={filePath}
+            notebookPath={notebook?.path ?? null}
             title={displayName}
             inputLabel={t('workDocuments.titleLabel')}
             renameLabel={t('workDocuments.renameLabel')}

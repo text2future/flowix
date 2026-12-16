@@ -1,7 +1,7 @@
 import { retainSessionViewStates } from '../model/session-view-retention';
 import { SESSION_HEADER_STATE_LIMIT } from '../model/session-limits';
 import { commitSessionTarget, type CommitSessionTargetOptions } from '../model/session-navigation-reducer';
-import { record, restoreCanonicalSession, restoreBrowserLayout } from './session-persistence';
+import { migrateWorkspaceSnapshot, persistWorkspaceSession, record, restoreCanonicalSession, restoreBrowserLayout } from './session-persistence';
 import { BROWSER_COLUMN_DEFAULT_SPLIT_RATIO } from '../model/browser-column-layout';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -56,8 +56,11 @@ export const useWorkspaceSessionStore = create<WorkspaceSessionState>()(persist(
 }), {
   name: 'flowix.workspace.session-placement',
   version: 6,
-  migrate: () => ({}),
-  partialize: (state) => ({ sessions: state.sessions, placement: state.placement, browserLayout: state.browserLayout }),
+  migrate: migrateWorkspaceSnapshot,
+  partialize: ({ sessions, placement, browserLayout }) => ({
+    sessions: { 'column-1': persistWorkspaceSession(sessions['column-1']), 'column-2': persistWorkspaceSession(sessions['column-2']) },
+    placement, browserLayout,
+  }),
   merge: (persisted, current) => {
     if (!record(persisted)) return current;
     const sessions = { ...current.sessions };

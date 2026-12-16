@@ -5,6 +5,7 @@ import { Crown, Monitor } from 'lucide-react';
 import { DEFAULT_THEME_ID, THEME_OPTIONS, isMemberTheme, sanitizeTheme, type ThemeId } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { SectionHeader, FIELD_TITLE_CLASS } from '@features/preferences/sections/primitives';
+import { Tooltip } from '@shared/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import { useMembershipAccess } from '@features/preferences/public/membership';
 import { setThemePreference } from '@features/preferences/public/runtime-api';
@@ -15,7 +16,7 @@ interface ThemeSectionProps {
   updateSettings: (updates: Partial<{ theme: ThemeId }>) => Promise<void>;
 }
 
-const THEME_DISPLAY_ORDER: readonly ThemeId[] = ['system', 'rock', 'dark', 'light', 'ember', 'everforest', 'rose-pine-dawn', 'ulysses', 'tokyo', 'ayu-mirage', 'mist'];
+const THEME_DISPLAY_ORDER: readonly ThemeId[] = ['system', 'light', 'dark', 'whale-blue', 'ember', 'everforest', 'rose-pine-dawn', 'ulysses', 'tokyo', 'ayu-mirage', 'mist'];
 
 /**
  * 主题预览卡片。点击即应用; 当前激活卡片有强边框 + 右上角对勾。
@@ -54,7 +55,7 @@ function ThemeCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        'group relative w-full rounded-[var(--radius)] border p-1.5 text-left transition-colors',
+        'group relative flex w-full min-w-0 flex-col rounded-[var(--radius)] border p-1.5 text-left transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]',
         active
           ? 'border-[var(--border)] bg-[var(--muted)]'
@@ -63,15 +64,16 @@ function ThemeCard({
     >
       {/* Preview mock window — 主界面双列骨架 (flex 行布局: 左文件树列 + 右内容列) */}
       <div
-        className="relative flex h-28 w-full overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--theme-preview-background)]"
+        className="relative flex aspect-[16/11] w-full overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--theme-preview-background)]"
         style={previewStyle}
         data-theme-preview-dark={id === 'dark' || id === 'mist' || id === 'ayu-mirage' ? 'true' : undefined}
       >
         {memberOnly && (
-          <span className="absolute right-1.5 top-1.5 z-10 inline-flex shrink-0 items-center gap-0.5 rounded-md border border-amber-500/40 bg-amber-100 px-1 py-px text-xs text-amber-900 dark:border-amber-300/30 dark:bg-amber-950 dark:text-amber-200">
-            <Crown className="size-3" aria-hidden="true" />
-            {t('preferences.theme.member')}
-          </span>
+          <Tooltip content={t('preferences.theme.memberTooltip')}>
+            <span className="absolute right-1.5 top-1.5 z-10 inline-flex shrink-0 items-center rounded-md border border-amber-500/40 bg-amber-100 px-1 py-px text-amber-900 dark:border-amber-300/30 dark:bg-amber-950 dark:text-amber-200">
+              <Crown className="size-3" aria-hidden="true" />
+            </span>
+          </Tooltip>
         )}
         {id === 'system' ? (
           // 「跟随系统」用左浅右深的对角分割图直观示意
@@ -136,7 +138,7 @@ function ThemeCard({
 
 export function ThemeSection({ settings, updateSettings }: ThemeSectionProps) {
   const { t } = useI18n();
-  const { active: canUseMemberThemes } = useMembershipAccess();
+  const { active: canUseMemberThemes } = useMembershipAccess({ allowCachedOnError: true });
   const savedTheme = sanitizeTheme(settings.theme ?? DEFAULT_THEME_ID);
   const active = isMemberTheme(savedTheme) && !canUseMemberThemes ? DEFAULT_THEME_ID : savedTheme;
   const options = [...THEME_OPTIONS]
@@ -145,36 +147,32 @@ export function ThemeSection({ settings, updateSettings }: ThemeSectionProps) {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-1">
-        <SectionHeader
-          title={t('preferences.theme.title')}
-          size="field"
-        />
-        <div className="min-w-0 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            {options.map((opt) => (
-              <ThemeCard
-                key={opt.id}
-                option={opt}
-                active={active === opt.id}
-                isDefault={opt.id === DEFAULT_THEME_ID && opt.id !== 'rock'}
-                memberOnly={isMemberTheme(opt.id)}
-                onSelect={() => {
-                  if (!isMemberTheme(opt.id)) {
-                    void updateSettings({ theme: opt.id });
-                    return;
-                  }
-                  void setThemePreference(opt.id).then(async (applied) => {
-                    if (!applied) await windows.openPreferences('cloudSync');
-                  }).catch((error) => {
-                    console.warn('Failed to open Cloud membership settings', error);
-                  });
-                }}
-              />
-            ))}
-          </div>
-        </div>
+    <div className="min-w-0 space-y-3">
+      <SectionHeader
+        title={t('preferences.theme.title')}
+        size="field"
+      />
+      <div className="grid min-w-0 grid-cols-3 gap-x-1.5 gap-y-3">
+        {options.map((opt) => (
+          <ThemeCard
+            key={opt.id}
+            option={opt}
+            active={active === opt.id}
+            isDefault={opt.id === DEFAULT_THEME_ID && opt.id !== 'light'}
+            memberOnly={isMemberTheme(opt.id)}
+            onSelect={() => {
+              if (!isMemberTheme(opt.id) || canUseMemberThemes) {
+                void updateSettings({ theme: opt.id });
+                return;
+              }
+              void setThemePreference(opt.id).then(async (applied) => {
+                if (!applied) await windows.openPreferences('cloudSync');
+              }).catch((error) => {
+                console.warn('Failed to open Cloud membership settings', error);
+              });
+            }}
+          />
+        ))}
       </div>
     </div>
   );

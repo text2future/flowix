@@ -59,6 +59,13 @@ describe('collection banner', () => {
     expect(node.querySelector('.h-\\[220px\\]')).not.toBeNull();
   });
 
+  it('保存头图时使用资源文件夹返回的相对路径', async () => {
+    calls.saveFromPath.mockResolvedValue({ path: '/book/图片 素材/banner.png', created: true });
+
+    await expect(saveBannerImage({ id: 'book-1', path: '/book' }, '/downloads/banner.png', (key) => key))
+      .resolves.toBe('图片 素材/banner.png');
+  });
+
   it('用户指定了头图时展示指定图片（而非第一张）', async () => {
     calls.listPage.mockResolvedValue({
       resources: [resource('客户周报/a.png', 7), resource('客户周报/b.png', 9)],
@@ -203,8 +210,8 @@ describe('saveBannerImage', () => {
     expect(calls.toastError).toHaveBeenCalledWith('collection.banner.imageOnly');
   });
 
-  it('落点不在 attachments/ 时拒绝使用', async () => {
-    calls.saveFromPath.mockResolvedValue({ path: '/book/客户周报/封面.png', created: false });
+  it('落点不在笔记本内时拒绝使用', async () => {
+    calls.saveFromPath.mockResolvedValue({ path: '/other/客户周报/封面.png', created: false });
 
     expect(await saveBannerImage({ id: 'book-1', path: '/book' }, '/Users/me/封面.png', t)).toBeNull();
     expect(calls.toastError).toHaveBeenCalledWith('collection.banner.uploadFailed');

@@ -344,11 +344,11 @@ describe('collection shell active tab', () => {
     calls.summary.current = HYBRID_WITH_FILE_TREE;
     calls.showTableActions = false;
     const node = await renderShell(folderProps);
-    expect(node.querySelector('[data-host-actions-slot] button[aria-label="管理数据集"]')).not.toBeNull();
+    expect(node.querySelector('[data-host-actions-slot] button[aria-label="字段管理"]')).not.toBeNull();
     // 表格是否就绪不再决定文件树或它的操作区是否挂载。
     calls.showTableActions = true;
     await act(async () => root?.render(<CollectionShell {...folderProps} />));
-    expect(node.querySelector('[data-host-actions-slot] button[aria-label="管理数据集"]')).not.toBeNull();
+    expect(node.querySelector('[data-host-actions-slot] button[aria-label="字段管理"]')).not.toBeNull();
   });
 
   it('图墙、列表和表格切换时，只有当前面板占用操作区', async () => {
@@ -391,14 +391,14 @@ describe('collection shell active tab', () => {
     try {
       await act(async () => browserRoot.render(<CollectionShell filePath="/book/客户周报/.index.yaml" notebookId="book" notebookPath="/book" host="column-2" />));
       const mainSlot = main.querySelector('[data-host-actions-slot]');
-      expect(mainSlot?.querySelector('button[aria-label="管理数据集"]')).not.toBeNull();
+      expect(mainSlot?.querySelector('button[aria-label="字段管理"]')).not.toBeNull();
       expect(mainSlot?.textContent).not.toContain('媒体操作');
       expect(browser.querySelector('[data-host-actions-slot]')?.textContent).toBe('媒体操作');
     } finally {
       await act(async () => browserRoot.unmount());
       browser.remove();
     }
-    expect(main.querySelector('[data-host-actions-slot] button[aria-label="管理数据集"]')).not.toBeNull();
+    expect(main.querySelector('[data-host-actions-slot] button[aria-label="字段管理"]')).not.toBeNull();
   });
 
   it('集合文件入口默认仍落在表格视图（没有文件树 tab）', async () => {
@@ -430,7 +430,7 @@ describe('collection shell active tab', () => {
     window.localStorage.setItem('flowix:collection:active-host-tab:c1', 'notes');
     const node = await renderShell(folderProps);
     expect(activeTab()).toBe('文件夹');
-    expect(node.querySelector('button[aria-label="管理数据集"]')).not.toBeNull();
+    expect(node.querySelector('button[aria-label="字段管理"]')).not.toBeNull();
   });
 
   it('记录里的 tab 已不成立时回落默认（集合文件没有文件树 tab → 表格视图）', async () => {
@@ -510,7 +510,7 @@ describe('collection shell active tab', () => {
     const slot = node.querySelector<HTMLElement>('[data-host-actions-slot]');
     expect(slot).not.toBeNull();
     // 文件树操作由外壳直接渲染，不依赖集合文件或表格加载。
-    expect(slot?.querySelector('button[aria-label="管理数据集"]')).not.toBeNull();
+    expect(slot?.querySelector('button[aria-label="字段管理"]')).not.toBeNull();
   });
 
   it('文件夹没有外观属性时默认隐藏头图，不请求在线图片', async () => {

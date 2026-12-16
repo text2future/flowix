@@ -86,7 +86,7 @@ for (const [platform, Titlebar] of [['mac', DocumentTitlebarMac], ['windows', Do
       const path = container.querySelector('nav[aria-label="breadcrumb.label"]')!;
       expect(path).not.toBeNull();
       // The hidden measurement layer repeats every label, so read the visible row only.
-      expect(path.querySelector(':scope > span:not([aria-hidden])')!.textContent).toBe('书籍2026a');
+      expect(path.querySelector(':scope > :not([aria-hidden])')!.textContent).toBe('书籍2026a');
       expect(path.closest('.main-column-titlebar')).not.toBeNull();
       expect(container.textContent).not.toContain('note A');
       expect(container.querySelector('[aria-label="document.titlebar.back"]')).not.toBeNull();

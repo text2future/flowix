@@ -56,7 +56,6 @@ export interface DatasetFilterController {
     title: string;
     set: string;
     empty: string;
-    label: string;
     disabled?: boolean;
     otherFilter?: { label: string; onSelect: () => void; disabled?: boolean };
   }) => ReactNode;
@@ -202,11 +201,10 @@ export function useDatasetFilter({
     title: string;
     set: string;
     empty: string;
-    label: string;
     disabled?: boolean;
     otherFilter?: { label: string; onSelect: () => void; disabled?: boolean };
   }) => (
-    <CollectionDatasetMenu open={open} onOpenChange={onMenuOpenChange} disabled={labels.disabled} label={labels.label} active={filterCount > 0}
+    <CollectionDatasetMenu open={open} onOpenChange={onMenuOpenChange} disabled={labels.disabled} active={filterCount > 0}
       ignoreOutside={folderPickerOpen || dataOpen} location={renderPanel(true)}
           noteFilter={labels.otherFilter && noteFilterSlot && <div ref={noteFilterSlot.setTarget} />}
           assetFilter={<Popover open={dataOpen} onOpenChange={setDataOpen}>

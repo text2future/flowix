@@ -19,21 +19,14 @@ export function FileBrowserRenderer({ surface: data, context }: {
 }) {
   const surface = data.props;
   const fileSurfaceKind = surface.activeFilePath
-    ? resolveWorkspaceFileSurfaceKind(surface.activeFilePath)
+    ? resolveWorkspaceFileSurfaceKind(surface.activeFilePath, null, false, surface.collectionType)
     : null;
   const { isTextContent, loading: contentDetectionLoading } = useExternalFileContentDetection(
     surface.activeFilePath,
     surface.scopePath,
     fileSurfaceKind === 'unavailable',
   );
-  // The table renderer hosts the shared CollectionShell, including hybrids without a notes domain.
-  const fileKind = surface.collectionType === 'media_library'
-    ? 'media-library'
-    : surface.collectionType === 'table' || surface.collectionType === 'hybrid'
-      ? 'table'
-      : surface.collectionType === 'work_documents'
-        ? 'work-documents'
-      : resolveWorkspaceFileSurfaceKind(surface.activeFilePath ?? '', null, isTextContent);
+  const fileKind = resolveWorkspaceFileSurfaceKind(surface.activeFilePath ?? '', null, isTextContent, surface.collectionType);
   const dynamicKind = `file-${fileKind}` as const;
   const collectionLocationLoading = Boolean(surface.fileIdentity
     && collectionDisplayDescriptor(surface.fileIdentity.displayId)

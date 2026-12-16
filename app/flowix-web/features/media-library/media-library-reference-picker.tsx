@@ -182,7 +182,6 @@ function MediaLibraryReferencePicker({ editor, replaceRange, generation, ownerNo
                 <CollectionResourceIcon
                   filePath={joinNotebookMemoPath(candidate.notebookPath, candidate.relativePath) ?? candidate.relativePath}
                   notebookPath={candidate.notebookPath}
-                  fallbackType="media_library"
                   className="h-4 w-4 shrink-0"
                   loadWhenVisible
                 />

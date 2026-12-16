@@ -51,20 +51,24 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
     handleUseLocally, transferDirection, degradedSync, failedSync, retrySync } = useCloudSyncIndicator(notebookId);
   const unsyncedKey = syncBlockedBySignOut ? 'cloudSync.disabled.signedOut' : 'cloudSync.disabled.title';
 
-  const active = enabled === false || !!transferDirection || !!failedSync || !!degradedSync;
-  const fallback = (
-    <>
-      {enabled === false && <SyncCloudIcon variant="off" className="mx-0.5 h-[18px] w-[18px] opacity-60" />}
-      {transferDirection && <SyncCloudIcon variant="cloud" className="mx-0.5 h-[18px] w-[18px] opacity-60" />}
-      {failedSync && <SyncCloudIcon variant="alert" className="mx-0.5 h-[18px] w-[18px] opacity-60" />}
-      {degradedSync && <SyncCloudIcon variant="alert" className="mx-0.5 h-[18px] w-[18px] text-[var(--warning)] opacity-60" />}
-    </>
+  // A retained failure can coexist with a retry or a later sign-out. Pick one
+  // status so the most actionable condition owns the single indicator.
+  const status = enabled === false ? 'off'
+    : failedSync ? 'failed'
+      : degradedSync ? 'degraded'
+        : transferDirection ? 'transfer' : null;
+  const active = status !== null;
+  const fallback = status && (
+    <SyncCloudIcon
+      variant={status === 'off' ? 'off' : status === 'transfer' ? 'cloud' : 'alert'}
+      className={`mx-0.5 h-[18px] w-[18px] opacity-60 ${status === 'degraded' ? 'text-[var(--warning)]' : ''}`}
+    />
   );
 
   return (
     <div className="flex h-6 shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
       <FadingStatus key={notebookId} active={active} fallback={fallback}>
-        {enabled === false && (
+        {status === 'off' && (
           <Tooltip side="bottom" content={t(unsyncedKey)}>
             <button type="button" onClick={() => setPromptOpen(true)}
               className="inline-flex h-[22px] items-center px-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -74,7 +78,7 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
           </Tooltip>
 
         )}
-      {transferDirection && (
+      {status === 'transfer' && (
         <Tooltip
           side="bottom"
           content={t(transferDirection === 'upload' ? 'shell.statusBar.uploading' : 'shell.statusBar.downloading')}
@@ -89,7 +93,7 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
           </div>
         </Tooltip>
       )}
-      {failedSync && (
+      {status === 'failed' && (
         <Popover>
           <span className="sr-only" role="status" aria-live="polite">{t('cloudSync.failed.title')}</span>
           <PopoverTrigger asChild>
@@ -112,7 +116,7 @@ export function CloudSyncStatusIndicator({ notebookId }: CloudSyncStatusIndicato
           </PopoverContent>
         </Popover>
       )}
-      {degradedSync && (
+      {status === 'degraded' && degradedSync && (
         <Tooltip
           side="bottom"
           content={(

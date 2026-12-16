@@ -110,7 +110,9 @@ export function BrowserColumnHeader(props: BrowserColumnHeaderProps) {
       : mediaTarget ? <BrowserColumnMediaActions {...mediaTarget} collectionPath={collectionPath} iconButtonClass={iconButtonClass} />
       : path && target ? <WorkspaceDocumentHeaderActions columnId="column-2" key={`${current?.id}:${path}`}
         path={path} scopePath={target.scopePath} notebookId={target.notebookId} header={header}
-        collectionPath={collectionPath} surfaceId={current!.id} onToggleMemoEditorMode={props.onToggleMemoEditorMode}
+        collectionPath={collectionPath}
+        isMultidimensionalTable={target.collectionType === 'table' || target.collectionType === 'hybrid'}
+        surfaceId={current!.id} onToggleMemoEditorMode={props.onToggleMemoEditorMode}
         iconButtonClass={iconButtonClass} />
       : <>
         <WorkspaceHeaderContentActions collection={collection} collectionHost={collection ? 'column-2' : undefined}

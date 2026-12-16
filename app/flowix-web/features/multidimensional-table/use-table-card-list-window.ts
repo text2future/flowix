@@ -48,18 +48,15 @@ export function useTableCardListWindow<T extends CardListWindowItem>({ items, in
   const retainedBaseIndex = useMemo(() => retainedRecordId
     ? items.findIndex((item) => item.recordId === retainedRecordId)
     : -1, [items, retainedRecordId]);
+  const retainedIndex = useMemo(() => {
+    if (retainedBaseIndex < 0) return -1;
+    return retainedBaseIndex + orderedInsertions.filter((insertion) => insertion.index <= retainedBaseIndex).length;
+  }, [orderedInsertions, retainedBaseIndex]);
   const rangeExtractor = useCallback((range: Range) => {
     const result = new Set(defaultRangeExtractor(range));
-    if (retainedBaseIndex >= 0) {
-      let insertionsBefore = 0;
-      for (const insertion of orderedInsertions) {
-        if (insertion.index > retainedBaseIndex) break;
-        insertionsBefore += 1;
-      }
-      result.add(retainedBaseIndex + insertionsBefore);
-    }
+    if (retainedIndex >= 0) result.add(retainedIndex);
     return [...result].sort((a, b) => a - b);
-  }, [orderedInsertions, retainedBaseIndex]);
+  }, [retainedIndex]);
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: itemCount,
     getScrollElement,
@@ -112,7 +109,9 @@ export function useTableCardListWindow<T extends CardListWindowItem>({ items, in
     : itemCount * Math.max(1, estimateSize);
   const itemsToRender = useMemo(() => {
     if (virtualItems.length) return virtualItems;
-    return Array.from({ length: Math.min(itemCount, 12) }, (_, index) => ({
+    const indices = Array.from({ length: Math.min(itemCount, 12) }, (_, index) => index);
+    if (retainedIndex >= indices.length) indices.push(retainedIndex);
+    return indices.map((index) => ({
       index,
       key: itemAt(index)?.id ?? index,
       start: scrollMargin + index * estimateSize,
@@ -120,7 +119,7 @@ export function useTableCardListWindow<T extends CardListWindowItem>({ items, in
       size: estimateSize,
       lane: 0,
     }));
-  }, [estimateSize, itemAt, itemCount, scrollMargin, virtualItems]);
+  }, [estimateSize, itemAt, itemCount, retainedIndex, scrollMargin, virtualItems]);
 
   return {
     setLaneScrollRoot,
@@ -128,6 +127,7 @@ export function useTableCardListWindow<T extends CardListWindowItem>({ items, in
     items: itemsToRender,
     itemAt,
     count: itemCount,
+    retainedIndex,
     measureElement: virtualizer.measureElement,
     scrollMargin,
     totalHeight,

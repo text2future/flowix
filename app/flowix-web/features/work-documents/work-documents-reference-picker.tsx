@@ -180,7 +180,7 @@ function WorkDocumentsReferencePicker({ editor, replaceRange, generation, ownerN
           : loadError ? <div className="slash-menu-empty text-[var(--destructive)]">{loadError}</div>
             : filtered.length === 0 ? <div className="slash-menu-empty">{candidates.length ? '没有匹配的资料列表' : '当前没有资料列表'}</div>
               : filtered.map((candidate, index) => <button key={`${candidate.notebookId}:${candidate.relativePath}`} ref={(element) => { navigation.optionRefs.current[index] = element; }} type="button" role="option" aria-selected={navigation.isSelected(index)} disabled={creating} onMouseMove={() => navigation.onOptionMouseMove(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => insert(candidate)} className={`slash-menu-item disabled:opacity-50${navigation.isSelected(index) ? ' is-selected' : ''}`}>
-                <CollectionResourceIcon filePath={joinNotebookMemoPath(candidate.notebookPath, candidate.relativePath) ?? candidate.relativePath} notebookPath={candidate.notebookPath} fallbackType="work_documents" className="h-4 w-4 shrink-0" loadWhenVisible />
+                <CollectionResourceIcon filePath={joinNotebookMemoPath(candidate.notebookPath, candidate.relativePath) ?? candidate.relativePath} notebookPath={candidate.notebookPath} className="h-4 w-4 shrink-0" loadWhenVisible />
                 <span className="table-reference-picker__candidate-label min-w-0 flex-1">
                   <span className="slash-menu-item-label">{candidate.name}</span>
                   <span className="table-reference-picker__candidate-folder">{collectionCandidateFolderLabel(candidate)}</span>

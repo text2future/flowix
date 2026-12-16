@@ -14,7 +14,7 @@ import type { RefObject } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
-import { NotebookTreeResourceIcon } from '@features/content/public/content-api';
+import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
 import { CollectionTitle } from '@features/collection/public/title-api';
 import type { DatasetFilterController } from './use-dataset-filter';
 
@@ -26,6 +26,7 @@ export interface DocumentListHeaderProps {
   folderTitle: string;
   libraryName: string;
   libraryFilePath?: string;
+  notebookPath: string;
   visibleCount: number;
   hasMore: boolean;
   filter: DatasetFilterController;
@@ -62,13 +63,13 @@ const FILTER_LABELS = {
 } as const;
 
 export function DocumentListHeader({
-  mode, folderTitle, libraryName, libraryFilePath, visibleCount, hasMore,
+  mode, folderTitle, libraryName, libraryFilePath, notebookPath, visibleCount, hasMore,
   filter, onOpenNoteFilter, rename, actions, actionsHost, headerRef,
 }: DocumentListHeaderProps) {
   const { t } = useI18n();
 
   const titleEditor = mode === 'media' ? <div className="flex h-7 min-w-0 max-w-full flex-[0_1_auto] -translate-x-[2px] items-center gap-1.5" title={libraryName}>
-    <NotebookTreeResourceIcon path={libraryFilePath ?? 'media-library.lib.yaml'} collectionType="media_library" className="h-5 w-5 shrink-0" />
+    <CollectionResourceIcon filePath={libraryFilePath} notebookPath={notebookPath} className="h-5 w-5 shrink-0 object-contain" />
     {rename.editing ? <input
       ref={rename.inputRef}
       aria-label={t('mediaLibrary.titleLabel')}
@@ -126,7 +127,8 @@ export function DocumentListHeader({
     </>}
   </div> : mode === 'work' ? <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
     <CollectionTitle
-      kind="work_documents"
+      filePath={libraryFilePath}
+      notebookPath={notebookPath}
       title={libraryName}
       inputLabel={t('workDocuments.titleLabel')}
       renameLabel={t('workDocuments.renameLabel')}
@@ -171,7 +173,6 @@ export function DocumentListHeader({
       {filter.renderMenu({
         ...FILTER_LABELS.media,
         title: t('collection.filter.assets'),
-        label: t('mediaLibrary.filterLabel'),
         disabled: actions.disabled,
         otherFilter: onOpenNoteFilter ? {
           label: t('collection.filter.notes'), onSelect: onOpenNoteFilter, disabled: actions.disabled,
@@ -187,7 +188,6 @@ export function DocumentListHeader({
       title: t('collection.filter.assets'),
       set: t('mediaLibrary.conditionsSet'),
       empty: t('mediaLibrary.conditionsEmpty'),
-      label: t('workDocuments.filterLabel'),
       disabled: actions.disabled || !filter.canEdit,
       otherFilter: onOpenNoteFilter ? {
         label: t('collection.filter.notes'), onSelect: onOpenNoteFilter, disabled: actions.disabled,

@@ -185,6 +185,8 @@ export const notes = {
     invoke<NoteSearchHit[]>('search_path_notes', { notebookId, query, limit }),
   pathStatus: (filePath: string) => invoke<NotePathStatus>('note_path_status', { filePath }),
   delete: (filePath: string) => invoke<NoteDeleteOutcome>('delete_memo', { filePath }),
+  deleteBatch: (notebookId: string, filePaths: string[]) =>
+    invoke<number>('delete_memos', { notebookId, filePaths }),
   pruneMissing: (filePath: string) => invoke<PruneMissingNoteOutcome>('prune_missing_memo', { filePath }),
   /** Omitted parent uses the notebook's default create folder; '' explicitly targets the notebook root. */
   create: (notebookId: string, tag?: string, parentRelativePath?: string, title?: string) =>

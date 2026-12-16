@@ -5,6 +5,11 @@
  */
 const zhCN = {
   "preferences.groups.notes": "笔记",
+  "preferences.noteOther.resourceFolder.label": "资源文件夹",
+  "preferences.noteOther.resourceFolder.description": "新添加的资源默认存到笔记本根目录下的这个文件夹。留空使用 attachments。",
+  "preferences.noteOther.resourceFolder.save": "保存",
+  "preferences.noteOther.resourceFolder.invalid": "请选择有效的文件夹名称。",
+  "preferences.noteOther.resourceFolder.notEmpty": "这个文件夹已经有内容，请使用新名称或选择空文件夹。",
   "preferences.tabs.noteOther": "其他设置",
   "preferences.noteOther.interface": "笔记管理",
   "preferences.noteOther.notebook.title": "笔记本",

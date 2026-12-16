@@ -21,6 +21,7 @@ pub async fn notebook_plugin_install(
     state: State<'_, AppState>,
     cwd: String,
     plugin_id: String,
+    bundle_version: Option<String>,
 ) -> Result<Value, MarketInstallError> {
     let root = super::helpers::is_registered_notebook_root(Path::new(&cwd), &state)
         .then(|| PathBuf::from(&cwd))
@@ -39,7 +40,7 @@ pub async fn notebook_plugin_install(
         .join(state.cloud_environment.name());
     let bundle_plugin_id = plugin_id.clone();
     let source = tokio::task::spawn_blocking(move || {
-        plugin_market_ui::bundled_plugin_path(&bundle_root, &bundle_plugin_id)
+        plugin_market_ui::bundled_plugin_path(&bundle_root, &bundle_plugin_id, bundle_version.as_deref())
     })
     .await
     .map_err(|error| MarketInstallError::new("installation_failed", error.to_string()))?

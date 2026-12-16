@@ -59,7 +59,7 @@
  * 选择器特异性优先于 tailwind base。 */
 @import './theme/light.css';
 @import './theme/dark.css';
-@import './theme/rock.css';
+@import './theme/whale-blue.css';
 @import './theme/mist.css';
 @import './theme/everforest.css';
 @import './theme/ayu-mirage.css';

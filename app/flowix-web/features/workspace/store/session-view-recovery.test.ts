@@ -1,4 +1,5 @@
 import { getSessionId } from './workspace-session-store';
+import type { SessionSurfaceTarget } from '../model/session-target';
 import { sessionFor } from '../model/workspace-session';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSessionViewChannel, attachSessionViewCapture } from '../public/session-view-state-api';
@@ -42,6 +43,26 @@ describe('session view recovery protocol', () => {
     const restored = restoreCanonicalSession(JSON.parse(JSON.stringify(session)), session);
     expect(restored.viewStates[entry].recovery?.slots.editor).toEqual({ ...editor, head: 3 });
     expect(restored.navigation.backStack[0].id).toBe(entry);
+  });
+
+  it('restores active and historical hybrid collections in either session', () => {
+    for (const slot of [0, 1] as const) {
+      const id = getSessionId(slot);
+      const target: SessionSurfaceTarget = {
+        kind: 'collection', displayId: 'hybrid', notebookId: 'book', collectionId: 'hybrid',
+        collectionType: 'hybrid', viewId: 'notes', filePath: '/book/Projects.index.yaml',
+        notebookPath: '/book', name: 'Projects',
+      };
+      const activeTarget = { ...target, displayId: 'other-hybrid', collectionId: 'other-hybrid',
+        viewId: 'media', filePath: '/book/Other.index.yaml', name: 'Other' };
+      const store = useWorkspaceSessionStore.getState();
+      store.commitTarget(id, target, { history: 'push' });
+      store.commitTarget(id, activeTarget, { history: 'push' });
+      const session = sessionFor(useWorkspaceSessionStore.getState(), slot);
+      const restored = restoreCanonicalSession(JSON.parse(JSON.stringify(session)), session);
+      expect(restored.navigation.current?.target).toEqual(activeTarget);
+      expect(restored.navigation.backStack[0]?.target).toEqual(target);
+    }
   });
 
   it('isolates sessions and renderer slots', () => {

@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 /** Open a notebook-relative or physical target: Markdown, collection files, HTML, media. */
 
 import { openSurfaceInColumn as openInColumn } from '@features/workspace/public/session-opening-api';
@@ -203,7 +204,6 @@ async function openNoteDestination(
  */
 const NOTE_FILE = /\.(?:md|markdown)$/i;
 /** The four suffixes `openExternalTarget` turns into collection surfaces. */
-const COLLECTION_FILE = /\.(?:table|workdocs|lib)\.ya?ml$|\.index\.yaml$/i;
 
 /**
  * Open a notebook-relative target; returns where the content landed.
@@ -254,7 +254,7 @@ export async function openNoteByNotebookPath(
   // show the collection file (or, for `.index.yaml`, a file browser rooted at
   // the folder) instead of the collection. It always opens in the work column,
   // where the external dispatcher routes the suffix to the collection surface.
-  if (options?.destination === 1 && !COLLECTION_FILE.test(normalized)) {
+  if (options?.destination === 1 && !collectionFileKind(normalized)) {
     const opened = locationFromOpenResult(
       await openNoteTarget(options, {
         index: 1,

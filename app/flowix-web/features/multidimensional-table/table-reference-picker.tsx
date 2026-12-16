@@ -281,7 +281,6 @@ function TableReferencePicker({ editor, replaceRange, generation, preferredViewT
                 <CollectionResourceIcon
                   filePath={joinNotebookMemoPath(candidate.notebookPath, candidate.relativePath) ?? candidate.relativePath}
                   notebookPath={candidate.notebookPath}
-                  fallbackType="table"
                   className="h-4 w-4 shrink-0"
                   loadWhenVisible
                 />

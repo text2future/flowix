@@ -13,10 +13,11 @@ import { DialogFooter } from '@shared/ui/dialog-footer';
 import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger } from '@shared/ui/dropdown-menu';
 import { Input } from '@shared/ui/input';
 import { ChevronLeft,ChevronRight,LoaderCircle,Plus } from 'lucide-react';
-import { useCallback,useEffect,useId,useMemo,useRef,useState,type PointerEvent,type ReactNode } from 'react';
+import { useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type PointerEvent,type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { TableField,TableRecord } from './model';
 import { KANBAN_UNASSIGNED_GROUP_ID } from './view-index';
+import { useRecordRevealScroll } from './use-record-reveal-scroll';
 import { useTableCardListWindow, type CardListWindowInsertion, type CardListWindowItem } from './use-table-card-list-window';
 
 type ValueRenderer = (record: TableRecord, field: TableField) => string;
@@ -34,16 +35,21 @@ const EMPTY_KANBAN_OPTIONS: NonNullable<TableField['options']> = [];
 const EMPTY_KANBAN_ITEMS: readonly KanbanCardEntry[] = [];
 const EMPTY_CARD_INSERTIONS: readonly CardListWindowInsertion<KanbanCardEntry>[] = [];
 
-function KanbanLaneContent({ items, insertions, pageScroll, pageScrollRoot, retainedRecordId, emptyState, renderItem }: {
+function KanbanLaneContent({ items, insertions, pageScroll, pageScrollRoot, retainedRecordId, revealRecordId, onRecordRevealed, emptyState, renderItem }: {
   items: readonly KanbanCardEntry[];
   insertions: readonly CardListWindowInsertion<KanbanCardEntry>[];
   pageScroll: boolean;
   pageScrollRoot: HTMLDivElement | null;
   retainedRecordId: string | null;
+  revealRecordId?: string;
+  onRecordRevealed?: () => void;
   emptyState?: ReactNode;
   renderItem: (item: KanbanCardEntry) => ReactNode;
 }) {
-  const window = useTableCardListWindow({ items, insertions, pageScrollRoot, pageScroll, retainedRecordId });
+  const window = useTableCardListWindow({
+    items, insertions, pageScrollRoot, pageScroll, retainedRecordId: revealRecordId ?? retainedRecordId,
+  });
+  const scrollToNewNote = useRecordRevealScroll(revealRecordId);
   const [manualPaging, setManualPaging] = useState(false);
   const [page, setPage] = useState(0);
   const pageSize = 20;
@@ -52,6 +58,20 @@ function KanbanLaneContent({ items, insertions, pageScroll, pageScrollRoot, reta
   const displayed = manualPaging
     ? Array.from({ length: Math.min(pageSize, window.count - currentPage * pageSize) }, (_, index) => ({ index: currentPage * pageSize + index, start: 0 }))
     : window.items;
+  useLayoutEffect(() => {
+    if (!revealRecordId) return;
+    if (manualPaging && window.retainedIndex >= 0) {
+      const targetPage = Math.floor(window.retainedIndex / pageSize);
+      if (targetPage !== currentPage) {
+        setPage(targetPage);
+        return;
+      }
+    }
+    const card = Array.from(window.contentRef.current?.querySelectorAll<HTMLElement>('[data-kanban-record]') ?? [])
+      .find((element) => element.dataset.kanbanRecord === revealRecordId);
+    if (!card) return;
+    scrollToNewNote(card, onRecordRevealed);
+  }, [currentPage, manualPaging, onRecordRevealed, revealRecordId, scrollToNewNote, window.contentRef, window.items, window.retainedIndex]);
   return <div ref={window.setLaneScrollRoot} className="multidimensional-table__kanban-lane-content min-h-0 overflow-y-auto flex flex-col px-2.5 pt-[5px] pb-4">
     {window.count > 0 && <div className="flex flex-wrap justify-end gap-2 pb-1 text-xs text-[var(--muted-foreground)]">
       {manualPaging && pageCount > 1 && <>
@@ -87,7 +107,9 @@ function recordEntry(record: TableRecord): KanbanCardEntry {
   return { id: record.id, recordId: record.id, kind: 'record', record };
 }
 
-export function TableKanbanView({ groupField, titleField, records, groups, renderValue, recordStatus, noteIconForRecord, onDropRecord, onExternalNoteDrop, dropNotebookId, canDropExternal = false, onReorderLane, onAddTask, onAddLane, onOpenRecord, onRenameRecord, onDeleteRecord, canAddTask = true, canAddLane = true, embeddedInEditor = false, pageScroll = false, pageScrollRoot = null }: {
+export function TableKanbanView({ groupField, titleField, records, groups, renderValue, recordStatus, noteIconForRecord, onDropRecord, onExternalNoteDrop, dropNotebookId, canDropExternal = false, onReorderLane, onAddTask, onAddLane, onOpenRecord, onRenameRecord, onDeleteRecord, canAddTask = true, canAddLane = true, embeddedInEditor = false, pageScroll = false, pageScrollRoot = null, revealRecordId, onRecordRevealed }: {
+  revealRecordId?: string;
+  onRecordRevealed?: () => void;
   groupField: TableField;
   titleField: TableField;
   records?: TableRecord[];
@@ -140,6 +162,10 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
   const allRecords = useMemo(() => records ?? [...new Map([...groups.values()].flat().map((record) => [record.id, record])).values()], [groups, records]);
   const assignedRecordIds = useMemo(() => new Set(laneOptions.flatMap((option) => groups.get(option.id) ?? []).map((record) => record.id)), [groups, laneOptions]);
   const unassignedRecords = useMemo(() => allRecords.filter((record) => !assignedRecordIds.has(record.id)), [allRecords, assignedRecordIds]);
+  const revealUnassigned = Boolean(revealRecordId && unassignedRecords.some((record) => record.id === revealRecordId));
+  useLayoutEffect(() => {
+    if (revealUnassigned) setUnassignedCollapsed(false);
+  }, [revealUnassigned]);
   const unassignedItems = useMemo(() => unassignedRecords.map(recordEntry), [unassignedRecords]);
   const unassignedIndexes = useMemo(() => {
     const indexes = new Map<string, number>();
@@ -192,7 +218,7 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
               <PencilSimpleIcon className="mr-2 h-4 w-4" aria-hidden="true" />编辑
             </DropdownMenuItem>}
             {onDeleteRecord && <DropdownMenuItem onClick={(event) => { event.stopPropagation(); onDeleteRecord(record.id); }} className="!h-8 rounded-lg px-2 py-0 text-[var(--destructive)] focus:text-[var(--destructive)]">
-              <TrashIcon className="mr-2 h-4 w-4" aria-hidden="true" />删除
+              <TrashIcon className="mr-2 h-4 w-4" aria-hidden="true" />{t(record.note_path ? 'multidimensionalTable.deleteNote' : 'editor.table.deleteRow')}
             </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>}
@@ -486,6 +512,8 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
           pageScroll={pageScroll}
           pageScrollRoot={pageScrollRoot}
           retainedRecordId={draggingRecordId}
+          revealRecordId={revealUnassigned ? revealRecordId : undefined}
+          onRecordRevealed={onRecordRevealed}
           emptyState={unassignedRecords.length === 0 && (laneInsertionsById.get(KANBAN_UNASSIGNED_GROUP_ID)?.length ?? 0) === 0
             ? <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">无未分配数据</div>
             : undefined}
@@ -510,6 +538,8 @@ export function TableKanbanView({ groupField, titleField, records, groups, rende
             pageScroll={pageScroll}
             pageScrollRoot={pageScrollRoot}
             retainedRecordId={draggingRecordId}
+            revealRecordId={revealRecordId && group.some((record) => record.id === revealRecordId) ? revealRecordId : undefined}
+            onRecordRevealed={onRecordRevealed}
             emptyState={group.length === 0 && laneInsertions.length === 0
               ? <div className="multidimensional-table__kanban-empty pointer-events-none flex min-h-24 select-none items-center justify-center rounded-lg border border-dashed border-[var(--border)] px-4 text-center text-xs text-[var(--muted-foreground)]">拖动记录到此处</div>
               : undefined}

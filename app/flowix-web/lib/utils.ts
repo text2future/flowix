@@ -1,3 +1,4 @@
+import { collectionFileExtension, collectionFileKind } from './collection-file-kind'
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 
@@ -22,39 +23,31 @@ export function cn(...inputs: ClassValue[]) {
 export function displayTitleFromFilename(filename: string | null | undefined): string {
   if (!filename) return '';
   const basename = filename.split(/[\\/]/).pop() ?? filename;
+  const collectionExtension = collectionFileExtension(basename);
+  if (collectionExtension) return basename.slice(0, -collectionExtension.length);
   return basename
     .replace(/\.(md|markdown)$/i, '')
-    .replace(/\.(table|lib)\.ya?ml$/i, '')
-    .replace(/\.index\.ya?ml$/i, '')
     .replace(/\.(html?|xhtml)$/i, '');
 }
 
 export function isTableDocumentFilename(filename: string | null | undefined): boolean {
-  if (!filename) return false;
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  return /\.table\.ya?ml$/i.test(basename) || /\.index\.yaml$/i.test(basename);
+  const kind = collectionFileKind(filename);
+  return kind === 'table' || kind === 'legacy-index';
 }
 
 export function isMediaLibraryFilename(filename: string | null | undefined): boolean {
-  if (!filename) return false;
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  return /\.lib\.ya?ml$/i.test(basename) || /\.index\.yaml$/i.test(basename);
+  const kind = collectionFileKind(filename);
+  return kind === 'media_library' || kind === 'legacy-index';
 }
 
 export function isCollectionIndexFilename(filename: string | null | undefined): boolean {
-  if (!filename) return false;
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  return /\.index\.ya?ml$/i.test(basename);
+  return /^\.index\.ya?ml$/i.test(collectionFileExtension(filename));
 }
 
 export function mediaLibraryExtension(filename: string | null | undefined): string {
-  if (!filename) return '';
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  return basename.match(/\.lib\.ya?ml$/i)?.[0] ?? basename.match(/\.index\.yaml$/i)?.[0] ?? '';
+  return isMediaLibraryFilename(filename) ? collectionFileExtension(filename) : '';
 }
 
 export function tableDocumentExtension(filename: string | null | undefined): string {
-  if (!filename) return '';
-  const basename = filename.split(/[\\/]/).pop() ?? filename;
-  return basename.match(/\.table\.ya?ml$/i)?.[0] ?? basename.match(/\.index\.yaml$/i)?.[0] ?? '';
+  return isTableDocumentFilename(filename) ? collectionFileExtension(filename) : '';
 }

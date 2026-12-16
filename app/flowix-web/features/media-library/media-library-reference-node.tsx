@@ -22,7 +22,7 @@ import type { NodeViewPortalActions } from '@shared/lib/node-view-portal/store';
 import { useTitleEditCaret } from '@shared/hooks/use-title-edit-caret';
 import { Popover, PopoverContent, PopoverTrigger } from '@shared/ui/popover';
 import { useI18n } from '@/lib/i18n';
-import { NotebookTreeResourceIcon } from '@features/memo/components/file-type-icon';
+import { CollectionResourceIcon } from '@features/collection/public/appearance-api';
 import { useNotebooks } from '@features/memo/public/notebook-api';
 import { importMediaLibraryFiles } from './media-import';
 import { renameMediaLibrary } from './rename-media-library';
@@ -247,7 +247,7 @@ function MediaLibraryDatasetPopover({ document, notebook, filePath, editable, bu
     }
   }}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]' + (open || activeCount ? ' bg-[var(--editor-muted-background)] text-[var(--editor-ui-foreground)]' : '')} aria-label="数据集合" tooltip="数据集合" disabled={!editable || busy || !document || !notebook || !filePath}>
+      <Button type="button" variant="ghost" size="sm" className={'h-7 w-7 rounded-lg p-0 text-[var(--editor-muted-foreground)] hover:bg-[var(--editor-muted-background)] hover:text-[var(--editor-ui-foreground)]' + (open || activeCount ? ' bg-[var(--editor-muted-background)] text-[var(--editor-ui-foreground)]' : '')} aria-label={t('collection.dataset.manage')} tooltip={t('collection.dataset.manage')} disabled={!editable || busy || !document || !notebook || !filePath}>
         <FunnelIcon size={14} weight="bold" aria-hidden="true" />
       </Button>
     </PopoverTrigger>
@@ -579,7 +579,7 @@ function MediaLibraryReferenceContent({ attrs, currentNotebookId, editable, onRe
   return <section ref={sectionRef} className="my-3 overflow-hidden rounded-xl border border-[var(--editor-border)] bg-[var(--editor-code-block-background)] px-3 pb-3 pt-1.5" contentEditable={false} aria-label={`媒体库：${displayName}`}>
     <div className="mb-1.5 flex items-center gap-2">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2" title={displayName}>
-        <NotebookTreeResourceIcon path={filePath ?? 'media-library.lib.yaml'} collectionType="media_library" className="h-5 w-5 shrink-0" />
+        <CollectionResourceIcon filePath={filePath} notebookPath={notebook?.path ?? null} className="h-5 w-5 shrink-0 object-contain" />
         {editingName ? <input
           ref={nameInputRef}
           aria-label="媒体库文件名"

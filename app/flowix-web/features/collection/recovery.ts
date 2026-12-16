@@ -1,3 +1,4 @@
+import { collectionFileExtension, collectionFileKind } from '@/lib/collection-file-kind';
 import YAML from 'yaml';
 import { externalDocuments, notebooks } from '@platform/tauri/client';
 import { canonicalDirectoryPath, canonicalPath, notebookRelativeDirectoryPath } from '@/lib/path';
@@ -56,7 +57,8 @@ function detectCollectionType(source: string, loose: Record<string, unknown> | n
   // A syntax error elsewhere in the YAML should not hide a readable type.
   const collectionBlock = source.match(/^collection:\s*\r?\n((?:^[ \t]+.*(?:\r?\n|$))*)/m)?.[1] ?? '';
   const wireType = collectionBlock.match(/^[ \t]{2,}type:\s*(notes|media|table|media_library|work_documents)\s*$/m)?.[1];
-  return collectionTypeFromWire(wireType) ?? (/\.workdocs\.ya?ml$/i.test(filePath ?? '') ? 'work_documents' : 'table');
+  const kind = collectionFileKind(filePath);
+  return collectionTypeFromWire(wireType) ?? (kind && kind !== 'legacy-index' ? kind : 'table');
 }
 
 /** Identify the renderer without requiring the damaged document to validate. */
@@ -159,7 +161,8 @@ function recoveredMetadata(
 
 function fallbackCollectionName(filePath: string, type: CollectionType): string {
   const filename = filePath.split(/[\\/]/).filter(Boolean).pop() ?? '';
-  const withoutExtension = filename.replace(/(?:\.index\.ya?ml|\.(?:table|lib|workdocs)\.ya?ml)$/i, '').trim();
+  const extension = collectionFileExtension(filename);
+  const withoutExtension = filename.slice(0, filename.length - extension.length).trim();
   return withoutExtension || (type === 'table' ? '多维表格' : type === 'work_documents' ? '列表' : '媒体库');
 }
 

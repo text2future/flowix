@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
-import { displayTitleFromFilename, isMediaLibraryFilename, isTableDocumentFilename, mediaLibraryExtension, tableDocumentExtension } from '@/lib/utils';
+import { displayTitleFromFilename, isCollectionIndexFilename } from '@/lib/utils';
+import { collectionFileExtension, collectionFileKind } from '@/lib/collection-file-kind';
 import { useI18n } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { ensureFileDisplayIdentity } from '@/lib/file-display-registry';
@@ -26,11 +27,12 @@ export function useNotebookTreeRename({ notebookId, notebookPath, tree, tableDoc
     const trimmed = nextName.trim();
     const isNote = item.type === 'document'
       && (item.resourceKind ?? resourceKindFromPath(item.name)) === 'note';
-    const isTableDocument = item.type === 'document' && isTableDocumentFilename(item.name);
-    const isMediaLibrary = item.type === 'document' && isMediaLibraryFilename(item.name);
+    const isCollection = item.type === 'document' && Boolean(collectionFileKind(item.fullPath));
+    const extension = isCollection || (item.type === 'document' && isCollectionIndexFilename(item.fullPath))
+      ? collectionFileExtension(item.fullPath) : '';
     const currentName = item.type === 'folder'
       ? item.name
-      : isNote || isTableDocument || isMediaLibrary ? displayTitleFromFilename(item.name) : item.name;
+      : isNote || extension ? displayTitleFromFilename(item.name) : item.name;
     if (!trimmed || trimmed === currentName) return true;
 
     try {
@@ -63,9 +65,6 @@ export function useNotebookTreeRename({ notebookId, notebookPath, tree, tableDoc
           if (!result) return false;
           if (!result.changed) return true;
         } else {
-          const extension = isTableDocument
-            ? tableDocumentExtension(item.name)
-            : isMediaLibrary ? mediaLibraryExtension(item.name) : '';
           await renameWorkspaceFile({
             path: item.fullPath,
             name: `${trimmed}${extension}`,
@@ -78,7 +77,7 @@ export function useNotebookTreeRename({ notebookId, notebookPath, tree, tableDoc
 
       const normalizedPath = canonicalPath(item.fullPath);
       const parent = normalizedPath.slice(0, normalizedPath.lastIndexOf('/'));
-      if (item.type !== 'folder' && !isTableDocument && !isMediaLibrary) await refresh(parent || notebookPath);
+      if (item.type !== 'folder' && !isCollection) await refresh(parent || notebookPath);
       toast.success(t('memo.fileTree.renamed', { name: trimmed }));
       return true;
     } catch (error) {

@@ -25,8 +25,8 @@ fn border_color_for_theme(theme: Theme, system: Option<tauri::Theme>) -> u32 {
     let is_dark = match theme {
         Theme::Dark | Theme::AyuMirage | Theme::Mist => true,
         Theme::System => system == Some(tauri::Theme::Dark),
-        Theme::Light
-        | Theme::Rock
+        Theme::WhaleBlue
+        | Theme::Light
         | Theme::Everforest
         | Theme::RosePineDawn
         | Theme::Ember
@@ -83,28 +83,28 @@ pub fn theme_background_color(
 ) -> tauri::utils::config::Color {
     const A: u8 = 0xFF;
     match theme {
-        // light  oklch(0.988 0.006 255) -> #F8FBFF
-        Theme::Light => tauri::utils::config::Color(0xF8, 0xFB, 0xFF, A),
-        // dark   oklch(0.173 0.009 265) -> #0E1014
-        Theme::Dark => tauri::utils::config::Color(0x0E, 0x10, 0x14, A),
-        // Ayu Mirage --background #1f2430
-        Theme::AyuMirage => tauri::utils::config::Color(0x1F, 0x24, 0x30, A),
-        // rock   oklch(0.988 0.006 92)  -> #FCFBF7
-        Theme::Mist => tauri::utils::config::Color(0xFC, 0xFB, 0xF7, A),
-        Theme::Rock => tauri::utils::config::Color(0xFC, 0xFB, 0xF7, A),
-        // everforest --frame-bg #f8f3de
-        Theme::Everforest => tauri::utils::config::Color(0xF8, 0xF3, 0xDE, A),
-        // Rose Pine Dawn --frame-bg #faf4ed
-        Theme::RosePineDawn => tauri::utils::config::Color(0xFA, 0xF4, 0xED, A),
-        // Ulysses Light --background-primary-alt #f5f6f8
-        Theme::Ulysses => tauri::utils::config::Color(0xF5, 0xF6, 0xF8, A),
-        // Tokyo Night Light sidebar surface #d6d8df
-        Theme::Tokyo => tauri::utils::config::Color(0xD6, 0xD8, 0xDF, A),
-        // ember  oklch(0.985 0.005 50)  -> #FDF9F7
-        Theme::Ember => tauri::utils::config::Color(0xFD, 0xF9, 0xF7, A),
+        // whale-blue oklch(0.968 0.006 255) -> #F2F5F8
+        Theme::WhaleBlue => tauri::utils::config::Color(0xF2, 0xF5, 0xF8, A),
+        // dark   oklch(0.153 0.009 265) -> #0A0C10
+        Theme::Dark => tauri::utils::config::Color(0x0A, 0x0C, 0x10, A),
+        // Ayu Mirage --background #1a1f2b
+        Theme::AyuMirage => tauri::utils::config::Color(0x1A, 0x1F, 0x2B, A),
+        // light and mist --frame-bg #EDECEA
+        Theme::Mist => tauri::utils::config::Color(0xED, 0xEC, 0xEA, A),
+        Theme::Light => tauri::utils::config::Color(0xED, 0xEC, 0xEA, A),
+        // everforest --frame-bg #e5e1d2
+        Theme::Everforest => tauri::utils::config::Color(0xE5, 0xE1, 0xD2, A),
+        // Rose Pine Dawn --frame-bg #f3ede6
+        Theme::RosePineDawn => tauri::utils::config::Color(0xF3, 0xED, 0xE6, A),
+        // Ulysses Light --background-primary-alt #eeeff1
+        Theme::Ulysses => tauri::utils::config::Color(0xEE, 0xEF, 0xF1, A),
+        // Tokyo Night Light sidebar surface #d0d2d8
+        Theme::Tokyo => tauri::utils::config::Color(0xD0, 0xD2, 0xD8, A),
+        // ember  oklch(0.965 0.005 50)  -> #F6F2F0
+        Theme::Ember => tauri::utils::config::Color(0xF6, 0xF2, 0xF0, A),
         Theme::System => match system {
-            Some(tauri::Theme::Dark) => tauri::utils::config::Color(0x0E, 0x10, 0x14, A),
-            _ => tauri::utils::config::Color(0xF8, 0xFB, 0xFF, A),
+            Some(tauri::Theme::Dark) => tauri::utils::config::Color(0x0A, 0x0C, 0x10, A),
+            _ => tauri::utils::config::Color(0xF2, 0xF5, 0xF8, A),
         },
     }
 }
@@ -115,15 +115,15 @@ pub fn theme_background_color(
 /// 顶部画浅色分隔线 (表现为深色模式下顶部白线)�?///
 /// 分类 (按各主�? `--background` 明暗, �?`theme_background_color`):
 /// - `Dark` -> `Dark`
-/// - `Light` / `Rock` / other light palettes -> `Light`
+/// - `Light` / `WhaleBlue` / other light palettes -> `Light`
 /// - `System` -> `None` (璺熼殢 OS 澶栬, 淇濈暀 `ThemeChanged` 瀹炴椂璺熼殢)
 ///
 /// 注意: macOS �?`set_theme` �?app-wide (非单窗口), 任一窗口设置即全局生效�?
 pub fn os_theme_for(theme: Theme) -> Option<tauri::Theme> {
     match theme {
         Theme::Dark | Theme::AyuMirage | Theme::Mist => Some(tauri::Theme::Dark),
-        Theme::Light
-        | Theme::Rock
+        Theme::WhaleBlue
+        | Theme::Light
         | Theme::Everforest
         | Theme::RosePineDawn
         | Theme::Ember

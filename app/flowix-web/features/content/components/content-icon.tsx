@@ -1,3 +1,5 @@
+import { collectionFileKind, isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
+import folderOutline from '@/assets/folder-outline.svg?raw';
 import { forwardRef, useId } from 'react';
 import type { Icon, IconProps } from '@phosphor-icons/react';
 import { Folder, Globe } from 'lucide-react';
@@ -153,7 +155,7 @@ const ICON_BY_KIND: Record<'note' | 'html' | 'document' | 'presentation' | 'spre
 };
 
 /** Flat icon categories; special resources sit beside file categories. */
-export type ContentKind = FileContentKind | 'folder' | 'web' | 'media-library' | 'multidimensional-table' | 'work-documents';
+export type ContentKind = FileContentKind | 'folder' | 'web' | 'collection';
 
 export type ContentDescription =
   | { kind: 'file'; path: string; mimeType?: string | null }
@@ -162,33 +164,18 @@ export type ContentDescription =
 /** One renderer for content icons; callers provide facts and layout only. */
 export function ContentIcon({ content, className }: { content: ContentDescription; className?: string }) {
   const kind = content.kind === 'file'
-    ? isWorkDocumentsCollectionPath(content.path) ? 'work-documents' : getFileIconKind(content.path, content.mimeType)
+    ? collectionFileKind(content.path) ? 'collection' : getFileIconKind(content.path, content.mimeType)
     : content.kind;
   if (kind === 'folder') return <Folder aria-hidden="true" className={className} />;
   if (kind === 'web') return <Globe aria-hidden="true" className={className} />;
   if (kind === 'note') return <NoteContentIcon className={className} />;
-  if (kind === 'media-library') return <MediaLibraryIcon className={className} />;
-  if (kind === 'multidimensional-table') return <TableDocumentIcon className={className} />;
-  if (kind === 'work-documents') return <MediaLibraryIcon className={className} />;
+  if (kind === 'collection') return <CollectionFileIcon path={content.kind === 'file' ? content.path : undefined} className={className} />;
   return <FileKindIcon kind={kind} className={className} />;
 }
 
 /** Resolve a file's semantic icon kind through the shared content classifier. */
 export function getFileIconKind(path: string, mimeType?: string | null): ContentFileIconKind {
   return classifyFileContent(path, mimeType);
-}
-
-export function NotebookTreeResourceIcon({ path, className, collectionType }: { path: string; className?: string; collectionType?: 'table' | 'media_library' | 'work_documents' }) {
-  const legacyCollectionType = collectionType
-    ?? (isTableDocumentPath(path) ? 'table' : /\.lib\.ya?ml$/i.test(path) ? 'media_library' : /\.workdocs\.ya?ml$/i.test(path) ? 'work_documents' : undefined);
-  const content: ContentDescription = legacyCollectionType === 'table'
-      ? { kind: 'multidimensional-table' }
-      : legacyCollectionType === 'media_library'
-        ? { kind: 'media-library' }
-      : legacyCollectionType === 'work_documents'
-        ? { kind: 'work-documents' }
-      : { kind: 'file', path };
-  return <ContentIcon content={content} className={className} />;
 }
 
 /**
@@ -207,40 +194,21 @@ function FileKindIcon({ kind, className }: { kind: ContentFileIconKind; classNam
   return <IconComponent aria-hidden="true" className={className} />;
 }
 
-function isTableDocumentPath(path: string): boolean {
-  return /\.table\.ya?ml$/i.test(path);
+export function CollectionFileIcon({ path, className }: { path?: string | null; className?: string }) {
+  return isFolderCollectionIndexPath(path)
+    ? <span aria-hidden="true" className={`block ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: folderOutline }} />
+    : <CollectionDatabaseIcon className={className} />;
 }
 
-function isWorkDocumentsCollectionPath(path: string): boolean {
-  return /\.workdocs\.ya?ml$/i.test(path);
-}
-
-/**
- * 多维表格 (`.table.yaml`) 的统一图标 ── 与媒体库图标共用 viewBox、缩放、
- * 描边和透明度，保持文件树内视觉尺寸一致。保留 Phosphor 兼容组件
- * (forwardRef + IconProps), 以便直接作为 SlashMenuItem.icon 使用。
- */
-export const TableDocumentIcon = forwardRef<SVGSVGElement, IconProps>(
-  function TableDocumentIcon({ className }, ref) {
+/** Default glyph for a Flowix database resource. */
+export const CollectionDatabaseIcon = forwardRef<SVGSVGElement, IconProps>(
+  function CollectionDatabaseIcon({ className }, ref) {
     return (
       <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 18 18" fill="none" opacity={0.6} aria-hidden="true" className={className}>
         <g transform="translate(1.5 1.5) scale(0.625)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect width="20" height="18" x="2" y="3" rx="2" />
-          <path d="M9 4v16M3 9h18" />
-        </g>
-      </svg>
-    );
-  },
-);
-
-export const MediaLibraryIcon = forwardRef<SVGSVGElement, IconProps>(
-  function MediaLibraryIcon({ className }, ref) {
-    return (
-      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 18 18" fill="none" opacity={0.6} aria-hidden="true" className={className}>
-        <g transform="translate(1.5 1.5) scale(0.625)" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2 7v10" />
-          <path d="M6 5v14" />
-          <rect width="12" height="18" x="10" y="3" rx="2" />
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+          <path d="M3 12a9 3 0 0 0 18 0" />
         </g>
       </svg>
     );

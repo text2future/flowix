@@ -413,8 +413,12 @@ fn create_docx_markdown_with_images(
     }
     let mut created_images = Vec::with_capacity(prepared_images.len());
     if !prepared_images.is_empty() {
-        let attachment_directory = space_root.join("attachments");
-        if !can_access_scoped_file(&attachment_directory, Some(space_path), state) {
+        let attachment_directory = space_root.join(
+            flowix_core::memo_file::resource_folder_for_notebook(&space_root),
+        );
+        if fs::symlink_metadata(&attachment_directory).is_ok_and(|metadata| !metadata.is_dir())
+            || !can_access_scoped_file(&attachment_directory, Some(space_path), state)
+        {
             return Err("DOCX_FORBIDDEN: cannot create attachments in this space".to_string());
         }
         fs::create_dir_all(&attachment_directory)

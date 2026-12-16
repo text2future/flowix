@@ -1,102 +1,59 @@
 :root {
-	/* Light: 冷蓝灰纸面 + 紫色 brand 锚点. 主色派生逻辑参考 rock —
-	 * "近白中性面 + 单色锚"结构:
-	 *   1. 所有中性面统一用 var(--neutral-hue) 派生, chroma 统一在
-	 *      0.003~0.012 档, 跨主题切换时跟随 neutral-hue 偏移.
-	 *   2. 消除写死的 hue/chroma (原 light 的 --popover 用 271.152,
-	 *      代码背景用 286, agent-bg/titlebar/floating-bg 等写死
-	 *      chroma=0), 这些 token 在切换主题时无法跟随 neutral-hue
-	 *      偏移, 形成"局部色温断层".
-	 *   3. document-tag-bg 改中性色, 不再染 brand 色 — 借鉴 rock 的
-	 *      "chip 用中性浅灰, brand 只承担 button/link/ring 焦点"
-	 *      套路.
-	 *   4. 状态色与 memo color 统一推到 rock 的 pastel 档 (chroma
-	 *      0.090~0.165), 在白底上读作"柔色块", 不抢 brand 焦点.
-	 *
-	 * 保留 light 识别度: primary 与 brand 仍用 brand-hue 紫色派生
-	 * (区别于 rock 的 primary=中性灰锚点). light 已建立"紫色 button"
-	 * 视觉信号, 不轻易切换.
+	/* Light uses near-white warm stone surfaces, shallow neutral layers, and one chromatic
+	 * heat-source accent for links, selection, and semantic emphasis.
 	 */
-	--neutral-hue: 255;
-	--brand-hue: 273;
-	--brand-chroma: 0.185;
+	--neutral-hue: 92;
+	--brand-hue: 22;
+	--brand-chroma: 0.120;
 
-	/* 主色: 紫色 brand 锚点 (与原 light 一致). 与 brand 同值,
-	 * 用于 button / focus ring — 保留 light "紫色 button" 识别度. */
-	--primary: oklch(0.552 var(--brand-chroma) var(--brand-hue));
-	--primary-foreground: oklch(1 0 0);
-	--brand: oklch(0.552 var(--brand-chroma) var(--brand-hue));
+	/* Primary anchor: #55524d in OKLCH, kept low-chroma and text-safe. */
+	--primary: oklch(0.440 0.009 var(--neutral-hue));
+	--primary-foreground: oklch(0.970 0.007 var(--neutral-hue));
+	--brand: oklch(0.550 var(--brand-chroma) var(--brand-hue));
 	--text-hint: #0F8C25;
 
-	/* 中性面统一 var(--neutral-hue) + chroma 0.003~0.012 档. */
-	--background: oklch(0.988 0.006 var(--neutral-hue));
-	--frame-bg: var(--background);
-	/* foreground: L 从原 0.215 提到 0.300, chroma 从 0.038 降到 0.009
-	 * — 原值在白底上读作"被蓝灰染过的深字", 偏色相; 降 chroma 后
-	 * 读作"中性墨", 与 rock 一致. */
+	/* Lightness structure on the olive-gray axis. */
+	--background: oklch(0.968 0.006 var(--neutral-hue));
+	--frame-bg: oklch(0.94436 0.00287 84.56);
 	--foreground: oklch(0.300 0.009 var(--neutral-hue));
-	--card: #ffffff;
-	--list-bg: var(--card);
+	--card: oklch(0.98000 0.00000 89.88);
+	--list-bg: oklch(0.95961 0.00171 67.80);
 
-	/* 浮层底: 原 light 写死 98.212% 0.00011 271.152 — 既写死 hue 又
-	 * 几乎纯白, 跟 bg 差异极小. 改为纯白 (与 rock 一致), 与 bg
-	 * 形成 ΔL=+0.012 的"飘起"层次, 浮层始终是最白面. */
-	--popover: oklch(1 0 0);
+	--popover: oklch(0.98 0 0);
 	--popover-foreground: var(--foreground);
-	/* 独立输入面背景: 浅色模式统一使用纯白，与文档纸面解耦。 */
-	--input-bg: oklch(1 0 0);
+	/* 输入面独立于 document-bg；浅色模式保持纯白。 */
+	--input-bg: oklch(0.98 0 0);
 
-	--secondary: oklch(0.980 0.005 var(--neutral-hue));
-	/* secondary-foreground: 原 0.278 + chroma 0.030 — 太重且偏色相.
-	 * 改 0.36 + chroma 0.010 与 rock 一致, 读作中性墨. */
-	--secondary-foreground: oklch(0.36 0.010 var(--neutral-hue));
-	--muted: oklch(0.948 0.006 var(--neutral-hue));
+	--secondary: oklch(0.96 0.005 var(--neutral-hue));
+	--secondary-foreground: oklch(0.360 0.010 var(--neutral-hue));
+	--muted: oklch(0.928 0.006 var(--neutral-hue));
 	--hover-bg: var(--muted);
-	/* muted-foreground: 原 0.613 + chroma 0.018 — 偏色相. 降到 0.009
-	 * 与 rock 一致. */
-	--muted-foreground: oklch(0.62 0.009 var(--neutral-hue));
+	--muted-foreground: oklch(0.620 0.009 var(--neutral-hue));
 	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
-	--accent: oklch(0.95 0.006 var(--neutral-hue));
+	--accent: oklch(0.93 0.006 var(--neutral-hue));
 
-	/* border: L 从原 0.928 提到 0.946 — 原值偏深, 在白底上读作
-	 * "深灰描边"; 与 rock 一致后, ΔL vs bg = 0.040, 读作"浅纸痕". */
-	--border: oklch(0.946 0.006 var(--neutral-hue));
-	--border-popup: oklch(0.880 0.006 var(--neutral-hue));
+	/* 背景比历史版本暗 0.020，边线同步调暗，保留原有明度差。 */
+	--border: oklch(0.926 0.006 var(--neutral-hue));
+	--border-popup: oklch(0.860 0.006 var(--neutral-hue));
 	--input: var(--border);
-	/* 分割线: 越过 --border 一档 ── 直接 oklch 直定义, L=0.932
-	 * (比 --border 0.946 再深 0.014), ΔL vs bg ≈ 0.056 (比 baseline
-	 * 0.040 提升约 40%). 1px 边线在近白底上读作"明确分隔", 但比
-	 * --border 克制, 撑起面板/状态栏/侧栏之间的结构性边界, 不抢焦点. */
-	--divider: oklch(0.932 0.006 var(--neutral-hue));
-	/* Keyboard focus ring follows the theme primary color. */
+	/* 分割线比普通边框深 0.014，比背景深 0.056。 */
+	--divider: oklch(0.912 0.006 var(--neutral-hue));
 	--ring: var(--primary);
 	--input-ring: color-mix(in oklch, var(--primary) 50%, transparent);
 
-	/* 代理面板: 原 light 写死 oklch(0.979 0 0) — chroma=0 写死,
-	 * 跨主题切换时不会跟随 neutral-hue 偏移. 改为 var(--neutral-hue)
-	 * 派生, 与 rock 一致, 读作"浅印面板". */
-	--agent-bg: oklch(0.984 0.006 var(--neutral-hue));
-	--agent-status-surface: oklch(0.965 0.004 var(--neutral-hue));
+	--agent-bg: oklch(0.98000 0.00000 89.88);
+	--agent-status-surface: oklch(0.945 0.004 var(--neutral-hue));
 	--agent-foreground: color-mix(in oklch, var(--foreground) 66%, transparent);
 
-	/* titlebar: 原写死 chroma=0, 改为 var(--neutral-hue) 派生. */
-	--bg-titlebar: oklch(0.984 0.005 var(--neutral-hue));
-	/* 文档: 纯白纸面, 与 --popover 一致 (rock 模式). */
-	--document-bg: oklch(1 0 0);
+	--bg-titlebar: oklch(0.964 0.005 var(--neutral-hue));
+
+	--document-bg: oklch(0.98 0 0);
 	--document-foreground: var(--foreground);
-	/* 链接: 仍用 brand-hue 派生, 保留紫色 brand 锚点. */
-	--document-link: oklch(0.45 0.18 var(--brand-hue));
-	/* 标签: 借鉴 rock 的"chip 用中性色, 不染 brand"套路 — 原 light 的
-	 * tag-bg/hover-bg 用 brand-hue 染色, 让 chip 与正文字形成色相差,
-	 * 视觉上"tag 像被框出的彩色字", 与"被高亮的正文"两种语义混在一起.
-	 * 改中性后, tag 文字永远跟正文同步 (--document-tag-foreground =
-	 * var(--foreground)), chip 的浅灰单独承担 tag 视觉信号. */
-	--document-tag-bg: oklch(0.95 0 0);
+	--document-link: oklch(0.480 0.140 var(--brand-hue));
+	--document-tag-bg: oklch(0.88 0 0);
 	--document-tag-foreground: var(--foreground);
-	/* memo color: 借鉴 rock 的"pastel 档" (chroma 0.090~0.150),
-	 * 在白底上读作"柔色块", 不抢 brand 焦点. hue 身份稳定, 跨主题切换
-	 * 时色彩识别一致. gray 用 var(--neutral-hue) 派生, 与其他主题同步. */
-	--memo-color-red:    oklch(64% 0.140 25);
+	/* Keep memo colors muted while using warm hues. */
+	--memo-color-red:    oklch(64% 0.140 22);
 	--memo-color-orange: oklch(70% 0.130 48);
 	--memo-color-yellow: oklch(78% 0.115 86);
 	--memo-color-green:  oklch(66% 0.125 145);
@@ -104,39 +61,19 @@
 	--memo-color-blue:   oklch(60% 0.150 257);
 	--memo-color-gray:   oklch(62% 0.008 var(--neutral-hue));
 
-	/* 代码背景: 原 light 写死 hue 286 + L 0.938 — 既写死色相又偏深,
-	 * 在白底上读作"冷灰块". 改为 var(--neutral-hue) 派生 + L 0.982
-	 * (与 rock 一致), ΔL vs bg = 0.006, 形成极浅的"代码区纸印". */
-	/* editor-block-bg: 原写死 oklch(1 0 0) — 与 --document-bg 完全同色,
-	 * block 在文档里"消失". 借鉴 ember 的"块色 = 暖纸轻印"模式, 改为
-	 * var(--neutral-hue) 派生 + L 0.982, 与代码区域使用同一亮度, 形成 agent
-	 * 卡片 / 代码块在白纸面上的"被嵌入"边界感. */
-	--editor-block-bg: oklch(0.982 0.005 var(--neutral-hue));
-	/* Agent conversation surfaces currently follow editor blocks; keep the
-	 * semantic token separate so they can evolve independently later. */
+	--editor-block-bg: oklch(0.962 0.005 var(--neutral-hue));
 
-	/* 浮层: 原写死 chroma=0, 改为 var(--neutral-hue) + chroma 0.012 派生
-	 * (与 rock 一致), 跨主题切换时跟随 neutral-hue 偏移. */
-	--floating-bg: oklch(0.32 0.012 var(--neutral-hue));
-	/* 浮层文字: 各主题统一柔和白, 避纯白在深底的眩光 — 与其它主题一致. */
-	--floating-foreground: oklch(0.95 0 0);
+	--floating-bg: oklch(0.320 0.012 var(--neutral-hue));
+	--floating-foreground: oklch(0.950 0 0);
 
-	/* 反色面: 与当前主题背景形成强对比, 用于 tooltip 等小面积 UI.
-	 * 原 light 用 chroma 0.038 — 与新的 --foreground (0.009) 不一致,
-	 * 形成"中性墨 vs 偏色相墨"两套. 统一到 0.009 与 rock 一致. */
 	--inverse-background: oklch(0.300 0.009 var(--neutral-hue));
-	/* inverse-foreground: 原写死 chroma=0, 改为 var(--neutral-hue) 派生. */
 	--inverse-foreground: oklch(0.985 0.006 var(--neutral-hue));
 
-	/* 状态色: 借鉴 rock 的"降 chroma 至 0.105~0.165 档"模式 — 原 light
-	 * 状态色 chroma 普遍 0.16~0.245, 在白底上"刺眼"; 降饱和后, 仍维持
-	 * 绿/红/黄的功能语义, 不抢 brand 焦点. */
 	--success: oklch(0.740 0.115 145);
 	--destructive: oklch(0.620 0.165 22);
 	--warning: oklch(0.800 0.105 75);
-	/* 信息提示: 标准蓝色 #0085E6 — 与 destructive/warning 语义区分,
-	 * 用于 "新版本" 等可点击信息块. 各主题统一, 跨主题切换时信息块
-	 * 视觉一致. */
+	/* 信息提示: blue 跟 暖中性灰拉得开, 不与 brand 抢；亮度下调以
+	 * 保证白字达到普通文字 AA 对比度。 */
 	--info: #0078cf;
 	--info-foreground: oklch(1 0 0);
 

@@ -11,7 +11,13 @@ describe('ResourceFileIcon', () => {
     expect(html).not.toContain('data-seti-icon');
   });
 
-  it('keeps the Seti glyph for non-markdown files', () => {
+  it('recognizes database files before choosing a Seti glyph', () => {
+    const html = renderToStaticMarkup(<ResourceFileIcon path="notes/Projects.workdocs.yml" />);
+    expect(html).toContain('<ellipse');
+    expect(html).not.toContain('data-seti-icon');
+  });
+
+  it('keeps the Seti glyph for code files', () => {
     const icon = getResourceSetiIcon('src/main.ts', 'light');
     const html = renderToStaticMarkup(<ResourceFileIcon path="src/main.ts" />);
 

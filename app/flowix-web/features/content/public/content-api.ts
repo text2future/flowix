@@ -1,4 +1,4 @@
-export { ContentIcon, getFileIconKind, HtmlFileIcon, NotebookTreeResourceIcon, WorkDocumentsCollectionIcon } from '../components/content-icon';
+export { CollectionDatabaseIcon, CollectionFileIcon, ContentIcon, getFileIconKind, HtmlFileIcon, WorkDocumentsCollectionIcon } from '../components/content-icon';
 export { createNoteContentIconElement, NoteContentIcon } from '../components/note-content-icon';
 export type { ContentDescription, ContentKind, ContentFileIconKind } from '../components/content-icon';
 

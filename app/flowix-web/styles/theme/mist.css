@@ -11,29 +11,29 @@
 	--brand: oklch(0.816 var(--brand-chroma) var(--brand-hue));
 	--text-hint: #0F8C25;
 
-	--background: oklch(0.173 0.009 var(--neutral-hue));
-	--frame-bg: #F4F3F1;
+	--background: oklch(0.153 0.009 var(--neutral-hue));
+	--frame-bg: oklch(0.94436 0.00287 84.56);
 	/* 主文字: 较原版 (0.68) 适当提亮一档 ── 材质激活后背景混入壁纸透光,
 	 * 中灰字偏糊; 0.775 保持柔和中灰气质, 仍低于 secondary (0.865) 保层级。 */
 	--foreground: oklch(0.775 0.013 265);
-	--card: oklch(0.240 0.013 var(--neutral-hue));
+	--card: oklch(0.22 0.013 var(--neutral-hue));
 	/* Memo 列表独立于 card, 保持比编辑区更深一档的层次。 */
-	--list-bg: oklch(0.200 0.013 265);
+	--list-bg: oklch(0.18 0.013 265);
 
 	/* 浮层底: 沿用 neutral-hue 的冷蓝灰轴, 避免纯中灰浮层与其余暗色
 	 * surface 产生色温断层; 比 card / secondary 亮一档, 再由 muted / border
 	 * 承接 hover 与边界层级。 */
-	--popover: oklch(0.248 0.014 var(--neutral-hue));
+	--popover: oklch(0.228 0.014 var(--neutral-hue));
 	--popover-foreground: var(--foreground);
 	--input-bg: var(--document-bg);
 
-	--secondary: oklch(0.244 0.014 var(--neutral-hue));
+	--secondary: oklch(0.224 0.014 var(--neutral-hue));
 	--secondary-foreground: oklch(0.865 0.008 var(--neutral-hue));
-	--muted: oklch(0.292 0.016 var(--neutral-hue));
-	--hover-bg: oklch(0.380 0.016 var(--neutral-hue));
+	--muted: oklch(0.272 0.016 var(--neutral-hue));
+	--hover-bg: oklch(0.36 0.016 var(--neutral-hue));
 	--muted-foreground: oklch(0.760 0.015 var(--neutral-hue) / 0.62);
 	--input-placeholder: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
-	--accent: oklch(0.310 0.022 var(--neutral-hue));
+	--accent: oklch(0.29 0.022 var(--neutral-hue));
 
 	--border: oklch(0.300 0.014 var(--neutral-hue));
 	--border-popup: oklch(0.260 0.014 var(--neutral-hue));
@@ -45,13 +45,13 @@
 	--input-ring: color-mix(in oklch, var(--primary) 50%, transparent);
 
 	/* 代理面板: 沿用 titlebar 同值, 解耦后改这里 */
-	--agent-bg: oklch(0.200 0.013 265);
-	--agent-status-surface: oklch(0.245 0.014 var(--neutral-hue));
+	--agent-bg: oklch(0.18 0.013 265);
+	--agent-status-surface: oklch(0.225 0.014 var(--neutral-hue));
 	--agent-foreground: color-mix(in oklch, var(--foreground) 66%, transparent);
 
-	--bg-titlebar: oklch(0.173 0.009 var(--neutral-hue));
+	--bg-titlebar: oklch(0.153 0.009 var(--neutral-hue));
 	/* 文档: 在 background 上提一档亮度, 与 .tiptap 纸面形成"暗桌+纸边"层级 */
-	--document-bg: oklch(0.160 0.013 265);
+	--document-bg: oklch(0.14 0.013 265);
 	--document-foreground: var(--foreground);
 	/* 链接直接跟随品牌色; hover 由 color-mix 派生提亮。 */
 	--document-link: var(--brand);
@@ -69,7 +69,7 @@
 	 * chroma 0.05 是 light (0.024) 的 2x ── 暗底上 chroma 损失明显, 适度
 	 * 提一档维持 brand 染色识别度。文本 chroma 0.08 比 bg 略高, 给"浅紫
 	 * 文字"留一抹 brand 色, 不至于在 0.88 L 上读作纯白。 */
-	--document-tag-bg: oklch(0.50 0.05 var(--brand-hue));
+	--document-tag-bg: oklch(0.48 0.05 var(--brand-hue));
 	/* 标签文字: 直接接 --foreground, 与正文同色 ── 让 tag 读作"被高亮背景
 	 * 托住的普通文字", 而非"一段彩色字"。原色 (0.88 0.08 brand) 是
 	 * 浅黄字, 与 chip 同色系, 但与正文 (0.930 0.005 neutral) 拉开
@@ -88,11 +88,11 @@
 	--memo-color-blue:   oklch(64% 0.185 260);
 	--memo-color-gray:   oklch(64% 0.015 264);
 
-	--editor-block-bg: oklch(0.220 0.014 var(--neutral-hue));
+	--editor-block-bg: oklch(0.2 0.014 var(--neutral-hue));
 	/* Agent conversation surfaces currently follow editor blocks; keep the
 	 * semantic token separate so they can evolve independently later. */
 
-	--floating-bg: oklch(0.213 0.013 var(--neutral-hue));
+	--floating-bg: oklch(0.193 0.013 var(--neutral-hue));
 	/* 浮层文字: 与 floating-bg 配对, 各主题统一柔和白, 避纯白在深底的眩光 */
 	--floating-foreground: oklch(0.95 0 0);
 

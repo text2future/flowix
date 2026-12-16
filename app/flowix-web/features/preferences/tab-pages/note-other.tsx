@@ -77,6 +77,7 @@ export function NoteOtherPreferencesTab() {
   const [folderOptionsLoading, setFolderOptionsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resourceFolder, setResourceFolder] = useState('attachments');
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   // 两个「访问空间」显示开关：全局设置，落在 ~/.flowix/boot/preference.json，
@@ -90,9 +91,10 @@ export function NoteOtherPreferencesTab() {
     try {
       const prefs = await files.getNotebookViewPreferences(notebookPath);
       setPreferences(prefs);
+      setResourceFolder(prefs.resourceFolder ?? 'attachments');
     } catch (error) {
       console.warn('[NoteOtherPreferencesTab] load notebook view preferences failed:', error);
-      setPreferences({ defaultCreateFolder: null });
+      setPreferences(null);
       toast.error(t('preferences.noteOther.loadFailed'));
     } finally {
       setLoading(false);
@@ -170,7 +172,6 @@ export function NoteOtherPreferencesTab() {
     setSaving(true);
     try {
       await files.setNotebookViewPreferences(selectedNotebookPath, {
-        ...preferences,
         defaultCreateFolder: relativePath,
       });
       setPreferences({ ...preferences, defaultCreateFolder: relativePath });
@@ -179,6 +180,26 @@ export function NoteOtherPreferencesTab() {
     } catch (error) {
       console.warn('[NoteOtherPreferencesTab] save default create folder failed:', error);
       toast.error(t('preferences.noteOther.saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResourceFolderSave = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedNotebookPath || !preferences || loading || saving) return;
+    setSaving(true);
+    try {
+      await files.setNotebookViewPreferences(selectedNotebookPath, { resourceFolder: resourceFolder.trim() });
+      await loadForNotebook(selectedNotebookPath);
+      toast.success(t('preferences.noteOther.saved'));
+    } catch (error) {
+      const message = String(error);
+      toast.error(t(message.includes('RESOURCE_FOLDER_NOT_EMPTY')
+        ? 'preferences.noteOther.resourceFolder.notEmpty'
+        : message.includes('INVALID_RESOURCE_FOLDER')
+          ? 'preferences.noteOther.resourceFolder.invalid'
+          : 'preferences.noteOther.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -206,7 +227,7 @@ export function NoteOtherPreferencesTab() {
         <div className="flex items-center justify-between gap-4 border-b border-[var(--divider)] pb-3">
           <SectionHeader title={t('preferences.noteOther.interface')} className="border-0 pb-0" />
           {notebookList !== null && notebookList.length > 1 && (
-            <Select value={selectedNotebook?.path ?? ''} onValueChange={handleNotebookChange}>
+            <Select value={selectedNotebook?.path ?? ''} onValueChange={handleNotebookChange} disabled={loading || saving}>
               {/* 幽灵态触发器：无边框无底色，只保留「当前笔记本名 + 下拉箭头」，
                   hover 时才淡出一层 muted 底色作为可点提示。 */}
               <SelectTrigger
@@ -322,6 +343,31 @@ export function NoteOtherPreferencesTab() {
                 </PopupScrollArea>
               </PopoverContent>
             </Popover>
+          </FieldRow>
+        )}
+
+        {selectedNotebook && (
+          <FieldRow
+            title={t('preferences.noteOther.resourceFolder.label')}
+            description={t('preferences.noteOther.resourceFolder.description')}
+          >
+            <form className="flex items-center gap-2" onSubmit={handleResourceFolderSave}>
+              <input
+                aria-label={t('preferences.noteOther.resourceFolder.label')}
+                className="h-8 w-40 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 text-sm"
+                value={resourceFolder}
+                placeholder="attachments"
+                disabled={!preferences || loading || saving}
+                onChange={(event) => setResourceFolder(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="h-8 rounded-lg border border-[var(--border)] px-3 text-sm disabled:opacity-50"
+                disabled={!preferences || loading || saving || (resourceFolder.trim() || 'attachments') === (preferences.resourceFolder ?? 'attachments')}
+              >
+                {t('preferences.noteOther.resourceFolder.save')}
+              </button>
+            </form>
           </FieldRow>
         )}
 

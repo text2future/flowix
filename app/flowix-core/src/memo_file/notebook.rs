@@ -116,7 +116,7 @@ impl MemoFile {
         }
         fs::create_dir_all(&base)?;
         fs::create_dir_all(self.get_flowix_dir())?;
-        fs::create_dir_all(self.get_memo_base().join("attachments"))?;
+        fs::create_dir_all(base.join(super::resource_folder_for_notebook(&base)))?;
         Ok(())
     }
 

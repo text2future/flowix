@@ -6,7 +6,7 @@
 use crate::{app::state::AppState, lock_utils::read_lock};
 use flowix_core::memo_file::{FileManagementPolicy, FileWriteOutcome, MemoFile, ResourceKind};
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, fs, path::Path, time::UNIX_EPOCH};
+use std::{cmp::Ordering, collections::HashSet, fs, path::Path, time::UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 const DEFAULT_LIMIT: usize = 48;
 const MAX_LIMIT: usize = 100;
@@ -115,6 +115,16 @@ pub(crate) fn remove_table_note_records(memo_file: &MemoFile, notebook_id: &str,
     }
     let normalized = note_path.replace('\\', "/");
     remove_table_note_records_matching(memo_file, notebook_id, &|path: &str| path == normalized);
+}
+
+pub(crate) fn remove_table_note_records_batch(
+    memo_file: &MemoFile,
+    notebook_id: &str,
+    paths: &HashSet<&str>,
+) {
+    if !paths.is_empty() {
+        remove_table_note_records_matching(memo_file, notebook_id, &|path| paths.contains(path));
+    }
 }
 
 /// Drop the references held by notes that lived under a deleted folder.
@@ -530,6 +540,34 @@ pub async fn list_work_documents_page(
 #[cfg(test)]
 mod tests {
     use super::{push_folder_page_candidate, retain_folder_page_entries, FolderFileEntry};
+
+    #[test]
+    fn removes_multiple_note_references_with_one_collection_revision() {
+        use flowix_core::collection::CollectionDocument;
+        use serde_json::json;
+        use std::collections::HashSet;
+
+        let source = include_str!("../../../fixtures/collections/table-builtin-fields.yaml");
+        let mut table = CollectionDocument::parse(source).unwrap();
+        let records = &mut table.payload["dataset"]["records"];
+        records["include"] = json!([
+            { "id": "rec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "note_path": "notes/a.md", "updated_at": "2026-10-11T00:00:00Z" },
+            { "id": "rec_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "note_path": "notes/b.md", "updated_at": "2026-10-11T00:00:00Z" },
+            { "id": "rec_cccccccccccccccccccccccccccccccc", "note_path": "notes/keep.md", "updated_at": "2026-10-11T00:00:00Z" }
+        ]);
+        records["exclude"] = json!([{ "note_path": "notes/b.md" }]);
+        let paths = HashSet::from(["notes/a.md", "notes/b.md"]);
+
+        let updated = super::remove_table_document_note_records(
+            &table.serialize().unwrap(), &|path| paths.contains(path),
+        ).unwrap();
+        let updated = CollectionDocument::parse(&updated).unwrap();
+        assert_eq!(updated.collection.revision, table.collection.revision + 1);
+        assert_eq!(updated.payload["dataset"]["records"]["include"], json!([
+            { "id": "rec_cccccccccccccccccccccccccccccccc", "note_path": "notes/keep.md", "updated_at": "2026-10-11T00:00:00Z" }
+        ]));
+        assert_eq!(updated.payload["dataset"]["records"]["exclude"], json!([]));
+    }
 
     fn entry(relative_path: &str, modified_ms: i64) -> FolderFileEntry {
         FolderFileEntry {

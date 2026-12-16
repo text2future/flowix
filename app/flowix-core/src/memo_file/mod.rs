@@ -75,7 +75,9 @@ pub use file_io::{
     FileWriteOutcome, MergedFileWriteOutcome,
 };
 pub use file_management::{
-    default_create_folder_for_notebook, rebase_default_create_folder_path, FileManagementPolicy,
+    default_create_folder_for_notebook, is_notebook_resource_path,
+    rebase_default_create_folder_path, resource_folder_for_notebook, validate_resource_folder,
+    FileManagementPolicy, DEFAULT_RESOURCE_FOLDER,
 };
 pub use file_rules::EXCLUDED_DIRECTORY_NAMES;
 pub use folder_index::{

@@ -68,7 +68,7 @@ it('stays display-only when no column owns the destination', async () => {
   expect(folderTriggers()).toEqual([]);
   expect(node.querySelector('[data-testid^="tree-"]')).toBeNull();
   // 可见层才是文案来源；同名的隐藏测量层（aria-hidden）不计入。
-  expect(node.querySelector('nav > span:not([aria-hidden])')!.textContent).toBe('flowix-maindocsguide');
+  expect(node.querySelector('nav > :not([aria-hidden])')!.textContent).toBe('flowix-maindocsguide');
 });
 
 it('keeps a detached root inert even when a column could open files', async () => {
@@ -84,9 +84,9 @@ it('keeps a detached root inert even when a column could open files', async () =
   expect(folderTriggers()).toEqual([]);
   expect(node.querySelector('[data-testid^="tree-"]')).toBeNull();
   expect(node.querySelector('[aria-label="breadcrumb.showCollapsedFolders"]')).toBeNull();
-  expect(node.querySelector('nav > span:not([aria-hidden])')!.textContent).toBe('Desktop会议记录');
+  expect(node.querySelector('nav > :not([aria-hidden])')!.textContent).toBe('Desktop会议记录');
   // 点不开的文件夹段给禁用光标（内联样式，避免被拖拽区的 cursor: default 盖掉）。
-  const visibleLayer = node.querySelector('nav > span:not([aria-hidden])')!;
+  const visibleLayer = node.querySelector('nav > :not([aria-hidden])')!;
   const folderLabel = [...visibleLayer.querySelectorAll('span')]
     .filter((span) => span.textContent === 'Desktop' && span.children.length === 0).at(-1)!;
   expect(folderLabel.style.cursor).toBe('not-allowed');

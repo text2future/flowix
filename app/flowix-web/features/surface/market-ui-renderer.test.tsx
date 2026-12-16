@@ -8,6 +8,7 @@ import { surfaceRenderPolicy } from './surface-render-policy';
 const regionMocks = vi.hoisted(() => ({ client: 'mainland', account: null as null | 'mainland' | 'non_mainland' }));
 vi.mock('@platform/tauri/client', () => ({
   skillMarketUi: { ensure: vi.fn() },
+  product: { getInfo: async () => ({ cloudEnvironment: 'cn-staging' }) },
   files: { toAssetUrl: (path: string) => `asset://localhost/${encodeURIComponent(path)}` },
   cloud: { getState: async () => ({ revision: 1, authenticated: Boolean(regionMocks.account), account: regionMocks.account ? { user: { region: regionMocks.account } } : null }) },
   listenToCloudStateChanges: () => () => {},
@@ -44,8 +45,9 @@ it.each(['skills', 'templates'] as const)('shows a content spinner before prepar
 it('falls back to the online market page when the local bundle cannot be prepared', async () => {
   vi.mocked(skillMarketUi.ensure).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(installedPage);
   await act(async () => root.render(<MarketUiRenderer view="skills" context={context} />));
-  expect(host.querySelector('[role="status"]')).toBeNull();
+  expect(host.querySelector('[role="status"]')).not.toBeNull();
   const frame = host.querySelector('iframe')!;
+  expect(new URL(frame.src).searchParams.get('marketApiBase')).toBe('https://staging-cloud.flowix.cc');
   expect(new URL(frame.src).origin).toBe('https://skills.flowix.cc');
   expect(new URL(frame.src).searchParams.get('marketRegion')).toBe('non_mainland');
   expect(new URL(frame.src).pathname).toBe('/i/index');
@@ -68,4 +70,22 @@ it('always uses the non_mainland catalog region regardless of account or client 
   regionMocks.account = 'mainland';
   await act(async () => { root.unmount(); root = createRoot(host); root.render(<MarketUiRenderer view="skills" context={context} />); });
   expect(new URL(host.querySelector('iframe')!.src).searchParams.get('marketRegion')).toBe('non_mainland');
+});
+
+it('switches tabs with click and keyboard while preserving visited panels', async () => {
+  vi.mocked(skillMarketUi.ensure).mockResolvedValue(installedPage);
+  await act(async () => root.render(<MarketUiRenderer view="templates" context={context} />));
+  const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const templatesFrame = host.querySelector('iframe');
+  expect(tabs).toHaveLength(3);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(new URL(templatesFrame!.src).searchParams.get('marketTabs')).toBe('host');
+  await act(async () => tabs[1].click());
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  expect(templatesFrame?.closest('[role="tabpanel"]')).toHaveProperty('hidden', true);
+  await act(async () => tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })));
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(templatesFrame?.closest('[role="tabpanel"]')).toHaveProperty('hidden', false);
+  expect(vi.mocked(skillMarketUi.ensure)).toHaveBeenCalledTimes(2);
 });

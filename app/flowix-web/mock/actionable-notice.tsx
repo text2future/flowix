@@ -246,7 +246,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function MockPanel() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme || "rock");
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme || "light");
   const [, force] = useState(0);
 
   useEffect(() => {
@@ -315,7 +315,7 @@ function MockPanel() {
       </Row>
 
       <Row label="主题">
-        {["light", "dark", "rock", "everforest", "ember"].map((value) => (
+        {["whale-blue", "dark", "light", "everforest", "ember"].map((value) => (
           <PanelButton key={value} active={theme === value} onClick={() => setTheme(value)}>
             {value}
           </PanelButton>

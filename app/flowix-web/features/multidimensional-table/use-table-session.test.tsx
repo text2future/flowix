@@ -7,13 +7,13 @@ import { addCalendarDateView, createTableDocument, serializeTableDocument } from
 import { publishCollectionContent } from '@features/collection/public/content-events-api';
 import { publishNotebookPathMove, publishNotebookQueryInvalidated } from '@platform/tauri/notebook-change-events';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), resolveLocation: vi.fn(), list: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>), getIndexed: vi.fn(), listeners: new Set<(payload: { notebookId: string; relativePath?: string }) => void>(), recover: vi.fn(async () => [] as Array<{ oldPath: string; newPath: string }>), scan: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>) }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), resolveLocation: vi.fn(), list: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>), getIndexed: vi.fn(), listeners: new Set<(payload: { notebookId: string; relativePath?: string; deleted?: boolean; batchMember?: boolean }) => void>(), recover: vi.fn(async () => [] as Array<{ oldPath: string; newPath: string }>), scan: vi.fn(async () => [] as Array<{ relativePath: string; title: string }>) }));
 vi.mock('@platform/tauri/client', () => ({
   collections: { recoverNoteMoves: mocks.recover, scanNoteDirectory: mocks.scan },
   externalDocuments: { read: mocks.read, write: mocks.write },
   notes: { list: mocks.list, getIndexed: mocks.getIndexed, resolveLocation: mocks.resolveLocation },
 }));
-vi.mock('@platform/tauri/event-bus', () => ({ subscribe: (name: string, listener: (payload: { notebookId: string; relativePath?: string }) => void) => {
+vi.mock('@platform/tauri/event-bus', () => ({ subscribe: (name: string, listener: (payload: { notebookId: string; relativePath?: string; deleted?: boolean; batchMember?: boolean }) => void) => {
   if (name !== 'flowix:path-note-changed') return () => {};
   mocks.listeners.add(listener);
   return () => { mocks.listeners.delete(listener); };
@@ -78,6 +78,32 @@ it('loads only collection notes and explicit legacy paths, ignoring unrelated ev
     mocks.getIndexed.mockResolvedValue({ ...legacy, title: 'updated' });
     await act(async () => { for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: 'legacy.md' }); });
     expect(session.notes[0].title).toBe('updated');
+  } finally { act(() => root.unmount()); }
+});
+
+it('scans once after all deletions in a batch and ignores the individual path events', async () => {
+  const table = createTableDocument();
+  const directory = `.flowix/database/${table.collection.id}`;
+  const paths = [`${directory}/a.md`, `${directory}/b.md`];
+  mocks.read.mockResolvedValue(serializeTableDocument(table));
+  mocks.scan.mockResolvedValueOnce(paths.map((relativePath) => ({ relativePath, title: relativePath })));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() { session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb', editable: false }); return null; }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.notes).toHaveLength(2);
+    await act(async () => {
+      for (const listener of mocks.listeners) {
+        for (const relativePath of paths) listener({ notebookId: 'nb', relativePath, deleted: true, batchMember: true });
+      }
+    });
+    expect(mocks.scan).toHaveBeenCalledOnce();
+    await act(async () => {
+      for (const listener of mocks.listeners) listener({ notebookId: 'nb', relativePath: '' });
+    });
+    expect(mocks.scan).toHaveBeenCalledTimes(2);
+    expect(session.notes).toEqual([]);
   } finally { act(() => root.unmount()); }
 });
 

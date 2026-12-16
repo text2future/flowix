@@ -1,3 +1,4 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import { getColumnSessionId } from '../store/workspace-session-store';
 import { reserveSessionNavigationIntent, isSessionNavigationIntentCurrent, releaseSessionNavigationIntent, type SessionNavigationIntent } from '../store/session-navigation-intent';
 import { createLogger } from '@/lib/logger';
@@ -94,11 +95,8 @@ function browserTargetSurfaceKind(target: BrowserViewTarget): WorkspaceSurfaceKi
     case 'agent-conversation': return 'agent-conversation';
     case 'file-browser':
       if (!target.activeFilePath) return 'file-browser';
-      if (target.collectionType === 'table' || /\.table\.ya?ml$/i.test(target.activeFilePath)) return 'file-table';
-      if (target.collectionType === 'media_library' || /\.lib\.ya?ml$/i.test(target.activeFilePath)) return 'file-media-library';
-      if (target.collectionType === 'work_documents' || /\.workdocs\.ya?ml$/i.test(target.activeFilePath)) return 'file-work-documents';
-      if (/\.index\.yaml$/i.test(target.activeFilePath)) return 'file-browser';
-      return fileKind(target.activeFilePath);
+      if (!target.collectionType && collectionFileKind(target.activeFilePath) === 'legacy-index') return 'file-browser';
+      return workspaceFileSurfaceKind(resolveWorkspaceFileSurfaceKind(target.activeFilePath, null, false, target.collectionType));
   }
 }
 
@@ -226,7 +224,7 @@ export async function openPreparedWorkspaceSurface(
   prepare?: (isCurrent: () => boolean) => Promise<Pick<WorkspaceSurfaceOpenRequest, 'target' | 'options'>>,
 ): Promise<WorkspaceSurfaceOpenResult> {
   const navigationId = ++navigationSequence;
-  const intent = reserveSessionNavigationIntent(getColumnSessionId(request.host), request.options?.navigationEntryId);
+  const intent = reserveSessionNavigationIntent(getColumnSessionId(request.host), request.options?.historyReplay);
   const context = { navigationId, source: request.source ?? 'unspecified', requestedHost: request.host, targetKind: request.target.kind };
   navigationLogger.debug('Navigation requested', context);
   try {

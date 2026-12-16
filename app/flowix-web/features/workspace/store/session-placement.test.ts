@@ -79,11 +79,7 @@ describe('stable sessions and column placement', () => {
 });
 
 describe('legacy placement and delayed web callbacks', () => {
-  // b7a81f49 把持久化版本从 2 提到 6，并改成 `migrate: () => ({})`：
-  // 版本不符时整体丢弃旧快照，不再跑 `migrateLegacySessionData()` 那套
-  // v5 位置名 / v2 host 映射的迁移。下面两条改成守住"丢弃"这个契约本身 ——
-  // 不崩、不半迁移、不把旧 session id 漏进状态。
-  it('discards a pre-v6 placement snapshot instead of partially applying it', () => {
+  it('ignores unrecognized session IDs at the canonical merge boundary', () => {
     const store = useWorkspaceSessionStore.getState();
     store.commitTarget('column-1', web('first'));
     store.commitTarget('column-2', web('second'));
@@ -102,19 +98,41 @@ describe('legacy placement and delayed web callbacks', () => {
     expect(sessionFor(restored, 1).navigation.current?.target).toEqual(web('second'));
   });
 
-  it('ignores a pre-v6 v2 host mapping and keeps canonical session content', () => {
+  it('migrates the persisted v2 host mapping and preserves both histories', async () => {
     const store = useWorkspaceSessionStore.getState();
-    store.commitTarget(getSessionId(0), web('a'));
-    store.commitTarget(getSessionId(1), web('b'));
+    store.commitTarget('column-1', web('a'), { history: 'push' });
+    store.commitTarget('column-1', web('a-next'), { history: 'push' });
+    store.commitTarget('column-2', web('b'), { history: 'push' });
+    store.commitTarget('column-2', web('b-next'), { history: 'push' });
     const current = useWorkspaceSessionStore.getState();
-    const restored = useWorkspaceSessionStore.persist.getOptions().merge!({
+    store.reset();
+    localStorage.setItem('flowix.workspace.session-placement', JSON.stringify({ version: 2, state: {
       hosts: { 'main-third': 'secondary-session', 'browser-column': 'primary-session' },
       sessions: { 'primary-session': current.sessions['column-1'], 'secondary-session': current.sessions['column-2'] },
-    }, current);
-    expect(restored.placement).toEqual({ 0: 'column-1', 1: 'column-2' });
-    // 不再按旧 host 映射交换内容: 每个规范列保留自己的目标。
-    expect(sessionFor(restored, 0).navigation.current?.target).toEqual(web('a'));
-    expect(sessionFor(restored, 1).navigation.current?.target).toEqual(web('b'));
+    } }));
+    await useWorkspaceSessionStore.persist.rehydrate();
+    const restored = useWorkspaceSessionStore.getState();
+    expect(restored.placement).toEqual({ 0: 'column-2', 1: 'column-1' });
+    expect(sessionFor(restored, 0).navigation.backStack.map((entry) => entry.target)).toEqual([web('b')]);
+    expect(sessionFor(restored, 1).navigation.backStack.map((entry) => entry.target)).toEqual([web('a')]);
+  });
+
+  it('migrates an older canonical snapshot and deduplicates visit IDs rather than URLs', async () => {
+    const store = useWorkspaceSessionStore.getState();
+    for (const url of ['a', 'b', 'a']) store.commitTarget('column-1', web(url), { history: 'push' });
+    const key = 'flowix.workspace.session-placement';
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    const previous = saved.state.sessions['column-1'].navigation;
+    expect(previous.transaction).toBeUndefined();
+    previous.backStack.push(previous.current, previous.backStack[0]);
+    previous.forwardStack = [previous.backStack[1], previous.current];
+    store.reset();
+    localStorage.setItem(key, JSON.stringify({ ...saved, version: 5 }));
+    await useWorkspaceSessionStore.persist.rehydrate();
+    const { current, backStack, forwardStack } = useWorkspaceSessionStore.getState().sessions['column-1'].navigation;
+    expect(current?.id).toBe(previous.current.id);
+    expect(backStack.map((entry) => entry.id)).toEqual([previous.backStack[1].id, previous.backStack[0].id]);
+    expect(forwardStack).toEqual([]);
   });
 
   it('ignores invalid v2 host mappings and gives valid new placement precedence', () => {

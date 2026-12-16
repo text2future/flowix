@@ -104,7 +104,7 @@ function SliderRow({
 }
 
 export function FormatSection({ settings, updateSettings }: FormatSectionProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [fontCacheStatus, setFontCacheStatus] = useState<Record<string, boolean>>({});
   const [loadingFontId, setLoadingFontId] = useState<string | null>(null);
   const [fontDownloadProgress, setFontDownloadProgress] = useState<FontDownloadProgress | null>(null);
@@ -330,24 +330,26 @@ export function FormatSection({ settings, updateSettings }: FormatSectionProps) 
         />
       </FieldRow>
 
-      <FieldRow
-        title={t('preferences.format.firstLineIndent.title')}
-        description={t('preferences.format.firstLineIndent.description')}
-        controlId="preferences-format-first-line-indent"
-      >
-        <Select
-          value={String(settings.firstLineIndent)}
-          onValueChange={(value) => updateSettings({ format: { firstLineIndent: value === '2' ? 2 : 0 } })}
+      {language === 'zh-CN' && (
+        <FieldRow
+          title={t('preferences.format.firstLineIndent.title')}
+          description={t('preferences.format.firstLineIndent.description')}
+          controlId="preferences-format-first-line-indent"
         >
-          <SelectTrigger id="preferences-format-first-line-indent" className="w-64">
-            {settings.firstLineIndent === 2 ? '2 EM' : t('preferences.format.firstLineIndent.none')}
-          </SelectTrigger>
-          <SelectContent align="end" className="flowix-preferences-select-content w-64">
-            <SelectItem value="0">{t('preferences.format.firstLineIndent.none')}</SelectItem>
-            <SelectItem value="2">2 EM</SelectItem>
-          </SelectContent>
-        </Select>
-      </FieldRow>
+          <Select
+            value={String(settings.firstLineIndent)}
+            onValueChange={(value) => updateSettings({ format: { firstLineIndent: value === '2' ? 2 : 0 } })}
+          >
+            <SelectTrigger id="preferences-format-first-line-indent" className="w-64">
+              {settings.firstLineIndent === 2 ? '2 EM' : t('preferences.format.firstLineIndent.none')}
+            </SelectTrigger>
+            <SelectContent align="end" className="flowix-preferences-select-content w-64">
+              <SelectItem value="0">{t('preferences.format.firstLineIndent.none')}</SelectItem>
+              <SelectItem value="2">2 EM</SelectItem>
+            </SelectContent>
+          </Select>
+        </FieldRow>
+      )}
 
       {/* Reset */}
       <div className="flex justify-start">

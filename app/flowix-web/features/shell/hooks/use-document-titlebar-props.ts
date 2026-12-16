@@ -245,6 +245,9 @@ export function useDocumentTitlebarProps(input: UseDocumentTitlebarPropsInput): 
     mediaActions,
     collectionDisplay: collectionPath ? {
       isFolder: source?.kind === 'folder-collection',
+      isMultidimensionalTable: source?.kind === 'table-file'
+        || (source?.kind === 'file-browser' && (source.collectionType === 'table' || source.collectionType === 'hybrid'))
+        || mainRuntimePresentation.contentKind === 'file-table',
       indexPath: collectionPath,
       notebookId: source?.kind === 'table-file' ? source.props.notebookId
         : source && 'notebookId' in source ? source.notebookId : null,

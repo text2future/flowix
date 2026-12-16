@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import postcss from 'postcss';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { THEME_IDS } from './palette';
+import { THEME_CACHE_KEY } from './apply';
 
 const themeIds = THEME_IDS.filter((id) => id !== 'system');
 
@@ -33,7 +35,7 @@ function contrastWithWhite(hex: string): number {
 
 describe('theme token contract', () => {
   it('defines the same nonempty set of tokens in every theme', () => {
-    const expected = [...tokensFor('rock').keys()].sort();
+    const expected = [...tokensFor('light').keys()].sort();
     expect(expected.length).toBeGreaterThan(0);
     for (const id of themeIds) expect([...tokensFor(id).keys()].sort(), id).toEqual(expected);
   });
@@ -44,5 +46,24 @@ describe('theme token contract', () => {
       expect(tokens.get('--info-foreground'), id).toBe('oklch(1 0 0)');
       expect(contrastWithWhite(tokens.get('--info') ?? ''), id).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('first paint theme cache', () => {
+  const boot = readFileSync(resolve(process.cwd(), 'app/flowix-web/public/theme-boot.js'), 'utf8');
+
+  it.each([
+    ['rock', null, 'light'],
+    ['light', null, 'whale-blue'],
+    ['light', 'light', 'light'],
+  ])('resolves legacy %s and current %s as %s', (legacy, current, expected) => {
+    const root = { style: {}, setAttribute: vi.fn() };
+    runInNewContext(boot, {
+      URLSearchParams,
+      document: { documentElement: root },
+      window: { location: { search: '' } },
+      localStorage: { getItem: (key: string) => (key === THEME_CACHE_KEY ? current : legacy) },
+    });
+    expect(root.setAttribute).toHaveBeenCalledWith('data-theme', expected);
   });
 });

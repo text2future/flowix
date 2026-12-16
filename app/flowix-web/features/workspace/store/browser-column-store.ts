@@ -1,10 +1,9 @@
-import { SESSION_HISTORY_LIMIT } from '../model/session-limits';
 import { sessionFor } from '../model/workspace-session';
 import { toBrowserEntry } from './session-legacy-projections';
 import { mapSessionEntries } from './session-mutations';
 import type { SessionNavigationEntry } from '../model/session-navigation';
 import { emptySessionTransaction } from '../model/session-navigation';
-import type { WorkspaceSurfaceOpenTarget } from '../model/surface-target';
+import { sessionTargetPaths } from '../model/session-target';
 import { useWorkspaceSessionStore } from './workspace-session-store';
 import { resolveWorkspaceFileSurfaceKind, workspaceSurfaceSupportsColumn } from '../surface-registry';
 import { createWorkspaceWebRuntime, navigateWorkspaceWebRuntime, moveWorkspaceWebHistory, reloadWorkspaceWebRuntime } from '../model/web-navigation';
@@ -52,7 +51,6 @@ interface BrowserColumnState extends BrowserColumnSessionState {
   clearContent: () => void;
   clearMissingConversation: (instanceId: string) => boolean;
   clearSession: () => void;
-  restoreHistoryEntry: (entry: BrowserColumnEntry, direction: 'back' | 'forward') => void;
   updateFileBrowserContext: (surfaceId: string, patch: Partial<Omit<FileBrowserTarget, 'kind'>>) => void;
   selectFileBrowserFile: (surfaceId: string, path: string | null, display?: FileBrowserTarget['collectionDisplay'], type?: FileBrowserTarget['collectionType'], reason?: string) => void;
   setFileBrowserTreeVisible: (surfaceId: string, visible: boolean) => void;
@@ -70,17 +68,8 @@ interface BrowserColumnState extends BrowserColumnSessionState {
   reset: () => void;
 }
 
-function targetPaths(target: WorkspaceSurfaceOpenTarget): string[] {
-  switch (target.kind) {
-    case 'file-browser': return [target.activeFilePath, target.folderPath].filter((path): path is string => !!path);
-    case 'external': return [target.path];
-    case 'media': case 'table': case 'media-library': case 'collection': return [target.filePath];
-    case 'folder-collection': return [target.folderPath];
-    default: return [];
-  }
-}
 function usesPath(entry: SessionNavigationEntry, path: string): boolean {
-  return targetPaths(entry.target).some((candidate) => canonicalPath(candidate) === path);
+  return sessionTargetPaths(entry.target).some((candidate) => canonicalPath(candidate) === path);
 }
 function releaseBrowserFocus(): void {
   const focus = useWorkspaceFocusStore.getState();
@@ -161,7 +150,7 @@ export const useBrowserColumnStore = createBrowserColumnView<BrowserColumnState>
     useWorkspaceSessionStore.getState().setBrowserLayout({ visible });
   },
   setSplitRatio: (ratio) => useWorkspaceSessionStore.getState().setBrowserLayout({ splitRatio: clampSplitRatio(ratio) }),
-  openContent: (incoming, options) => {
+  openContent: (incoming, options): string => {
     const state = useBrowserColumnStore.getState();
     const current = state.current;
     const same = current && sessionTargetKey(current.target) === sessionTargetKey(incoming.target);
@@ -170,9 +159,10 @@ export const useBrowserColumnStore = createBrowserColumnView<BrowserColumnState>
       : incoming.target;
     const occupied = [current, ...state.backStack, ...state.forwardStack].some((entry) => entry?.id === incoming.id);
     const id = same ? current.id : options?.history === 'skip' ? incoming.id : occupied ? `browser:${crypto.randomUUID()}` : incoming.id;
-    useWorkspaceSessionStore.getState().commitTarget(session().id, input, {
+    const committed = useWorkspaceSessionStore.getState().commitTarget(session().id, input, {
       entryId: id, title: incoming.title, icon: incoming.icon, history: options?.history ?? 'push',
     });
+    if (!committed) return current?.id ?? '';
     if (useWorkspaceSessionStore.getState().placement[1] === 'column-2') useWorkspaceSessionStore.getState().setBrowserLayout({ visible: true });
     useWorkspaceFocusStore.getState().focusColumn('column-2');
     return session().navigation.current!.id;
@@ -194,20 +184,6 @@ export const useBrowserColumnStore = createBrowserColumnView<BrowserColumnState>
     return true;
   },
   clearSession: () => clearSession(true),
-  restoreHistoryEntry: (entry, direction) => {
-    useWorkspaceSessionStore.getState().updateSession(session().id, (current) => {
-      const navigation = current.navigation;
-      const retained = [...navigation.backStack, ...navigation.forwardStack].find((item) => item.id === entry.id);
-      if (!retained || retained.target.kind === 'collection-reference') return current;
-      const append = (stack: SessionNavigationEntry[]) => navigation.current ? [...stack, navigation.current].slice(-SESSION_HISTORY_LIMIT) : stack;
-      return { ...current, navigation: { current: retained as typeof navigation.current,
-        backStack: direction === 'back' ? navigation.backStack.slice(0, -1) : append(navigation.backStack),
-        forwardStack: direction === 'forward' ? navigation.forwardStack.slice(0, -1) : append(navigation.forwardStack),
-        transaction: { ...emptySessionTransaction(), phase: 'committed', requestId: navigation.transaction.requestId + 1 } } };
-    });
-    if (useWorkspaceSessionStore.getState().placement[1] === 'column-2') useWorkspaceSessionStore.getState().setBrowserLayout({ visible: true });
-    useWorkspaceFocusStore.getState().focusColumn('column-2');
-  },
   updateFileBrowserContext: updateContext,
   setFileBrowserTreeVisible: (id, visible) => updateContext(id, { fileTreeVisible: visible }),
   setFileBrowserTreeWidth: (id, width) => updateContext(id, { fileTreeWidth: clampFileTreeWidth(width) }),
@@ -241,7 +217,7 @@ export const useBrowserColumnStore = createBrowserColumnView<BrowserColumnState>
   clearTargetsUnderDirectory: (directoryPath) => {
     const directory = canonicalDirectoryPath(directoryPath), currentId = session().navigation.current?.id;
     updateEntries((entry) => {
-      if (!targetPaths(entry.target).some((path) => isPathInDirectory(path, directory))) return entry;
+      if (!sessionTargetPaths(entry.target).some((path) => isPathInDirectory(path, directory))) return entry;
       if (entry.id !== currentId) return null;
       const view = toBrowserEntry(entry).target;
       if (view.kind !== 'file-browser') return null;

@@ -23,7 +23,7 @@ const logger = createLogger('theme-provider');
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useAppTheme();
-  const { active: canUseMemberThemes } = useMembershipAccess();
+  const { active: canUseMemberThemes } = useMembershipAccess({ allowCachedOnError: true });
 
   useEffect(() => {
     const savedTheme = sanitizeTheme(theme);

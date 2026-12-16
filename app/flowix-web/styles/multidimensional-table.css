@@ -885,7 +885,7 @@ button.multidimensional-table__primary-title--placeholder {
   pointer-events: auto;
 }
 
-.multidimensional-table__view-nav-actions:has(button[aria-label="管理数据集"][data-state="open"]) {
+.multidimensional-table__view-nav-actions:has(button[data-collection-field-management][data-state="open"]) {
   opacity: 1;
   pointer-events: auto;
 }

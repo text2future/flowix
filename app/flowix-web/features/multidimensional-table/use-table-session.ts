@@ -443,6 +443,8 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
 
   useEffect(() => subscribeNotebookChanges(
     (event) => {
+      // Batch deletes publish one notebook invalidation after all path events.
+      if (event.kind === 'resource-deleted' && event.batchMember) return;
       if (event.relativePath && /\.(table|lib)\.ya?ml$/i.test(event.relativePath)) return;
       if (!resolvedNotebookIdRef.current && !loadedSessionKeyRef.current) {
         // All ordinary changes coalesce into one post-load scan per notebook.

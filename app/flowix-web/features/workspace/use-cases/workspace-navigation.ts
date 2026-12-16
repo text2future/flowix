@@ -1,7 +1,10 @@
+import { collectionFileKind } from '@/lib/collection-file-kind';
 import { createNotebookNavigationScope } from './notebook-navigation-scope';
 import { selectNotebookInSecondColumn } from './select-column-notebook';
 import { getSessionId, useWorkspaceSessionStore } from '../store/workspace-session-store';
 import { sessionFor } from '../model/workspace-session';
+import { pruneWorkspaceHistory } from '../store/session-mutations';
+import { navigateWorkspaceSession } from './session-navigation';
 import { getWorkspaceHostSurfaceLifecycle } from '../store/surface-lifecycle-store';
 import { resolveSessionDocumentContext } from './session-document-context';
 import { prepareCollectionBrowserTarget } from './browser-column-navigation';
@@ -37,7 +40,7 @@ import {
   type Notebook,
 } from '@features/memo/public/workspace-api';
 import { useMainColumnStore } from '@features/workspace/store/main-column-store';
-import { EMPTY_SESSION_TARGET, sessionTargetFilePath, sessionTargetShowsBlockingLoading, type SessionSurfaceTarget } from '../model/session-target';
+import { EMPTY_SESSION_TARGET, sessionTargetFilePath, sessionTargetPaths, sessionTargetShowsBlockingLoading, type SessionSurfaceTarget } from '../model/session-target';
 import type { FolderCollectionSurfaceTarget } from '../model/surface-target';
 import type { LegacyFolderListTarget } from '../model/legacy-folder-list';
 import {
@@ -163,7 +166,6 @@ function beginNavigation(
 ): number {
   const previousRetryToken = useMainColumnStore.getState().navigation.retryToken;
   if (previousRetryToken) retryActions.delete(previousRetryToken);
-
   const retryToken = retry ? `navigation-retry-${++retrySequence}` : null;
   const requestId = useMainColumnStore.getState().beginNavigation(
     pendingTarget,
@@ -171,7 +173,12 @@ function beginNavigation(
     preservePreviousTarget,
     showMainColumnLoading,
   );
-  if (retryToken && retry) retryActions.set(retryToken, retry);
+  if (retryToken && retry) {
+    const { historyReplay } = sessionFor(useWorkspaceSessionStore.getState(), 'column-1').navigation.transaction;
+    retryActions.set(retryToken, historyReplay
+      ? async () => { await navigateWorkspaceSession('column-1', historyReplay.direction, historyReplay.entryId); }
+      : retry);
+  }
   return requestId;
 }
 
@@ -183,6 +190,10 @@ function commitNavigation(
   const state = useMainColumnStore.getState();
   const retryToken = state.navigation.requestId === requestId ? state.navigation.retryToken : null;
   const committed = state.commitNavigation(requestId, target, history);
+  if (!committed && history === 'skip' && isCurrentNavigation(requestId)) {
+    const transaction = sessionFor(useWorkspaceSessionStore.getState(), 'column-1').navigation.transaction;
+    if (transaction.historyReplay) throw new NavigationCancelledError('History entry changed before it could be opened');
+  }
   if (committed) {
     if (retryToken) retryActions.delete(retryToken);
     const desiredTarget: PersistedWorkspaceTarget | null = target.kind === 'web' || target.kind === 'file-browser' ? target : target.kind === 'folder-collection'
@@ -788,7 +799,7 @@ export async function openExternalTarget(
   options?: OpenExternalTargetOptions,
 ): Promise<WorkspaceContentLocation | null> {
   if (!isRestoreRequestCurrent(options?.restoreRequestId)) return null;
-  if (path && /\.index\.yaml$/i.test(path)) {
+  if (path && collectionFileKind(path)) {
     const capturedFileBrowser = options?.fileBrowser ?? captureFileBrowserContext(path, options?.scopePath);
     const scopePath = options?.scopePath ?? capturedFileBrowser.scopePath;
     const notebookId = options?.notebookId
@@ -797,39 +808,6 @@ export async function openExternalTarget(
       ?? capturedFileBrowser.notebookId
       ?? null;
     await openCollectionFile(path, scopePath, notebookId, { history: options?.history, destination: options?.destination, restoreRequestId: options?.restoreRequestId });
-    return null;
-  }
-  if (path && /\.workdocs\.ya?ml$/i.test(path)) {
-    const capturedFileBrowser = options?.fileBrowser ?? captureFileBrowserContext(path, options?.scopePath);
-    const scopePath = options?.scopePath ?? capturedFileBrowser.scopePath;
-    const notebookId = options?.notebookId
-      ?? options?.fileBrowser?.notebookId
-      ?? getWorkspaceMemoState().notebooks.find((notebook) => scopePath && canonicalPath(notebook.path) === canonicalPath(scopePath))?.id
-      ?? capturedFileBrowser.notebookId
-      ?? null;
-    await openCollectionFile(path, scopePath, notebookId, { history: options?.history, destination: options?.destination, restoreRequestId: options?.restoreRequestId });
-    return null;
-  }
-  if (path && /\.lib\.ya?ml$/i.test(path)) {
-    const capturedFileBrowser = options?.fileBrowser ?? captureFileBrowserContext(path, options?.scopePath);
-    const scopePath = options?.scopePath ?? capturedFileBrowser.scopePath;
-    const notebookId = options?.notebookId
-      ?? options?.fileBrowser?.notebookId
-      ?? getWorkspaceMemoState().notebooks.find((notebook) => scopePath && canonicalPath(notebook.path) === canonicalPath(scopePath))?.id
-      ?? capturedFileBrowser.notebookId
-      ?? null;
-    await openMediaLibraryTarget(path, scopePath, notebookId, { history: options?.history, destination: options?.destination, restoreRequestId: options?.restoreRequestId });
-    return null;
-  }
-  if (path && /\.table\.ya?ml$/i.test(path)) {
-    const capturedFileBrowser = options?.fileBrowser ?? captureFileBrowserContext(path, options?.scopePath);
-    const scopePath = options?.scopePath ?? capturedFileBrowser.scopePath;
-    const notebookId = options?.notebookId
-      ?? options?.fileBrowser?.notebookId
-      ?? getWorkspaceMemoState().notebooks.find((notebook) => scopePath && canonicalPath(notebook.path) === canonicalPath(scopePath))?.id
-      ?? capturedFileBrowser.notebookId
-      ?? null;
-    await openContentleTarget(path, scopePath, notebookId, { history: options?.history, destination: options?.destination, restoreRequestId: options?.restoreRequestId });
     return null;
   }
   const existing = path
@@ -1115,6 +1093,7 @@ function clearSelectedWorkspaceNoteIf(matchesPath: (path: string) => boolean): v
 /** Clear the active main-column view when its backing file has been deleted. */
 export async function clearWorkspaceTargetForDeletedFile(filePath: string): Promise<boolean> {
   clearSelectedWorkspaceNoteIf((selectedPath) => samePath(selectedPath, filePath));
+  pruneWorkspaceHistory((target) => sessionTargetPaths(target).some((path) => samePath(path, filePath)));
 
   const matchesPath = (target: SessionSurfaceTarget | null | undefined) => {
     const path = target ? sessionTargetFilePath(target) : null;
@@ -1153,6 +1132,7 @@ export async function clearWorkspaceTargetsForDeletedDirectory(directoryPath: st
   );
   const navigation = useMainColumnStore.getState().navigation;
   clearSelectedWorkspaceNoteIf(isInsideDeletedDirectory);
+  pruneWorkspaceHistory((target) => sessionTargetPaths(target).some(isInsideDeletedDirectory));
 
   const mainTargetIsInside = (target: SessionSurfaceTarget | null) => {
     if (!target) return false;
@@ -1297,7 +1277,16 @@ export async function closePluginWorkbench(): Promise<boolean> {
 export async function reconcileDeletedNotebook(
   deletedNotebookId: string,
   notebooks: Notebook[],
+  deletedNotebookPath?: string,
 ): Promise<void> {
+  const deletedRoot = deletedNotebookPath ?? getWorkspaceMemoState().notebooks.find((notebook) => notebook.id === deletedNotebookId)?.path;
+  pruneWorkspaceHistory((target) => {
+    const notebookId = target.kind === 'external' ? target.fileBrowser?.notebookId
+      : 'notebookId' in target ? target.notebookId : null;
+    if (notebookId) return notebookId === deletedNotebookId;
+    return Boolean(deletedRoot && sessionTargetPaths(target).some((path) => isPathInDirectory(path, deletedRoot)
+      && !notebooks.some((notebook) => isPathInDirectory(path, notebook.path))));
+  });
   const wasSelected = (getWorkspaceMemoState().selectedNotebookId
     ?? getWorkspaceMemoState().selectedNotebook?.id
     ?? null) === deletedNotebookId;

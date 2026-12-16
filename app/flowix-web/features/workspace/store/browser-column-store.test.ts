@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { useBrowserColumnStore } from './browser-column-store';
 import type { BrowserColumnEntry } from '../model/browser-column-session';
+import { navigateWorkspaceSession } from '../use-cases/session-navigation';
 const tab = (name: string): BrowserColumnEntry => ({ id: name, title: name, icon: null, target: { kind: 'web', url: `https://${name}.example/` } });
 beforeEach(() => useBrowserColumnStore.getState().reset());
 it('replaces the only surface and records visits, including revisits', () => {
@@ -18,15 +19,15 @@ it('focuses the current content without pushing duplicate visits', () => {
   expect(useBrowserColumnStore.getState().backStack).toEqual([]);
   expect(useBrowserColumnStore.getState().current!.title).toBe('updated');
 });
-it('moves history in both directions and truncates the forward branch on a new open', () => {
+it('moves history in both directions and truncates the forward branch on a new open', async () => {
   const store = useBrowserColumnStore.getState();
   store.openContent(tab('a')); store.openContent(tab('b')); store.openContent(tab('c'));
-  store.restoreHistoryEntry(useBrowserColumnStore.getState().backStack[1], 'back');
+  expect(await navigateWorkspaceSession('column-2', 'back')).toBe(true);
   expect(useBrowserColumnStore.getState().current!.title).toBe('b');
   expect(useBrowserColumnStore.getState().forwardStack[0].title).toBe('c');
-  store.restoreHistoryEntry(useBrowserColumnStore.getState().forwardStack[0], 'forward');
+  expect(await navigateWorkspaceSession('column-2', 'forward')).toBe(true);
   expect(useBrowserColumnStore.getState().current!.title).toBe('c');
-  store.restoreHistoryEntry(useBrowserColumnStore.getState().backStack[1], 'back');
+  expect(await navigateWorkspaceSession('column-2', 'back')).toBe(true);
   store.openContent(tab('d'));
   expect(useBrowserColumnStore.getState().backStack.map((item) => item.title)).toEqual(['a', 'b']);
   expect(useBrowserColumnStore.getState().forwardStack).toEqual([]);
@@ -50,10 +51,10 @@ it('renames retained file history and removes deleted targets from both stacks',
   expect(useBrowserColumnStore.getState().backStack).toEqual([]);
 });
 
-it('updates all retained descriptions atomically and avoids publishing no-op transformations', () => {
+it('updates all retained descriptions atomically and avoids publishing no-op transformations', async () => {
   const store = useBrowserColumnStore.getState();
   store.openContent(tab('a')); store.openContent(tab('b')); store.openContent(tab('c'));
-  store.restoreHistoryEntry(useBrowserColumnStore.getState().backStack[1], 'back');
+  expect(await navigateWorkspaceSession('column-2', 'back')).toBe(true);
   let updates = 0;
   const stop = useBrowserColumnStore.subscribe(() => { updates++; });
   try {

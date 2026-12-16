@@ -115,11 +115,12 @@ function CalendarExpandedRecordList({ records, date, titleField, renderValue, no
   </div></>;
 }
 
-export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFieldId, dateFieldLabel = '', dateFieldOptions = [], embeddedInEditor = false, onDateFieldChange, onCustomDateField, titleField, renderValue, dateValueForRecord, noteColorForRecord, noteIconForRecord, weekStart = 0, onWeekStartChange, onMoveRecord, onOpenRecord, onEditRecord, canMoveRecords = true, dateFieldReadOnly = !canMoveRecords, dateFieldReadOnlyReason = '当前日期字段为只读状态', onDoubleClickDate, addingNoteDate, dropNotebookId, onExternalNoteDrop, pageScroll = false }: {
+export function TableCalendarView({ cursor, onCursorChange, days, groups, positionedRecordId, dateFieldId, dateFieldLabel = '', dateFieldOptions = [], embeddedInEditor = false, onDateFieldChange, onCustomDateField, titleField, renderValue, dateValueForRecord, noteColorForRecord, noteIconForRecord, weekStart = 0, onWeekStartChange, onMoveRecord, onOpenRecord, onEditRecord, canMoveRecords = true, dateFieldReadOnly = !canMoveRecords, dateFieldReadOnlyReason = '当前日期字段为只读状态', onDoubleClickDate, addingNoteDate, dropNotebookId, onExternalNoteDrop, pageScroll = false }: {
   cursor: Date;
   onCursorChange: (date: Date) => void;
   days: Array<{ date: Date; iso: string; inMonth: boolean }>;
   groups: ReadonlyMap<string, TableRecord[]>;
+  positionedRecordId?: string;
   dateFieldId: string;
   dateFieldLabel?: string;
   dateFieldOptions?: Array<{ id: string; label: string; readOnly?: boolean }>;
@@ -346,6 +347,10 @@ export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFi
           const isToday = iso === todayIso;
           const cellBorders = `${lastRow ? '' : 'border-b'} ${lastColumn ? '' : 'border-r'} border-[var(--border)]`;
           const records = groups.get(iso) ?? [];
+          const positionedIndex = positionedRecordId ? records.findIndex((record) => record.id === positionedRecordId) : -1;
+          const previewRecords = positionedIndex >= previewLimit
+            ? [...records.slice(0, previewLimit - 1), records[positionedIndex]]
+            : records.slice(0, previewLimit);
           const hasHiddenRecords = records.length > previewLimit;
           return <Popover key={iso} cellPopup>
             <div data-flowix-cell-anchor data-calendar-date={iso} data-calendar-drop-target={dropDate === iso || externalDropPreview?.date === iso ? 'true' : undefined} onDoubleClick={(event) => onCellDoubleClick(event, iso)} style={dropDate === iso || externalDropPreview?.date === iso ? { backgroundColor: 'var(--multidimensional-table-calendar-drop-bg)' } : addingNoteDate === iso ? { backgroundColor: 'var(--multidimensional-table-calendar-active-bg)' } : isToday ? { backgroundColor: 'var(--multidimensional-table-calendar-today-bg)' } : isWeekend ? { backgroundColor: 'var(--multidimensional-table-calendar-weekend-bg)' } : undefined} className={`relative flex h-full min-h-0 w-full flex-col overflow-hidden p-1.5 text-left ${cellBorders} ${inMonth ? '' : 'text-[var(--muted-foreground)]'} ${dropDate === iso || externalDropPreview?.date === iso ? 'multidimensional-table__calendar-drop-target' : ''}`}>
@@ -357,7 +362,7 @@ export function TableCalendarView({ cursor, onCursorChange, days, groups, dateFi
               {dropDate === iso && draggingRecord && <div aria-hidden="true" style={calendarCardColorStyle(noteColorForRecord?.(draggingRecord))} className="multidimensional-table__calendar-card pointer-events-none flex h-6 items-center overflow-hidden rounded-md border-0 px-1 py-0 opacity-50">
                 <TableRecordTitle record={draggingRecord} titleField={titleField} renderValue={renderValue} noteIconForRecord={noteIconForRecord} className="text-xs text-[var(--foreground)]" />
               </div>}
-              {records.slice(0, previewLimit).map((record) => {
+              {previewRecords.map((record) => {
                 return <div key={record.id} data-calendar-record={record.id} role="button" tabIndex={0} onKeyDown={(event) => {
                   if (event.key !== 'Enter' && event.key !== ' ') return;
                   event.preventDefault(); event.stopPropagation();

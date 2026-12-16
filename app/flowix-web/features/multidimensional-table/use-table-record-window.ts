@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TableRecord, TableViewType } from './model';
 import { tableVisibleRecords } from './table-visible-records';
 
+const NO_PREVIEW_IDS: readonly string[] = [];
+
 /** Owns the visible table window and temporary rows created outside that window. */
-export function useTableRecordWindow({ records, datasetRecords, pageSize, embedded, layout, viewId, loadGeneration }: {
+
+export function useTableRecordWindow({ records, datasetRecords, previewIds = NO_PREVIEW_IDS, pageSize, embedded, layout, viewId, loadGeneration }: {
   records: TableRecord[];
   datasetRecords: TableRecord[];
+  previewIds?: readonly string[];
   pageSize: number;
   embedded: boolean;
   layout: TableViewType | undefined;
@@ -50,12 +54,13 @@ export function useTableRecordWindow({ records, datasetRecords, pageSize, embedd
     () => datasetRecords.filter((record) => !record.note_path),
     [datasetRecords],
   );
+  const loadedPinnedIds = useMemo(() => embedded ? [...previewIds, ...pinnedIds] : [], [embedded, previewIds, pinnedIds]);
   const visibleRecords = useMemo(() => tableVisibleRecords(records, currentPage, pageSize,
-    embedded ? pinnedIds : [], draftRecords),
-  [records, currentPage, pageSize, embedded, pinnedIds, draftRecords]);
+    loadedPinnedIds, draftRecords),
+  [records, currentPage, pageSize, loadedPinnedIds, draftRecords]);
   const nextPageRecords = useMemo(() => tableVisibleRecords(records, currentPage + 1, pageSize,
-    embedded ? pinnedIds : [], draftRecords),
-  [records, currentPage, pageSize, embedded, pinnedIds, draftRecords]);
+    loadedPinnedIds, draftRecords),
+  [records, currentPage, pageSize, loadedPinnedIds, draftRecords]);
   const nextPageRecordCount = useMemo(() => {
     const visibleRecordIds = new Set(visibleRecords.map((record) => record.id));
     return nextPageRecords.filter((record) => !visibleRecordIds.has(record.id)).length;

@@ -42,7 +42,7 @@ it('ignores an older IPC completion after the theme changes', async () => {
   let finish!: (material: string) => void;
   state.apply.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce('none');
   await render();
-  state.theme = 'rock';
+  state.theme = 'light';
   await render();
   await act(async () => finish('vibrancy'));
   expect(document.documentElement.dataset.windowMaterial).toBeUndefined();
@@ -52,6 +52,6 @@ it('applies a solid fallback when membership does not allow Mist', async () => {
   state.member = false;
   state.apply.mockResolvedValue('none');
   await render();
-  expect(state.apply).toHaveBeenCalledWith('rock');
+  expect(state.apply).toHaveBeenCalledWith('light');
   expect(document.documentElement.dataset.windowMaterial).toBeUndefined();
 });
