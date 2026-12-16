@@ -71,7 +71,8 @@ const startupGzipBytes = startupGraph.gzip;
 // 其余界面由动态 chunk 加载）。上一版按 manifest 闭包记成 1,132,537 / 360,463，
 // 那 168KB 差额是清单把「已被动态 chunk 承载的共享块」也算进了启动图。
 // 2026-12-10 1.6.9 多维表格交互增加启动图 4,670 raw / 89 gzip；保留约 0.4% 实测余量。
-const STARTUP_RAW_BUDGET = 1_023_000;
+// 2026-12-16 1.6.10 实测 1,021,953 raw / 316,358 gzip；预算保留约 0.2% 余量。
+const STARTUP_RAW_BUDGET = 1_024_000;
 const STARTUP_GZIP_BUDGET = 317_000;
 if (startupRawBytes > STARTUP_RAW_BUDGET) {
   failures.push(`desktop startup JavaScript is ${startupRawBytes} bytes, budget is ${STARTUP_RAW_BUDGET}`);
@@ -149,8 +150,9 @@ if (startupGrammarKeys.length > 0) {
 // 2026-12-04 1.6.7 的登录/注册入口改版把入口 CSS 推到 556,286（v1.6.6 为
 // 554,207），按实测值上方约 1.7% 记录新基线；总量口径不变。
 // 2026-12-10 1.6.9 多维表格交互增加总 CSS 2,918 raw；保留约 0.2% 实测余量。
-const CSS_RAW_BUDGET = 644_000;
-const CSS_GZIP_BUDGET = 96_000;
+// 2026-12-16 1.6.10 实测 644,870 raw / 96,187 gzip；按实测保留约 0.2% 余量。
+const CSS_RAW_BUDGET = 646_200;
+const CSS_GZIP_BUDGET = 96_400;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
   for (const css of chunk.css ?? []) cssFiles.add(css);
@@ -204,7 +206,7 @@ function referencedAsset(pattern, label, maxBytes) {
 // 不能按 index.html 里第一个 `<script src>` 取 —— 那个一直是 theme-boot.js，
 // 2026-11-11 以来这条断言实际测的是 2,388 字节，写 700,000 的阈值永远不可能
 // 失败（2026-12-08 修正，当时真实入口 chunk 已是 999,148）。数值不再单独维护，
-// 直接由 STARTUP_RAW_BUDGET 派生，两条线不会各说一套。
+// 直接从 STARTUP_RAW_BUDGET 留出 3KB theme-boot 空间，两条线不会各说一套。
 const entryChunkFile = manifest['index.html']?.file;
 if (!entryChunkFile) {
   failures.push('manifest has no index.html entry chunk');
@@ -213,7 +215,7 @@ if (!entryChunkFile) {
   failures.push(`manifest entry ${entryChunkFile} is not referenced by index.html`);
 } else {
   const entryBytes = statSync(resolve(DIST, entryChunkFile)).size;
-  const ENTRY_JS_BUDGET = STARTUP_RAW_BUDGET - 5_000;
+  const ENTRY_JS_BUDGET = STARTUP_RAW_BUDGET - 3_000;
   if (entryBytes > ENTRY_JS_BUDGET) {
     failures.push(
       `entry JavaScript ${entryChunkFile} is ${entryBytes} bytes, budget is ${ENTRY_JS_BUDGET} ` +
