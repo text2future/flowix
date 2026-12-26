@@ -1,13 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { useSessionViewChannel, attachSessionViewCapture, useSessionScrollRecovery } from '@features/workspace/public/session-view-state-api';
+import { useI18n } from '@/lib/i18n';
+import { parentDirectoryPath, pathComparisonKey } from '@/lib/path';
 
 import { files, mediaResources } from '@platform/tauri/client';
 import type { SurfacePresentationUpdate, SurfaceState } from '@features/workspace/model/surface-contract';
 import { workspaceSurfaceAppearance } from '@features/workspace/public/surface-api';
 import videoCardPlaceholder from '@/assets/placeholder-video-card.jpg';
+import { cachedImageSiblings, readImageSiblings } from './image-sibling-listing';
 import { getNotebookVideoPreview } from './video-preview-cache';
 import { WorkspaceSurfaceStateView } from './workspace-surface-state-view';
 
@@ -48,28 +52,87 @@ function MediaPreviewState({ filePath, state, reportPresentation, children }: {
   </WorkspaceSurfaceStateView>;
 }
 
-function ImageResourcePreview({ filePath, notebookPath, retry, reportPresentation }: PreviewProps) {
+function ImageSiblingNavigation({ filePath, directory, openImage }: {
+  filePath: string; directory: string; openImage: (path: string) => void;
+}) {
+  const { t } = useI18n();
+  const [listing, setListing] = useState(() => cachedImageSiblings(directory, filePath));
+  useEffect(() => {
+    const cached = cachedImageSiblings(directory, filePath);
+    if (cached) {
+      setListing(cached);
+      return;
+    }
+    let cancelled = false;
+    void readImageSiblings(directory).then((next) => {
+      if (!cancelled) setListing(next);
+    }).catch(() => {
+      // The image can still be previewed when its directory cannot be listed.
+    });
+    return () => { cancelled = true; };
+  }, [directory, filePath]);
+
+  const index = listing?.indexByPath.get(pathComparisonKey(filePath));
+  if (!listing || index === undefined || listing.paths.length < 2) return null;
+  const { paths } = listing;
+  const previous = paths[index - 1];
+  const next = paths[index + 1];
+  const buttonClass = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--foreground)] enabled:hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] disabled:opacity-40';
+  const previousLabel = t('document.image.previous');
+  const nextLabel = t('document.image.next');
+  return <div className="flex shrink-0 items-center justify-center gap-2 pb-4">
+    <button type="button" className={buttonClass} aria-label={previousLabel} title={previousLabel}
+      disabled={!previous} onClick={() => { if (previous) openImage(previous); }}>
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+    </button>
+    <button type="button" className={buttonClass} aria-label={nextLabel} title={nextLabel}
+      disabled={!next} onClick={() => { if (next) openImage(next); }}>
+      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+    </button>
+  </div>;
+}
+
+function ImageResourcePreview({ filePath, notebookPath, retry, reportPresentation, openImage }: PreviewProps & {
+  openImage?: (path: string) => void;
+}) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   useSessionScrollRecovery(scroller, `image:${filePath}`);
   const [src, setSrc] = useState<string | null>(null);
   const [state, setState] = useState<SurfaceState>(LOADING);
+  const [useDataUrl, setUseDataUrl] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void files.readImage(filePath, notebookPath).then((dataUrl) => {
+    const source = useDataUrl ? files.readImage(filePath, notebookPath)
+      : files.getImageAsset(filePath, notebookPath).then((asset) => asset
+        ? `${files.toAssetUrl(asset.path)}?v=${asset.revision}`
+        : null);
+    void source.then((url) => {
       if (cancelled) return;
-      if (dataUrl) setSrc(dataUrl);
+      if (url) setSrc(url);
       else setState(mediaError(filePath, retry));
     }).catch((error: unknown) => {
       if (!cancelled) setState(mediaError(filePath, retry, error));
     });
     return () => { cancelled = true; };
-  }, [filePath, notebookPath, retry]);
+  }, [filePath, notebookPath, retry, useDataUrl]);
+
+  const onImageError = () => {
+    if (useDataUrl) {
+      setState(mediaError(filePath, retry));
+      return;
+    }
+    setSrc(null);
+    setUseDataUrl(true);
+  };
 
   return <MediaPreviewState filePath={filePath} state={state} reportPresentation={reportPresentation}>
-    {src && <div ref={setScroller} className="flex h-full w-full items-center justify-center overflow-auto p-6">
-      <img src={src} alt={filenameFromPath(filePath)} className="block max-h-full max-w-full rounded-lg object-contain"
-        onLoad={() => setState({ status: 'ready' })} onError={() => setState(mediaError(filePath, retry))} />
-    </div>}
+    <div className="flex h-full w-full flex-col">
+      <div ref={src ? setScroller : null} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+        {src && <img src={src} alt={filenameFromPath(filePath)} decoding="async" className="block max-h-full max-w-full rounded-lg object-contain"
+          onLoad={() => setState({ status: 'ready' })} onError={onImageError} />}
+      </div>
+      {openImage && <ImageSiblingNavigation filePath={filePath} directory={parentDirectoryPath(filePath, notebookPath)} openImage={openImage} />}
+    </div>
   </MediaPreviewState>;
 }
 
@@ -137,8 +200,9 @@ function VideoResourcePreview({ filePath, notebookPath, retry, reportPresentatio
   </MediaPreviewState>;
 }
 
-export function MediaResourceView({ filePath, notebookPath, resourceKind, reportPresentation }: {
+export function MediaResourceView({ filePath, notebookPath, resourceKind, reportPresentation, openImage }: {
   filePath: string; notebookPath: string | null; resourceKind: MediaKind; reportPresentation?: ReportPresentation;
+  openImage?: (path: string) => void;
 }) {
   const [retryCount, setRetryCount] = useState(0);
   const retry = useCallback(() => setRetryCount((count) => count + 1), []);
@@ -151,7 +215,7 @@ export function MediaResourceView({ filePath, notebookPath, resourceKind, report
   return <div className="flex h-full min-w-0 flex-col bg-[var(--agent-bg,var(--document-bg))]">
     <div className="relative flex min-h-0 flex-1"><div className="min-w-0 flex-1">
       {!notebookPath ? <MediaPreviewState filePath={filePath} state={unavailableState} reportPresentation={reportPresentation} />
-        : resourceKind === 'image' ? <ImageResourcePreview key={key} {...props} /> : <VideoResourcePreview key={key} {...props} />}
+        : resourceKind === 'image' ? <ImageResourcePreview key={key} {...props} openImage={openImage} /> : <VideoResourcePreview key={key} {...props} />}
     </div></div>
   </div>;
 }

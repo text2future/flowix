@@ -5,6 +5,7 @@ import { lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useExternalFileContentDetection } from '@features/editor/use-external-file-content-detection';
 import { externalFileViewKind } from '@features/editor/public/code-file';
 import { workspaceSurfaceAppearance, workspaceSurfaceContentPresentation } from '@features/workspace/public/surface-api';
+import type { OpenableWorkspaceSurfaceTarget } from '@features/workspace/public/open-surface-api';
 
 import { LazyAgentConversationDetail } from '@features/agent/components/lazy-agent-conversation-detail';
 import { LazyPluginDocumentView, LazyPluginWorkbench } from '@features/plugin/public/surface-api';
@@ -171,8 +172,18 @@ export function CsvRenderer({ surface, context }: RendererProps<'file-csv'>) {
   return <CsvPreview {...props} reportPresentation={context.reportPresentation} />;
 }
 
+async function openImageSibling(columnId: WorkspaceSurfaceRenderContext['host'], target: OpenableWorkspaceSurfaceTarget) {
+  try {
+    const { openSurfaceInColumn } = await import('@features/workspace/public/session-opening-api');
+    await openSurfaceInColumn({ columnId, target });
+  } catch (error) {
+    toast.error(describeErrorNow(error, 'errors.friendly.openFailed'));
+  }
+}
+
 export function ImageRenderer({ surface, context }: RendererProps<'file-image'>) {
   return <MediaResourceView filePath={surface.fileIdentity.path} notebookPath={surface.scopePath} resourceKind="image"
+    openImage={(path) => { void openImageSibling(context.host, { kind: 'external', path, scopePath: surface.scopePath, transitionId: null }); }}
     reportPresentation={context.reportPresentation} />;
 }
 
@@ -310,6 +321,9 @@ export function MediaResourceRenderer({ surface, context }: RendererProps<'media
     filePath={surface.fileIdentity.path}
     notebookPath={surface.notebookPath}
     resourceKind={surface.resourceKind}
+    openImage={surface.resourceKind === 'image' ? (filePath) => { void openImageSibling(context.host, {
+      kind: 'media', filePath, notebookId: surface.notebookId, notebookPath: surface.notebookPath, resourceKind: 'image',
+    }); } : undefined}
     reportPresentation={context.reportPresentation}
   />;
 }

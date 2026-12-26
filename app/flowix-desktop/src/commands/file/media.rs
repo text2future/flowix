@@ -42,6 +42,54 @@ fn image_mime_type(path: &Path) -> Option<&'static str> {
     }
 }
 
+fn can_preview_image_path(
+    path: &Path,
+    space_path: Option<&str>,
+    window_label: &str,
+    state: &State<'_, AppState>,
+) -> bool {
+    can_access_scoped_file(path, space_path, state)
+        || (can_access_document_path(path, window_label, state)
+            && !is_internal_notebook_path(path, state))
+}
+
+#[derive(serde::Serialize)]
+pub struct ImageAsset {
+    path: PathBuf,
+    revision: String,
+}
+
+/// Authorize the original image before the webview loads it through the asset protocol.
+#[tauri::command]
+pub async fn get_image_asset(
+    file_path: String,
+    space_path: Option<String>,
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+) -> Option<ImageAsset> {
+    crate::document_io::run("get_image_asset", move || {
+        let state = app.state::<AppState>();
+        image_mime_type(Path::new(&file_path))?;
+        let path = dunce::canonicalize(&file_path).ok()?;
+        if !can_preview_image_path(&path, space_path.as_deref(), window.label(), &state) {
+            return None;
+        }
+        let metadata = fs::metadata(&path).ok()?;
+        if !metadata.is_file() {
+            return None;
+        }
+        let modified_ns = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |duration| duration.as_nanos());
+        let revision = format!("{modified_ns}-{}", metadata.len());
+        Some(ImageAsset { path, revision })
+    })
+    .await
+    .ok()?
+}
+
 /// Read an in-scope image as a data URL so the webview can preview arbitrary
 /// user files without widening the Tauri asset-protocol scope.
 ///
@@ -60,10 +108,9 @@ pub async fn read_image_file(
         let state = app.state::<AppState>();
         let path = Path::new(&file_path);
         let mime = image_mime_type(path)?;
-        let authorized = can_access_scoped_file(path, space_path.as_deref(), &state)
-            || (can_access_document_path(path, window.label(), &state)
-                && !is_internal_notebook_path(path, &state));
-        if !authorized || !path.is_file() {
+        if !can_preview_image_path(path, space_path.as_deref(), window.label(), &state)
+            || !path.is_file()
+        {
             eprintln!("[read_image_file] refused file: {}", file_path);
             return None;
         }
@@ -77,13 +124,50 @@ pub async fn read_image_file(
     .ok()?
 }
 
-/// Read a downscaled, transparency-preserving PNG preview for an in-scope raster image.
+// Both callers validate the file scope and acquire a preview slot first.
+fn authorized_image_preview(
+    path: &Path,
+    max_dimension: u32,
+    allow_original_avif: bool,
+) -> Option<String> {
+    // The bundled image crate has no AVIF decoder. Let the WebView decode a
+    // bounded AVIF payload, never arbitrary files renamed with an .avif suffix.
+    if allow_original_avif && image_mime_type(path) == Some("image/avif") {
+        use std::io::Read;
+        const MAX_AVIF_BYTES: u64 = 8 * 1024 * 1024;
+        let file = fs::File::open(path).ok()?;
+        if file.metadata().ok()?.len() > MAX_AVIF_BYTES {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_AVIF_BYTES + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_AVIF_BYTES
+            || image::guess_format(&bytes).ok()? != image::ImageFormat::Avif
+        {
+            return None;
+        }
+        return Some(format!(
+            "data:image/avif;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ));
+    }
+    let preview = decode_image_preview(path, max_dimension).ok()?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png.into_inner())
+    ))
+}
+
+/// Read an in-scope PNG preview or a bounded AVIF for WebView decoding.
 /// Callers choose a bounded maximum dimension appropriate for its display size.
 #[tauri::command]
 pub async fn read_image_preview(
     file_path: String,
     space_path: Option<String>,
     max_dimension: Option<u32>,
+    allow_original_avif: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<Option<String>, String> {
     let path = Path::new(&file_path);
@@ -101,13 +185,7 @@ pub async fn read_image_preview(
         .map_err(|error| error.to_string())?;
     let preview = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        let preview = decode_image_preview(&path, max_dimension).ok()?;
-        let mut png = std::io::Cursor::new(Vec::new());
-        preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
-        Some(format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(png.into_inner())
-        ))
+        authorized_image_preview(&path, max_dimension, allow_original_avif.unwrap_or(false))
     })
     .await
     .map_err(|error| error.to_string())?;
@@ -133,7 +211,7 @@ fn codex_generated_image_path(file_path: String) -> Option<PathBuf> {
     Some(path)
 }
 
-/// Read a downscaled preview from Codex's generated image directory.
+/// Read a preview from Codex's generated image directory.
 #[tauri::command]
 pub async fn read_codex_generated_image_preview(
     file_path: String,
@@ -147,13 +225,7 @@ pub async fn read_codex_generated_image_preview(
     let permit = slots.acquire_owned().await.ok()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        let preview = decode_image_preview(&path, max_dimension).ok()?;
-        let mut png = std::io::Cursor::new(Vec::new());
-        preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
-        Some(format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(png.into_inner())
-        ))
+        authorized_image_preview(&path, max_dimension, true)
     })
     .await
     .ok()?
@@ -691,4 +763,41 @@ pub async fn read_video_preview(
     })
     .await
     .ok()?
+}
+
+#[cfg(test)]
+mod conversation_preview_tests {
+    use super::*;
+
+    #[test]
+    fn avif_passthrough_requires_opt_in_signature_and_size_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("image.avif");
+        fs::write(&path, b"not an image").unwrap();
+        assert!(authorized_image_preview(&path, 128, true).is_none());
+        let header = b"\0\0\0\x18ftypavif\0\0\0\0avifmif1";
+        fs::write(&path, header).unwrap();
+        assert!(authorized_image_preview(&path, 128, false).is_none());
+        let data = authorized_image_preview(&path, 128, true).unwrap();
+        assert!(data.starts_with("data:image/avif;base64,"));
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(8 * 1024 * 1024 + 1)
+            .unwrap();
+        assert!(authorized_image_preview(&path, 128, true).is_none());
+    }
+
+    #[test]
+    fn ico_is_downscaled_to_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("image.ico");
+        image::DynamicImage::new_rgba8(64, 64).save(&path).unwrap();
+        let data = authorized_image_preview(&path, 32, false).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data.strip_prefix("data:image/png;base64,").unwrap())
+            .unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 32);
+    }
 }

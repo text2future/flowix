@@ -151,8 +151,9 @@ if (startupGrammarKeys.length > 0) {
 // 554,207），按实测值上方约 1.7% 记录新基线；总量口径不变。
 // 2026-12-10 1.6.9 多维表格交互增加总 CSS 2,918 raw；保留约 0.2% 实测余量。
 // 2026-12-16 1.6.10 实测 644,870 raw / 96,187 gzip；按实测保留约 0.2% 余量。
-const CSS_RAW_BUDGET = 646_200;
-const CSS_GZIP_BUDGET = 96_400;
+// 1.6.12: measured 650,976 raw / 96,777 gzip; entry CSS 568,912 bytes.
+const CSS_RAW_BUDGET = 652_400;
+const CSS_GZIP_BUDGET = 97_000;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
   for (const css of chunk.css ?? []) cssFiles.add(css);
@@ -226,7 +227,7 @@ if (!entryChunkFile) {
 // 2026-11-29 实测 526,704 raw；语义色 token 别名让 editor styles 更易维护，
 // 保留约 1% 余量，继续拦截大幅样式回退。2026-12-04 登录/注册改版实测
 // 556,286，按实测 + 1.7% 记录。
-referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 566_000);
+referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 570_100);
 
 const interFonts = readdirSync(join(DIST, 'assets')).filter((name) =>
   /^inter-.*\.(?:woff2?|ttf)$/i.test(name),

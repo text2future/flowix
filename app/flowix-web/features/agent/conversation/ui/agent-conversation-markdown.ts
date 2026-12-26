@@ -1,3 +1,4 @@
+import { IMAGE_EXTENSION_RE } from "./messages/generated-image-results";
 import { Marked } from "marked";
 import { createLogger } from "@/lib/logger";
 import { literalUnderscoreTokenizer } from "@/lib/markdown-literal-underscore";
@@ -213,9 +214,24 @@ function renderSafeAgentAnchor(rawTag: string): string | null {
   return null;
 }
 
+// Local paths must never become WebView requests against the app origin.
+function localImagePath(href: string): string | null {
+  // Split URL suffixes before decoding so %23 and %3F remain filename characters.
+  let path = href.split(/[?#]/, 1)[0];
+  if (/^file:/i.test(href)) {
+    const url = new URL(href);
+    if (url.hostname) return null;
+    path = url.pathname.replace(/^\/([a-z]:\/)/i, "$1");
+  }
+  // Bare filesystem paths may contain a literal percent sign (e.g. 100%.png).
+  path = decodeURIComponent(path.replace(/%(?![0-9a-f]{2})/gi, "%25"));
+  if (/^[\\/]{2}|\p{Cc}/u.test(path)) return null;
+  return IMAGE_EXTENSION_RE.test(path) ? path : null;
+}
+
 function safeAgentImageHref(rawHref: string): string | null {
   const href = rawHref.trim();
-  if (!href || /[\u0000-\u001f\u007f]/u.test(href)) return null;
+  if (!href || /\p{Cc}/u.test(href)) return null;
   if (/^data:image\/(?:png|jpeg|gif|webp|avif);base64,/i.test(href)) return href;
   // Remote images need an explicit web protocol. Keep relative and root paths
   // for existing local Markdown references, while rejecting executable and
@@ -280,10 +296,20 @@ const cardMarked = new Marked({
     image({ href, title, text }) {
       const safeHref = safeAgentImageHref(href);
       if (!safeHref) return escapeAgentConversationHtml(text || href);
+      let source = `data-agent-image-preview tabindex="0" role="button" aria-haspopup="dialog" src="${escapeAgentConversationHtmlAttr(safeHref)}"`;
+      if (/^(?:\/(?!\/)|[a-z]:[\\/]|file:)/i.test(safeHref)) {
+        try {
+          const path = localImagePath(safeHref);
+          if (!path) return escapeAgentConversationHtml(text || href);
+          source = `aria-busy="true" data-agent-local-image="${escapeAgentConversationHtmlAttr(path)}"`;
+        } catch {
+          return escapeAgentConversationHtml(text || href);
+        }
+      }
       const titleAttribute = title
         ? ` title="${escapeAgentConversationHtmlAttr(title)}"`
         : "";
-      return `<img width="120" height="120" src="${escapeAgentConversationHtmlAttr(safeHref)}" alt="${escapeAgentConversationHtmlAttr(text)}"${titleAttribute} data-agent-image-preview tabindex="0" role="button" aria-haspopup="dialog" aria-label="Preview image: ${escapeAgentConversationHtmlAttr(text || title || "image")}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+      return `<img width="120" height="120" ${source} alt="${escapeAgentConversationHtmlAttr(text)}"${titleAttribute} aria-label="Preview image: ${escapeAgentConversationHtmlAttr(text || title || "image")}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
     },
     link({ href, title, tokens }) {
       // Markdown 链接此前走 marked 默认渲染器：href 原样进入 DOM，只靠点击处理

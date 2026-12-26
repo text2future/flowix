@@ -10,6 +10,8 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "document.agent.deleteConfirm": "This permanently deletes the session history on the agent side and cannot be undone. Delete it?",
   "document.agent.noSourceNote": "No related note",
   "document.file.unavailable": "This file cannot be viewed",
+  "document.image.previous": "Previous image",
+  "document.image.next": "Next image",
   "document.file.loading": "Loading file…",
   "document.file.openContainingFolder": "Open Containing Folder",
   "document.file.openWithDefaultApp": "Open with Default App",

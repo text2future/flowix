@@ -315,9 +315,11 @@ export interface DocxMarkdownImage {
     invoke<PdfAnnotation[]>('write_pdf_annotations', { filePath, spacePath, annotations }),
   createDocxMarkdown: (filePath: string, spacePath: string, content: string, images: DocxMarkdownImage[] = []) =>
     invoke<string>('create_docx_markdown', { filePath, spacePath, content, images }),
+  getImageAsset: (filePath: string, spacePath: string) =>
+    invoke<{ path: string; revision: string } | null>('get_image_asset', { filePath, spacePath }),
   readImage: (filePath: string, spacePath?: string) => invoke<string | null>('read_image_file', { filePath, spacePath }),
-  readImagePreview: (filePath: string, spacePath?: string, maxDimension = 640) =>
-    invoke<string | null>('read_image_preview', { filePath, spacePath, maxDimension }),
+  readImagePreview: (filePath: string, spacePath?: string, maxDimension = 640, allowOriginalAvif?: boolean) =>
+    invoke<string | null>('read_image_preview', { filePath, spacePath, maxDimension, allowOriginalAvif }),
   readCodexGeneratedImagePreview: (filePath: string, maxDimension = 640) =>
     invoke<string | null>('read_codex_generated_image_preview', { filePath, maxDimension }),
   readVideoPreview: (filePath: string, spacePath?: string) =>

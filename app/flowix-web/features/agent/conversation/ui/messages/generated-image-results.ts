@@ -2,10 +2,10 @@ export type GeneratedImageSource =
   | { kind: "url" | "data"; value: string }
   | { kind: "file"; value: string };
 
-const IMAGE_EXTENSION_RE = /\.(?:png|jpe?g|gif|webp|bmp|avif|tiff?)$/i;
+export const IMAGE_EXTENSION_RE = /\.(?:png|jpe?g|gif|webp|bmp|ico|avif|tiff?)$/i;
 const IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|gif|webp|bmp|avif|tiff?);base64,/i;
 const IMAGE_URL_RE = /^https?:\/\//i;
-const IMAGE_PATH_RE = /(?:^|[\s"'`])((?:\/|[a-z]:[\\/]|\.{1,2}[\\/])[^"'`<>|\r\n]*?\.(?:png|jpe?g|gif|webp|bmp|avif|tiff?))(?:[\s"'`<>]|$)/giu;
+const IMAGE_PATH_RE = /(?:^|[\s"'`])((?:\/|[a-z]:[\\/]|\.{1,2}[\\/])[^"'`<>|\r\n]*?\.(?:png|jpe?g|gif|webp|bmp|ico|avif|tiff?))(?:[\s"'`<>]|$)/giu;
 
 function addSource(
   source: GeneratedImageSource,

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ContentIcon } from '@features/content/public/content-api';
 import { treeEntryPresentation } from '@features/content/public/tree-entry-api';
 import { useI18n } from '@/lib/i18n';
@@ -11,25 +11,30 @@ const backgroundSheet = cn(
   'motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:group-hover:scale-x-[0.975]',
 );
 
+// The clip and highlight share the same outline so the blur ends at the lip.
+const coverPath = 'M0 10Q0 0 10 0H62C76 0 78 36 106 36H190Q200 36 200 46V116H0Z';
+
+const coverMask = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 116" preserveAspectRatio="none"><path d="${coverPath}"/></svg>`,
+)}") 0 0 / 100% 100% no-repeat`;
+
 function FolderCover() {
-  const id = useId();
-  return <svg aria-hidden="true" viewBox="0 0 200 116" preserveAspectRatio="none"
-    className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] w-full">
-    <defs>
-      <linearGradient id={`${id}-fill`} x2="0" y2="1">
-        <stop stopColor="var(--document-bg)" stopOpacity=".78" />
-        <stop offset=".24" stopColor="var(--document-bg)" stopOpacity=".93" />
-        <stop offset=".48" stopColor="var(--document-bg)" />
-        <stop offset="1" stopColor="color-mix(in srgb, var(--foreground) 2%, var(--document-bg))" />
-      </linearGradient>
-      <linearGradient id={`${id}-edge`} x2="0" y2="1">
-        <stop stopColor="color-mix(in srgb, white 32%, var(--document-bg))" />
-        <stop offset=".35" stopColor="var(--border)" />
-      </linearGradient>
-    </defs>
-    <path d="M.5 16Q.5 1 16 1H75C93 1 93 12 112 12H184Q199.5 12 199.5 28V99Q199.5 115.5 183 115.5H17Q.5 115.5 .5 99Z"
-      fill={`url(#${id}-fill)`} stroke={`url(#${id}-edge)`} />
-  </svg>;
+  return <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%]">
+    <div className="absolute inset-0" style={{
+      WebkitMask: coverMask,
+      mask: coverMask,
+      WebkitBackdropFilter: 'blur(12px)',
+      backdropFilter: 'blur(12px)',
+      background: `linear-gradient(180deg,
+        color-mix(in srgb, var(--brand) 52%, transparent),
+        color-mix(in srgb, var(--brand) 76%, transparent) 32%,
+        color-mix(in srgb, var(--brand) 92%, transparent) 58%,
+        color-mix(in srgb, var(--brand) 97%, transparent))`,
+    }} />
+    <svg viewBox="0 0 200 116" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+      <path d={coverPath} fill="none" stroke="white" strokeOpacity=".34" vectorEffect="non-scaling-stroke" />
+    </svg>
+  </div>;
 }
 
 function FilePreview({ item, notebookPath, fallback }: {
@@ -120,13 +125,11 @@ export function CollectionFileGalleryCard({ item, name, notebookPath, icon, menu
     onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}>
     <button type="button" title={name} onClick={onOpen}
       className="block w-full min-w-0 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
-      <div className={cn('relative aspect-[5/6] transition-shadow duration-150',
-        isFolder ? 'isolate' : 'overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--document-bg)] shadow-[0_2px_8px_rgb(0_0_0_/_0.05)] group-hover:shadow-md')}>
+      <div className={cn(
+        'relative aspect-[5/6] overflow-hidden rounded-2xl border border-[var(--border)] shadow-[0_2px_8px_rgb(0_0_0_/_0.05)] transition-shadow duration-150 group-hover:shadow-md',
+        isFolder ? 'isolate bg-gradient-to-b from-[color-mix(in_srgb,var(--brand)_48%,white)] to-[var(--brand)]' : 'bg-[var(--document-bg)]',
+      )}>
         {isFolder ? <>
-          <svg aria-hidden="true" viewBox="0 0 200 240" preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full text-[color-mix(in_oklch,var(--foreground)_12%,var(--document-bg))]">
-            <path fill="currentColor" d="M0 16Q0 0 16 0H58C80 0 75 15 98 15H184Q200 15 200 31V222Q200 239 182 239H18Q0 239 0 222Z" />
-          </svg>
           {folder && folder.count > 0 ? <>
             {folder.count >= 3 && <div aria-hidden="true" className={cn(
               backgroundSheet,
@@ -146,16 +149,16 @@ export function CollectionFileGalleryCard({ item, name, notebookPath, icon, menu
           : <div className="grid h-full place-items-center">{fallback}</div>}
         {isFolder && <FolderCover />}
         <div className={cn('absolute inset-x-0 bottom-0 flex flex-col justify-end py-3 pl-3 pr-9',
-          isFolder ? 'h-[43%]' : 'bg-[var(--document-bg)]')}>
+          isFolder ? 'h-[39%] text-[var(--primary-foreground)]' : 'bg-[var(--document-bg)]')}>
           {!isFolder && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-7"
             style={{ background: 'linear-gradient(to top, var(--document-bg), transparent)' }} />}
           <span className="line-clamp-2 break-words text-sm font-semibold leading-snug">{name}</span>
-          {folder && <span className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+          {folder && <span className="mt-0.5 text-xs opacity-90">
             {t('mediaLibrary.itemCount', { count: folder.count, more: '' })}
           </span>}
         </div>
       </div>
     </button>
-    <div className="absolute bottom-2 right-1.5">{menu}</div>
+    <div className={cn('absolute bottom-2 right-1.5', isFolder && '[&_button]:text-[var(--primary-foreground)] [&_button:hover]:bg-white/15')}>{menu}</div>
   </div>;
 }

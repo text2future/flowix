@@ -17,7 +17,6 @@ import { PREFERENCE_TAB_GROUPS, type PreferencesTabGroup } from '@features/prefe
 import { recordProductUpdateCheck } from '@features/preferences/public/product-updates-api';
 import { AppUpdatePromptDialog, useManualAppUpdateCheck } from '@features/shell/public/system-api';
 import { AgentIcon } from '@features/agent/public/icon-api';
-import productLogo from '@/assets/productlogo.png';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { openUrl } from '@platform/tauri/opener';
@@ -174,13 +173,12 @@ export function NotebookIconMenu({
             aria-label={t('memo.list.notebookMenu.open')}
             className={cn('group relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center', buttonClassName)}
           >
-            <img
-              src={productLogo}
+            <AgentIcon
+              typeKey="pi"
               alt=""
-              aria-hidden="true"
               className={cn(
-                'product-icon h-[18px] w-[18px] shrink-0 rounded transition-opacity',
-                open ? 'opacity-100' : 'opacity-30 group-hover:opacity-100',
+                'notebook-menu-logo h-[18px] w-[18px] shrink-0 object-contain transition-opacity',
+                open ? 'opacity-100' : 'opacity-30 group-hover:opacity-100 group-focus-visible:opacity-100',
                 productIconClassName,
               )}
             />

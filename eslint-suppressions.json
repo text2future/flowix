@@ -15,9 +15,6 @@
   "app/flowix-web/features/agent/conversation/ui/agent-conversation-markdown.ts": {
     "@typescript-eslint/no-restricted-imports": {
       "count": 3
-    },
-    "no-control-regex": {
-      "count": 1
     }
   },
   "app/flowix-web/features/agent/conversation/ui/agent-link-parser.ts": {

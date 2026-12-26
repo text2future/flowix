@@ -926,6 +926,7 @@ pub fn run() {
             commands::file::read_pdf_annotations,
             commands::file::write_pdf_annotations,
             commands::file::create_docx_markdown,
+            commands::file::get_image_asset,
             commands::file::read_image_file,
             commands::file::read_image_preview,
             commands::file::read_codex_generated_image_preview,
