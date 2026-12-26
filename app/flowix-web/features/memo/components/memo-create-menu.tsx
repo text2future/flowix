@@ -21,12 +21,12 @@ export interface MemoCreateMenuProps {
   disabledForMissingNotebook: boolean;
   showViewOptions: boolean;
   templates: readonly { id: string; name: string }[];
-  conversationOptions: readonly AgentType[];
+  conversationOptions?: readonly AgentType[];
   viewsExpanded: boolean;
   onToggleViewsExpanded: () => void;
   onCreateMemo: () => void;
   onCreateFromTemplate: (templateId: string) => void | Promise<void>;
-  onCreateAgentConversation: (typeKey: AgentTypeKey) => void;
+  onCreateAgentConversation?: (typeKey: AgentTypeKey) => void;
   onOpenDocumentCreate: (
     kind: 'table' | 'media-library' | 'work-documents',
     viewType?: TableViewType,
@@ -42,7 +42,7 @@ export function MemoCreateMenu({
   disabledForMissingNotebook,
   showViewOptions,
   templates,
-  conversationOptions,
+  conversationOptions = [],
   viewsExpanded,
   onToggleViewsExpanded,
   onCreateMemo,
@@ -79,7 +79,7 @@ export function MemoCreateMenu({
           <span className="min-w-0 truncate">{template.name}</span>
         </DropdownMenuItem>
       ))}
-      {showViewOptions && conversationOptions.length > 0 && (
+      {showViewOptions && onCreateAgentConversation && conversationOptions.length > 0 && (
         <>
           <DropdownMenuLabel className={LABEL_CLASS}>
             {t('memo.create.conversations')}

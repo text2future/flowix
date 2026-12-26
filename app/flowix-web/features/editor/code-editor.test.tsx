@@ -6,6 +6,7 @@ import { act, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
+import { getSearchQuery } from '@codemirror/search';
 
 import { CodeEditor, type CodeEditorHandle } from '@features/editor/code-editor';
 import { getPlatform } from '@/lib/shortcuts/platform';
@@ -79,6 +80,50 @@ describe('CodeEditor', () => {
     });
 
     expect(container.querySelector('.cm-code-search-panel')).not.toBeNull();
+  });
+
+  it('shares one disclosure for replacement and search settings', async () => {
+    const editorRef = createRef<CodeEditorHandle>();
+    const onChange = vi.fn();
+    const render = (editable: boolean) => root.render(
+      <CodeEditor ref={editorRef} filePath="/project/test.txt" content="example" onChange={onChange} editable={editable} />,
+    );
+    await act(async () => render(true));
+    act(() => { editorRef.current?.openFind?.(); });
+
+    const panel = container.querySelector<HTMLElement>('.cm-code-search-panel')!;
+    const toggle = panel.querySelector<HTMLButtonElement>('.cm-code-search-row [aria-expanded]')!;
+    const replace = panel.querySelector<HTMLInputElement>('input[name="replace"]')!;
+    const [matchCase, regexp, wholeWord] = panel.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]');
+    const content = container.querySelector<HTMLElement>('.cm-content')!;
+    const view = EditorView.findFromDOM(content)!;
+    expect(panel.querySelectorAll('button:not([role="checkbox"])')).toHaveLength(6);
+    expect([matchCase, regexp, wholeWord].every(option => option.classList.contains('flowix-hand-checkbox'))).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(replace.closest('[hidden]')).not.toBeNull();
+    expect(matchCase.closest('[hidden]')).not.toBeNull();
+
+    act(() => toggle.click());
+    expect(replace.closest('[hidden]')).toBeNull();
+    expect(matchCase.closest('[hidden]')).toBeNull();
+    expect(panel.querySelector('button > .lucide-replace')).not.toBeNull();
+    expect(panel.querySelector('button > .lucide-replace-all')).not.toBeNull();
+    act(() => {
+      matchCase.click();
+      regexp.click();
+      wholeWord.parentElement!.querySelector('span:last-child')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(getSearchQuery(view.state)).toMatchObject({ caseSensitive: true, regexp: true, wholeWord: true });
+
+    act(() => toggle.click());
+    expect(matchCase.closest('[hidden]')).not.toBeNull();
+    expect(getSearchQuery(view.state).caseSensitive).toBe(true);
+
+    await act(async () => render(false));
+    act(() => toggle.click());
+    expect(replace.closest('[hidden]')).not.toBeNull();
+    expect(matchCase.closest('[hidden]')).toBeNull();
+    expect(matchCase.getAttribute('aria-checked')).toBe('true');
   });
 
 

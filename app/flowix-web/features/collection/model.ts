@@ -478,7 +478,18 @@ export function collectionSourceDomain(source: string, fallback: CollectionType)
 
 /** Read v1 files once and normalize them into the canonical v2 document. */
 export function parseCollectionDocumentV2(source: string, type?: CollectionType): CollectionDocumentV2 {
+  return decodeCollectionDocumentV2(YAML.parse(source), type);
+}
+
+/** Retain disk format information alongside the validated runtime projection. */
+export function parseCollectionSource(source: string, type: CollectionType) {
   const value: unknown = YAML.parse(source);
+  const document = decodeCollectionDocumentV2(value, type);
+  const version = (value as { schema_version: 1 | 2 | 3 }).schema_version;
+  return { document, legacy: version === 1, domain: version === 3 ? RUNTIME_TYPE_DOMAINS[type] : null };
+}
+
+function decodeCollectionDocumentV2(value: unknown, type?: CollectionType): CollectionDocumentV2 {
   if (!isRecord(value) || !hasOnlyKeys(value, ['format', 'schema_version', 'collection', 'payload'])
     || value.format !== 'flowix.collection' || !isRecord(value.payload)) throw new Error('不支持的集合文件格式或版本');
   if (value.schema_version !== value.payload.schema_version) throw new Error('不支持的集合文件格式或版本');

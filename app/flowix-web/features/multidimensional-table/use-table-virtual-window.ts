@@ -13,7 +13,9 @@ export function tableVirtualSegments(items: readonly { index: number; key: strin
   const result: TableVirtualSegment[] = [];
   for (const item of items) {
     const start = Math.max(cursor, item.start - margin);
-    if (start > cursor) result.push({ type: 'spacer', key: `before-${item.index}`, size: start - cursor });
+    // Keep the leading spacer mounted as the first visible index changes.
+    // Removing it can shrink the native scroll range during a WebKit commit.
+    if (start > cursor) result.push({ type: 'spacer', key: result.length ? `before-${item.index}` : 'before', size: start - cursor });
     result.push({ type: 'row', index: item.index, id: String(item.key) });
     cursor = Math.max(start, item.end - margin);
   }
@@ -53,6 +55,16 @@ export function useTableVirtualWindow({ ids, scrollRoot, bodyRef, enabled, retai
     scrollMargin,
     enabled,
   });
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
+    const viewport = instance.scrollElement;
+    if (!viewport) return false;
+    const observedOffset = (instance.scrollOffset ?? 0) + instance.scrollAdjustments;
+    // A browser can measure old rows before it delivers the native scroll event.
+    // A compensation based on the previous offset would undo the new scroll.
+    if (Math.abs(viewport.scrollTop - observedOffset) > 1) return false;
+    if (!instance.itemSizeCache.has(item.key)) return item.start < observedOffset;
+    return item.end <= observedOffset && instance.scrollDirection !== 'backward';
+  };
   const updateMargin = useCallback(() => {
     const body = bodyRef.current;
     if (!scrollRoot || !body) return;

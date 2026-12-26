@@ -19,6 +19,13 @@ describe('table virtual segments', () => {
   it('reserves the entire body before the first viewport measurement', () => {
     expect(tableVirtualSegments([], 7600, 40)).toEqual([{ type: 'spacer', key: 'after', size: 7600 }]);
   });
+  it('keeps the leading spacer key when the window jumps', () => {
+    for (const index of [20, 120]) {
+      expect(tableVirtualSegments([
+        { index, key: `row-${index}`, start: index * 40, end: (index + 1) * 40 },
+      ], 7600, 0)[0]).toEqual({ type: 'spacer', key: 'before', size: index * 40 });
+    }
+  });
 });
 
 it('uses a bounded fallback and retains requested records before the root is measured', async () => {

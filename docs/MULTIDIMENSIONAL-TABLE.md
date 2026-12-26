@@ -4,13 +4,13 @@
 
 ## 文件身份与存储
 
-- 独立表格保存为 `<名称>.index.yaml`；文件夹表格保存为该文件夹根目录下的 `.index.yaml`。
-- 新建和写入使用统一集合 schema v2；旧 `.table.yaml`、`.table.yml` 和 schema v1 文件继续读取。
+- 新建表格在所选笔记本目录中保存为独立的 `<名称>.index.yaml`。文件夹入口打开文件树。旧版 `placement: folder` 集合仍可作为集合文件打开，遗留的文件夹外观索引由独立迁移任务处理。
+- 新建和写入使用统一集合 schema v2。旧 `.table.yaml`、`.table.yml` 和 schema v1 文件仍可读取。以可编辑方式打开 schema v1 集合表格时，加载流程会尝试按原始内容校验并写回 v2。只读打开仅在内存中适配。遇到写入冲突时，表格重新解析磁盘版本并校验集合 ID。迁移前可先以只读方式检查文件。
 - 集合身份写入 `collection.id`，格式为 `col_<uuidv7>`；文件名和相对路径不构成身份。
 - 表定义、视图、字段选项、笔记引用和 revision 都保存在这一个文件中；笔记属性值保存在对应笔记 frontmatter 中。
 - 新文件放在当前笔记本的文件树目录；从文件树当前目录创建时使用该目录，否则使用笔记本默认创建目录。
 - 该文件不是 Markdown 笔记，不进入笔记索引，也不通过文档编辑器编辑。工作区解析集合 envelope 后展示表格 surface；集合类型由 `collection.type` 决定。
-- 云同步暂不包含表格文件。
+- 笔记本同步扫描包含集合定义。表格结构与笔记属性分别存于集合 YAML 和笔记 frontmatter。
 
 ## ID 规则
 
@@ -35,7 +35,7 @@ ID 创建后不可因改名或排序而变化。磁盘 `dataset.records.include`
 | `primary` | 笔记本内相对路径字符串 | 固定为首列，属性键为 `note`；不可改类型。 |
 | `Text`、`URL`、`Icon` | 笔记 frontmatter 字符串 | 文本、URL、Flowix 图标资源 ID |
 | `Boolean` | 布尔值 | `true` / `false` |
-| `Number` | 数字 | 有限数值 |
+| `Number`、`Score` | 数字 | 数值字段和评分字段 |
 | `Date` | `YYYY-MM-DD` 字符串 | 日期 |
 | `Select` | 笔记 frontmatter 中的选项显示名称 | 单选；表格文件内选项定义仍由 `opt_` ID 标识 |
 | `MultiSelect` | 笔记 frontmatter 中的选项显示名称数组 | 多选；表格文件内选项定义仍由 `opt_` ID 标识 |
@@ -52,8 +52,10 @@ ID 创建后不可因改名或排序而变化。磁盘 `dataset.records.include`
 - `parse-table-document.ts` 负责异步解析入口；达到 128 KiB 的 UTF-8 文件交由专用 Web Worker 解析。
 - `use-table-session.ts` 管理单表加载、笔记本解析、竞态隔离、CAS 保存与冲突重载。
 - `use-table-cell-writer.ts` 管理单元格 frontmatter 写入队列、乐观更新、错误回滚和单元格保存状态。
-- `table-field-header.tsx` 承载字段菜单、选项草稿和独立的条件匹配规则编辑入口；字段保存与属性迁移仍由 `table-document-view.tsx` 协调。
-- `table-record-row.tsx` 与 `table-secondary-views.tsx` 分别承载记录行交互和看板/日历呈现；`table-document-view.tsx` 负责协调表格界面与操作。
+- `table-field-header.tsx` 承载字段菜单和编辑草稿。`use-table-field-edits.ts` 协调字段保存、属性迁移和预设更新。
+- `use-table-records.ts` 计算规则结果和视图记录。`use-table-row-selection.ts` 管理行选择、全选范围和筛选后的选择清理。`table-record-row.tsx` 渲染记录行。
+- `table-secondary-views.tsx` 提供其他视图的渲染入口，`table-gallery-view.tsx` 呈现画廊。`gallery-note-preview.ts` 将受限长度的笔记正文渲染为封面预览，保留标题层级与 Wiki 引用的显示标题。
+- `table-document-view.tsx` 负责组装视图、操作入口与各控制器。`table-records-viewport.tsx` 管理数据表的虚拟窗口、挂载行和占位高度，并向外提供记录定位与重测入口。
 
 ## 当前桌面端行为
 
@@ -73,6 +75,19 @@ ID 创建后不可因改名或排序而变化。磁盘 `dataset.records.include`
 - 独立数据表默认使用虚拟窗口；可切换为手动逐批加载（已加载的行保留在 DOM 中）。嵌入数据表按批加载；看板与日历对当前记录建立分组索引；图片读取限制为最多 4 个并发请求，同一路径在单次加载中复用结果。
 - 写入走桌面端受 notebook scope 限制的文件 API，采用原子写入与基于原始文件内容的 compare-and-swap；遇到外部修改时重新载入最新版本。
 - 字段类型变更先校验已关联记录的值，不兼容时拒绝变更；删除字段只删除表格配置，保留笔记中的 frontmatter 属性值。被看板分组或日历日期引用的字段须先调整相关视图，才能改成不兼容的类型或删除。
+- 修改单选或多选选项时，先保存表格配置，再逐篇更新相关笔记。每次更新会校验旧属性值，避免覆盖并发修改。部分笔记写入失败时，界面提示失败数量，已保存的表格配置和成功写入的笔记仍然有效。
+
+## 验证
+
+在仓库根目录运行以下命令，覆盖表格与集合前端测试、Rust 集合相关测试，以及合成数据性能基准。
+
+```sh
+npm test -- app/flowix-web/features/multidimensional-table app/flowix-web/features/collection
+cargo test --manifest-path app/Cargo.toml -p flowix-core --lib collection
+npm test -- app/flowix-web/features/multidimensional-table/performance-benchmark.test.tsx app/flowix-web/features/multidimensional-table/view-records-benchmark.test.ts
+```
+
+前端测试覆盖正文预览的缓存、超时、取消、标题层级和 Wiki 引用。真实 WebView 的首屏、滚动、拖放和辅助操作需按[桌面验收场景](MULTIDIMENSIONAL-TABLE-PERFORMANCE-ACCEPTANCE-2026-12-09.md#场景和目标)测量。
 
 ## 性能基准
 

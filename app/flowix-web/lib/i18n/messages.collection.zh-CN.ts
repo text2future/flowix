@@ -13,6 +13,7 @@ const zhCN = {
   "collection.createConversation": "使用 {name} 新建对话",
   // tab 条：文件树（仅文件夹类型的集合，且 .index.yaml 的 file_tree 为真）→ 表格视图 → 图墙 / 列表
   "collection.filesTab": "文件夹",
+  "collection.emptyFolder": "此文件夹是空的",
   "collection.emptyFiles": "此集合是空的",
   "collection.noteView": "表格",
   // 资料视图口径：笔记视图（表格/画廊/日历/看板…）建在表格数据上；
@@ -53,6 +54,10 @@ const zhCN = {
   "collection.icon.change": "更换图标",
   "collection.icon.reset": "清除图标",
   // 文件树 tab 标题行：高度 / 文字色 / 图标对齐 与表格表头同款
+  "collection.filesTab.createMenu": "新建选项",
+  "collection.filesTab.switchToList": "切换到列表",
+  "collection.filesTab.switchToGallery": "切换到画廊",
+  "collection.filesTab.renameDescription": "输入新的文件名称。",
   "collection.filesTab.fileColumn": "名称",
   "collection.filesTab.updatedColumn": "更新时间",
   "collection.filesTab.sizeColumn": "文档大小",

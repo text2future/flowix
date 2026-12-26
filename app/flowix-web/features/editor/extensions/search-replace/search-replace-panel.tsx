@@ -1,7 +1,7 @@
 'use client';
 
 import { Editor } from '@tiptap/core';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { X, ArrowUp, ArrowDown, ChevronRight, ChevronDown, Replace, ReplaceAll } from 'lucide-react';
 import { Button } from '@shared/ui/button';
 import { Input } from '@shared/ui/input';
@@ -11,13 +11,14 @@ import { useI18n } from '@/lib/i18n';
 
 interface SearchReplacePanelProps {
   editor: Editor | null;
+  editable: boolean;
+  searchInputRef: RefObject<HTMLInputElement | null>;
   visible: boolean;
   onClose: () => void;
 }
 
-export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePanelProps) {
+export function SearchReplacePanel({ editor, editable, searchInputRef, visible, onClose }: SearchReplacePanelProps) {
   const { t } = useI18n();
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -40,7 +41,7 @@ export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePa
     if (visible && searchInputRef.current) {
       searchInputRef.current.focus();
     }
-  }, [visible]);
+  }, [searchInputRef, visible]);
 
   useEffect(() => {
     if (!editor) return;
@@ -158,10 +159,10 @@ export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePa
   if (!visible) return null;
 
   return (
-    <div ref={panelRef} className="editor-search-replace-panel absolute top-0 left-1/2 -translate-x-1/2 z-[20] bg-[var(--editor-card-background)] border border-[var(--editor-border)] rounded-xl shadow-lg p-2 flex flex-col gap-1.5 min-w-[320px] max-w-[480px] animate-in slide-in-from-top-2 fade-in duration-200">
+    <div ref={panelRef} className="editor-search-replace-panel editor-search-panel-enter absolute top-0 left-1/2 -translate-x-1/2 z-[20] bg-[var(--editor-card-background)] border border-[var(--editor-border)] rounded-xl shadow-lg p-2 flex flex-col gap-1.5">
       {/* Search row */}
       <div className="flex items-center gap-1.5">
-        <Tooltip content={t('editor.search.toggleReplace')}>
+        {editable ? <Tooltip content={t('editor.search.toggleReplace')}>
           <Button
             variant="ghost"
             size="icon-xs"
@@ -169,16 +170,16 @@ export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePa
           >
             {showReplace ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
           </Button>
-        </Tooltip>
+        </Tooltip> : <div aria-hidden="true" className="w-6 shrink-0" />}
 
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Input
             ref={searchInputRef}
             value={searchTerm}
             onChange={(e) => handleSearchChange(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder={t('editor.search.searchPlaceholder')}
-            className="pr-9 h-8 text-sm"
+            className="bg-transparent pr-9"
           />
           {matchCount > 0 && (
             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">
@@ -205,15 +206,15 @@ export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePa
       </div>
 
       {/* Replace row */}
-      <div className={cn("flex items-center gap-1.5", !showReplace && "hidden")}>
-        <div className="w-6" />
-        <div className="relative flex-1">
+      {editable && <div className={cn("flex items-center gap-1.5", !showReplace && "hidden")}>
+        <div className="w-6 shrink-0" />
+        <div className="relative min-w-0 flex-1">
           <Input
             ref={replaceInputRef}
             value={replaceTerm}
             onChange={(e) => handleReplaceChange(e.target.value)}
             placeholder={t('editor.search.replacePlaceholder')}
-            className="h-8 text-sm pr-9"
+            className="bg-transparent pr-9"
           />
         </div>
         <Tooltip content={t('editor.search.replace')}>
@@ -226,7 +227,7 @@ export function SearchReplacePanel({ editor, visible, onClose }: SearchReplacePa
             <ReplaceAll className="size-3.5" />
           </Button>
         </Tooltip>
-      </div>
+      </div>}
     </div>
   );
 }

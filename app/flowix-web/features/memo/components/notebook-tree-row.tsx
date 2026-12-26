@@ -9,6 +9,7 @@ import { CollectionResourceIcon } from '@features/collection/public/appearance-a
 
 import {
   memo,
+  type ReactNode,
   useCallback,
   useEffect,
   useState,
@@ -102,6 +103,9 @@ const HIDDEN_FOLDER_LABEL_OPACITY = 0.8;
 
 export const NotebookTreeRow = memo(function NotebookTreeRow({
   item,
+  renderMenuButton,
+  onRequestRename,
+  menuReadOnly = false,
   notebookPath,
   notebookId,
   parentPath,
@@ -150,6 +154,9 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
   cut = false,
 }: {
   item: DocTreeItem;
+  renderMenuButton?: (props: { label: string; active: boolean }) => ReactNode;
+  onRequestRename?: () => void;
+  menuReadOnly?: boolean;
   notebookPath: string;
   /** 文件夹图标从 `folder_index` 表读；没有 id 时退化为默认文件夹图标。 */
   notebookId?: string;
@@ -404,10 +411,12 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
     try {
       await onDeleteFolder(item.fullPath);
       setConfirmDelete(false);
+    } catch (error) {
+      toast.error(describeError(error, t, 'errors.friendly.deleteFailed'));
     } finally {
       setDeleting(false);
     }
-  }, [deleting, item.fullPath, onDeleteFolder]);
+  }, [deleting, item.fullPath, onDeleteFolder, t]);
 
   const confirmFileDeleteAction = useCallback(async () => {
     if ((!onDeleteFile && !onDeleteSelected) || deleting) return;
@@ -456,7 +465,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
         setContextMenuOpen(open);
         if (open) void loadMemo();
       }}>
-      <ContextMenuTrigger asChild>
+      {renderMenuButton ? renderMenuButton({ label: t('memo.fileTree.moreActions'), active: contextMenuOpen }) : <ContextMenuTrigger asChild>
         <div
           data-folder-selection={isFolder ? '' : undefined}
           role="treeitem"
@@ -708,7 +717,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
         </>
       )}
         </div>
-      </ContextMenuTrigger>
+      </ContextMenuTrigger>}
       <ContextMenuContent scrollerClassName="space-y-0.5" className={TREE_MENU_CLASS}>
         {onDeleteSelected ? (
           <ContextMenuItem className={cn(TREE_MENU_ITEM_CLASS, 'hover:text-[var(--destructive)]')} onClick={() => setConfirmFileDelete(true)}>
@@ -722,7 +731,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             {t('memo.fileTree.openInRight')}
           </ContextMenuItem>
         )}
-        <NotebookCreateContextMenuItems
+        {!menuReadOnly && <NotebookCreateContextMenuItems
           onCreateNote={() => onCreateNote(actionParentPath)}
           onCreateFolder={() => onCreateFolder(actionParentPath)}
           onCreateTable={(viewType) => onCreateView(actionParentPath, viewType)}
@@ -731,9 +740,10 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
           onImportFiles={onImportFiles ? () => onImportFiles(actionParentPath) : undefined}
           onImportFolder={onImportFolder ? () => onImportFolder(actionParentPath) : undefined}
           contentCreationBlocked={item.indexExcluded === true}
-        />
-        <ContextMenuItem
+        />}
+        {!menuReadOnly && <ContextMenuItem
           onClick={() => {
+            if (onRequestRename) { onRequestRename(); return; }
             setRenameValue(isFolder || !isExtensionlessDocument ? item.name : displayTitleFromFilename(item.name));
             setOptimisticName(null);
             setRenaming(true);
@@ -742,7 +752,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
         >
           <Pencil className="mr-2 h-4 w-4" />
           {t('memo.fileTree.rename')}
-        </ContextMenuItem>
+        </ContextMenuItem>}
         {isFolder && item.indexExcluded !== true && toggleFolderPin && (
           <ContextMenuItem onClick={toggleFolderPin} className={TREE_MENU_ITEM_CLASS}>
             <Pin className={`mr-2 h-4 w-4${isPinnedFolderItem ? ' fill-current' : ''}`} aria-hidden="true" />
@@ -758,8 +768,8 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             {t(isPinnedItem ? 'memo.action.unpin' : 'memo.action.pin')}
           </ContextMenuItem>
         )}
-        {!isFolder && (!isNote || !displayedMemo) && <NotebookCopyContextMenu path={item.fullPath} />}
-        {isFolder && onDeleteFolder && (
+        {!isFolder && (!isNote || !displayedMemo || menuReadOnly) && <NotebookCopyContextMenu path={item.fullPath} />}
+        {isFolder && (
           <ContextMenuItem
             onClick={async () => {
               try {
@@ -775,7 +785,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             {t('memo.fileTree.copyPath')}
           </ContextMenuItem>
         )}
-        {(isFolder || !isNote || !displayedMemo) && (
+        {(isFolder || !isNote || !displayedMemo || menuReadOnly) && (
           <ContextMenuItem onClick={revealInFileManager} className={TREE_MENU_ITEM_CLASS}>
           <FolderOpen className="mr-2 h-4 w-4" aria-hidden="true" />
             {t('memo.fileTree.reveal')}
@@ -831,7 +841,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             {t('memo.fileTree.delete')}
           </ContextMenuItem>
         )}
-        {!isFolder && isNote && displayedMemo && (
+        {!menuReadOnly && !isFolder && isNote && displayedMemo && (
           <MemoCardActions
             memo={displayedMemo}
             filePath={item.fullPath}
@@ -842,7 +852,7 @@ export const NotebookTreeRow = memo(function NotebookTreeRow({
             Item={ContextMenuItem}
           />
         )}
-        {!isFolder && isNote && !displayedMemo && (
+        {!menuReadOnly && !isFolder && isNote && !displayedMemo && (
           <>
             <ContextMenuItem className={TREE_MENU_ITEM_CLASS} onClick={() => { void toggleFavorite(item.memoMeta?.favorited ?? false); }}>
               <Pin className={cn('mr-2 h-4 w-4', item.memoMeta?.favorited && 'fill-current')} aria-hidden="true" />

@@ -3,7 +3,9 @@ import { usePropertyPresetStore } from '@features/properties/property-preset-sto
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { addCalendarDateView, createTableDocument, serializeTableDocument } from './model';
+import { addCalendarDateView, createTableDocument, parseTableDocument, serializeTableDocument } from './model';
+import { parseHybridCollection } from '@features/collection/public/hybrid-api';
+import hybridSource from '../../../fixtures/collections/hybrid-folder.yaml?raw';
 import { publishCollectionContent } from '@features/collection/public/content-events-api';
 import { publishNotebookPathMove, publishNotebookQueryInvalidated } from '@platform/tauri/notebook-change-events';
 
@@ -20,8 +22,28 @@ vi.mock('@platform/tauri/event-bus', () => ({ subscribe: (name: string, listener
 } }));
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('./parse-table-document', async () => {
-  const { parseTableDocument } = await import('./model');
-  return { parseTableDocumentAsync: async (source: string) => parseTableDocument(source) };
+  const parser = await vi.importActual<typeof import('./parse-table-document')>('./parse-table-document');
+  return { ...parser, parseTableSourceAsync: vi.fn(parser.parseTableSourceAsync) };
+});
+
+it('parses an editable table once when opening without a directory change', async () => {
+  const table = createSessionTable();
+  const source = serializeTableDocument(table);
+  mocks.read.mockResolvedValue(source);
+  const { parseTableSourceAsync } = await import('./parse-table-document');
+  const parse = vi.mocked(parseTableSourceAsync);
+  parse.mockClear();
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath: '/notebook/table.index.yaml', notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    expect(session.document?.collection.id).toBe(table.collection.id);
+    expect(parse.mock.calls).toEqual([[source]]);
+  } finally { act(() => root.unmount()); }
 });
 
 it('applies a path event after an in-flight full refresh and refreshes events during saving', async () => {
@@ -339,8 +361,12 @@ it('does not treat a failed directory scan as confirmed missing files', async ()
   } finally { act(() => root.unmount()); }
 });
 
-it('keeps unresolved move recovery visible across unrelated refreshes', async () => {
-  mocks.read.mockResolvedValue(serializeTableDocument(createTableDocument()));
+it('registers unrelated notes while keeping unresolved move recovery visible', async () => {
+  const table = createTableDocument();
+  mocks.read.mockResolvedValue(serializeTableDocument(table));
+  const relativePath = `.flowix/database/${table.collection.id}/unrelated.md`;
+  mocks.scan.mockResolvedValueOnce([{ relativePath, title: 'Unrelated' }]);
+  mocks.write.mockImplementationOnce(async ({ content }: { content: string }) => ({ status: 'saved', content }));
   mocks.recover.mockResolvedValue([{ oldPath: 'old.md', newPath: 'new.md' }]);
   let session!: ReturnType<typeof useTableSession>;
   function Probe() {
@@ -351,6 +377,7 @@ it('keeps unresolved move recovery visible across unrelated refreshes', async ()
   try {
     await act(async () => root.render(<Probe />));
     expect(session.notesLoadError).toContain('old.md → new.md');
+    expect(session.document?.dataset.records.include.map((record) => record.note_path)).toEqual([relativePath]);
     await act(async () => publishNotebookQueryInvalidated('nb'));
     expect(session.notesLoadError).toContain('old.md → new.md');
   } finally { act(() => root.unmount()); }
@@ -510,6 +537,32 @@ it('adopts a view added by another entry without waiting for a reload', async ()
 
     expect(session.document?.views.items.some((view) => view.id === added.view.id)).toBe(true);
     expect(mocks.read.mock.calls.length).toBe(readsBefore);
+  } finally { act(() => root.unmount()); }
+});
+
+it('preserves other domains when saving after a hybrid conversion broadcast', async () => {
+  const original = parseTableDocument(hybridSource);
+  const filePath = '/notebook/folder/.index.yaml';
+  mocks.read.mockResolvedValue(serializeTableDocument(original));
+  mocks.write.mockImplementationOnce(async ({ content }) => ({ status: 'saved', content }));
+  let session!: ReturnType<typeof useTableSession>;
+  function Probe() {
+    session = useTableSession({ filePath, notebookPath: '/notebook', notebookId: 'nb' });
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(<Probe />));
+    await act(async () => publishCollectionContent({ indexPath: filePath, notebookPath: '/notebook', content: hybridSource }));
+    const added = addCalendarDateView(session.document!);
+    await act(async () => { expect(await session.save(added.document)).toBe(true); });
+    const write = mocks.write.mock.calls.at(-1)![0];
+    expect(write.expectedContent).toBe(hybridSource);
+    const saved = parseHybridCollection(write.content);
+    const previous = parseHybridCollection(hybridSource);
+    expect(saved.payload.domains.media).toEqual(previous.payload.domains.media);
+    expect(saved.payload.domains.work_documents).toEqual(previous.payload.domains.work_documents);
+    expect(saved.payload.views.items).toContainEqual(expect.objectContaining({ id: added.view.id, domain: 'notes' }));
   } finally { act(() => root.unmount()); }
 });
 

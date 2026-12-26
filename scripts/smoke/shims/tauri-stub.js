@@ -22,6 +22,9 @@ function answer(command) {
 }
 
 export function installTauriStub() {
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+    unregisterListener(_event, id) { window.__TAURI_INTERNALS__.unregisterCallback(id); },
+  };
   window.__TAURI_INTERNALS__ = {
     metadata: {
       currentWindow: { label: 'main' },

@@ -21,8 +21,8 @@ export function listShellNoteTemplates(): Promise<NoteTemplate[]> {
   return noteApi.listTemplates();
 }
 
-export async function createShellNoteFromTemplate(templateId: string, notebookId: string) {
-  const created = await noteApi.createFromTemplate(templateId, notebookId);
+export async function createShellNoteFromTemplate(templateId: string, notebookId: string, parentRelativePath?: string) {
+  const created = await noteApi.createFromTemplate(templateId, notebookId, parentRelativePath);
   useNoteStore.getState().upsertCreatedNote(created);
   return created;
 }

@@ -43,6 +43,7 @@ vi.mock('@platform/tauri/client', () => ({
     unwatchRoot: calls.unwatchRoot,
   },
   collections: { list: async () => [] },
+  system: { getNotebookFileTreePreferences: async () => ({ pinnedFolders: [] }) },
 }));
 vi.mock('@features/workspace/public/main-window-api', () => ({
   openFolderCollectionFromFolder: calls.openFolderCollection,

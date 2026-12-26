@@ -18,6 +18,7 @@
 @import './editor.css';
 @import './editor-frontmatter.css';
 @import './multidimensional-table.css';
+@import './collection-files-table.css';
 /* Agent conversation surfaces own their styling independently of the editor. */
 @import './agent-conversation.css';
 @import './editor-note-reference.css';

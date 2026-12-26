@@ -248,10 +248,10 @@
 .agent-conversation-surface .agent-composer--expanded {
   --agent-composer-input-min-height: 2.6rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) auto;
   grid-template-areas:
-    "input input"
-    "actions send";
+    "input input input"
+    "actions model send";
   grid-template-rows: minmax(var(--agent-composer-input-min-height), auto) auto;
   align-items: end;
   row-gap: 0.35rem;
@@ -272,7 +272,7 @@
 
 .agent-conversation-surface
   .agent-composer--expanded
-  :is(.agent-composer__model, .agent-composer__mode, .agent-composer__permission, .agent-composer__workspace) {
+  :is(.agent-composer__add-button, .agent-composer__model, .agent-composer__mode, .agent-composer__permission, .agent-composer__workspace) {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
@@ -296,12 +296,24 @@
 
 .agent-conversation-surface
   .agent-composer--expanded
-  .agent-composer__model {
-  max-width: 240px;
+  :is(.agent-composer__add-button, .agent-composer__permission, .agent-composer__workspace) {
+  width: var(--agent-composer-control-size);
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
 }
 
-/* hover / open 态背景与 add (+) 按钮的默认背景 (var(--muted)) 对齐,
- * 同空状态 __empty-control 的 hover 规格, 不再单独加深。 */
+.agent-conversation-surface
+  .agent-composer--expanded
+  .agent-composer__model {
+  grid-area: model;
+  max-width: 240px;
+  margin-inline-end: 0.25rem;
+}
+
+.agent-conversation-surface .agent-composer .agent-composer__add-button:hover,
+.agent-conversation-surface .agent-composer .agent-composer__add-button--open,
+.agent-conversation-surface .agent-composer .agent-composer__add-button:focus-visible,
 .agent-conversation-surface
   .agent-composer--expanded
   :is(
@@ -356,11 +368,27 @@
   display: none;
 }
 
-.agent-conversation-surface .agent-composer__workspace-icon {
-  width: 15px;
-  height: 15px;
+.agent-conversation-surface .agent-composer :is(
+  .agent-composer__add-button-empty,
+  .agent-composer__workspace-icon,
+  .agent-conversation__permission-mode-icon,
+  .agent-composer__send-icon
+) {
+  display: block;
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
+}
+
+.agent-conversation-surface .agent-composer__workspace-icon {
   color: var(--foreground);
+}
+
+/* 24-unit filled outlines gain 0.2px at the composer's 16px icon size. */
+.agent-conversation-surface .agent-composer__permission .agent-conversation__permission-mode-icon path {
+  stroke: currentColor;
+  stroke-width: 0.3;
+  stroke-linejoin: round;
 }
 
 .agent-conversation-surface .agent-composer--expanded .agent-composer__send-tooltip {
@@ -370,21 +398,21 @@
 }
 
 .agent-conversation-surface .agent-composer__add-button {
+  justify-content: center;
+}
+
+.agent-conversation-surface :where(.agent-composer:not(.agent-composer--expanded)) .agent-composer__add-button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   width: var(--agent-composer-control-size);
   height: var(--agent-composer-control-size);
   flex: 0 0 auto;
   align-self: center;
-  /* Add 与发送按钮同为 32px, 并通过 align-self: center 保持上下居中。
-   * 额外呼吸位叠加在 __composer-actions 行 gap 之上。 */
-  margin-right: 0.2rem;
   overflow: hidden;
   border: 0;
   padding: 0;
   border-radius: 10px;
-  background: var(--muted);
+  background: transparent;
   color: var(--secondary-foreground);
   font-size: calc(var(--font-size, 16px) * 0.9);
   font-weight: 600;
@@ -398,44 +426,12 @@
 /* 之前 `hidden` 时 display: none ── 现在 composerRoleIcon 永远是 button,
  * 不再设 hidden 属性, 这条规则保留作兜底, 防止后续调用方误设 hidden 时
  * 留下按钮空白 (auto 行高 collapse 已处理, 但显式更稳)。 */
-.agent-conversation-surface .agent-composer__add-button[hidden] {
+.agent-conversation-surface .agent-composer .agent-composer__add-button[hidden] {
   display: none;
 }
 
-.agent-conversation-surface .agent-composer__add-button img,
-.agent-conversation-surface .agent-composer__add-button svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-  /* 子元素 SVG / img 不接收 pointer events ── 点击落到底层 button,
-   * 走统一的 click handler。 否则某些浏览器 (尤其带 ::after 高亮的
-   * svg) 会把事件吞掉, 让 button 的 onclick 不触发。 */
+.agent-conversation-surface .agent-composer__add-button-empty {
   pointer-events: none;
-}
-
-/* 空态 Plus 图标 ── 14×14, 复用 access popover 新增资料夹按钮
- * (`.agent-composer__access-add-icon`) 的尺寸。 20×20 对 Plus
- * filled cross 来说偏大, 与按钮 24×24 容器几乎填满, 视觉上比 memo
- * 文档图标更"重", 与"未设置"的轻量占位语义不符。 缩到 14×14 后,
- * 与 access popover 新增资料夹视觉同源, "次级 indicator" 这一类
- * UI 元素有统一节奏。 */
-.agent-conversation-surface
-  .agent-composer__add-button
-  svg.agent-composer__add-button-empty {
-  width: 14px;
-  height: 14px;
-}
-
-/* hover / open 态 ── 与文件内 __icon-btn 的 hover 风格同源, 用 var(--muted)
- * 与 var(--foreground) 混合色 + transition 150ms。 popover 打开时挂
- * --open 修饰类, 视觉上"按钮被按下"。 */
-.agent-conversation-surface .agent-composer__add-button:hover,
-.agent-conversation-surface .agent-composer__add-button--open,
-.agent-conversation-surface .agent-composer__add-button:focus-visible {
-  background: color-mix(in oklch, var(--muted) 80%, var(--foreground) 12%);
-  color: var(--foreground);
-  outline: none;
 }
 
 .agent-composer-slash-menu {
@@ -1320,6 +1316,7 @@
   height: var(--agent-composer-send-size);
   flex: 0 0 auto;
   border: 0;
+  padding: 0;
   border-radius: 9999px;
   background: var(--primary);
   color: var(--primary-foreground);
@@ -1351,15 +1348,6 @@
   .agent-composer__send:disabled:not(.agent-composer__send--stop) {
   background: var(--muted);
   color: var(--muted-foreground);
-}
-
-/* Send icon stays legible inside the compact composer action button. */
-.agent-conversation-surface .agent-composer__send-icon {
-  display: block;
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
-  color: currentColor;
 }
 
 .agent-conversation-surface .agent-composer__send--stop {

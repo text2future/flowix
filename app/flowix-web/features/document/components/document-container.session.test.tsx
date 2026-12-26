@@ -7,7 +7,8 @@ import { DocumentContainer } from './document-container';
 import { DocumentSaveNotifications } from './document-save-status';
 import { ActionableNoticeHost } from '@features/notifications/public/notice-api';
 import { I18nProvider } from '@/lib/i18n';
-import { ShortcutsProvider } from '@/lib/shortcuts';
+import { dispatchAction, ShortcutsProvider, type ShortcutOverrides } from '@/lib/shortcuts';
+import { getPlatform } from '@/lib/shortcuts/platform';
 import '@features/shortcuts/actions';
 import { Toaster } from 'sonner';
 import { useNoteStore } from '@features/memo/store/note-store';
@@ -103,7 +104,11 @@ function pasteScreenshot(editor: Editor): ClipboardEvent {
   return event;
 }
 
-function setup(initialBoth = true, callbacks: Pick<ComponentProps<typeof DocumentContainer>, 'onContentStateChange' | 'onSurfaceLifecycleReady'> = {}) {
+function setup(
+  initialBoth = true,
+  callbacks: Pick<ComponentProps<typeof DocumentContainer>, 'onContentStateChange' | 'onSurfaceLifecycleReady' | 'readOnly' | 'findEnabled'> = {},
+  overrides: ShortcutOverrides = {},
+) {
   useWorkspaceSessionStore.getState().setBrowserLayout({ visible: initialBoth });
   const identity = { kind: 'md' as const, ...ensureFileDisplayIdentity('/container-' + ++sequence + '/A.md') };
   reconcileFileDisplays([identity]);
@@ -111,7 +116,7 @@ function setup(initialBoth = true, callbacks: Pick<ComponentProps<typeof Documen
   const editors: Record<string, Editor | null> = {};
   const ready = (host: string) => (editor: Editor | null) => { if (editor) { editors[host] = editor; mounts++; } };
   const leftReady = ready('left'); const rightReady = ready('right');
-  const render = () => root.render(<I18nProvider language="en-US"><ShortcutsProvider overrides={{}}>
+  const render = () => root.render(<I18nProvider language="en-US"><ShortcutsProvider overrides={overrides}>
     <Toaster /><DocumentSaveNotifications /><ActionableNoticeHost />
     <DocumentContainer {...callbacks} fileIdentity={{ ...identity, path }} isExternalDocument externalEditorMode="markdown" externalScopePath={path.replace(/\/[^/]+$/, '')} onEditorReady={leftReady} />
     {both && <DocumentContainer fileIdentity={{ ...identity, path }}
@@ -130,7 +135,127 @@ function setup(initialBoth = true, callbacks: Pick<ComponentProps<typeof Documen
     } };
 }
 
+function pressFind(target: EventTarget, key = 'f'): boolean {
+  const event = new KeyboardEvent('keydown', {
+    key, code: `Key${key.toUpperCase()}`, metaKey: getPlatform() === 'mac', ctrlKey: getPlatform() !== 'mac',
+    bubbles: true, cancelable: true,
+  });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+function markVisible(element: HTMLElement): void {
+  const rects = { length: 1 } as DOMRectList;
+  vi.spyOn(element, 'getClientRects').mockReturnValue(rects);
+}
+
 describe('real document container session lifecycle', () => {
+  it('routes Find to the activated column from a title or toolbar without body focus', async () => {
+    const doc = setup();
+    await act(async () => { doc.render(); });
+    const [left, right] = container.querySelectorAll<HTMLElement>('.document-container');
+    markVisible(left);
+    markVisible(right);
+
+    const title = left.querySelector<HTMLTextAreaElement>('.memo-title-editor')!;
+    await act(async () => {
+      title.focus();
+      expect(doc.editors.left?.view.hasFocus()).toBe(false);
+      expect(pressFind(title)).toBe(true);
+    });
+    expect(document.activeElement).toBe(left.querySelector('.editor-search-replace-panel input'));
+    expect(right.querySelector('.editor-search-replace-panel')).toBeNull();
+
+    await act(async () => {
+      right.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      right.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(doc.editors.right?.view.hasFocus()).toBe(false);
+    });
+    await act(async () => {
+      expect(dispatchAction('editor.find', 'menu')).toBe(true);
+    });
+    expect(document.activeElement).toBe(right.querySelector('.editor-search-replace-panel input'));
+    expect(left.querySelector('.editor-search-replace-panel')).toBeNull();
+  });
+
+  it('leaves Find available to other surfaces when the document is hidden or a modal is open', async () => {
+    const doc = setup(false);
+    await act(async () => { doc.render(); });
+    const documentContainer = container.querySelector<HTMLElement>('.document-container')!;
+    markVisible(documentContainer);
+    container.setAttribute('inert', '');
+    expect(pressFind(document.body)).toBe(false);
+    container.removeAttribute('inert');
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    const input = document.createElement('input');
+    dialog.append(input);
+    container.append(dialog);
+    markVisible(dialog);
+    input.focus();
+    expect(pressFind(input)).toBe(false);
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelector('.editor-search-replace-panel')).toBeNull();
+  });
+
+  it('has no Find handler when a preview covers a ready editor', async () => {
+    const options = { findEnabled: false };
+    const doc = setup(false, options);
+    await act(async () => { doc.render(); });
+    expect(doc.editors.left).toBeDefined();
+    markVisible(container.querySelector<HTMLElement>('.document-container')!);
+    expect(dispatchAction('editor.find', 'menu')).toBe(false);
+
+    options.findEnabled = true;
+    await act(async () => { doc.render(); });
+    await act(async () => { expect(dispatchAction('editor.find', 'menu')).toBe(true); });
+    expect(container.querySelector('.editor-search-replace-panel')).not.toBeNull();
+  });
+
+  it('finds in a read-only Markdown document while refusing replacement commands', async () => {
+    const doc = setup(false, { readOnly: true });
+    await act(async () => { doc.render(); });
+    markVisible(container.querySelector<HTMLElement>('.document-container')!);
+    await act(async () => { expect(pressFind(document.body)).toBe(true); });
+    const panel = container.querySelector('.editor-search-replace-panel')!;
+    const editor = doc.editors.left!;
+    expect(panel.querySelectorAll('input')).toHaveLength(1);
+    await act(async () => {
+      editor.commands.setSearchTerm('Body');
+      editor.commands.setReplaceTerm('Changed');
+      expect(editor.storage.searchAndReplace.results).toHaveLength(1);
+      expect(editor.commands.replace()).toBe(false);
+      expect(editor.commands.replaceAll()).toBe(false);
+    });
+    expect(editor.getText()).toBe('Body');
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it('opens CodeMirror Find without body focus and respects remapping inside the body', async () => {
+    const doc = setup(false, {}, { 'editor.find': 'Mod+J' });
+    publishAgentLocationRequest({
+      path: doc.identity.path,
+      location: { line: 1 },
+      host: 'column-1',
+      viewId: 'column-1',
+    });
+    await act(async () => { doc.render(); });
+    markVisible(container.querySelector<HTMLElement>('.document-container')!);
+    const content = container.querySelector<HTMLElement>('.cm-content')!;
+    const view = EditorView.findFromDOM(content)!;
+    await act(async () => {
+      view.focus();
+      expect(pressFind(content)).toBe(false);
+      content.blur();
+      expect(view.hasFocus).toBe(false);
+    });
+    expect(container.querySelector('.cm-code-search-panel')).toBeNull();
+
+    await act(async () => { expect(pressFind(document.body, 'j')).toBe(true); });
+    expect(document.activeElement).toBe(container.querySelector('.cm-code-search-panel input[name="search"]'));
+  });
+
   it('reports loading until the editor is mounted, then registers its ready lifecycle', async () => {
     const onContentStateChange = vi.fn();
     const onSurfaceLifecycleReady = vi.fn();

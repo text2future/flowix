@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { isLanguageLoaded, useI18n } from '@/lib/i18n';
 import { createLogger } from '@/lib/logger';
-import { dispatchAction, useShortcutsContext, type ShortcutOverrides } from '@/lib/shortcuts';
+import { dispatchAction, useHasShortcutHandler, useShortcutsContext, type ShortcutOverrides } from '@/lib/shortcuts';
 import { useSettingsStore } from '@/lib/store/settings-store';
 import { windows, type AppMenuModel } from '@platform/tauri/client';
 import { subscribe } from '@platform/tauri/event-bus';
@@ -33,8 +33,7 @@ const EMPTY_OVERRIDES: ShortcutOverrides = {};
  * 送回来, 由前端用同一份 action.run 执行。
  *
  * 只挂在主窗口: 菜单栏是应用级的 (设置窗也有), 但只有工作区窗口有这个事件的
- * 订阅者。Rust 侧 `emit_to_action_host` 因此会在焦点落到设置窗时把命令回落到
- * 主窗口 —— 否则用户点了菜单什么也不会发生。
+ * 订阅者。设置窗中的工作区命令由 Rust 转回主窗口。查找跟随前台窗口。
  */
 export function AppMenuBridge() {
   const { language } = useI18n();
@@ -50,6 +49,7 @@ export function AppMenuBridge() {
   const shareServices = useShareServices();
   // 没有文档时格式菜单整组灰掉 —— 同样由 shell (持有主栏路径) 报上来。
   const hasDocument = useDocumentPresent();
+  const canFind = useHasShortcutHandler('editor.find');
 
   // overrides 是对象, 身份不稳定会让 effect 每次渲染都重建菜单;
   // 用序列化结果做依赖, 读值走 ref。
@@ -81,11 +81,12 @@ export function AppMenuBridge() {
       propertiesVisible,
       shareServices,
       hasDocument,
+      canFind,
     });
     void windows.syncAppMenu(model).catch((error: unknown) => {
       logger.error('failed to sync native menu', { error: String(error) });
     });
-  }, [language, languageLoaded, overridesKey, sidebarVisible, propertiesVisible, shareServices, hasDocument]);
+  }, [language, languageLoaded, overridesKey, sidebarVisible, propertiesVisible, shareServices, hasDocument, canFind]);
 
   return null;
 }

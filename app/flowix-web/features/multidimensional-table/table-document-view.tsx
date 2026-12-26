@@ -100,7 +100,9 @@ import { TableDatasetMenu } from './table-dataset-menu';
 import { sortFields } from './field-order';
 import { useTableColumnDrag } from './use-table-column-drag';
 import { useTableRowDrag } from './use-table-row-drag';
-import { useTableVirtualWindow } from './use-table-virtual-window';
+import { useTableRowSelection } from './use-table-row-selection';
+import type { TableVirtualSegment } from './use-table-virtual-window';
+import { TableRecordsViewport, type TableRecordsViewportControls } from './table-records-viewport';
 import { useTableInteractionRetention } from './use-table-interaction-retention';
 import { reorderExplicitTableRecords } from './table-reorder-records';
 import { useAutoContentColumnWidths, type AutoColumnContent } from './use-auto-content-column-widths';
@@ -337,9 +339,6 @@ function TableDocumentViewSession({
   }, []);
   const tableDropAreaRef = useRef<HTMLDivElement | null>(null);
   const tableDropTargetId = useId();
-  const [selectedTableRecordIds, setSelectedTableRecordIds] = useState<Set<string>>(() => new Set());
-  const selectedTableRecordIdsRef = useRef(selectedTableRecordIds);
-  selectedTableRecordIdsRef.current = selectedTableRecordIds;
   const [pendingSortedRowReorder, setPendingSortedRowReorder] = useState<{
     recordId: string;
     beforeRecordId: string | null;
@@ -509,14 +508,6 @@ function TableDocumentViewSession({
       records: { ...document.dataset.records, include } } });
     if (saved && notesLoadError) await load();
   }, [document, editable, load, missingTableRecords, notebookPath, notesLoadError, save, saving, tableSession.canRepairReferences]);
-  useEffect(() => {
-    const visibleIds = new Set(visibleRecords.map((record) => record.id));
-    for (const record of datasetRecords) if (!record.note_path) visibleIds.add(record.id);
-    setSelectedTableRecordIds((current) => {
-      if ([...current].every((id) => visibleIds.has(id))) return current;
-      return new Set([...current].filter((id) => visibleIds.has(id)));
-    });
-  }, [datasetRecords, visibleRecords]);
   const revealScope = useMemo(() => ({ viewId: activeViewId, generation: loadGeneration }), [activeViewId, loadGeneration]);
   const revealScopeRef = useRef(revealScope);
   revealScopeRef.current = revealScope;
@@ -741,17 +732,32 @@ function TableDocumentViewSession({
       ...(autoOpenPrimaryRecordId ? [autoOpenPrimaryRecordId] : []), ...(revealRecordId ? [revealRecordId] : []), ...cellStatusesByRecord.keys()]);
     return groupedSegments ? groupedSegments.flatMap((item) => item.type === 'row' && recordIds.has(item.recordId) ? [item.id] : []) : [...recordIds];
   }, [groupedSegments, interactionIds, rowDrag.draggedId, autoOpenPrimaryRecordId, revealRecordId, cellStatusesByRecord]);
-  const tableWindow = useTableVirtualWindow({ ids: virtualRecordIds, scrollRoot: verticalScrollerRef.current,
-    bodyRef: tableBodyRef, enabled: virtualTable, retainedIds: retainedTableIds });
-  const { scrollToRecord, remeasure } = tableWindow;
+  const tableViewportRef = useRef<TableRecordsViewportControls>(null);
+  const scrollToRecord = useCallback((id: string) => tableViewportRef.current?.scrollToRecord(id) ?? false, []);
+  const remeasure = useCallback(() => tableViewportRef.current?.remeasure(), []);
+  const [tableWindowSegments, setTableWindowSegments] = useState<TableVirtualSegment[]>([]);
+  const trackTableWindow = virtualTable && (Boolean(revealRecordId)
+    || document?.dataset.schema.fields.some((field) => field.type === 'Image'));
   const rowMeasurementKey = JSON.stringify([columnStyles, columnResizePreview, autoColumnWidths, valueTypography]);
+  const rowMeasurementScroller = verticalScrollerRef.current;
   useEffect(() => {
     if (!virtualTable) return;
-    // Column resizing may emit many previews; invalidate offscreen heights once
-    // it settles and preserve the visible row via the virtualizer's anchor.
-    const timer = window.setTimeout(remeasure, 150);
-    return () => window.clearTimeout(timer);
-  }, [remeasure, rowMeasurementKey, virtualTable]);
+    let timer: number;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        rowMeasurementScroller?.removeEventListener('scroll', schedule);
+        remeasure();
+      }, 150);
+    };
+    // A pending column remeasure must not restore an anchor during a user scroll.
+    schedule();
+    rowMeasurementScroller?.addEventListener('scroll', schedule, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      rowMeasurementScroller?.removeEventListener('scroll', schedule);
+    };
+  }, [remeasure, rowMeasurementKey, rowMeasurementScroller, virtualTable]);
   useEffect(() => {
     if (!virtualTable || !window.document.fonts) return;
     window.document.fonts.addEventListener('loadingdone', remeasure);
@@ -771,21 +777,19 @@ function TableDocumentViewSession({
       const item = groupedSegments?.find((segment) => segment.type === 'row' && segment.recordId === recordId);
       if (item && scrollToRecord(item.id) && pendingVirtualRecordId === recordId) setPendingVirtualRecordId(null);
     } else if (virtualTable && scrollToRecord(recordId) && pendingVirtualRecordId === recordId) setPendingVirtualRecordId(null);
-  }, [virtualTable, pendingVirtualRecordId, autoOpenPrimaryRecordId, tableGroups, groupedSegments, collapsedGroups, scrollToRecord]);
-  const renderedTableRecordIds = useMemo(() => new Set(renderedTableRecords.map((record) => record.id)), [renderedTableRecords]);
-  const selectedRenderedRecordCount = useMemo(() => {
-    let count = 0;
-    for (const id of selectedTableRecordIds) if (renderedTableRecordIds.has(id)) count += 1;
-    return count;
-  }, [renderedTableRecordIds, selectedTableRecordIds]);
+  }, [virtualTable, pendingVirtualRecordId, autoOpenPrimaryRecordId, tableGroups, groupedSegments, collapsedGroups, scrollToRecord, virtualRecordIds, rowMeasurementScroller]);
+  const {
+    selectedTableRecordIds, selectedTableRecordIdsRef, selectedRenderedRecordCount,
+    renderedTableRecordIds, selectForContextMenu: handleRowContextMenu, toggleTableRecord,
+    toggleAllTableRecords, clearSelection, deselectTableRecord,
+  } = useTableRowSelection({ datasetRecords, visibleRecords, renderedTableRecords, tableElementRef });
   const visibleGalleryRecords = useMemo(() => secondaryViewRecords.slice(
     0, (galleryCurrentPage + 1) * galleryPageSize,
   ), [secondaryViewRecords, galleryCurrentPage, galleryPageSize]);
   const nextGalleryPageRecordCount = Math.min(galleryPageSize, Math.max(0, secondaryViewRecords.length - visibleGalleryRecords.length));
-  const galleryImageRecords = useMemo(() => {
-    const visibleIds = new Set(galleryVisibleRecordIds);
-    return secondaryViewRecords.filter((record) => visibleIds.has(record.id));
-  }, [galleryVisibleRecordIds, secondaryViewRecords]);
+  const galleryRecordsById = useMemo(() => activeView?.layout === 'gallery'
+    ? new Map(secondaryViewRecords.map((record) => [record.id, record]))
+    : null, [activeView?.layout, secondaryViewRecords]);
   const onGalleryWindowChange = useCallback((ids: string[]) => {
     setGalleryVisibleRecordIds((current) => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
   }, []);
@@ -842,8 +846,11 @@ function TableDocumentViewSession({
     const visibleFields = visibleFieldIds(active);
     const imageFields = document.dataset.schema.fields.filter((field) => field.type === 'Image'
       && (active.layout === 'table' || visibleFields.includes(field.id)));
-    const viewRecords = active.layout === 'gallery' ? galleryImageRecords : virtualTable
-      ? tableWindow.segments.flatMap((segment) => {
+    if (!imageFields.length) return [];
+    const viewRecords = active.layout === 'gallery'
+      ? [...new Set(galleryVisibleRecordIds)].flatMap((id) => galleryRecordsById?.get(id) ?? [])
+      : virtualTable
+      ? tableWindowSegments.flatMap((segment) => {
         if (segment.type !== 'row') return [];
         const item = groupedSegments?.[segment.index];
         const record = groupedSegments ? item?.type === 'row' ? renderedTableRecords[item.index] : undefined : renderedTableRecords[segment.index];
@@ -856,7 +863,7 @@ function TableDocumentViewSession({
       return imageFields.flatMap((field) =>
         imagePaths(notePropertyEditorValue(note, field)).map((path) => ({ key: `${record.id}:${field.id}:${path}`, path })));
     });
-  }, [activeViewId, initialViewId, document, noteByKey, galleryImageRecords, tableRecords, virtualTable, groupedSegments, tableWindow.segments, renderedTableRecords]);
+  }, [activeViewId, initialViewId, document, noteByKey, galleryRecordsById, galleryVisibleRecordIds, tableRecords, virtualTable, groupedSegments, tableWindowSegments, renderedTableRecords]);
 
   const { urls: imageUrls, statuses: imageStatuses, retry: retryTableImage } = useTableImages(imageReferences, notebookPath, loadGeneration);
 
@@ -934,45 +941,9 @@ function TableDocumentViewSession({
     deleteRecord(recordId);
   }, [deleteRecord, setRowActionRecordId]);
 
-  const handleRowContextMenu = useCallback((recordId: string) => {
-    setSelectedTableRecordIds((current) => current.has(recordId) ? current : new Set([recordId]));
-  }, []);
   const handleMissingNote = useCallback((record: TableRecord) => {
     void cleanMissingRecord(record);
   }, [cleanMissingRecord]);
-  const toggleTableRecord = useCallback((recordId: string) => {
-    setSelectedTableRecordIds((current) => {
-      const next = new Set(current);
-      if (next.has(recordId)) next.delete(recordId);
-      else next.add(recordId);
-      return next;
-    });
-  }, []);
-
-  const toggleAllTableRecords = useCallback(() => {
-    setSelectedTableRecordIds((current) => renderedTableRecords.length > 0 && renderedTableRecords.every((record) => current.has(record.id))
-      ? new Set()
-      : new Set(renderedTableRecords.map((record) => record.id)));
-  }, [renderedTableRecords]);
-
-  const hasSelectedRows = selectedTableRecordIds.size > 0;
-  useEffect(() => {
-    if (!hasSelectedRows) return;
-    const clearSelectionOnOtherArea = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest('.multidimensional-table__row-context-menu')) return;
-      const table = tableElementRef.current;
-      const selectionControl = target.closest('.multidimensional-table__row-selection-checkbox, .multidimensional-table__header-selection-control');
-      if (table && selectionControl && table.contains(selectionControl)) return;
-      const selectedRow = target.closest('tbody tr[data-selected="true"]');
-      if (table && selectedRow && table.contains(selectedRow)) return;
-      setSelectedTableRecordIds(new Set());
-    };
-    window.document.addEventListener('pointerdown', clearSelectionOnOtherArea, true);
-    return () => window.document.removeEventListener('pointerdown', clearSelectionOnOtherArea, true);
-  }, [hasSelectedRows]);
-
   const handleDeleteTableRow = useCallback((recordId: string) => {
     const selection = selectedTableRecordIdsRef.current;
     if (selection.has(recordId) && selection.size > 1) {
@@ -982,13 +953,9 @@ function TableDocumentViewSession({
         return;
       }
     }
-    setSelectedTableRecordIds((current) => {
-      const next = new Set(current);
-      next.delete(recordId);
-      return next;
-    });
+    deselectTableRecord(recordId);
     void deleteTableRow(recordId);
-  }, [datasetRecords, deleteTableRow, requestDeleteTableRows]);
+  }, [datasetRecords, deleteTableRow, deselectTableRecord, requestDeleteTableRows, selectedTableRecordIdsRef]);
 
   const openLinkedNote = useCallback((note: NoteEntry) => {
     if (!notebookPath) return;
@@ -1127,7 +1094,7 @@ function TableDocumentViewSession({
     scrollToNewNote(record, finishNoteReveal, tableScrollRoot);
   }, [activeView?.layout, calendarCursor, collapsedGroups, collectionScrollRoot, finishNoteReveal, galleryCurrentPage, galleryPageSize,
     groupedSegments, pageScroll, positionedCalendarDate, recordsScroller, renderedTableRecords, revealRecordId, scrollToNewNote, secondaryViewRecords,
-    setCalendarCursor, setPendingTablePageRecordId, tableGroups, tableWindow.segments, virtualTable]);
+    setCalendarCursor, setPendingTablePageRecordId, tableGroups, tableWindowSegments, virtualTable]);
 
   const {
     kanbanGroups,
@@ -1536,15 +1503,31 @@ function TableDocumentViewSession({
         onScroll={handleRecordsScroll}
       >
       {activeView?.layout === 'table' && <div ref={tableDropAreaRef} className={`multidimensional-table__table-drop-area relative min-w-0 w-full ${embeddedInEditor ? 'flex-1' : 'shrink-0'} pr-12`}>
-        <div className="relative w-full" style={{ minWidth: tableMinWidth }}>
         <TableRowSelectionCount.Provider value={selectedTableRecordIds.size}>
-        <table ref={tableElementRef} onPointerDown={(event) => {
-          columnDrag.onPointerDown(event);
-          rowDrag.onPointerDown(event);
-        }} onClickCapture={(event) => {
-          columnDrag.onClickCapture(event);
-          rowDrag.onClickCapture(event);
-        }} aria-rowcount={virtualTable ? virtualRecordIds.length + 1 : undefined} className="multidimensional-table table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: tableMinWidth }}>
+        <TableRecordsViewport
+          controlsRef={tableViewportRef}
+          scrollRoot={verticalScrollerRef.current}
+          bodyRef={tableBodyRef}
+          minWidth={tableMinWidth}
+          virtual={virtualTable}
+          recordIds={virtualRecordIds}
+          retainedIds={retainedTableIds}
+          onWindowChange={trackTableWindow ? setTableWindowSegments : undefined}
+          tableProps={{
+            ref: tableElementRef,
+            onPointerDown: (event) => {
+              columnDrag.onPointerDown(event);
+              rowDrag.onPointerDown(event);
+            },
+            onClickCapture: (event) => {
+              columnDrag.onClickCapture(event);
+              rowDrag.onClickCapture(event);
+            },
+            'aria-rowcount': virtualTable ? virtualRecordIds.length + 1 : undefined,
+            className: 'multidimensional-table table-fixed border-collapse text-sm',
+            style: { width: '100%', minWidth: tableMinWidth },
+          }}
+          header={<>
           <colgroup>
             {/* Controls overflow into the leading gutter without taking data-column width. */}
             <col style={{ width: 0 }} />
@@ -1661,13 +1644,18 @@ function TableDocumentViewSession({
               ><Plus className="h-4 w-4" aria-hidden="true" /></button>}
             </th></tr>
           </thead>
-          <tbody ref={tableBodyRef} onPointerDownCapture={(event) => {
-            const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
-            if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
-          }} onFocusCapture={(event) => {
-            const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
-            if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
-          }}>{(virtualTable ? tableWindow.segments : groupedSegments ?? renderedTableRecords.map((record, index) => ({ type: 'row' as const, index, id: record.id }))).map((windowSegment) => {
+          </>}
+          bodyProps={{
+            onPointerDownCapture: (event) => {
+              const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
+              if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
+            },
+            onFocusCapture: (event) => {
+              const row = (event.target as Element).closest<HTMLTableRowElement>('tr[data-table-record]');
+              if (row?.dataset.tableRecord) retainTableRow(row.dataset.tableRecord);
+            },
+          }}
+          renderRows={(segments, measureRow) => <>{(virtualTable ? segments : groupedSegments ?? renderedTableRecords.map((record, index) => ({ type: 'row' as const, index, id: record.id }))).map((windowSegment) => {
             if (windowSegment.type === 'spacer') return <tr key={windowSegment.key} aria-hidden="true"><td colSpan={tableColumnCount} style={{ height: windowSegment.size, padding: 0, border: 0 }} /></tr>;
             const virtualIndex = virtualTable && windowSegment.type === 'row' ? windowSegment.index : undefined;
             const segment = virtualTable && groupedSegments && windowSegment.type === 'row' ? groupedSegments[windowSegment.index] : windowSegment;
@@ -1678,7 +1666,7 @@ function TableDocumentViewSession({
               const unloadedRecords = !virtualTable && !tableDropPreview && !collapsedGroups.has(segment.label)
                 ? segment.records.filter((record) => !renderedTableRecordIds.has(record.id))
                 : [];
-              return <tr key={segment.id} ref={virtualTable ? tableWindow.measureElement : undefined} data-index={virtualIndex} aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 2}><td colSpan={tableColumnCount} className="border-b border-[var(--border)] bg-[var(--document-bg)] py-1 text-left"><button type="button" aria-expanded={!collapsedGroups.has(segment.label)} onClick={() => setCollapsedGroups((current) => { const next = new Set(current); if (next.has(segment.label)) next.delete(segment.label); else next.add(segment.label); return next; })} className="inline-flex items-center px-[var(--multidimensional-table-content-inset)] py-1 font-semibold"><span className="mr-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center"><svg viewBox="0 0 12 12" aria-hidden="true" className={`relative -left-px h-3 w-3 transition-transform ${collapsedGroups.has(segment.label) ? '' : 'rotate-90'}`}><path d="M4 2.1 8.8 5.1a1.05 1.05 0 0 1 0 1.8L4 9.9a1.05 1.05 0 0 1-1.6-.9V3A1.05 1.05 0 0 1 4 2.1Z" fill="currentColor" /></svg></span>{formatted || '未设置'}</button>
+              return <tr key={segment.id} ref={virtualTable ? measureRow : undefined} data-index={virtualIndex} aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 2}><td colSpan={tableColumnCount} className="border-b border-[var(--border)] bg-[var(--document-bg)] py-1 text-left"><button type="button" aria-expanded={!collapsedGroups.has(segment.label)} onClick={() => setCollapsedGroups((current) => { const next = new Set(current); if (next.has(segment.label)) next.delete(segment.label); else next.add(segment.label); return next; })} className="inline-flex items-center px-[var(--multidimensional-table-content-inset)] py-1 font-semibold"><span className="mr-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center"><svg viewBox="0 0 12 12" aria-hidden="true" className={`relative -left-px h-3 w-3 transition-transform ${collapsedGroups.has(segment.label) ? '' : 'rotate-90'}`}><path d="M4 2.1 8.8 5.1a1.05 1.05 0 0 1 0 1.8L4 9.9a1.05 1.05 0 0 1-1.6-.9V3A1.05 1.05 0 0 1 4 2.1Z" fill="currentColor" /></svg></span>{formatted || '未设置'}</button>
                 {unloadedRecords.length > 0 && <button
                   type="button"
                   className="rounded px-2 py-1 text-xs text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
@@ -1698,7 +1686,7 @@ function TableDocumentViewSession({
             return <TableRecordRow
               key={segment.id}
               virtualIndex={virtualIndex}
-              measureRow={virtualTable ? tableWindow.measureElement : undefined}
+              measureRow={virtualTable ? measureRow : undefined}
               record={record}
               isDropPreview={isDropPreview}
               canReorder={editable && !tableGroupField && explicitTableRecordIds.has(record.id)}
@@ -1747,10 +1735,8 @@ function TableDocumentViewSession({
               </td>
             </tr>
           )}
-          </tbody>
-        </table>
-        </TableRowSelectionCount.Provider>
-        <div className="multidimensional-table__column-resize-overlay">
+          </>}
+          columnResizeOverlay={<div className="multidimensional-table__column-resize-overlay">
           {orderedTableWidths.map((column, index) => {
             const field = tableViewFields.find((item) => item.id === column.fieldId);
             const builtin = visibleBuiltinFields.find((item) => item.id === column.fieldId);
@@ -1760,8 +1746,9 @@ function TableDocumentViewSession({
               onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: column.fieldId, width })}
               onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, column.fieldId, width); }} />;
           })}
-        </div>
-        </div>
+          </div>}
+        />
+        </TableRowSelectionCount.Provider>
       </div>}
       {activeView?.layout === 'table' && <TableNoteDropOverlay active={Boolean(tableDropPreview)} dropAreaRef={recordsScrollerRef} />}
       {rowDrag.dropMarker && typeof window !== 'undefined' && createPortal(<div
@@ -1932,7 +1919,7 @@ function TableDocumentViewSession({
         manualLoading={!embeddedInEditor ? manualTableLoading : undefined}
         canSwitchLoadingMode={!isSaving && !hasSaveError && !interactionIds.length && !autoOpenPrimaryRecordId && !rowDrag.draggedId}
         onSwitchLoadingMode={() => {
-          setSelectedTableRecordIds(new Set());
+          clearSelection();
           setTablePage(0);
           setPinnedTableRecordIds([]);
           setPendingVirtualRecordId(null);

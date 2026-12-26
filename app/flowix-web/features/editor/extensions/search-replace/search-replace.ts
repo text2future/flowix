@@ -254,7 +254,7 @@ export const SearchAndReplace = Extension.create<SearchAndReplaceOptions>({
 
       replace: () => ({ editor, state, dispatch }) => {
         const storage = editor.storage.searchAndReplace;
-        if (storage.results.length === 0) return false;
+        if (!editor.isEditable || storage.results.length === 0) return false;
         const { from, to } = storage.results[0];
         const replaceTerm = storage.replaceTerm;
         dispatch?.(state.tr.insertText(replaceTerm, from, to));
@@ -263,7 +263,7 @@ export const SearchAndReplace = Extension.create<SearchAndReplaceOptions>({
 
       replaceAll: () => ({ editor, tr, dispatch }) => {
         const storage = editor.storage.searchAndReplace;
-        if (storage.results.length === 0) return false;
+        if (!editor.isEditable || storage.results.length === 0) return false;
         let offset = 0;
         const resultsCopy = storage.results.slice();
         const replaceTerm = storage.replaceTerm;

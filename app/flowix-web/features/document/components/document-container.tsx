@@ -3,7 +3,7 @@
 import type { SurfacePresentationUpdate } from '@features/workspace/public/surface-api';
 import { getDocumentSession } from '../store/document-runtime-session';
 
-import { useEffect, useCallback, useRef, useMemo, useState } from 'react';
+import { useEffect, useCallback, useLayoutEffect, useRef, useMemo, useState } from 'react';
 import {
   captureLatestDocumentContent,
   hasDocumentUnsavedChanges,
@@ -20,6 +20,7 @@ import {
   documentPropertyTargetId,
 } from '@features/document/store/document-identity';
 import { fileNameFromPath } from '@/lib/path';
+import { pushHandler } from '@/lib/shortcuts';
 import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
 import { getDocumentResourceContext } from '@features/document/public/resource-context';
 import { toast } from '@/lib/toast';
@@ -80,6 +81,7 @@ export function DocumentContainer({
   externalEditorMode = 'code',
   searchPanelOpen = false,
   onSearchPanelOpenChange,
+  findEnabled = true,
   documentSessionMode = 'main',
   workspaceHost,
   navigationViewId,
@@ -182,6 +184,22 @@ export function DocumentContainer({
     && richEditorReadyFor === documentInstanceKey;
   const editorIsReady = state.isLoaded && !state.isLoading && !state.error
     && (usesCodeEditor ? codeEditorReadyFor === documentInstanceKey : richEditorIsReady);
+
+  useLayoutEffect(() => {
+    if (!editorIsReady || !findEnabled || focusedColumnId !== hostId || !editorHandleRef.current?.openFind) return;
+    return pushHandler('editor.find', () => editorHandleRef.current?.openFind?.() ?? false, {
+      isActive: () => {
+        const container = containerRef.current;
+        if (useWorkspaceFocusStore.getState().focusedColumnId !== hostId
+          || !container?.getClientRects().length || container.closest('[inert], [aria-hidden="true"]')) return false;
+        const modals = container.ownerDocument.querySelectorAll<HTMLElement>(
+          '[aria-modal="true"], dialog[open], [data-flowix-surface="command-dialog"]',
+        );
+        return !Array.from(modals).some(modal =>
+          !modal.contains(container) && modal.getClientRects().length > 0 && !modal.closest('[aria-hidden="true"], [inert]'));
+      },
+    });
+  }, [editorIsReady, findEnabled, focusedColumnId, hostId]);
 
   useEffect(() => {
     if (!onContentStateChange) return;
@@ -592,6 +610,7 @@ export function DocumentContainer({
             filePath={filePath}
             content={content}
             editable={!readOnly}
+            findManagedByDocument
             onChange={handleChange}
             autoFocus={initialFocus === 'body'}
             onEditorScroll={handleEditorScroll}
@@ -621,6 +640,7 @@ export function DocumentContainer({
             content={content}
             header={documentHeader}
             editable={!readOnly}
+            findManagedByDocument
             onDirty={handleDirty}
             onChange={(content) => {
               handleChange(content);

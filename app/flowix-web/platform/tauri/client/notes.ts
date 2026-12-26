@@ -192,8 +192,8 @@ export const notes = {
   create: (notebookId: string, tag?: string, parentRelativePath?: string, title?: string) =>
     invoke<CreatedNoteDocument>('add_path_document', { tag, notebookId, parentRelativePath, title })
       .then(publishCreatedNote),
-  createFromTemplate: (templateId: string, notebookId: string) =>
-    invoke<CreatedNoteDocument>('create_path_from_template', { templateId, notebookId })
+  createFromTemplate: (templateId: string, notebookId: string, parentRelativePath?: string) =>
+    invoke<CreatedNoteDocument>('create_path_from_template', { templateId, notebookId, parentRelativePath })
       .then(publishCreatedNote),
   listTemplates: () => invoke<NoteTemplate[]>('list_memo_templates'),
   saveTemplate: (title: string, content: string) => invoke<NoteTemplate>('save_memo_template', { title, content }),

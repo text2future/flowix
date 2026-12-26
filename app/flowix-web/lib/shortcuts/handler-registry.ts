@@ -1,3 +1,4 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import { createLogger } from '@/lib/logger';
 const logger = createLogger('shortcuts');
 /**
@@ -36,6 +37,22 @@ interface HandlerEntry {
 }
 
 const stacks = new Map<string, HandlerEntry[]>();
+const listeners = new Map<string, Set<() => void>>();
+
+/** Observe registrations. Runtime checks still decide whether to run a handler. */
+export function useHasShortcutHandler(actionId: string): boolean {
+  const getSnapshot = useCallback(() => stacks.has(actionId), [actionId]);
+  const subscribe = useCallback((listener: () => void) => {
+    const actionListeners = listeners.get(actionId) ?? new Set<() => void>();
+    listeners.set(actionId, actionListeners);
+    actionListeners.add(listener);
+    return () => {
+      actionListeners.delete(listener);
+      if (actionListeners.size === 0) listeners.delete(actionId);
+    };
+  }, [actionId]);
+  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
 
 /**
  * Push 一个 handler 到指定 actionId 的栈顶, 返回 pop 函数。
@@ -56,6 +73,7 @@ export function pushHandler(
     stack.push(entry);
   } else {
     stacks.set(actionId, [entry]);
+    listeners.get(actionId)?.forEach(listener => listener());
   }
   let popped = false;
   return () => {
@@ -65,7 +83,10 @@ export function pushHandler(
     if (!s) return;
     const idx = s.lastIndexOf(entry);
     if (idx >= 0) s.splice(idx, 1);
-    if (s.length === 0) stacks.delete(actionId);
+    if (s.length === 0) {
+      stacks.delete(actionId);
+      listeners.get(actionId)?.forEach(listener => listener());
+    }
   };
 }
 

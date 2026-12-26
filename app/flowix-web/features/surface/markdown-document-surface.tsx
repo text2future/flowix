@@ -82,7 +82,8 @@ export function MarkdownDocumentSurface({
 
   return <div className="relative flex h-full min-h-0 flex-col">
     <div className="min-h-0 flex-1" style={{ display: preview ? 'none' : undefined }}>
-      <DocumentContainer {...lifecycleDocumentProps} fileIdentity={fileIdentity} navigationViewId={navigationViewId} onFlushReady={onFlushReady} externalEditorMode="markdown" />
+      <DocumentContainer {...lifecycleDocumentProps} fileIdentity={fileIdentity} navigationViewId={navigationViewId} onFlushReady={onFlushReady}
+        externalEditorMode="markdown" findEnabled={!preview && lifecycleDocumentProps.findEnabled !== false} />
     </div>
     {preview && previewContent !== null && pluginRenderer && <div className="min-h-0 flex-1"><PluginArtifactRenderer renderer={pluginRenderer} content={previewContent} /></div>}
     {previewContent !== null && pluginRenderer && <button type="button" className="mindmap-markdown-toggle"

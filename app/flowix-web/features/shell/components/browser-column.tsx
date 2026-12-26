@@ -153,7 +153,7 @@ export const BrowserColumn = memo(function BrowserColumn({
           <BrowserColumnSurfaceHost
             key={activeSurface.instanceKey}
             surface={activeSurface}
-            focused={isFocused}
+            focused={isFocused && !selectionView}
             webAddressBarVisible={webAddressBarVisible}
           />
         ) : (

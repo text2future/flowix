@@ -11,6 +11,7 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "collection.agentSwitch": "Switch agent type",
   "collection.createConversation": "New conversation with {name}",
   "collection.filesTab": "Folder",
+  "collection.emptyFolder": "This folder is empty",
   "collection.emptyFiles": "This collection is empty",
   "collection.noteView": "Table",
   // Asset views are data-domain tabs: "Image wall" (media domain, images & videos) and "Files" (everything else, formerly "Work documents").
@@ -42,6 +43,10 @@ const enUS: Record<keyof typeof zhCN, string> = {
   "collection.banner.imageOnly": "Only image files can be chosen",
   "collection.banner.uploadFailed": "Failed to upload image",
   "collection.banner.empty": "No images",
+  "collection.filesTab.createMenu": "Creation options",
+  "collection.filesTab.switchToList": "Switch to list",
+  "collection.filesTab.switchToGallery": "Switch to gallery",
+  "collection.filesTab.renameDescription": "Enter a new file name.",
   "collection.filesTab.fileColumn": "Name",
   "collection.filesTab.updatedColumn": "Updated",
   "collection.filesTab.sizeColumn": "Document size",

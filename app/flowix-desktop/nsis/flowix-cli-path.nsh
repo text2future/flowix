@@ -3,6 +3,11 @@
 !define FLOWIX_CLI_SHIM "${FLOWIX_CLI_BIN_DIR}\flowix.cmd"
 !define FLOWIX_LEGACY_CLI_SHIM "${FLOWIX_CLI_BIN_DIR}\flowix-cli.cmd"
 !define FLOWIX_HELPER_SOURCE "${__FILEDIR__}\flowix-installer-helper.exe"
+!define FLOWIX_ENV_KEY "Environment"
+!define FLOWIX_PATH_KEY "Software\Flowix\Installer"
+!define FLOWIX_CLASSES_KEY "Software\Classes"
+${UnStrLoc}
+Var FlowixFreshInstall
 Var FlowixSavedOutDir
 Var FlowixUpdateAttempt
 Var FlowixIsUpdate
@@ -78,6 +83,11 @@ Var FlowixInstallerVersion
   ; Tauri passes $INSTDIR\<binary>.exe. The helper deliberately accepts only
   ; a filename under --target, so normalize the template argument here.
   ${GetFileName} "${executablePath}" $R8
+  ; Only PREINSTALL can opt out. Uninstall always runs the shared preflight.
+  ${If} $FlowixFreshInstall == 1
+    !insertmacro FLOWIX_LOG "preflight-skipped reason=empty-directory"
+    Goto flowix_preflight_done
+  ${EndIf}
 flowix_preflight_retry:
   !insertmacro FLOWIX_RUN_HELPER "prepare" '--target "$INSTDIR" --main-executable "$R8" --timeout-ms 30000 --interval-ms 200 --error-file "$PLUGINSDIR\flowix-error.txt"'
   ${If} $1 != 0
@@ -100,6 +110,7 @@ flowix_preflight_retry:
     SetErrorLevel 1
     Abort
   ${EndIf}
+flowix_preflight_done:
   ClearErrors
 !macroend
 
@@ -111,9 +122,20 @@ Function .onInstFailed
 FunctionEnd
 
 !macro NSIS_HOOK_PREINSTALL
+  ; Tauri has already created $INSTDIR. Keep repairs, partial installs and
+  ; updater runs on the safe path even when the main executable is missing.
+  StrCpy $FlowixFreshInstall 0
+  !insertmacro FLOWIX_PARSE_UPDATE_MODE
+  ReadRegStr $0 SHCTX "${UNINSTKEY}" "UninstallString"
+  ${If} $FlowixIsUpdate == 0
+  ${AndIf} $0 == ""
+    StrCpy $0 $INSTDIR
+    System::Call 'shlwapi::PathIsDirectoryEmptyW(w r0) i.r0'
+    StrCpy $FlowixFreshInstall $0
+  ${EndIf}
+  ClearErrors
   ; An older app updater wrote these markers beside its executable. Adopt only
   ; its update status, never its program directory or user data.
-  !insertmacro FLOWIX_PARSE_UPDATE_MODE
   ${If} $FlowixIsUpdate = 1
   ${AndIfNot} ${FileExists} "${FLOWIX_STATE_DIR}\app-update-target.txt"
   ${AndIf} ${FileExists} "$LOCALAPPDATA\Flowix\app-update-target.txt"
@@ -123,51 +145,137 @@ FunctionEnd
 !macroend
 
 !macro FLOWIX_ADD_CLI_TO_USER_PATH
-  ReadRegStr $0 HKCU "Environment" "Path"
-  StrCpy $1 0
-  StrCpy $2 1
-  StrCpy $4 "$0;"
-  ${Do}
-    ClearErrors
-    ${WordFind} "$4" ";" "E+$2" $3
-    ${If} ${Errors}
-      ${ExitDo}
+  ; ReadRegStr returns an empty string for both missing and oversized values.
+  ; Only create a new value if Windows confirms ERROR_FILE_NOT_FOUND.
+  ClearErrors
+  ReadRegStr $0 HKCU "${FLOWIX_ENV_KEY}" "Path"
+  ${If} ${Errors}
+    System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${FLOWIX_ENV_KEY}", w "Path", i 0x10000006, p 0, p 0, p 0) i.r1'
+    ${If} $1 != 2
+      Goto flowix_path_skip
     ${EndIf}
-    ${If} $3 == "${FLOWIX_CLI_BIN_DIR}"
-      StrCpy $1 1
-      ${ExitDo}
-    ${EndIf}
-    IntOp $2 $2 + 1
-  ${Loop}
-
-  ${If} $1 == 0
+  ${EndIf}
+  StrLen $1 $0
+  StrLen $2 "${FLOWIX_CLI_BIN_DIR}"
+  IntOp $1 $1 + $2
+  IntOp $1 $1 + 3
+  ${If} $1 >= ${NSIS_MAX_STRLEN}
+    Goto flowix_path_skip
+  ${EndIf}
+  ${StrLoc} $1 ";$0;" ";${FLOWIX_CLI_BIN_DIR};" ">"
+  ${If} $1 == ""
     ${If} $0 == ""
       StrCpy $0 "${FLOWIX_CLI_BIN_DIR}"
     ${Else}
       StrCpy $0 "$0;${FLOWIX_CLI_BIN_DIR}"
     ${EndIf}
-    WriteRegExpandStr HKCU "Environment" "Path" "$0"
-    !insertmacro FLOWIX_BROADCAST_ENVIRONMENT_CHANGE
+    ClearErrors
+    WriteRegExpandStr HKCU "${FLOWIX_ENV_KEY}" "Path" "$0"
+    ${IfNot} ${Errors}
+      WriteRegStr HKCU "${FLOWIX_PATH_KEY}" "AddedPath" "${FLOWIX_CLI_BIN_DIR}"
+      !insertmacro FLOWIX_BROADCAST_ENVIRONMENT_CHANGE
+    ${EndIf}
+  ${EndIf}
+  Goto flowix_path_done
+flowix_path_skip:
+  !insertmacro FLOWIX_LOG "cli-path-skipped reason=unreadable-or-too-long"
+flowix_path_done:
+  ClearErrors
+!macroend
+
+!macro FLOWIX_REMOVE_CLI_FROM_USER_PATH
+  ReadRegStr $1 HKCU "${FLOWIX_PATH_KEY}" "AddedPath"
+  StrCmp $1 "${FLOWIX_CLI_BIN_DIR}" 0 flowix_remove_done
+  StrCmp $UpdateMode 1 flowix_remove_done
+
+  ; Query the raw type and byte count. Only ERROR_FILE_NOT_FOUND proves absence.
+  System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${FLOWIX_ENV_KEY}", w "Path", i 0x10000006, *i .r5, p 0, *i .r6) i.r7'
+  StrCmp $7 2 flowix_remove_confirmed
+  StrCmp $7 0 0 flowix_remove_retry
+  ClearErrors
+  ReadRegStr $0 HKCU "${FLOWIX_ENV_KEY}" "Path"
+  IfErrors flowix_remove_retry
+  StrLen $2 $0
+  IntOp $3 $2 + 1
+  IntOp $3 $3 * 2
+  StrCmp $3 $6 0 flowix_remove_retry
+  IntOp $2 $2 + 2
+  ${If} $2 >= ${NSIS_MAX_STRLEN}
+    Goto flowix_remove_retry
+  ${EndIf}
+  ${UnStrLoc} $2 ";$0;" ";$1;" ">"
+  StrCmp $2 "" flowix_remove_confirmed
+
+  ; Remove one whole entry and one delimiter. Preserve all other text verbatim.
+  StrCpy $8 $0
+  StrLen $3 $1
+  IntOp $3 $3 + $2
+  StrCpy $4 $0 "" $3
+  ${If} $2 == 0
+    StrCpy $0 $4 "" 1
+  ${Else}
+    IntOp $2 $2 - 1
+    StrCpy $0 $0 $2
+    StrCpy $0 "$0$4"
+  ${EndIf}
+  ClearErrors
+  ReadRegStr $9 HKCU "${FLOWIX_ENV_KEY}" "Path"
+  IfErrors flowix_remove_retry
+  StrCmpS $9 $8 0 flowix_remove_retry
+  ${If} $5 == 1
+    WriteRegStr HKCU "${FLOWIX_ENV_KEY}" "Path" "$0"
+  ${Else}
+    WriteRegExpandStr HKCU "${FLOWIX_ENV_KEY}" "Path" "$0"
+  ${EndIf}
+  IfErrors flowix_remove_retry
+  !insertmacro FLOWIX_BROADCAST_ENVIRONMENT_CHANGE
+flowix_remove_confirmed:
+  DeleteRegValue HKCU "${FLOWIX_PATH_KEY}" "AddedPath"
+  DeleteRegKey /ifempty HKCU "${FLOWIX_PATH_KEY}"
+  Goto flowix_remove_done
+flowix_remove_retry:
+  !insertmacro FLOWIX_LOG "cli-path-cleanup-deferred"
+flowix_remove_done:
+  ClearErrors
+!macroend
+
+; Missing values are normal. Access errors and oversized backups must leave
+; the migration pending, with the original backup intact for the next install.
+!macro FLOWIX_READ_ASSOCIATION name output
+  ClearErrors
+  StrCpy $R5 0
+  ReadRegStr ${output} SHCTX "$R2" "${name}"
+  ${If} ${Errors}
+    System::Call 'advapi32::RegGetValueW(p R3, w R2, w "${name}", i 0x10010006, p 0, p 0, p 0) i.R5'
+    StrCmp $R5 2 0 migration_failed
+    ClearErrors
   ${EndIf}
 !macroend
 
-; Older Flowix builds registered these extensions as "Flowix Document".
-; Restore the prior class only when the extension still points at Flowix, so an
-; update does not overwrite a file association the user changed afterward.
-!macro FLOWIX_REMOVE_LEGACY_DOCUMENT_ASSOCIATION extension
-  ReadRegStr $R0 SHCTX "Software\Classes\.${extension}" ""
+Function FlowixMigrateExtension
+  !insertmacro FLOWIX_READ_ASSOCIATION "" $R0
+  !insertmacro FLOWIX_READ_ASSOCIATION "Flowix Document_backup" $R1
   ${If} $R0 == "Flowix Document"
-    ClearErrors
-    ReadRegStr $R1 SHCTX "Software\Classes\.${extension}" "Flowix Document_backup"
-    ${If} ${Errors}
-      DeleteRegValue SHCTX "Software\Classes\.${extension}" ""
-    ${ElseIf} $R1 == ""
-      DeleteRegValue SHCTX "Software\Classes\.${extension}" ""
+    ${If} $R1 == ""
+      DeleteRegValue SHCTX "$R2" ""
     ${Else}
-      WriteRegStr SHCTX "Software\Classes\.${extension}" "" "$R1"
+      WriteRegStr SHCTX "$R2" "" "$R1"
     ${EndIf}
+    IfErrors migration_failed
   ${EndIf}
-  DeleteRegValue SHCTX "Software\Classes\.${extension}" "Flowix Document_backup"
+  ; An absent backup needs no deletion. A present empty backup still does.
+  ${If} $R5 != 2
+    DeleteRegValue SHCTX "$R2" "Flowix Document_backup"
+    IfErrors migration_failed
+  ${EndIf}
+  Return
+migration_failed:
+  StrCpy $R4 1
+FunctionEnd
+
+!macro FLOWIX_REMOVE_LEGACY_DOCUMENT_ASSOCIATION extension
+  StrCpy $R2 "${FLOWIX_CLASSES_KEY}\.${extension}"
+  Call FlowixMigrateExtension
 !macroend
 
 !macro FLOWIX_CLEANUP_LEGACY_DOCUMENT_ASSOCIATIONS
@@ -227,8 +335,6 @@ FunctionEnd
   !insertmacro FLOWIX_REMOVE_LEGACY_DOCUMENT_ASSOCIATION "7z"
   !insertmacro FLOWIX_REMOVE_LEGACY_DOCUMENT_ASSOCIATION "tar"
   !insertmacro FLOWIX_REMOVE_LEGACY_DOCUMENT_ASSOCIATION "gz"
-  DeleteRegKey SHCTX "Software\Classes\Flowix Document"
-  !insertmacro UPDATEFILEASSOC
 !macroend
 
 ; Windows takes a file's icon from Software\Classes\<class>\DefaultIcon, and the
@@ -272,14 +378,60 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-!macro NSIS_HOOK_POSTINSTALL
-  !insertmacro FLOWIX_CLEANUP_LEGACY_DOCUMENT_ASSOCIATIONS
-  !insertmacro FLOWIX_APPLY_DOCUMENT_ICON
+!macro FLOWIX_CLEAR_STALE_UPDATE
   ; Manual installs clear stale updater status without emitting a toast.
   !insertmacro FLOWIX_PARSE_UPDATE_MODE
   ${If} $FlowixIsUpdate != 1
-    !insertmacro FLOWIX_RUN_HELPER "clear-update" '--state-dir "${FLOWIX_STATE_DIR}"'
+    ${If} ${FileExists} "${FLOWIX_STATE_DIR}\app-update-state.json"
+    ${OrIf} ${FileExists} "${FLOWIX_STATE_DIR}\app-update-target.txt"
+    ${OrIf} ${FileExists} "${FLOWIX_STATE_DIR}\app-update-result.txt"
+      !insertmacro FLOWIX_RUN_HELPER "clear-update" '--state-dir "${FLOWIX_STATE_DIR}"'
+    ${EndIf}
   ${EndIf}
+!macroend
+
+!macro FLOWIX_MIGRATE_ASSOCIATIONS
+  ; Match Tauri's SHCTX and 64-bit view. An old build can recreate the
+  ; class after migration, so check for it even when the version is current.
+  StrCpy $R3 0x80000001
+  ${If} ${ShellVarContextAll}
+    StrCpy $R3 0x80000002
+  ${EndIf}
+  System::Call 'advapi32::RegOpenKeyExW(p R3, w "${FLOWIX_CLASSES_KEY}\Flowix Document", i 0, i 0x20119, *p .R6) i.R7'
+  ${If} $R7 == 0
+    System::Call 'advapi32::RegCloseKey(p R6)'
+  ${ElseIf} $R7 != 2
+    Goto flowix_migration_retry
+  ${EndIf}
+  ClearErrors
+  ReadRegDWORD $R0 SHCTX "${FLOWIX_PATH_KEY}" "AssociationMigrationVersion"
+  ${IfNot} ${Errors}
+  ${AndIf} $R0 >= 1
+  ${AndIf} $R7 == 2
+    Goto flowix_migration_done
+  ${EndIf}
+  StrCpy $R4 0
+  !insertmacro FLOWIX_CLEANUP_LEGACY_DOCUMENT_ASSOCIATIONS
+  StrCmp $R4 0 0 flowix_migration_retry
+  ClearErrors
+  ${If} $R7 == 0
+    DeleteRegKey SHCTX "${FLOWIX_CLASSES_KEY}\Flowix Document"
+    IfErrors flowix_migration_retry
+  ${EndIf}
+  !insertmacro UPDATEFILEASSOC
+  ClearErrors
+  WriteRegDWORD SHCTX "${FLOWIX_PATH_KEY}" "AssociationMigrationVersion" 1
+  IfErrors flowix_migration_retry flowix_migration_done
+flowix_migration_retry:
+  !insertmacro FLOWIX_LOG "association-migration-deferred"
+flowix_migration_done:
+  ClearErrors
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  !insertmacro FLOWIX_MIGRATE_ASSOCIATIONS
+  !insertmacro FLOWIX_APPLY_DOCUMENT_ICON
+  !insertmacro FLOWIX_CLEAR_STALE_UPDATE
   CreateDirectory "${FLOWIX_CLI_BIN_DIR}"
   Delete "${FLOWIX_LEGACY_CLI_SHIM}"
   FileOpen $0 "${FLOWIX_CLI_SHIM}" w
@@ -287,13 +439,14 @@ FunctionEnd
     FileWrite $0 "@echo off$\r$\n"
     FileWrite $0 "$\"$INSTDIR\flowix-cli.exe$\" %*$\r$\n"
     FileClose $0
+    !insertmacro FLOWIX_ADD_CLI_TO_USER_PATH
   ${EndIf}
-  !insertmacro FLOWIX_ADD_CLI_TO_USER_PATH
   !insertmacro FLOWIX_LOG "installation-complete"
   !insertmacro FLOWIX_RECORD_UPDATE_RESULT "success" ""
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  !insertmacro FLOWIX_REMOVE_CLI_FROM_USER_PATH
   Delete "${FLOWIX_CLI_SHIM}"
   Delete "${FLOWIX_LEGACY_CLI_SHIM}"
   RMDir "${FLOWIX_CLI_BIN_DIR}"

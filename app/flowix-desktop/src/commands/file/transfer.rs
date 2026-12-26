@@ -87,8 +87,15 @@ fn rename_path_and_notify(
     }
     let mut notebook_change = None;
     {
-        if let Some((notebook_id, _)) = &reference_move {
-            if let Err(error) = flowix_core::collection_store::recover_note_reference_moves(&mf, notebook_id) {
+        if let Some((notebook_id, operation)) = &reference_move {
+            let started = std::time::Instant::now();
+            let result = flowix_core::collection_store::finish_note_reference_move(&mf, notebook_id, operation);
+            crate::runtime_log::record_event("info", "note-rename-references", serde_json::json!({
+                "elapsedMs": started.elapsed().as_secs_f64() * 1_000.0,
+                "collectionsConsidered": result.as_ref().ok(),
+                "success": result.is_ok(),
+            }).to_string());
+            if let Err(error) = result {
                 tracing::warn!(%notebook_id, %error, "note reference move remains pending");
             }
         } else {

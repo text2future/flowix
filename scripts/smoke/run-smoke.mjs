@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { runRenderedPage } from './chrome-page.mjs';
+import { runWebKitPage, withSmokePage } from './loopback-page.mjs';
 import { readStyleGraph, STYLES_DIR } from './style-graph.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,8 +37,12 @@ const CASES = [
     styleGraph: 'index.css' },
   { name: 'component-block-measure', entry: 'scripts/smoke/fixtures/component-block-measure.js', budgetMs: 20_000, renderFrames: true,
     styleGraph: 'index.css' },
+  { name: 'multidimensional-table', entry: 'scripts/smoke/fixtures/multidimensional-table.js', budgetMs: 45_000, renderFrames: true,
+    styleGraph: 'index.css', production: true, compileUtilities: true,
+    worker: 'app/flowix-web/features/multidimensional-table/table-parser.worker.ts' },
 ];
 
+const useWebKit = process.env.SMOKE_ENGINE === 'webkit';
 const chrome = process.env.CHROME_BIN ?? [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',
@@ -46,7 +51,7 @@ const chrome = process.env.CHROME_BIN ?? [
   '/usr/bin/chromium-browser',
 ].find(existsSync);
 
-if (!chrome) {
+if (!chrome && !useWebKit) {
   console.error('未找到 Chrome/Chromium。设置 CHROME_BIN 后重试。');
   process.exit(2);
 }
@@ -73,14 +78,15 @@ for (const testCase of selected) {
   const folder = await mkdtemp(join(tmpdir(), `flowix-smoke-${testCase.name}-`));
   try {
     const bundle = join(folder, 'case.js');
-    await build({
+    const mode = testCase.production ? 'production' : 'development';
+    const bundleOptions = {
       absWorkingDir: root,
       entryPoints: [testCase.entry],
       outfile: bundle,
       bundle: true,
       format: 'esm',
       platform: 'browser',
-      target: 'chrome120',
+      target: useWebKit ? 'safari17' : 'chrome120',
       alias,
       loader: {
         '.css': 'empty',
@@ -96,20 +102,33 @@ for (const testCase of selected) {
         '.wasm': 'empty',
       },
       define: {
-        'import.meta.env.DEV': 'true',
-        'import.meta.env.PROD': 'false',
-        'import.meta.env.MODE': '"development"',
-        'process.env.NODE_ENV': '"development"',
+        'import.meta.env.DEV': String(!testCase.production),
+        'import.meta.env.PROD': String(Boolean(testCase.production)),
+        'import.meta.env.MODE': JSON.stringify(mode),
+        'process.env.NODE_ENV': JSON.stringify(mode),
         // Vite 专属 API：属性图标 / 笔记本图标 / 模板按目录收资源都靠它。
         // esbuild 不认识，替换成探针页里的桩（返回空表），否则整条 shell 图直接加载失败。
         'import.meta.glob': '__flowixViteGlob',
       },
       logLevel: 'error',
+    };
+    await build(bundleOptions);
+    if (testCase.worker) await build({
+      ...bundleOptions,
+      entryPoints: [testCase.worker],
+      outfile: join(folder, 'table-parser.worker.ts'),
     });
 
-    const styles = testCase.styleGraph
+    let styles = testCase.styleGraph
       ? (await readStyleGraph(join(STYLES_DIR, testCase.styleGraph))).css
       : (await Promise.all((testCase.styles ?? []).map(name => readFile(join(web, 'styles', name), 'utf8')))).join('\n');
+    if (testCase.compileUtilities) {
+      const [{ default: postcss }, { default: tailwindcss }, { default: autoprefixer }] = await Promise.all([
+        import('postcss'), import('tailwindcss'), import('autoprefixer'),
+      ]);
+      styles = (await postcss([tailwindcss(join(root, 'tailwind.config.js')), autoprefixer()])
+        .process(styles, { from: join(STYLES_DIR, testCase.styleGraph) })).css;
+    }
     // 样式进独立文件而不是内联 <style>：整张样式图有几十万字符，内联会把
     // 探针页撑成一个大文档，拖慢解析并让 CDP 的就绪轮询更容易撞上导航未完成。
     const stylesheet = join(folder, 'styles.css');
@@ -126,8 +145,16 @@ for (const testCase of selected) {
 <script type="module" src="./case.js"></script>`,
     );
 
-    const stdout = testCase.renderFrames
-      ? await runRenderedPage(chrome, pathToFileURL(html).href, folder, testCase.budgetMs)
+    const pageOptions = new URLSearchParams();
+    if (process.env.SMOKE_TRACE) pageOptions.set('trace', '');
+    if (process.env.SMOKE_INTERACTION_ONLY) pageOptions.set('interaction', '');
+    const testUrl = (url) => pageOptions.size ? `${url}?${pageOptions}` : url;
+    const stdout = useWebKit
+      ? await withSmokePage(folder, (url) => runWebKitPage(testUrl(url), testCase.budgetMs))
+      : testCase.worker
+        ? await withSmokePage(folder, (url) => runRenderedPage(chrome, testUrl(url), folder, testCase.budgetMs))
+        : testCase.renderFrames
+          ? await runRenderedPage(chrome, pathToFileURL(html).href, folder, testCase.budgetMs)
       : (await promisify(execFile)(
       chrome,
       [

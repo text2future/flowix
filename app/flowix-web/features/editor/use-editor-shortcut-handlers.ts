@@ -6,7 +6,10 @@ import { applyBlockquote, applyListType } from '@features/editor/extensions/list
 import { insertTableTemplate } from '@features/editor/extensions/table/table-templates';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 
-export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, handleSearchPanelOpenChange: (open: boolean) => void) {
+export function useEditorShortcutHandlers(
+  editorRef: RefObject<Editor | null>,
+  localFind: (() => boolean) | undefined,
+) {
   // 把 editor.find / editor.undo / editor.redo 以及块级格式 action 的实例级
   // handler 注册到全局 handler-registry。组件卸载时 pop 走 — 命令面板
   // (Phase 3) 仍能从 registry 读到 action 列表, 但 run 落到空栈, 行为退化
@@ -28,9 +31,6 @@ export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, h
         const editor = editorRef.current;
         if (!editor) return false;
         return selectEditableDocumentContent(editor);
-      }, { isActive: editorIsFocused }),
-      pushHandler('editor.find', () => {
-        handleSearchPanelOpenChange(true);
       }, { isActive: editorIsFocused }),
       pushHandler('editor.undo', () => {
         return editorRef.current?.commands.undo() ?? false;
@@ -99,9 +99,10 @@ export function useEditorShortcutHandlers(editorRef: RefObject<Editor | null>, h
         editorRef.current?.commands.openFileDialog({ accept: 'image/*', multiple: true });
       }, { isActive: editorIsFocused }),
     ];
+    if (localFind) pops.push(pushHandler('editor.find', localFind, { isActive: editorIsFocused }));
     return () => {
       for (const pop of pops) pop();
     };
-  }, [handleSearchPanelOpenChange]);
+  }, [editorRef, localFind]);
 
 }

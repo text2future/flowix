@@ -1,6 +1,4 @@
-
-import { DialogFooter } from '@shared/ui/dialog-footer';
-import { Input } from '@shared/ui/input';
+import { NameDialog } from '@shared/ui/name-dialog';
 import { useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { describeError } from '@/lib/friendly-error-message';
@@ -9,8 +7,6 @@ import { openSurfaceAtPosition } from '@features/workspace/public/open-surface-a
 import { createTableDocumentFile, type TableViewType } from '@features/multidimensional-table/public/create-api';
 import { createMediaLibraryFile } from '@features/media-library/model';
 import { createWorkDocumentsCollectionFile } from '@features/collection/public/work-documents-model-api';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@shared/ui/dialog';
-import { Button } from '@shared/ui/button';
 
 export interface NotebookDocumentCreateRequest {
   kind: 'table' | 'media-library' | 'work-documents';
@@ -80,21 +76,15 @@ export function NotebookDocumentCreateDialog({ request, onClose }: {
     }
   };
 
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-          <Input autoFocus value={name} disabled={saving} onChange={(event) => setName(event.target.value)} placeholder={defaultName} />
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>{t('dialog.cancel')}</Button>
-            <Button type="submit" disabled={!name.trim() || saving}>{saving ? t('memo.create.creating') : t('memo.create.confirm')}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
+  return <NameDialog
+    title={title}
+    description={description}
+    name={name}
+    placeholder={defaultName}
+    busy={saving}
+    submitLabel={t(saving ? 'memo.create.creating' : 'memo.create.confirm')}
+    onNameChange={setName}
+    onSubmit={submit}
+    onClose={onClose}
+  />;
 }

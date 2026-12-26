@@ -98,12 +98,14 @@ export interface AppMenuModelInput {
   shareServices?: ShareServiceOption[];
   /**
    * 是否有打开的文档 (主栏)。没有文档时编辑器不存在, 格式菜单的全部动作以及
-   * 撤销 / 重做 / 查找这些「只在编辑器内生效」的编辑项都会灰掉。
+   * 撤销 / 重做这些「只在编辑器内生效」的编辑项都会灰掉。
    *
    * 缺省为 true: 没有显式传这条信息时保持旧行为 (全可用), 免得测试或将来新
    * 的调用方在不知情的情况下把菜单禁掉一半。
    */
   hasDocument?: boolean;
+  /** 查找跟随激活的栏，缺省时使用主栏文档状态。 */
+  canFind?: boolean;
 }
 
 /**
@@ -125,6 +127,7 @@ export function buildAppMenuModel(input: AppMenuModelInput): AppMenuModel {
    * 调用方在不知情的情况下把菜单禁掉一半。
    */
   const hasDocument = input.hasDocument ?? true;
+  const canFind = input.canFind ?? hasDocument;
 
   /** 动作项: 文案默认取动作自己的 title, 菜单里读着别扭的用 labelKey 覆盖。 */
   const item = (actionId: string, labelKey?: I18nKey, icon?: string): AppMenuNode | null => {
@@ -145,11 +148,11 @@ export function buildAppMenuModel(input: AppMenuModelInput): AppMenuModel {
    * 这类动作点了要么静默无操作 (格式 / 查找, handler 的 isActive 为假), 要么
    * 弹一句「没有可导出的文档」。灰掉比让用户点了才知道更直接。
    */
-  const documentItem = (actionId: string, labelKey?: I18nKey): AppMenuNode | null => {
+  const documentItem = (actionId: string, labelKey?: I18nKey, enabled = hasDocument): AppMenuNode | null => {
     const node = item(actionId, labelKey);
     // `item` 的静态返回类型是整个 AppMenuNode 联合, 这里收窄回 item 才加得进
     // enabled (子菜单没有这个字段)。
-    if (!node || node.kind !== 'item' || hasDocument) return node;
+    if (!node || node.kind !== 'item' || enabled) return node;
     return { ...node, enabled: false };
   };
 
@@ -293,7 +296,7 @@ export function buildAppMenuModel(input: AppMenuModelInput): AppMenuModel {
     nativeEdit('selectAll', 'menu.edit.selectAll', 'CmdOrCtrl+A', 'editor.selectAll'),
     { kind: 'separator' },
     // 查找是编辑器里的查找栏, 与格式菜单同一类。
-    documentItem('editor.find', 'menu.edit.find'),
+    documentItem('editor.find', 'menu.edit.find', canFind),
   ]);
 
   // 顺序按「先选中改什么, 再插入什么」: 行内格式 → 块级 → 列表 → 独立的

@@ -554,13 +554,13 @@ function AgentConversationDetailContent({
     });
     externalSettingsRef.current = externalSettings;
     const composerModelButton = externalSettings.createComposerModelButton();
-    if (composerModelButton) composerActions.append(composerModelButton);
     const composerModeButton = externalSettings.createComposerModeButton();
     if (composerModeButton) composerActions.append(composerModeButton);
     const composerPermissionButton = externalSettings.createComposerPermissionButton();
-    if (composerPermissionButton) composerActions.append(composerPermissionButton);
     const composerWorkspaceButton = externalSettings.createComposerWorkspaceButton();
     if (composerWorkspaceButton) composerActions.append(composerWorkspaceButton);
+    if (composerPermissionButton) composerActions.append(composerPermissionButton);
+    if (composerModelButton) sendButtonMount.before(composerModelButton);
     externalSettings.loadDefaultModel();
     const composerDraft = new ComposerDraftController({
       persistDelayMs: 0,

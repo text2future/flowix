@@ -57,6 +57,8 @@ export interface DocumentContainerProps {
   // Controlled by main-layout so the titlebar button and Ctrl+F share one state.
   searchPanelOpen?: boolean;
   onSearchPanelOpenChange?: (open: boolean) => void;
+  /** Disable Find while a preview is shown over the mounted editor. */
+  findEnabled?: boolean;
   /** Keep this editor out of the main workspace's singleton document session. */
   documentSessionMode?: 'main' | 'isolated';
   /** Explicit host supplied by the workspace surface protocol. */

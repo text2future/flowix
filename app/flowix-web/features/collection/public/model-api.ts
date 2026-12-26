@@ -9,6 +9,7 @@ export {
   createCollectionMetadata,
   createUuidV7,
   parseCollectionDocumentV2,
+  parseCollectionSource,
   serializeCollectionDocumentV2,
   validateCollectionMetadata,
   collectionDisplayName,

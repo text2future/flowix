@@ -9,6 +9,11 @@ const stagedHelper = path.join(repoRoot, 'app/flowix-desktop/nsis/flowix-install
 const compiledHelper = path.join(targetDir, target, 'release/flowix-installer-helper.exe')
 const env = { ...process.env, CARGO_TARGET_DIR: targetDir }
 
+// Scope static CRT linkage to this Cargo invocation, including target dependencies.
+const flags = process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f')
+  ?? (process.env.RUSTFLAGS || process.env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS || '').split(/\s+/)
+env.CARGO_ENCODED_RUSTFLAGS = [...flags.filter(Boolean), '-Ctarget-feature=+crt-static'].join('\x1f')
+
 const build = spawnSync('cargo', [
   'build', '--release', '--manifest-path', path.join(repoRoot, 'app/Cargo.toml'),
   '--package', 'flowix-installer-helper', '--bin', 'flowix-installer-helper', '--target', target,

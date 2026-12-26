@@ -192,7 +192,7 @@ export function CollectionShell({ host, filePath: filePathProp = null, folderPat
   // The shell owns one action slot for both missing and loaded collections.
   // Files render directly; data panels portal through the same reactive target.
   const hostActions = <CollectionActionsSlot onTargetChange={setActionsTarget}>
-    {activeHostTab === 'files' ? <FilesTabDatasetMenu
+    {!folderOnly && activeHostTab === 'files' ? <FilesTabDatasetMenu
       fixedFolderPath={filesFixedFolderPath}
       notebookAvailable={Boolean(notebookPath)}
       busy={!editable}
@@ -419,7 +419,7 @@ export function CollectionShell({ host, filePath: filePathProp = null, folderPat
             onSelectNoteView={handleActiveViewChange}
             onAddNoteView={handleAddNoteView}
           />
-          {folderOnly ? <CollectionFilesTab rootPath={filesRoot} notebookId={notebookId} notebookPath={notebookPath} host={host} editable={editable} reportPresentation={tableProps.reportPresentation} />
+          {folderOnly ? <CollectionFilesTab actionsHost={actionsHost} rootPath={filesRoot} notebookId={notebookId} notebookPath={notebookPath} host={host} editable={editable} reportPresentation={tableProps.reportPresentation} />
             : collectionMissing ? tableBody : !existing ? PANEL_FALLBACK : <>
               {tableReady ? <div className={activeHostTab === null ? 'flex flex-col' : 'hidden'}>{tableBody}</div> : null}
               {hostTabContent}

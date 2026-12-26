@@ -1243,20 +1243,3 @@ html[data-platform] .table-reference-node__content .overlay-scrollbar-frame .ove
   background: var(--editor-info);
   content: '';
 }
-
-.multidimensional-table.collection-files-table :is(th, td):last-child::before {
-  display: none;
-}
-
-/* The folder file list scrolls horizontally inside its own rows viewport.
- * Let vertical wheel input continue to the collection page. Set the policy on
- * the frame so OverlayScrollbar's platform-scoped defaults inherit this value. */
-.collection-files-tab__scrollbar {
-  --overlay-scrollbar-overscroll-y: auto;
-}
-
-.collection-files-tab__scroller {
-  overflow-x: auto !important;
-  overflow-y: hidden !important;
-  overscroll-behavior-x: none;
-}

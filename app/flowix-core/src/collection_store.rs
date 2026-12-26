@@ -49,81 +49,14 @@ fn catalog_lock(id: &str) -> Result<Arc<Mutex<bool>>, String> {
         .map_err(|_| "COLLECTION_LOCK_FAILED")?;
     Ok(catalogs.entry(id.to_owned()).or_default().clone())
 }
-pub fn collection_type_for_path(path: &Path) -> Option<CollectionType> {
-    let name = path.file_name()?.to_str()?.to_lowercase();
-    if name == ".index.yaml" || name.ends_with(".index.yaml") {
-        // The v2 collection type is declared in the file envelope.
-        Some(CollectionType::Table)
-    } else if name.ends_with(".table.yml") || name.ends_with(".table.yaml") {
-        Some(CollectionType::Table)
-    } else if name.ends_with(".lib.yaml") || name.ends_with(".lib.yml") {
-        Some(CollectionType::MediaLibrary)
-    } else if name.ends_with(".workdocs.yaml") || name.ends_with(".workdocs.yml") {
-        Some(CollectionType::WorkDocuments)
-    } else {
-        None
-    }
-}
-fn collection_path_matches_placement(
-    path: &Path,
-    kind: CollectionType,
-    placement: CollectionPlacement,
-) -> bool {
-    let filename = path
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_lowercase();
-    let has_nonempty_stem = |suffix: &str| {
-        filename
-            .strip_suffix(suffix)
-            .is_some_and(|stem| !stem.is_empty())
-    };
-    match placement {
-        CollectionPlacement::Folder => filename == ".index.yaml",
-        CollectionPlacement::Standalone => {
-            has_nonempty_stem(".index.yaml")
-                || match kind {
-                    CollectionType::Table => {
-                        has_nonempty_stem(".table.yaml") || has_nonempty_stem(".table.yml")
-                    }
-                    CollectionType::MediaLibrary => {
-                        has_nonempty_stem(".lib.yaml") || has_nonempty_stem(".lib.yml")
-                    }
-                    CollectionType::WorkDocuments => {
-                        has_nonempty_stem(".workdocs.yaml") || has_nonempty_stem(".workdocs.yml")
-                    }
-                    // Standalone hybrid collections have no filename convention yet;
-                    // folder-placement hybrids live in `.index.yaml` and match above.
-                    CollectionType::Hybrid => false,
-                }
-        }
-    }
-}
-fn exact_path_exists(path: &Path) -> bool {
-    path.parent()
-        .and_then(|parent| fs::read_dir(parent).ok())
-        .is_some_and(|entries| {
-            entries
-                .filter_map(Result::ok)
-                .any(|entry| Some(entry.file_name().as_os_str()) == path.file_name())
-        })
-}
-fn exact_path_exists_checked(path: &Path) -> Result<bool, String> {
-    let parent = path.parent().ok_or("INVALID_COLLECTION_PATH")?;
-    let entries = match fs::read_dir(parent) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error.to_string()),
-    };
-    for entry in entries {
-        let entry = entry.map_err(|error| error.to_string())?;
-        if Some(entry.file_name().as_os_str()) == path.file_name() {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
+
+mod paths;
+pub use paths::collection_type_for_path;
+use paths::{
+    collection_path_matches_placement, discover_collection_paths, exact_path_exists,
+    exact_path_exists_checked,
+};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionIndexItem {
@@ -340,26 +273,7 @@ impl CollectionCatalog {
         .map_err(|e| e.to_string())
     }
     pub fn reconcile(&mut self) -> Result<(), String> {
-        let policy = FileManagementPolicy::from_notebook_root(&self.root);
-        let mut pending = vec![self.root.clone()];
-        let mut paths = HashSet::new();
-        // A failed directory read aborts before deleting any trusted catalog row.
-        while let Some(folder) = pending.pop() {
-            for entry in fs::read_dir(&folder).map_err(|e| e.to_string())? {
-                let entry = entry.map_err(|e| e.to_string())?;
-                let path = entry.path();
-                let kind = entry.file_type().map_err(|e| e.to_string())?;
-                let relative = path.strip_prefix(&self.root).map_err(|e| e.to_string())?;
-                if kind.is_symlink() || policy.is_index_hidden_at(&self.root, relative) {
-                    continue;
-                }
-                if kind.is_dir() {
-                    pending.push(path);
-                } else if collection_type_for_path(&path).is_some() {
-                    paths.insert(path);
-                }
-            }
-        }
+        let mut paths = discover_collection_paths(&self.root)?;
         let indexed = {
             let mut statement = self
                 .conn
@@ -907,6 +821,13 @@ pub fn scan_collection_notes(
             paths.push(relative);
         }
     }
+    // Read journals after enumerating files. A rename writes its journal
+    // before exposing the new path. If it has already committed, the
+    // collection write's expected content check protects the original row.
+    let move_targets: HashSet<_> = read_note_move_journals(&root)?
+        .into_iter().map(|(_, journal)| journal.new_path).collect();
+    let referenced: HashSet<_> = referenced_paths.iter().map(String::as_str).collect();
+    paths.retain(|path| !move_targets.contains(path) || referenced.contains(path.as_str()));
     paths.sort();
     let disk_paths = paths.clone();
     let prefix = format!(".flowix/database/{collection_id}/");
@@ -1861,7 +1782,7 @@ pub fn rebase_collection_paths(
     old_relative_path: &str,
     new_relative_path: &str,
 ) {
-    if let Err(error) = rebase_collection_paths_checked(memo_file, notebook_id, old_relative_path, new_relative_path) {
+    if let Err(error) = rebase_collection_paths_checked(memo_file, notebook_id, old_relative_path, new_relative_path, None) {
         tracing::warn!(notebook_id, %error, "collection reference rebase incomplete");
     }
 }
@@ -1871,6 +1792,7 @@ fn rebase_collection_paths_checked(
     notebook_id: &str,
     old_relative_path: &str,
     new_relative_path: &str,
+    discovered_paths: Option<&[PathBuf]>,
 ) -> Result<(), String> {
     if old_relative_path == new_relative_path
         || old_relative_path.is_empty()
@@ -1880,14 +1802,22 @@ fn rebase_collection_paths_checked(
     }
     let notebook = memo_file.get_notebook_config_by_id(notebook_id).ok_or("NOTEBOOK_NOT_FOUND")?;
     let root = dunce::canonicalize(&notebook.path).map_err(|e| e.to_string())?;
-    let documents = list_for_rebase(memo_file, notebook_id)?;
+    let catalog_paths;
+    let paths = match discovered_paths {
+        Some(paths) => paths,
+        None => {
+            catalog_paths = list_for_rebase(memo_file, notebook_id)?.into_iter()
+                .map(|item| root.join(item.relative_path)).collect::<Vec<_>>();
+            &catalog_paths
+        }
+    };
+    let mut changed = Vec::new();
 
     // The catalog may have been validated by an older application version.
     // Validate the current file with the current parser instead of trusting a
     // cached parse_state; serialization also validates before any write.
     let mut failures = Vec::new();
-    for item in documents {
-        let path = root.join(&item.relative_path);
+    for path in paths {
         for attempt in 0..3 {
             let source = match fs::read_to_string(&path) {
                 Ok(source) => source,
@@ -1911,7 +1841,7 @@ fn rebase_collection_paths_checked(
             };
             match memo_file.write_file_if_matches_for_notebook(notebook_id, &path, &next, Some(&source)) {
                 Ok(FileWriteOutcome::Saved) => {
-                    refresh_path(memo_file, &path);
+                    changed.push(path.clone());
                     break;
                 }
                 Ok(FileWriteOutcome::Conflict { .. }) if attempt < 2 => continue,
@@ -1924,6 +1854,19 @@ fn rebase_collection_paths_checked(
                     break;
                 }
             }
+        }
+    }
+    if !changed.is_empty() {
+        // Only refresh changed entries. Opening the catalog directly avoids a
+        // cold full reconcile inside a note rename.
+        let refreshed = (|| {
+            let _guard = memo_file.operation_locks()
+                .notebook_read(notebook_id, "refresh_collection_paths")
+                .map_err(|error| error.to_string())?;
+            CollectionCatalog::open(memo_file, notebook_id)?.refresh(&changed)
+        })();
+        if let Err(error) = refreshed {
+            tracing::warn!(%notebook_id, %error, "collection index refresh failed");
         }
     }
     if failures.is_empty() { Ok(()) } else { Err(failures.join("; ")) }
@@ -2015,71 +1958,127 @@ pub fn cancel_note_reference_move(memo: &MemoFile, notebook_id: &str, operation:
     match fs::remove_file(path) { Ok(()) => Ok(()), Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(error) => Err(error.to_string()) }
 }
 
-/// Recover only a confirmed move: the old path must be absent and the new
-/// file must still have the exact content captured before the operation.
+fn read_note_move_journal(path: &Path) -> Result<Option<PendingNoteMove>, String> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    if !metadata.is_file() || metadata.file_type().is_symlink() {
+        return Err("INVALID_NOTE_MOVE_JOURNAL".into());
+    }
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let journal: PendingNoteMove = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    if [&journal.old_path, &journal.new_path].iter().any(|path| path.is_empty()
+        || Path::new(path).components().any(|component| !matches!(component, Component::Normal(_))))
+    {
+        return Err("INVALID_NOTE_MOVE_PATH".into());
+    }
+    Ok(Some(journal))
+}
+
+fn read_note_move_journals(root: &Path) -> Result<Vec<(String, PendingNoteMove)>, String> {
+    let directory = note_move_journal_dir(root, false)?;
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.to_string()),
+    };
+    let mut pending = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
+        let operation = path.file_stem().and_then(|s| s.to_str()).ok_or("INVALID_NOTE_MOVE_JOURNAL")?;
+        uuid::Uuid::parse_str(operation).map_err(|e| e.to_string())?;
+        if let Some(journal) = read_note_move_journal(&path)? {
+            pending.push((operation.to_owned(), journal));
+        }
+    }
+    Ok(pending)
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnresolvedNoteMove { pub old_path: String, pub new_path: String }
 
+/// Finish the current rename without reading or retrying historical journals.
+/// Returns the number of collection documents considered for instrumentation.
+pub fn finish_note_reference_move(memo: &MemoFile, notebook_id: &str, operation: &str) -> Result<usize, String> {
+    uuid::Uuid::parse_str(operation).map_err(|e| e.to_string())?;
+    let notebook = memo.get_notebook_config_by_id(notebook_id).ok_or("NOTEBOOK_NOT_FOUND")?;
+    let root = dunce::canonicalize(notebook.path).map_err(|e| e.to_string())?;
+    let path = note_move_journal_dir(&root, false)?.join(format!("{operation}.json"));
+    let Some(journal) = read_note_move_journal(&path)? else { return Ok(0); };
+    let mut paths = None;
+    if !finish_note_move_journal(memo, notebook_id, &root, operation, &journal, &mut paths)? {
+        return Err("UNCONFIRMED_NOTE_MOVE".into());
+    }
+    Ok(paths.map_or(0, |paths| paths.len()))
+}
+
 pub fn recover_note_reference_moves(memo: &MemoFile, notebook_id: &str) -> Result<Vec<UnresolvedNoteMove>, String> {
     let notebook = memo.get_notebook_config_by_id(notebook_id).ok_or("NOTEBOOK_NOT_FOUND")?;
     let root = dunce::canonicalize(notebook.path).map_err(|e| e.to_string())?;
-    let directory = note_move_journal_dir(&root, false)?;
-    let entries = match fs::read_dir(directory) { Ok(entries) => entries, Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()), Err(error) => return Err(error.to_string()) };
-    let mut pending = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
-        let operation = path.file_stem().and_then(|s| s.to_str()).ok_or("INVALID_NOTE_MOVE_JOURNAL")?.to_owned();
-        uuid::Uuid::parse_str(&operation).map_err(|e| e.to_string())?;
-        let metadata = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
-        if !metadata.is_file() || metadata.file_type().is_symlink() { return Err("INVALID_NOTE_MOVE_JOURNAL".into()); }
-        let journal: PendingNoteMove = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-        pending.push((operation, journal.old_path, journal.new_path, journal.content_hash));
-    }
-    pending.sort_by(|a, b| a.0.cmp(&b.0));
-    // The catalog is rebuildable; recovery must not trust an empty or stale
-    // catalog when deciding that no collection still refers to the old path.
-    if !pending.is_empty() { with_catalog(memo, notebook_id, |catalog| catalog.reconcile())?; }
+    let mut paths = None;
     let mut unresolved = Vec::new();
-    for (operation, old, new, hash) in pending {
-        if [old.as_str(), new.as_str()].iter().any(|path| path.is_empty() || Path::new(path).components().any(|component| !matches!(component, Component::Normal(_)))) {
-            return Err("INVALID_NOTE_MOVE_PATH".into());
-        }
-        let old_path = root.join(&old);
-        let new_path = root.join(&new);
-        match exact_path_exists_checked(&old_path) {
-            Ok(true) => {
-                if !collection_paths_still_reference(memo, notebook_id, &root, &old, &new)? {
-                    cancel_note_reference_move(memo, notebook_id, &operation)?;
-                } else { unresolved.push(UnresolvedNoteMove { old_path: old, new_path: new }); }
-                continue;
-            },
-            Ok(false) => {},
-            Err(error) => return Err(error.to_string()),
-        }
-        let valid = fs::symlink_metadata(&new_path).ok().filter(|metadata| metadata.is_file() && !metadata.file_type().is_symlink())
-            .and_then(|_| fs::read(&new_path).ok().zip(filesystem_identity(&new_path)))
-            .is_some_and(|(bytes, identity)| format!("{}:{}:{:x}", identity.0, identity.1, Sha256::digest(bytes)) == hash);
-        if !valid {
-            if !collection_paths_still_reference(memo, notebook_id, &root, &old, &new)? {
-                cancel_note_reference_move(memo, notebook_id, &operation)?;
-            } else { unresolved.push(UnresolvedNoteMove { old_path: old, new_path: new }); }
+    for (operation, journal) in read_note_move_journals(&root)? {
+        if exact_path_exists_checked(&root.join(&journal.old_path))?
+            && !exact_path_exists_checked(&root.join(&journal.new_path))?
+        {
+            // The caller may still be preparing the rename. A journal that
+            // never moved a file has no visible reference conflict.
             continue;
         }
-        rebase_collection_paths_checked(memo, notebook_id, &old, &new)?;
-        cancel_note_reference_move(memo, notebook_id, &operation)?;
+        match finish_note_move_journal(memo, notebook_id, &root, &operation, &journal, &mut paths) {
+            Ok(true) => continue,
+            Ok(false) => (),
+            Err(error) => tracing::warn!(%notebook_id, %error, "note reference move remains pending"),
+        }
+        unresolved.push(UnresolvedNoteMove { old_path: journal.old_path, new_path: journal.new_path });
     }
     Ok(unresolved)
 }
 
-fn collection_paths_still_reference(memo: &MemoFile, notebook_id: &str, root: &Path, old: &str, new: &str) -> Result<bool, String> {
-    for item in list_for_rebase(memo, notebook_id)? {
-        let source = fs::read_to_string(root.join(item.relative_path)).map_err(|e| e.to_string())?;
-        if rebase_collection_document_paths(&source, notebook_id, old, new)?.is_some() { return Ok(true); }
+fn finish_note_move_journal(
+    memo: &MemoFile,
+    notebook_id: &str,
+    root: &Path,
+    operation: &str,
+    journal: &PendingNoteMove,
+    discovered_paths: &mut Option<Vec<PathBuf>>,
+) -> Result<bool, String> {
+    let old_path = root.join(&journal.old_path);
+    let new_path = root.join(&journal.new_path);
+    if exact_path_exists_checked(&old_path)? {
+        return Ok(false);
     }
-    Ok(false)
+    let valid = fs::symlink_metadata(&new_path).ok().filter(|metadata| metadata.is_file() && !metadata.file_type().is_symlink())
+        .and_then(|_| fs::read(&new_path).ok().zip(filesystem_identity(&new_path)))
+        .is_some_and(|(bytes, identity)| format!("{}:{}:{:x}", identity.0, identity.1, Sha256::digest(bytes)) == journal.content_hash);
+
+    if discovered_paths.is_none() {
+        let mut paths: Vec<_> = discover_collection_paths(root)?.into_iter().collect();
+        paths.sort();
+        *discovered_paths = Some(paths);
+    }
+    let paths = discovered_paths.as_deref().unwrap_or_default();
+    if valid {
+        rebase_collection_paths_checked(memo, notebook_id, &journal.old_path, &journal.new_path, Some(paths))?;
+    } else {
+        for path in paths {
+            let source = fs::read_to_string(path).map_err(|e| e.to_string())?;
+            let mut document = CollectionDocument::parse(&source)?.normalized_v2()?;
+            if document.rebase_paths_for_notebook(notebook_id, &journal.old_path, &journal.new_path)? {
+                return Ok(false);
+            }
+        }
+    }
+    cancel_note_reference_move(memo, notebook_id, operation)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -2402,6 +2401,54 @@ mod tests {
         assert!(!root.join(".flowix/collection-note-moves").join(format!("{operation}.json")).exists());
     }
 
+
+    #[test]
+    fn note_move_journal_blocks_registration_and_preserves_an_ambiguous_duplicate() {
+        let (memo, _temp, root, book) = fixture();
+        let mut table = document(CollectionType::Table).normalized_v2().unwrap();
+        let directory = format!(".flowix/database/{}", table.collection.id);
+        fs::create_dir_all(root.join(&directory)).unwrap();
+        let old = format!("{directory}/old.md");
+        let new = format!("{directory}/new.md");
+        let original_id = "rec_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let table_path = root.join("Table.index.yaml");
+        table.payload["dataset"]["records"]["include"] = serde_json::json!([{
+            "id": original_id, "note_path": old, "updated_at": "2026-10-07T00:00:00Z"
+        }]);
+        fs::write(&table_path, table.serialize().unwrap()).unwrap();
+        fs::write(root.join(&old), "contents").unwrap();
+
+        let (_, operation) = prepare_note_reference_move(&memo, &root.join(&old), &root.join(&new)).unwrap().unwrap();
+        assert!(recover_note_reference_moves(&memo, &book).unwrap().is_empty());
+        fs::rename(root.join(&old), root.join(&new)).unwrap();
+        assert!(scan_collection_notes(&memo, &book, &table.collection.id, vec![old.clone()]).unwrap().is_empty());
+
+        let duplicate = serde_json::json!({
+            "id": format!("rec_{}", uuid::Uuid::now_v7().simple()),
+            "note_path": new,
+            "updated_at": chrono::Utc::now().to_rfc3339(),
+        });
+        table.payload["dataset"]["records"]["include"].as_array_mut().unwrap().push(duplicate);
+        fs::write(&table_path, table.serialize().unwrap()).unwrap();
+        assert!(finish_note_reference_move(&memo, &book, &operation).unwrap_err().contains("DUPLICATE_NOTE_RECORD"));
+        assert_eq!(fs::read_to_string(&table_path).unwrap(), table.serialize().unwrap());
+        table.payload["dataset"]["records"]["include"].as_array_mut().unwrap().pop();
+        fs::write(&table_path, table.serialize().unwrap()).unwrap();
+        // A malformed historical journal must not add work to the current rename.
+        let unrelated = root.join(".flowix/collection-note-moves").join(format!("{}.json", uuid::Uuid::new_v4()));
+        fs::write(&unrelated, "invalid").unwrap();
+        assert_eq!(finish_note_reference_move(&memo, &book, &operation).unwrap(), 1);
+        fs::remove_file(unrelated).unwrap();
+        let repaired = fs::read_to_string(&table_path).unwrap();
+        let document = CollectionDocument::parse(&repaired).unwrap();
+        let rows = document.payload["dataset"]["records"]["include"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["id"], original_id);
+        assert_eq!(rows[0]["note_path"], new.as_str());
+        assert!(recover_note_reference_moves(&memo, &book).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(&table_path).unwrap(), repaired);
+        assert_eq!(scan_collection_notes(&memo, &book, &table.collection.id, vec![new]).unwrap().len(), 1);
+    }
 
     #[test]
     fn folder_banner_can_be_enabled_and_hidden_under_file_lock() {

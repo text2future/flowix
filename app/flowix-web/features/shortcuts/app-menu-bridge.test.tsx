@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppMenuBridge } from './app-menu-bridge';
 import { setDocumentPresent } from './document-presence-store';
+import { pushHandler } from '@/lib/shortcuts/handler-registry';
+import type { AppMenuModel } from '@platform/tauri/client';
 
 const mocks = vi.hoisted(() => ({
   syncAppMenu: vi.fn(),
@@ -24,12 +26,11 @@ vi.mock('@platform/tauri/runtime', () => ({
 vi.mock('@platform/tauri/event-bus', () => ({
   subscribe: mocks.subscribe,
 }));
-// menu-model 也会从这里取注册表 API: 全部给空实现, 菜单只剩 predefined 项,
-// 断言只关心「什么时候推、用什么语言推」。
-vi.mock('@/lib/shortcuts', () => ({
+vi.mock('@/lib/shortcuts', async () => ({
   dispatchAction: mocks.dispatchAction,
+  useHasShortcutHandler: (await import('@/lib/shortcuts/handler-registry')).useHasShortcutHandler,
   useShortcutsContext: () => null,
-  getAction: () => undefined,
+  getAction: (id: string) => id === 'editor.find' ? { id, titleKey: 'menu.edit.find' } : undefined,
   getPlatform: () => 'mac',
   resolveBinding: () => ({ chord: null, chordString: null, isDefault: true }),
 }));
@@ -111,6 +112,29 @@ describe('AppMenuBridge', () => {
     await act(async () => setDocumentPresent(false));
     // 同值写入不制造新模型: 否则每次无关的状态刷新都会重建一次原生菜单。
     expect(mocks.syncAppMenu).toHaveBeenCalledTimes(2);
+  });
+
+  it('enables Find only while a handler is registered, independent of main document presence', async () => {
+    const findEnabled = () => {
+      const [model] = mocks.syncAppMenu.mock.lastCall as [AppMenuModel];
+      const editMenu = model.items.find(item => item.kind === 'submenu' && item.label.endsWith('menu.edit'));
+      const find = editMenu?.kind === 'submenu' && editMenu.children.find(
+        item => item.kind === 'item' && item.action === 'editor.find',
+      );
+      expect(find).toBeTruthy();
+      return find && find.kind === 'item' && find.enabled !== false;
+    };
+
+    expect(findEnabled()).toBe(false);
+    await act(async () => setDocumentPresent(false));
+    let unregister = () => {};
+    try {
+      await act(async () => { unregister = pushHandler('editor.find', () => true); });
+      expect(findEnabled()).toBe(true);
+    } finally {
+      await act(async () => unregister());
+    }
+    expect(findEnabled()).toBe(false);
   });
 
   it('forwards menu selections to the shared action dispatcher', () => {

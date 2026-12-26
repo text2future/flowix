@@ -12,8 +12,10 @@ export interface CardListWindowInsertion<T> {
   item: T;
 }
 
+const NO_INSERTIONS: readonly never[] = [];
+
 /** A measured vertical card window for a lane-local or shared page scroll root. */
-export function useTableCardListWindow<T extends CardListWindowItem>({ items, insertions = [], pageScrollRoot, pageScroll, estimateSize = 56, overscan = 6, retainedRecordId }: {
+export function useTableCardListWindow<T extends CardListWindowItem>({ items, insertions = NO_INSERTIONS, pageScrollRoot, pageScroll, estimateSize = 56, overscan = 6, retainedRecordId }: {
   items: readonly T[];
   insertions?: readonly CardListWindowInsertion<T>[];
   pageScrollRoot: HTMLDivElement | null;

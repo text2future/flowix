@@ -146,7 +146,7 @@ pub fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::W
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
             if let Some(action) = id.strip_prefix(ACTION_ID_PREFIX) {
-                emit_to_action_host(app, ACTION_EVENT, action.to_string());
+                emit_to_action_host(app, action);
                 return;
             }
             if let Some(event_name) = native_edit_event(id) {
@@ -167,8 +167,12 @@ const PREFERENCES_WINDOW: &str = "preferences";
 /// The menu is application-wide, so with Settings frontmost the focused window
 /// has no listener and the command would be dropped silently. Empty focus (no
 /// window is key) has the same outcome. Native edit events are *not* routed this
-/// way — Settings has its own text fields to undo/copy in.
-fn should_route_to_workspace(focused_label: Option<&str>) -> bool {
+/// way. Find also targets the focused window because its result is local to the
+/// document that window is showing.
+fn should_route_to_workspace(action: &str, focused_label: Option<&str>) -> bool {
+    if action == "editor.find" {
+        return false;
+    }
     match focused_label {
         None => true,
         Some(label) => label == PREFERENCES_WINDOW,
@@ -176,20 +180,17 @@ fn should_route_to_workspace(focused_label: Option<&str>) -> bool {
 }
 
 /// Run a workspace command in the window that owns the workspace.
-fn emit_to_action_host(
-    app: &tauri::AppHandle,
-    event: &str,
-    payload: impl Clone + serde::Serialize,
-) {
+fn emit_to_action_host(app: &tauri::AppHandle, action: &str) {
     let focused = focused_window(app);
-    let use_workspace = should_route_to_workspace(focused.as_ref().map(|window| window.label()));
+    let use_workspace =
+        should_route_to_workspace(action, focused.as_ref().map(|window| window.label()));
     let target = if use_workspace {
         app.get_webview_window(WORKSPACE_WINDOW).or(focused)
     } else {
         focused
     };
     if let Some(window) = target {
-        let _ = window.emit(event, payload);
+        let _ = window.emit(ACTION_EVENT, action);
     }
 }
 
@@ -678,10 +679,29 @@ mod tests {
     #[test]
     fn workspace_commands_skip_the_settings_window() {
         // 设置窗没有 action 订阅者: 焦点在它上面 (或干脆没有焦点) 时必须回落。
-        assert!(should_route_to_workspace(None));
-        assert!(should_route_to_workspace(Some(PREFERENCES_WINDOW)));
+        assert!(should_route_to_workspace("memo.create", None));
+        assert!(should_route_to_workspace(
+            "memo.create",
+            Some(PREFERENCES_WINDOW)
+        ));
         // 工作区窗口和将来可能出现的其它窗口仍然就近执行。
-        assert!(!should_route_to_workspace(Some(WORKSPACE_WINDOW)));
-        assert!(!should_route_to_workspace(Some("secondary")));
+        assert!(!should_route_to_workspace(
+            "memo.create",
+            Some(WORKSPACE_WINDOW)
+        ));
+        assert!(!should_route_to_workspace("memo.create", Some("secondary")));
+    }
+
+    #[test]
+    fn find_never_falls_back_to_a_background_workspace() {
+        assert!(!should_route_to_workspace("editor.find", None));
+        assert!(!should_route_to_workspace(
+            "editor.find",
+            Some(PREFERENCES_WINDOW)
+        ));
+        assert!(!should_route_to_workspace(
+            "editor.find",
+            Some(WORKSPACE_WINDOW)
+        ));
     }
 }

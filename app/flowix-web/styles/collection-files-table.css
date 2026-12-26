@@ -1,0 +1,50 @@
+/* The file list owns its grid and cell layout. */
+.collection-files-table thead th {
+  background-color: var(--editor-surface);
+  box-shadow: inset 0 -1px 0 var(--editor-border);
+}
+
+.collection-files-table :is(th, td):not([colspan], :last-child) {
+  position: relative;
+}
+
+.collection-files-table :is(th, td):not([colspan], :last-child)::before {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1px;
+  background-color: var(--editor-border);
+  pointer-events: none;
+  content: '';
+}
+
+.collection-files-table__cell-content {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding-inline: 8px;
+}
+
+.collection-files-table tbody .collection-files-table__cell-content {
+  font-size: var(--property-value-font-size, calc(var(--property-value-base-font-size, var(--editor-font-size, var(--font-size, 16px))) * var(--document-tag-font-scale, 0.95)));
+  line-height: 1.4;
+}
+
+.collection-files-table td > .collection-files-table__cell-content > :first-child {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The folder file list scrolls horizontally inside its own rows viewport.
+ * Let vertical wheel input continue to the collection page. Set the policy on
+ * the frame so OverlayScrollbar's platform-scoped defaults inherit this value. */
+.collection-files-tab__scrollbar {
+  --overlay-scrollbar-overscroll-y: auto;
+}
+
+.collection-files-tab__scroller {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: none;
+}

@@ -626,13 +626,21 @@ fn delete_memo_template_blocking(template_id: &str) -> Result<bool, String> {
 pub async fn create_path_from_template(
     template_id: String,
     notebook_id: String,
+    parent_relative_path: Option<String>,
     window: tauri::WebviewWindow,
     app: AppHandle,
 ) -> Result<CreatedPathDocumentResult, String> {
     // Reads the template from disk and creates the note through the index.
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        create_path_from_template_blocking(template_id, notebook_id, state, window, app.clone())
+        create_path_from_template_blocking(
+            template_id,
+            notebook_id,
+            parent_relative_path,
+            state,
+            window,
+            app.clone(),
+        )
     })
     .await
     .map_err(|error| format!("CREATE_PATH_FROM_TEMPLATE_TASK_FAILED: {error}"))?
@@ -641,6 +649,7 @@ pub async fn create_path_from_template(
 fn create_path_from_template_blocking(
     template_id: String,
     notebook_id: String,
+    parent_relative_path: Option<String>,
     state: State<AppState>,
     window: tauri::WebviewWindow,
     app: AppHandle,
@@ -661,8 +670,11 @@ fn create_path_from_template_blocking(
     let body = extract_body_content(&content);
     let title = template_name_from_path(&path);
     let memo_file = read_lock(&state.memo_file, "memo_file");
-    let parent = default_parent_relative_path(&memo_file, &notebook_id)
-        .map_err(|error| error.to_string())?;
+    let parent = match parent_relative_path {
+        Some(path) => Some(path),
+        None => default_parent_relative_path(&memo_file, &notebook_id)
+            .map_err(|error| error.to_string())?,
+    };
     if let Some(dir) = create_target_dir(&memo_file, &notebook_id, parent.as_deref()) {
         mark_self_create_dir_for(&app, &dir);
     }
@@ -785,8 +797,15 @@ pub fn move_memo_to_directory(
     crate::external_watch::rebase_path(&app, requested_path, &moved.path);
     {
         let memo_file = read_lock(&state.memo_file, "memo_file");
-        if let Some((notebook_id, _)) = reference_move {
-            if let Err(error) = flowix_core::collection_store::recover_note_reference_moves(&memo_file, &notebook_id) {
+        if let Some((notebook_id, operation)) = reference_move {
+            let started = std::time::Instant::now();
+            let result = flowix_core::collection_store::finish_note_reference_move(&memo_file, &notebook_id, &operation);
+            crate::runtime_log::record_event("info", "note-rename-references", serde_json::json!({
+                "elapsedMs": started.elapsed().as_secs_f64() * 1_000.0,
+                "collectionsConsidered": result.as_ref().ok(),
+                "success": result.is_ok(),
+            }).to_string());
+            if let Err(error) = result {
                 tracing::warn!(%notebook_id, %error, "note reference move remains pending");
             }
         } else {

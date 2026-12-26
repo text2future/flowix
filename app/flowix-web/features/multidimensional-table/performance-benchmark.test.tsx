@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createTableDocument, createUuidV7, parseTableDocument, serializeTableDocument, validateTableDocument, type TableField, type TableRecord } from './model';
+import { collectionSourceDomain, isLegacyCollectionSource } from '@features/collection/public/model-api';
+import { createTableDocument, createUuidV7, parseTableDocument, parseTableSource, serializeTableDocument, validateTableDocument, type TableField, type TableRecord } from './model';
 import { groupRecordsByValue } from './view-index';
 import { TableKanbanView, TableCalendarView } from './table-secondary-views';
 
@@ -15,6 +16,31 @@ function measure(operation: () => void, rounds = 25) {
   }
   return { rounds, medianMs: Number(percentile(samples, 0.5).toFixed(2)), p95Ms: Number(percentile(samples, 0.95).toFixed(2)) };
 }
+
+it.each([190, 1000, 5000])('compares table-open YAML work for %i records', (count) => {
+  const document = createTableDocument();
+  document.dataset.records.include = Array.from({ length: count }, (_, index) => ({
+    id: `rec_${index.toString(16).padStart(32, '0')}`,
+    note_path: `notes/note-${index}.md`,
+    updated_at: '2026-01-01T00:00:00.000Z',
+  }));
+  const source = serializeTableDocument(document);
+  const previous = () => {
+    collectionSourceDomain(source, 'table');
+    parseTableDocument(source);
+    isLegacyCollectionSource(source);
+    parseTableDocument(source);
+  };
+  const current = () => parseTableSource(source);
+  previous();
+  expect(current().document.dataset.records.include).toHaveLength(count);
+  // CPU-only comparison. The previous passes could run on different threads
+  // in the desktop app, which has additional I/O and rendering costs.
+  console.info('TABLE_OPEN_YAML_CPU', count, JSON.stringify({
+    previous: measure(previous, 9),
+    current: measure(current, 9),
+  }));
+}, 15_000);
 
 describe('multidimensional table 1k x 20 frontend benchmark', () => {
   it('reports parse, serialize, grouping, pagination and view render costs', () => {

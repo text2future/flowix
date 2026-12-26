@@ -221,6 +221,18 @@ describe('编辑菜单', () => {
     }
   });
 
+  it('enables Find with an active secondary document and an empty main column', () => {
+    const model = buildAppMenuModel({
+      language: 'zh-CN', overrides: {}, sidebarVisible: true, propertiesVisible: false,
+      hasDocument: false, canFind: true,
+    });
+    const edit = findSubmenu(model.items, '编辑');
+    const find = edit.children.find(node => 'action' in node && node.action === 'editor.find')!;
+    const undo = edit.children.find(node => 'command' in node && node.command === 'undo')!;
+    expect(enabledOf(find)).not.toBe(false);
+    expect(enabledOf(undo)).toBe(false);
+  });
+
   /**
    * 剪贴板与全选走 Cocoa responder chain, 在任何聚焦的输入框 (搜索框、标题、
    * 设置窗) 里都成立 —— 不能跟着文档一起灰掉, 否则会连这些都按不动。

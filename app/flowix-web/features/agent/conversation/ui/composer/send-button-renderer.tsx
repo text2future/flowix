@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import type { Root } from "react-dom/client";
 import { Tooltip } from "@shared/ui/tooltip";
-import { ICON_STOP_PATH } from "@features/agent/conversation/ui/agent-conversation-icons";
 
 export interface AgentConversationSendButtonRenderOptions {
   root: Root;
@@ -60,9 +59,9 @@ function StopIcon(): ReactElement {
       aria-hidden="true"
       focusable="false"
       className="agent-composer__send-icon"
-      viewBox="0 0 256 256"
+      viewBox="0 0 16 16"
     >
-      <path d={ICON_STOP_PATH} fill="currentColor" />
+      <rect x="2" y="2" width="12" height="12" rx="3" fill="currentColor" />
     </svg>
   );
 }

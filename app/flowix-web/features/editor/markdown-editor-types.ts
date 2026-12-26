@@ -17,6 +17,8 @@ export type MarkdownEditorProps = SearchPanelControlProps & {
   transitionId?: number | null;
   content: string;
   editable?: boolean;
+  /** The document host routes Find when the editor body does not own focus. */
+  findManagedByDocument?: boolean;
   placeholder?: string;
   onChange?: (markdown: string) => void;
   /** Schedule capture on the owning document clock, without serializing on input. */
@@ -57,6 +59,7 @@ export interface PendingExternalContent {
 
 export interface MarkdownEditorHandle {
   flushPendingChanges: () => string | null;
+  openFind?: () => boolean;
   commitPropertyDraft?: () => void;
   getCurrentMarkdown: () => string;
   revealSourceLocation?: (location: { line: number; column?: number }) => { clamped: boolean } | null;

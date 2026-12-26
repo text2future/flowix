@@ -29,7 +29,7 @@ import { requestAppUpdateCheck } from './app-update-command';
  *
  *   editor
  *     editor.selectAll         ⌘A          editor  — 全选当前编辑器
- *     editor.find              ⌘F          window  — 打开 / 关闭编辑器搜索替换面板
+ *     editor.find              ⌘F          window  — 打开当前文档的查找面板
  *     editor.undo              ⌘Z          editor  — 撤销
  *     editor.redo              ⌘⇧Z         editor  — 重做
  *     editor.setHeading1       ⌘1          editor  — 块元素 → H1
@@ -127,12 +127,9 @@ defineAction({
 });
 
 /**
- * Tiptap 编辑器 — 打开搜索替换面板。
+ * 打开当前文档的查找面板。
  *
- * scope: 'window' — 与原 markdown-editor.tsx:307-313 行为一致, 任何地方
- * 按 ⌘F 都能打开面板 (无编辑器挂载时, run 返回 false, 落到浏览器默认)。
- *
- * handler 由 MarkdownEditor 组件 mount 时 push, 内部读 onSearchPanelOpenChangeRef。
+ * 文档宿主根据工作区激活状态选择编辑器。没有可查找的文档时交回默认处理。
  */
 defineAction({
   id: 'editor.find',

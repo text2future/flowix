@@ -118,6 +118,7 @@ export function MarkdownRenderer({ surface, context }: RendererProps<'file-markd
     <MarkdownDocumentSurface
       fileIdentity={surface.fileIdentity}
       documentProps={{ ...surface.documentProps, workspaceHost: context.host,
+        findEnabled: context.focused && surface.documentProps.findEnabled !== false,
         initialFocus: context.initialFocus ?? surface.documentProps.initialFocus,
         onContentStateChange: context.reportPresentation ? onContentStateChange : undefined }}
       navigationViewId={context.policy.navigationViewId}
@@ -141,6 +142,7 @@ export function CodeRenderer({ surface, context }: RendererProps<'file-code'>) {
   const documentProps = useWorkspaceSurfaceLifecycleBridge({
     ...surface.documentProps,
     workspaceHost: context.host,
+    findEnabled: context.focused && surface.documentProps.findEnabled !== false,
     initialFocus: context.initialFocus ?? surface.documentProps.initialFocus,
     onContentStateChange: context.reportPresentation ? onContentStateChange : undefined,
   }, context.registerLifecycle);
@@ -218,6 +220,7 @@ export function HtmlRenderer({ surface, context }: RendererProps<'file-html'>) {
     ...surface.documentProps,
     fileIdentity: surface.fileIdentity,
     workspaceHost: context.host,
+    findEnabled: context.focused && surface.documentProps.findEnabled !== false,
     initialFocus: context.initialFocus ?? surface.documentProps.initialFocus,
   }, context.registerLifecycle);
   return <HtmlResourceView
@@ -252,6 +255,7 @@ export function UnavailableRenderer({ surface, context }: RendererProps<'file-un
   const documentProps = useWorkspaceSurfaceLifecycleBridge({
     ...surface.documentProps,
     workspaceHost: context.host,
+    findEnabled: context.focused && surface.documentProps?.findEnabled !== false,
     initialFocus: context.initialFocus ?? surface.documentProps?.initialFocus,
     onContentStateChange: context.reportPresentation ? onContentStateChange : undefined,
   }, context.registerLifecycle);

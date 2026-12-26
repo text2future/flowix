@@ -1,5 +1,5 @@
 import type { PropertyFieldConfig } from '@/lib/constants';
-import { createCollectionMetadata, createUuidV7, parseCollectionDocumentV2, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
+import { createCollectionMetadata, createUuidV7, parseCollectionSource, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
 export { createUuidV7 } from '@features/collection/public/model-api';
 import { isTablePropertyKind } from '@/lib/property-types';
 import { normalizeCollectionLocation } from '@features/collection/public/dataset-filter-api';
@@ -358,7 +358,11 @@ export function createTableDocument(initialViewType: TableViewType = 'table', na
 }
 
 export function parseTableDocument(source: string): MultidimensionalTableDocument {
-  const parsed = parseCollectionDocumentV2(source, 'table');
+  return parseTableSource(source).document;
+}
+
+export function parseTableSource(source: string) {
+  const { document: parsed, ...sourceFormat } = parseCollectionSource(source, 'table');
   const document = normalizeCollectionLocation(validateTableDocument({ collection: parsed.collection, dataset: parsed.payload.dataset, views: parsed.payload.views }), true);
   const removedTodoId = '__note_todos__';
   document.dataset.schema.field_order = document.dataset.schema.field_order.filter((id) => id !== removedTodoId);
@@ -368,7 +372,7 @@ export function parseTableDocument(source: string): MultidimensionalTableDocumen
     }
     view.sort = (view.sort ?? []).filter((sort) => sort.field !== removedTodoId);
   }
-  return document;
+  return { document, ...sourceFormat };
 }
 
 export function validateTableDocument(parsed: unknown): MultidimensionalTableDocument {

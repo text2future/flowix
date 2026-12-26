@@ -232,6 +232,20 @@ jobs:
           FLOWIX_REQUIRE_SIGNED_INSTALLER_HELPER: '1'
         run: node scripts/build-windows-installer-helper.mjs
 
+      - name: Check Windows installer helper runtime imports
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (!$dumpbin) { throw 'MSVC dumpbin.exe missing' }
+          $imports = & $dumpbin /dependents app/flowix-desktop/nsis/flowix-installer-helper.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect installer helper' }
+          $imports
+          if ($imports -match '^\s*(vcruntime|msvcp|concrt|vcomp)\d+.*\.dll\s*$') {
+            throw 'Installer helper requires a separate Visual C++ runtime'
+          }
+
       - name: Prepare production Tauri config
         id: production-config
         shell: bash
@@ -279,6 +293,10 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: --config ${{ steps.production-config.outputs.path }} --target ${{ matrix.target }}
+
+      - name: Exercise Windows installer hooks
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        run: node scripts/verify-windows-installer-preflight.mjs
 
       - name: Verify notarized macOS DMG
         if: contains(matrix.target, 'apple-darwin')

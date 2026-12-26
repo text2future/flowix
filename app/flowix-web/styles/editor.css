@@ -36,6 +36,32 @@ html[data-os="windows"] .markdown-editor .tag-node-prefix-box > .tag-node-prefix
   -webkit-overflow-scrolling: touch;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .editor-search-panel-enter {
+    animation: editor-search-panel-in 200ms ease-out both;
+  }
+}
+
+@keyframes editor-search-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 -0.5rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.markdown-editor,
+.code-editor {
+  --editor-search-panel-width: min(20rem, calc(100% - 1.5rem));
+}
+
+.markdown-editor .editor-search-replace-panel {
+  width: var(--editor-search-panel-width);
+}
+
 /* The shared overlay scrollbar wrapper keeps the former editor scroller's
  * viewport size so ProseMirror, sticky
  * decorations, and the toolbar keep their existing layout contract. */

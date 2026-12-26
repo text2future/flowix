@@ -76,6 +76,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
   transitionId = null,
   content,
   editable = true,
+  findManagedByDocument = false,
   placeholder,
   onChange,
   onDirty,
@@ -159,6 +160,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     searchPanelOpen,
     onSearchPanelOpenChange,
   );
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const openFind = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor || editor.isDestroyed) return false;
+    handleSearchPanelOpenChange(true);
+    searchInputRef.current?.focus();
+    return true;
+  }, [handleSearchPanelOpenChange]);
   onEditorScrollRef.current = onEditorScroll;
   onChangeRef.current = onChange;
   onDirtyRef.current = onDirty;
@@ -269,6 +278,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
   useImperativeHandle(ref, () => ({
     flushPendingChanges: () => serializePendingChanges({ force: true }),
+    openFind,
     commitPropertyDraft: () => {
       editorRef.current?.view.dom.dispatchEvent(new Event('flowix:editor-flush-drafts'));
     },
@@ -287,7 +297,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     focusStart: focusBodyStart,
     moveTitleToBody,
     pasteToBody,
-  }), [focusBodyStart, moveTitleToBody, pasteToBody, pendingSerializeDirtyRef, serializePendingChanges]);
+  }), [focusBodyStart, moveTitleToBody, openFind, pasteToBody, pendingSerializeDirtyRef, serializePendingChanges]);
 
   useEffect(() => {
     const mountElement = editorMountRef.current;
@@ -637,7 +647,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
   }, [editable]);
 
-  useEditorShortcutHandlers(editorRef, handleSearchPanelOpenChange);
+  useEditorShortcutHandlers(editorRef, findManagedByDocument ? undefined : openFind);
 
   const editorContentChildren = (
     <>
@@ -680,6 +690,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       )}
       <SearchReplacePanel
         editor={editorRef.current}
+        editable={editable}
+        searchInputRef={searchInputRef}
         visible={isSearchPanelOpen}
         onClose={() => handleSearchPanelOpenChange(false)}
       />

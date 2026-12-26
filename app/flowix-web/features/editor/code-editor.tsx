@@ -11,9 +11,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Replace, ReplaceAll } from 'lucide-react';
 import { basicSetup } from 'codemirror';
 import { redo, undo } from '@codemirror/commands';
 import {
@@ -49,6 +51,7 @@ import {
 
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
+import { FlowixCheckbox } from '@shared/ui/flowix-checkbox';
 
 import { isMarkdownFilePath } from '@features/editor/code-file';
 import { shikiHighlighting, shikiLanguageIdForPath } from '@features/editor/code-editor-shiki';
@@ -57,11 +60,13 @@ import {
   CodeEditorSearchPanel,
   type CodeEditorSearchPanelLabels,
 } from './code-editor-search-panel';
+import { documentCodeEditorSetup } from './code-editor-setup';
 import type { SearchPanelControlProps } from './use-search-panel-state';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
 
 export interface CodeEditorHandle {
   flushPendingChanges: () => string | null;
+  openFind?: () => boolean;
   revealSourceLocation?: (location: { line: number; column?: number }) => { clamped: boolean } | null;
   revealSourceAnchor?: (anchor: string) => boolean | null;
   focusStart?: () => void;
@@ -73,6 +78,8 @@ type CodeEditorProps = SearchPanelControlProps & {
   filePath: string;
   content: string;
   editable?: boolean;
+  /** The document host supplies the Find binding. */
+  findManagedByDocument?: boolean;
   onChange: (content: string) => void;
   className?: string;
   autoFocus?: boolean;
@@ -104,12 +111,29 @@ function getCodeEditorSearchPanelLabels(t: ReturnType<typeof useI18n>['t']): Cod
     next: t('editor.search.next'),
     close: t('editor.search.close'),
     toggleReplace: t('editor.search.toggleReplace'),
-    moreSettings: t('editor.search.moreSettings'),
+    options: t('editor.search.options'),
     matchCase: t('editor.search.matchCase'),
     regularExpression: t('editor.search.regularExpression'),
     wholeWord: t('editor.search.wholeWord'),
-    selectAllMatches: t('editor.search.selectAllMatches'),
   };
+}
+
+function CodeEditorSearchOptions({ panel, labels }: {
+  panel: CodeEditorSearchPanel;
+  labels: CodeEditorSearchPanelLabels;
+}) {
+  const query = useSyncExternalStore(panel.subscribeQuery, panel.getQuery);
+  const options = [
+    ['caseSensitive', labels.matchCase],
+    ['regexp', labels.regularExpression],
+    ['wholeWord', labels.wholeWord],
+  ] as const;
+  return options.map(([option, label]) => (
+    <label className="cm-code-search-option" key={option}>
+      <FlowixCheckbox checked={query[option]} aria-label={label} onCheckedChange={(checked) => panel.setOption(option, checked)} />
+      <span>{label}</span>
+    </label>
+  ));
 }
 
 /**
@@ -334,6 +358,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   filePath,
   content,
   editable = true,
+  findManagedByDocument = false,
   onChange,
   className,
   autoFocus = false,
@@ -350,7 +375,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const searchPanelRef = useRef<CodeEditorSearchPanel | null>(null);
+  const [searchPanel, setSearchPanel] = useState<CodeEditorSearchPanel | null>(null);
   const searchPanelLabels = useMemo(() => getCodeEditorSearchPanelLabels(t), [t]);
   const searchPanelLabelsRef = useRef(searchPanelLabels);
   searchPanelLabelsRef.current = searchPanelLabels;
@@ -379,8 +404,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   onReadyChangeRef.current = onReadyChange;
 
   useEffect(() => {
-    searchPanelRef.current?.refreshLabels();
-  }, [searchPanelLabels]);
+    searchPanel?.refreshLabels();
+  }, [searchPanel, searchPanelLabels]);
 
   useShortcutScope('editor');
 
@@ -388,6 +413,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     flushPendingChanges: () => {
       const content = viewRef.current?.state.doc.toString() ?? null;
       return content;
+    },
+    openFind: () => {
+      const view = viewRef.current;
+      return view ? openSearchPanel(view) : false;
     },
     revealSourceLocation: ({ line, column = 1 }) => {
       const view = viewRef.current;
@@ -501,7 +530,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const state = EditorState.create({
       doc: content,
       extensions: [
-        basicSetup,
+        findManagedByDocument ? documentCodeEditorSetup : basicSetup,
         search({
           top: true,
           createPanel: (view) => {
@@ -509,10 +538,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
               view,
               () => searchPanelLabelsRef.current,
               (destroyedPanel) => {
-                if (searchPanelRef.current === destroyedPanel) searchPanelRef.current = null;
+                setSearchPanel((current) => current === destroyedPanel ? null : current);
               },
             );
-            searchPanelRef.current = panel;
+            setSearchPanel(panel);
             return panel;
           },
         }),
@@ -586,7 +615,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       onReadyChangeRef.current?.(false);
       setScrollHeaderMount(null);
     };
-  }, [recovery, autoFocus, editableCompartment, filePath, handleSourceHeaderMount, languageCompartment]);
+  }, [recovery, autoFocus, editableCompartment, filePath, findManagedByDocument, handleSourceHeaderMount, languageCompartment]);
 
   // Install or remove the title as a CodeMirror-managed block widget. This is
   // a separate effect so changing the header does not recreate the editor.
@@ -818,6 +847,11 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         )}
       />
       {hasScrollHeader && scrollHeaderMount && createPortal(scrollHeader, scrollHeaderMount)}
+      {searchPanel && <>
+        {createPortal(<CodeEditorSearchOptions panel={searchPanel} labels={searchPanelLabels} />, searchPanel.optionsDOM)}
+        {createPortal(<Replace className="size-3.5" aria-hidden="true" />, searchPanel.replaceButton)}
+        {createPortal(<ReplaceAll className="size-3.5" aria-hidden="true" />, searchPanel.replaceAllButton)}
+      </>}
     </>
   );
 });

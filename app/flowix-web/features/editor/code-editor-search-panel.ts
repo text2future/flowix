@@ -6,10 +6,14 @@ import {
   replaceAll,
   replaceNext,
   SearchQuery,
-  selectMatches,
   setSearchQuery,
 } from '@codemirror/search';
 import type { EditorView, Panel, ViewUpdate } from '@codemirror/view';
+import { cn } from '@/lib/utils';
+import { INPUT_CLASS } from '@shared/ui/input-styles';
+
+const searchInputClass = cn(INPUT_CLASS, 'cm-code-search-input min-w-0 bg-transparent');
+type SearchOption = 'caseSensitive' | 'regexp' | 'wholeWord';
 
 export interface CodeEditorSearchPanelLabels {
   search: string;
@@ -20,14 +24,11 @@ export interface CodeEditorSearchPanelLabels {
   next: string;
   close: string;
   toggleReplace: string;
-  moreSettings: string;
+  options: string;
   matchCase: string;
   regularExpression: string;
   wholeWord: string;
-  selectAllMatches: string;
 }
-
-type SearchPanelButton = HTMLButtonElement & { iconName: string };
 
 function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -45,10 +46,6 @@ function icon(name: string): SVGSVGElement {
     up: ['m18 15-6-6-6 6'],
     down: ['m6 9 6 6 6-6'],
     close: ['M18 6 6 18', 'm6 6 12 12'],
-    settings: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M2 14h4', 'M10 8h4', 'M18 16h4'],
-    replace: ['M16 3l4 4-4 4', 'M20 7H4', 'm8 21-4-4 4-4', 'M4 17h16'],
-    replaceAll: ['M7 7h14', 'M7 12h14', 'M7 17h14', 'M3 7h.01', 'M3 12h.01', 'M3 17h.01'],
-    selectAll: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
   };
 
   for (const d of paths[name] ?? []) {
@@ -62,57 +59,39 @@ function icon(name: string): SVGSVGElement {
 
 function makeButton(
   label: string,
-  iconName: string,
+  iconName: string | null,
   onClick: () => void,
   className = '',
-): SearchPanelButton {
-  const button = document.createElement('button') as SearchPanelButton;
+): HTMLButtonElement {
+  const button = document.createElement('button');
   button.type = 'button';
   button.className = `cm-code-search-icon-button ${className}`.trim();
   button.title = label;
   button.setAttribute('aria-label', label);
-  button.iconName = iconName;
-  button.append(icon(iconName));
+  if (iconName) button.append(icon(iconName));
   button.addEventListener('click', onClick);
   return button;
-}
-
-function makeOption(label: string, name: string): { row: HTMLLabelElement; input: HTMLInputElement; text: HTMLSpanElement } {
-  const row = document.createElement('label');
-  row.className = 'cm-code-search-option';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.name = name;
-  const text = document.createElement('span');
-  text.textContent = label;
-  row.append(input, text);
-  return { row, input, text };
 }
 
 export class CodeEditorSearchPanel implements Panel {
   readonly dom: HTMLDivElement;
   readonly top = true;
+  readonly optionsDOM = document.createElement('div');
+  readonly replaceButton: HTMLButtonElement;
+  readonly replaceAllButton: HTMLButtonElement;
 
   private readonly searchInput = document.createElement('input');
   private readonly replaceInput = document.createElement('input');
   private readonly resultCount = document.createElement('span');
   private readonly replaceRow = document.createElement('div');
-  private readonly settingsRow = document.createElement('div');
-  private readonly replaceToggle: SearchPanelButton;
-  private readonly settingsToggle: SearchPanelButton;
-  private readonly previousButton: SearchPanelButton;
-  private readonly nextButton: SearchPanelButton;
-  private readonly selectButton: SearchPanelButton;
-  private readonly replaceButton: SearchPanelButton;
-  private readonly replaceAllButton: SearchPanelButton;
-  private readonly closeButton: SearchPanelButton;
-  private readonly caseOption = makeOption('', 'case');
-  private readonly regexpOption = makeOption('', 'regexp');
-  private readonly wordOption = makeOption('', 'word');
+  private readonly details = document.createElement('div');
+  private readonly replaceToggle: HTMLButtonElement;
+  private readonly previousButton: HTMLButtonElement;
+  private readonly nextButton: HTMLButtonElement;
+  private readonly closeButton: HTMLButtonElement;
+  private readonly queryListeners = new Set<() => void>();
   private query: SearchQuery;
-  private showReplace = false;
-  private showSettings = false;
-  private canReplace = true;
+  private expanded = false;
   private readonly onDestroy?: (panel: CodeEditorSearchPanel) => void;
 
   constructor(
@@ -123,19 +102,18 @@ export class CodeEditorSearchPanel implements Panel {
     this.onDestroy = onDestroy;
     this.query = getSearchQuery(view.state);
     this.dom = document.createElement('div');
-    this.dom.className = 'cm-code-search-panel';
+    this.dom.className = 'cm-code-search-panel editor-search-panel-enter';
     this.dom.setAttribute('role', 'group');
 
     const searchRow = document.createElement('div');
     searchRow.className = 'cm-code-search-row';
 
     this.replaceToggle = makeButton('', 'chevronRight', () => {
-      this.showReplace = !this.showReplace;
+      this.expanded = !this.expanded;
       this.updateDisclosureState();
-    }, 'cm-code-search-disclosure');
-    this.replaceToggle.classList.add('cm-code-search-replace-toggle');
+    });
     this.searchInput.type = 'text';
-    this.searchInput.className = 'cm-code-search-input';
+    this.searchInput.className = searchInputClass;
     this.searchInput.name = 'search';
     this.searchInput.setAttribute('main-field', 'true');
     this.searchInput.autocomplete = 'off';
@@ -151,24 +129,18 @@ export class CodeEditorSearchPanel implements Panel {
 
     this.previousButton = makeButton('', 'up', () => findPrevious(this.view));
     this.nextButton = makeButton('', 'down', () => findNext(this.view));
-    this.selectButton = makeButton('', 'selectAll', () => selectMatches(this.view), 'cm-code-search-select-matches');
-    this.settingsToggle = makeButton('', 'settings', () => {
-      this.showSettings = !this.showSettings;
-      this.updateDisclosureState();
-    }, 'cm-code-search-settings-toggle');
     this.closeButton = makeButton('', 'close', () => closeSearchPanel(this.view), 'cm-code-search-close');
     searchRow.append(
       this.replaceToggle,
       searchField,
       this.previousButton,
       this.nextButton,
-      this.settingsToggle,
       this.closeButton,
     );
 
-    this.replaceRow.className = 'cm-code-search-expanded-row cm-code-search-replace-row';
+    this.replaceRow.className = 'cm-code-search-expanded-row';
     this.replaceInput.type = 'text';
-    this.replaceInput.className = 'cm-code-search-input';
+    this.replaceInput.className = searchInputClass;
     this.replaceInput.name = 'replace';
     this.replaceInput.autocomplete = 'off';
     this.replaceInput.addEventListener('input', () => this.commitQuery());
@@ -176,19 +148,15 @@ export class CodeEditorSearchPanel implements Panel {
     const replaceField = document.createElement('div');
     replaceField.className = 'cm-code-search-field';
     replaceField.append(this.replaceInput);
-    this.replaceButton = makeButton('', 'replace', () => replaceNext(this.view));
-    this.replaceAllButton = makeButton('', 'replaceAll', () => replaceAll(this.view));
+    this.replaceButton = makeButton('', null, () => replaceNext(this.view));
+    this.replaceAllButton = makeButton('', null, () => replaceAll(this.view));
     this.replaceRow.append(replaceField, this.replaceButton, this.replaceAllButton);
 
-    this.settingsRow.className = 'cm-code-search-expanded-row cm-code-search-settings-row';
-    this.settingsRow.setAttribute('role', 'group');
-    this.caseOption.input.addEventListener('change', () => this.commitQuery());
-    this.regexpOption.input.addEventListener('change', () => this.commitQuery());
-    this.wordOption.input.addEventListener('change', () => this.commitQuery());
-    this.settingsRow.append(this.caseOption.row, this.regexpOption.row, this.wordOption.row, this.selectButton);
+    this.optionsDOM.className = 'cm-code-search-expanded-row cm-code-search-settings-row';
+    this.details.append(this.replaceRow, this.optionsDOM);
 
     this.dom.addEventListener('keydown', (event) => this.handleKeyDown(event));
-    this.dom.append(searchRow, this.replaceRow, this.settingsRow);
+    this.dom.append(searchRow, this.details);
     this.refreshLabels();
     this.syncQuery(this.query);
     this.refreshMatchCount();
@@ -221,18 +189,29 @@ export class CodeEditorSearchPanel implements Panel {
     }
   }
 
-  private commitQuery(): void {
+  getQuery = (): SearchQuery => this.query;
+
+  subscribeQuery = (listener: () => void): (() => void) => {
+    this.queryListeners.add(listener);
+    return () => { this.queryListeners.delete(listener); };
+  };
+
+  setOption(option: SearchOption, checked: boolean): void {
+    this.commitQuery({ [option]: checked });
+  }
+
+  private commitQuery(options: Partial<Pick<SearchQuery, SearchOption>> = {}): void {
     const query = new SearchQuery({
       search: this.searchInput.value,
       replace: this.replaceInput.value,
-      caseSensitive: this.caseOption.input.checked,
-      regexp: this.regexpOption.input.checked,
-      wholeWord: this.wordOption.input.checked,
+      caseSensitive: this.query.caseSensitive,
+      regexp: this.query.regexp,
+      wholeWord: this.query.wholeWord,
       literal: this.query.literal,
       test: this.query.test,
+      ...options,
     });
     if (query.eq(this.query)) return;
-    this.query = query;
     this.view.dispatch({ effects: setSearchQuery.of(query) });
   }
 
@@ -240,13 +219,11 @@ export class CodeEditorSearchPanel implements Panel {
     this.query = query;
     this.searchInput.value = query.search;
     this.replaceInput.value = query.replace;
-    this.caseOption.input.checked = query.caseSensitive;
-    this.regexpOption.input.checked = query.regexp;
-    this.wordOption.input.checked = query.wholeWord;
+    this.queryListeners.forEach(listener => listener());
   }
 
   private refreshMatchCount(): void {
-    this.canReplace = !this.view.state.readOnly;
+    const { readOnly } = this.view.state;
     const selection = this.view.state.selection.main;
     let count = 0;
     let currentIndex = -1;
@@ -269,19 +246,14 @@ export class CodeEditorSearchPanel implements Panel {
     this.resultCount.hidden = count === 0;
     this.previousButton.disabled = count === 0;
     this.nextButton.disabled = count === 0;
-    this.selectButton.disabled = count === 0;
-    this.replaceButton.disabled = count === 0 || !this.canReplace;
-    this.replaceAllButton.disabled = count === 0 || !this.canReplace;
-    this.replaceToggle.hidden = !this.canReplace;
+    this.replaceButton.disabled = count === 0 || readOnly;
+    this.replaceAllButton.disabled = count === 0 || readOnly;
   }
 
   private updateDisclosureState(): void {
-    this.replaceToggle.iconName = this.showReplace ? 'chevronDown' : 'chevronRight';
-    this.replaceToggle.replaceChildren(icon(this.replaceToggle.iconName));
-    this.replaceToggle.setAttribute('aria-expanded', String(this.showReplace));
-    this.replaceRow.hidden = !this.showReplace;
-    this.settingsToggle.setAttribute('aria-expanded', String(this.showSettings));
-    this.settingsRow.hidden = !this.showSettings;
+    this.replaceToggle.replaceChildren(icon(this.expanded ? 'chevronDown' : 'chevronRight'));
+    this.replaceToggle.setAttribute('aria-expanded', String(this.expanded));
+    this.details.hidden = !this.expanded;
   }
 
   refreshLabels(): void {
@@ -290,10 +262,10 @@ export class CodeEditorSearchPanel implements Panel {
     this.searchInput.setAttribute('aria-label', labels.search);
     this.replaceInput.placeholder = labels.replaceWith;
     this.replaceInput.setAttribute('aria-label', labels.replaceWith);
-    this.replaceToggle.title = labels.toggleReplace;
-    this.replaceToggle.setAttribute('aria-label', labels.toggleReplace);
-    this.settingsToggle.title = labels.moreSettings;
-    this.settingsToggle.setAttribute('aria-label', labels.moreSettings);
+    const disclosureLabel = this.view.state.readOnly ? labels.options : labels.toggleReplace;
+    this.replaceToggle.title = disclosureLabel;
+    this.replaceToggle.setAttribute('aria-label', disclosureLabel);
+    this.replaceRow.hidden = this.view.state.readOnly;
     this.previousButton.title = labels.previous;
     this.previousButton.setAttribute('aria-label', labels.previous);
     this.nextButton.title = labels.next;
@@ -304,11 +276,6 @@ export class CodeEditorSearchPanel implements Panel {
     this.replaceButton.setAttribute('aria-label', labels.replace);
     this.replaceAllButton.title = labels.replaceAll;
     this.replaceAllButton.setAttribute('aria-label', labels.replaceAll);
-    this.selectButton.title = labels.selectAllMatches;
-    this.selectButton.setAttribute('aria-label', labels.selectAllMatches);
-    this.caseOption.text.textContent = labels.matchCase;
-    this.regexpOption.text.textContent = labels.regularExpression;
-    this.wordOption.text.textContent = labels.wholeWord;
   }
 
   update(update: ViewUpdate): void {
@@ -316,7 +283,11 @@ export class CodeEditorSearchPanel implements Panel {
       transaction.effects.some((effect) => effect.is(setSearchQuery)),
     );
     if (queryChanged) this.syncQuery(getSearchQuery(update.state));
-    if (queryChanged || update.docChanged || update.selectionSet) this.refreshMatchCount();
+    const editabilityChanged = update.startState.readOnly !== update.state.readOnly;
+    if (queryChanged || update.docChanged || update.selectionSet || editabilityChanged) {
+      this.refreshMatchCount();
+    }
+    if (editabilityChanged) this.refreshLabels();
   }
 
   mount(): void {

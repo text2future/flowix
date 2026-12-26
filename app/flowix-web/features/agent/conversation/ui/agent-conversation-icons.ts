@@ -40,12 +40,12 @@ function appendFillPath(svg: SVGSVGElement, pathData: string): SVGSVGElement {
   return svg;
 }
 
-function appendStrokePath(svg: SVGSVGElement, pathData: string): SVGSVGElement {
+function appendStrokePath(svg: SVGSVGElement, pathData: string, strokeWidth = 2): SVGSVGElement {
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", pathData);
   path.setAttribute("fill", "none");
   path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-width", String(strokeWidth));
   path.setAttribute("stroke-linecap", "round");
   path.setAttribute("stroke-linejoin", "round");
   svg.append(path);
@@ -134,9 +134,10 @@ export function createPlusIcon(): SVGSVGElement {
 }
 
 export function createComposerAddIcon(): SVGSVGElement {
-  return appendFillPath(
-    createSvg("0 0 24 24", "agent-composer__add-button-empty"),
-    ICON_PLUS_PATH,
+  return appendStrokePath(
+    createSvg("-1.5 -1.5 16 16", "agent-composer__add-button-empty"),
+    "M6.5 0.65V12.35M0.65 6.5H12.35",
+    1.3,
   );
 }
 
