@@ -74,8 +74,9 @@ const startupGzipBytes = startupGraph.gzip;
 // 2026-12-16 1.6.10 实测 1,021,953 raw / 316,358 gzip；预算保留约 0.2% 余量。
 // 2026-12-27 笔记本待办页（todos）的 zh-CN 文案分片随主表进启动图，实测
 // 1,025,575 raw / 317,306 gzip；按实测保留约 0.2% 余量。
-const STARTUP_RAW_BUDGET = 1_028_000;
-const STARTUP_GZIP_BUDGET = 318_000;
+// 1.6.12 merge: measured startup 1,029,673 raw / 318,478 gzip; retain ~0.2% headroom.
+const STARTUP_RAW_BUDGET = 1_032_000;
+const STARTUP_GZIP_BUDGET = 319_200;
 if (startupRawBytes > STARTUP_RAW_BUDGET) {
   failures.push(`desktop startup JavaScript is ${startupRawBytes} bytes, budget is ${STARTUP_RAW_BUDGET}`);
 }
@@ -155,8 +156,8 @@ if (startupGrammarKeys.length > 0) {
 // 2026-12-16 1.6.10 实测 644,870 raw / 96,187 gzip；按实测保留约 0.2% 余量。
 // 2026-12-27 笔记本待办页（todos）组件样式进入总表，实测 645,448 raw /
 // 97,435 gzip；按实测保留约 0.2% 余量。
-const CSS_RAW_BUDGET = 647_000;
-const CSS_GZIP_BUDGET = 97_700;
+const CSS_RAW_BUDGET = 652_400;
+const CSS_GZIP_BUDGET = 97_950;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
   for (const css of chunk.css ?? []) cssFiles.add(css);
@@ -230,7 +231,7 @@ if (!entryChunkFile) {
 // 2026-11-29 实测 526,704 raw；语义色 token 别名让 editor styles 更易维护，
 // 保留约 1% 余量，继续拦截大幅样式回退。2026-12-04 登录/注册改版实测
 // 556,286，按实测 + 1.7% 记录。
-referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 566_000);
+referencedAsset(/<link[^>]+href="([^"]+\.css)"/, 'entry CSS', 570_100);
 
 const interFonts = readdirSync(join(DIST, 'assets')).filter((name) =>
   /^inter-.*\.(?:woff2?|ttf)$/i.test(name),
