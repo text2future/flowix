@@ -188,13 +188,13 @@ flowix_path_done:
   StrCmp $1 "${FLOWIX_CLI_BIN_DIR}" 0 flowix_remove_done
   StrCmp $UpdateMode 1 flowix_remove_done
 
-  ; Query the raw type and byte count. Only ERROR_FILE_NOT_FOUND proves absence.
-  System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${FLOWIX_ENV_KEY}", w "Path", i 0x10000006, *i .r5, p 0, *i .r6) i.r7'
+  ; Read the raw value into a bounded buffer. A size-only RegGetValueW query
+  ; can include an extra terminator for REG_EXPAND_SZ; use the actual read size.
+  ; Only ERROR_FILE_NOT_FOUND proves absence; oversized values remain untouched.
+  IntOp $6 ${NSIS_MAX_STRLEN} * 2
+  System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${FLOWIX_ENV_KEY}", w "Path", i 0x10000006, *i .r5, w .r0, *i r6r6) i.r7'
   StrCmp $7 2 flowix_remove_confirmed
   StrCmp $7 0 0 flowix_remove_retry
-  ClearErrors
-  ReadRegStr $0 HKCU "${FLOWIX_ENV_KEY}" "Path"
-  IfErrors flowix_remove_retry
   StrLen $2 $0
   IntOp $3 $2 + 1
   IntOp $3 $3 * 2
