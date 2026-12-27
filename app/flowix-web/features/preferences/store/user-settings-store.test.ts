@@ -18,6 +18,60 @@ import { DEFAULT_USER_SETTINGS, type PropertyFieldConfig, type UserSettings } fr
 
 const mockedPreferences = vi.mocked(preferences);
 
+describe('AI memory and file locations', () => {
+  it('keeps file destinations independent of a legacy memory root', async () => {
+    mockedPreferences.get.mockResolvedValueOnce({
+      ...DEFAULT_USER_SETTINGS, language: 'zh-CN', aiMemoryFolder: 'Notes', aiMemoryLocations: [],
+    });
+    await useUserSettingsStore.getState().loadInitial();
+    const { aiMemoryLocations } = useUserSettingsStore.getState().settings;
+    expect(aiMemoryLocations.map(({ id }) => id)).toEqual([
+      'general', 'solution', 'workflow', 'output', 'resources', 'temp', 'task',
+    ]);
+    expect(aiMemoryLocations.slice(3).every(({ path }) => path === '')).toBe(true);
+  });
+
+  it.each([
+    ['zh-CN', 'en-US', '方案', '任务'],
+    ['en-US', 'zh-CN', 'Solutions', 'Tasks'],
+  ] as const)('pins folders when switching from %s to %s and reloading', async (from, to, plans, tasks) => {
+    const initial = {
+      ...DEFAULT_USER_SETTINGS, language: from, aiMemoryFolder: 'Notes',
+      aiMemoryLocations: DEFAULT_USER_SETTINGS.aiMemoryLocations
+        .filter(({ id }) => id !== 'temp')
+        .map((row) => row.id === 'workflow' ? { ...row, path: 'Custom/Flow' } : row),
+    };
+    mockedPreferences.get.mockResolvedValueOnce(initial);
+    await useUserSettingsStore.getState().loadInitial();
+    await useUserSettingsStore.getState().updateSettings({ language: to });
+    await useUserSettingsStore.getState().flushPending();
+    const saved = useUserSettingsStore.getState().settings;
+    expect(mockedPreferences.patch).toHaveBeenCalledWith(expect.objectContaining({
+      language: to, aiMemoryLocations: saved.aiMemoryLocations,
+    }));
+    mockedPreferences.get.mockResolvedValueOnce(saved);
+    await useUserSettingsStore.getState().loadInitial();
+    const rows = useUserSettingsStore.getState().settings.aiMemoryLocations;
+    expect(Object.fromEntries(rows.map(({ id, path }) => [id, path]))).toEqual({
+      general: '', solution: 'Notes/' + plans, workflow: 'Custom/Flow',
+      output: '', resources: '', task: 'Notes/' + tasks,
+    });
+  });
+
+  it('preserves explicit paths and deleted scenarios on reload', async () => {
+    const locations = [
+      { id: 'general', name: '日记', path: 'Notes' },
+      { id: 'output', name: '成果', path: 'reports/final' },
+      { id: 'custom-1', name: '手册', path: 'Docs' },
+    ];
+    mockedPreferences.get.mockResolvedValueOnce({
+      ...DEFAULT_USER_SETTINGS, language: 'zh-CN', aiMemoryLocations: locations,
+    });
+    await useUserSettingsStore.getState().loadInitial();
+    expect(useUserSettingsStore.getState().settings.aiMemoryLocations).toEqual(locations);
+  });
+});
+
 describe('user-settings-store · region loadInitial', () => {
   it('defaults to the file tree while preserving an explicitly saved list view', async () => {
     mockedPreferences.get.mockResolvedValueOnce({

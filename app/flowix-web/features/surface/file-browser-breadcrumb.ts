@@ -1,6 +1,7 @@
 import { isFolderCollectionIndexPath } from '@/lib/collection-file-kind';
 import { canonicalPath, findOwningRoot, notebookRelativeDirectoryPath, samePath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
+import { getTodoDocumentTitle } from '@shared/lib/todo-document';
 
 export interface FileBrowserBreadcrumbItem {
   label: string;
@@ -95,10 +96,12 @@ export function resolveFileBrowserBreadcrumbItems(
     rootItem,
     ...segments.map((segment, index) => {
       currentPath = currentPath ? `${currentPath}/${segment}` : segment;
+      const isFile = index === segments.length - 1;
       return {
-        label: segment,
+        // Task documents read by their task name, never by their id filename.
+        label: isFile ? getTodoDocumentTitle(currentPath) ?? segment : segment,
         path: currentPath,
-        type: index === segments.length - 1 ? 'file' : 'folder',
+        type: isFile ? 'file' : 'folder',
       } satisfies FileBrowserBreadcrumbItem;
     }),
   ];
@@ -130,7 +133,9 @@ export function resolveDocumentBreadcrumbItems(
     return [...items.slice(0, -2), { ...collectionFolder, type: 'file' }];
   }
   return items.map((item) => (
-    item.type === 'file' ? { ...item, label: displayTitleFromFilename(item.label) || item.label } : item
+    item.type === 'file'
+      ? { ...item, label: getTodoDocumentTitle(item.path) ?? (displayTitleFromFilename(item.label) || item.label) }
+      : item
   ));
 }
 

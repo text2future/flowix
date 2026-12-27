@@ -27,3 +27,4 @@ pub mod notebook_agents;
 pub mod notebook_template;
 pub mod path_scope;
 pub mod skill_frontmatter;
+pub mod todos;

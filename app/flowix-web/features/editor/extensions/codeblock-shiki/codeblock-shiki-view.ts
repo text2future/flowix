@@ -1,3 +1,4 @@
+import '@/styles/editor-mermaid.css'
 import type { NodeView, ViewMutationRecord } from '@tiptap/pm/view'
 import type { NodeViewRendererProps } from '@tiptap/core'
 import svgPanZoom from 'svg-pan-zoom'

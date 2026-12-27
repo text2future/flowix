@@ -8,9 +8,6 @@
  *   - editor.css            容器/排版基础 (ProseMirror 排版 / 基础 markdown 节点)
  *   - editor-note-reference    笔记内引用样式
  *   - editor-code-block        代码块浮层 (语言选择器 / 复制 / 全屏 overlay 容器)
- *   - editor-mermaid           mermaid SVG 渲染样式 (字号 / 对齐 / 主题 ──
- *                              全屏 / 非全屏统一管理, 通过 .mermaid-surface
- *                              类共享)
  *   - editor-link-tooltip      链接 hover tooltip (render to body; 复用
  *                              editor-bubble-menus 的气泡外观, 必须后加载)
  *   - editor-bubble-menus      selection / table / link / slash 浮层
@@ -23,7 +20,6 @@
 @import './agent-conversation.css';
 @import './editor-note-reference.css';
 @import './editor-code-block.css';
-@import './editor-mermaid.css';
 @import './editor-bubble-menus.css';
 @import './editor-link-tooltip.css';
 @import './editor-table-presentation.css';
@@ -31,7 +27,6 @@
 @import './editor-video-embed.css';
 @import './editor-pdf-embed.css';
 @import './code-editor.css';
-@import './pdf-print.css';
 
 /* 自定义滚动条 ── 全局 webkit 滚动条 + .overlay-scrollbar-* 组件样式。
  * macOS 主文档全局外观和组件自绘样式见 overlay-scrollbar.css。 */

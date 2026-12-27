@@ -133,6 +133,57 @@ fn write_settings(path: &Path, settings: &NotebookSettings) -> std::io::Result<(
     atomic_write_bytes(path, &bytes)
 }
 
+fn json_migrated(conn: &Connection) -> std::io::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM folder_index_meta WHERE key=?1 AND value != 0)",
+        [JSON_MIGRATION_KEY],
+        |row| row.get(0),
+    )
+    .map_err(std::io::Error::other)
+}
+
+// Called under the same file lock as the operation that requested the settings.
+// Persist the import before marking it complete, even if that operation fails.
+fn import_legacy_settings(
+    conn: &Connection,
+    path: &Path,
+    settings: &mut NotebookSettings,
+) -> std::io::Result<()> {
+    let mut query = conn.prepare("SELECT relative_path, properties_json, updated_at FROM folder_index ORDER BY relative_path")
+        .map_err(std::io::Error::other)?;
+    let rows = query
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        })
+        .map_err(std::io::Error::other)?;
+    let mut changed = false;
+    for row in rows {
+        let (folder, raw, updated_at) = row.map_err(std::io::Error::other)?;
+        if settings.folders.contains_key(&folder) {
+            continue;
+        }
+        let properties = serde_json::from_str(&raw).map_err(std::io::Error::other)?;
+        settings.folders.insert(
+            folder,
+            FolderSettings {
+                properties,
+                updated_at,
+                extra: BTreeMap::new(),
+            },
+        );
+        changed = true;
+    }
+    if changed {
+        write_settings(path, settings)?;
+    }
+    conn.execute("INSERT INTO folder_index_meta (key, value) VALUES (?1, 1) ON CONFLICT(key) DO UPDATE SET value = 1", params![JSON_MIGRATION_KEY]).map_err(std::io::Error::other)?;
+    Ok(())
+}
+
 impl MemoFile {
     // File locking is shared with cloud conditional writes and other processes.
     fn with_settings<T>(
@@ -150,6 +201,11 @@ impl MemoFile {
             "notebook_settings",
             |path| {
                 let mut settings = read_settings(path)?;
+                let conn = open_connection(self, notebook_id).map_err(std::io::Error::other)?;
+                if !json_migrated(&conn)? {
+                    import_legacy_settings(&conn, path, &mut settings)?;
+                }
+                drop(conn);
                 operation(path, &mut settings)
             },
         )
@@ -157,33 +213,19 @@ impl MemoFile {
     }
 
     pub fn migrate_folder_index_to_json(&self, notebook_id: &str) -> Result<(), String> {
-        self.with_settings(notebook_id, |path, settings| {
-            let conn = open_connection(self, notebook_id).map_err(std::io::Error::other)?;
-            let done: Option<i64> = conn.query_row("SELECT value FROM folder_index_meta WHERE key = ?1", params![JSON_MIGRATION_KEY], |row| row.get(0)).optional().map_err(std::io::Error::other)?;
-            if done.is_some_and(|value| value != 0) { return Ok(()); }
-            // Existing JSON wins for the same folder; retain other legacy entries.
-            let mut query = conn.prepare("SELECT relative_path, properties_json, updated_at FROM folder_index ORDER BY relative_path").map_err(std::io::Error::other)?;
-            let rows = query.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?))).map_err(std::io::Error::other)?;
-            let mut changed = false;
-            for row in rows {
-                let (folder, raw, updated_at) = row.map_err(std::io::Error::other)?;
-                if settings.folders.contains_key(&folder) { continue; }
-                let properties = serde_json::from_str(&raw).map_err(std::io::Error::other)?;
-                settings.folders.insert(folder, FolderSettings { properties, updated_at, extra: BTreeMap::new() });
-                changed = true;
-            }
-            if changed { write_settings(path, settings)?; }
-            conn.execute("INSERT INTO folder_index_meta (key, value) VALUES (?1, 1) ON CONFLICT(key) DO UPDATE SET value = 1", params![JSON_MIGRATION_KEY]).map_err(std::io::Error::other)?;
-            Ok(())
-        })
+        // Sync only needs to know whether legacy entries still need importing.
+        // Recheck under the settings lock if another process may be migrating.
+        if json_migrated(&open_connection(self, notebook_id)?).map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        self.with_settings(notebook_id, |_, _| Ok(()))
     }
 
     pub fn list_folder_index(&self, notebook_id: &str) -> Result<Vec<FolderIndexEntry>, String> {
-        self.migrate_folder_index_to_json(notebook_id)?;
-        let settings =
-            read_settings(&settings_path(self, notebook_id)?).map_err(|e| e.to_string())?;
-        Ok(settings
-            .folders
+        let folders = self.with_settings(notebook_id, |_, settings| {
+            Ok(std::mem::take(&mut settings.folders))
+        })?;
+        Ok(folders
             .into_iter()
             .map(|(relative_path, entry)| FolderIndexEntry {
                 relative_path,
@@ -199,10 +241,16 @@ impl MemoFile {
         relative_path: &str,
     ) -> Result<Option<FolderIndexEntry>, String> {
         let relative_path = normalize_folder_path(relative_path)?;
-        Ok(self
-            .list_folder_index(notebook_id)?
-            .into_iter()
-            .find(|entry| entry.relative_path == relative_path))
+        self.with_settings(notebook_id, |_, settings| {
+            Ok(settings
+                .folders
+                .remove(&relative_path)
+                .map(|entry| FolderIndexEntry {
+                    relative_path,
+                    properties: entry.properties,
+                    updated_at: entry.updated_at,
+                }))
+        })
     }
 
     pub fn set_folder_index_properties(
@@ -212,7 +260,6 @@ impl MemoFile {
         properties: BTreeMap<String, Option<CollectionProperty>>,
     ) -> Result<FolderIndexEntry, String> {
         let relative_path = normalize_folder_path(relative_path)?;
-        self.migrate_folder_index_to_json(notebook_id)?;
         self.with_settings(notebook_id, |path, settings| {
             let mut entry = settings.folders.remove(&relative_path).unwrap_or_default();
             for (key, value) in properties {
@@ -251,7 +298,6 @@ impl MemoFile {
         if previous.is_empty() || previous == next {
             return Ok(0);
         }
-        self.migrate_folder_index_to_json(notebook_id)?;
         self.with_settings(notebook_id, |path, settings| {
             let keys: Vec<_> = settings
                 .folders
@@ -282,7 +328,6 @@ impl MemoFile {
         if relative_path.is_empty() {
             return Ok(0);
         }
-        self.migrate_folder_index_to_json(notebook_id)?;
         self.with_settings(notebook_id, |path, settings| {
             let before = settings.folders.len();
             settings.folders.retain(|key, _| {
@@ -603,6 +648,28 @@ mod tests {
             memo.list_folder_index(&id).unwrap().is_empty(),
             "deleted settings must not resurrect old SQLite rows"
         );
+    }
+
+    #[test]
+    fn first_edit_imports_legacy_entries_and_single_reads_leave_them_intact() {
+        let (memo, _temp, _root, id) = fixture();
+        open_connection(&memo, &id)
+            .unwrap()
+            .execute(
+                "INSERT INTO folder_index VALUES ('Docs', ?1, 123)",
+                [r#"{"icon":{"type":"Text","value":"old"}}"#],
+            )
+            .unwrap();
+        memo.set_folder_index_properties(
+            &id,
+            "Docs",
+            BTreeMap::from([("subtitle".to_string(), Some(text_property("new")))]),
+        )
+        .unwrap();
+        let entry = memo.folder_index_entry(&id, "Docs").unwrap().unwrap();
+        assert_eq!(entry.properties["icon"].value, "old");
+        assert_eq!(entry.properties["subtitle"].value, "new");
+        assert_eq!(memo.list_folder_index(&id).unwrap(), vec![entry]);
     }
 
     #[test]

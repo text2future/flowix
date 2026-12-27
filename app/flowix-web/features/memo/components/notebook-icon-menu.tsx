@@ -17,7 +17,7 @@ import { PREFERENCE_TAB_GROUPS, type PreferencesTabGroup } from '@features/prefe
 import { recordProductUpdateCheck } from '@features/preferences/public/product-updates-api';
 import { AppUpdatePromptDialog, useManualAppUpdateCheck } from '@features/shell/public/system-api';
 import { AgentIcon } from '@features/agent/public/icon-api';
-import productLogo from '@/assets/productlogo.png';
+import productIcon from '@/assets/icon-pi.svg?raw';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import { openUrl } from '@platform/tauri/opener';
@@ -172,17 +172,20 @@ export function NotebookIconMenu({
           <button
             type="button"
             aria-label={t('memo.list.notebookMenu.open')}
-            className={cn('group relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center', buttonClassName)}
+            className={cn(
+              'group relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] focus-visible:text-[var(--foreground)]',
+              open && 'text-[var(--foreground)]',
+              buttonClassName,
+            )}
           >
-            <img
-              src={productLogo}
-              alt=""
+            <span
               aria-hidden="true"
               className={cn(
-                'product-icon h-[18px] w-[18px] shrink-0 rounded transition-opacity',
-                open ? 'opacity-100' : 'opacity-30 group-hover:opacity-100',
+                'notebook-menu-logo h-[18px] w-[18px] shrink-0 transition-opacity [&>svg]:h-full [&>svg]:w-full',
+                open ? 'opacity-100' : 'opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100',
                 productIconClassName,
               )}
+              dangerouslySetInnerHTML={{ __html: productIcon }}
             />
             <span
               aria-hidden="true"

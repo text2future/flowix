@@ -89,6 +89,7 @@ interface NotebookTreeSectionsViewProps {
   more: {
     onHeightChange: (height: number) => void;
     notebookPath: string;
+    notebookId: string | null;
   };
 }
 
@@ -210,6 +211,7 @@ export function NotebookTreeSectionsView({
           order={layout.order.indexOf('more') + 1}
           onHeightChange={more.onHeightChange}
           sectionActions={sectionMenu('more')}
+          notebookId={more.notebookId}
         />
       )}
     </>

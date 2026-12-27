@@ -1,6 +1,8 @@
 import { externalDocuments } from '@platform/tauri/client';
 import { collectionWriteContent, type CollectionDomain } from '@features/collection/public/document-write-api';
-import { serializeTableDocument, validateTableDocument } from './model';
+import { serializeCollectionDocumentV2, type CollectionDocumentV2 } from '@features/collection/public/model-api';
+import { tableEnvelope, validateTableDocument } from './model';
+import { parseTableSourceAsync } from './parse-table-document';
 import type { MultidimensionalTableDocument } from './model';
 
 /** Apply the same path/default normalization to loads, rename replies and events. */
@@ -16,14 +18,27 @@ export function normalizeTableSessionDocument(document: MultidimensionalTableDoc
 
 
 /** Validate and compare against the last accepted file content before writing. */
-export function writeTableSessionDocument({ document, source, domain, filePath, notebookPath }: {
+export async function writeTableSessionDocument({ document, source, domain, filePath, notebookPath }: {
   document: MultidimensionalTableDocument;
   source: string;
   domain: CollectionDomain | null;
   filePath: string;
   notebookPath: string | null;
 }) {
-  validateTableDocument(document);
-  const content = collectionWriteContent({ source, domain, document, serialize: serializeTableDocument });
-  return externalDocuments.write({ filePath, content, expectedContent: source, scopePath: notebookPath });
+  // Only a standalone table represents the complete file. Hybrid writes merge
+  // the other domains from disk and must never publish a partial envelope.
+  let envelope: CollectionDocumentV2 | undefined;
+  if (domain !== null) validateTableDocument(document);
+  const content = collectionWriteContent({
+    source, domain, document,
+    serialize: (table) => {
+      envelope = tableEnvelope(table);
+      return serializeCollectionDocumentV2(envelope);
+    },
+  });
+  const result = await externalDocuments.write({ filePath, content, expectedContent: source, scopePath: notebookPath });
+  if (result.status !== 'saved') return result;
+  if (result.content === content) return { ...result, document, domain, envelope };
+  const saved = await parseTableSourceAsync(result.content);
+  return { ...result, document: saved.document, domain: saved.domain, envelope: undefined };
 }

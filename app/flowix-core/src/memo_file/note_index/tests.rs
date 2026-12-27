@@ -7,7 +7,7 @@
 //! 断言的都是外部可观察的行为（哪些笔记能被搜到、排序键怎么变、重建后的行数），
 //! 不涉及私有函数调用形态。
 
-use super::*;
+use super::{schema::note_schema_is_current, *};
 use crate::memo_file::NotebookConfig;
 
 fn background_fixture() -> (tempfile::TempDir, MemoFile, std::path::PathBuf) {
@@ -930,4 +930,138 @@ fn summaries_carry_the_same_path_title_and_recency_as_the_full_projection() {
     assert!(summaries
         .windows(2)
         .all(|pair| pair[0].updated_at >= pair[1].updated_at));
+}
+
+#[test]
+fn short_search_keeps_literal_matching_in_notes_and_pdfs() {
+    use crate::memo_file::pdf_index::{PdfPageText, PdfSourceFingerprint};
+
+    let (_temp, memo, root) = background_fixture();
+    for (name, text) in [
+        (
+            "included",
+            "---\ntags: [工程/项目]\n---\n计划会议 K7 %_ %\\",
+        ),
+        ("excluded", "另一次会议没有通配符。\0冰雹"),
+    ] {
+        fs::write(root.join(format!("{name}.md")), text).unwrap();
+    }
+    memo.reconcile_note_index("background").unwrap();
+
+    let pages = [
+        PdfPageText {
+            page: 1,
+            text: "计划会议 K7 %_ %\\".into(),
+        },
+        PdfPageText {
+            page: 2,
+            text: "另一次会议没有通配符。\0冰雹".into(),
+        },
+    ];
+    memo.index_pdf_pages(
+        "background",
+        "report.pdf",
+        &pages,
+        PdfSourceFingerprint {
+            mtime_ms: 1,
+            size: 1,
+        },
+    )
+    .unwrap();
+    for (term, expected) in [("会议", 2), ("K7", 1), ("%_", 1), ("%\\", 1), ("冰雹", 0)] {
+        assert_eq!(
+            memo.search_notes("background", term, 10).unwrap().len(),
+            expected,
+            "note {term}"
+        );
+        assert_eq!(
+            memo.search_pdfs("background", term, 10).unwrap().len(),
+            expected,
+            "PDF {term}"
+        );
+    }
+    let tagged = memo
+        .search_notes_with_tag_filter("background", "会议", Some("工程"), 10)
+        .unwrap();
+    assert_eq!(tagged.len(), 1);
+    assert_eq!(tagged[0].relative_path, "included.md");
+}
+
+#[test]
+fn search_rowid_hints_upgrade_lazily_and_survive_moves_and_stale_hints() {
+    let (_temp, memo, root) = background_fixture();
+    fs::create_dir(root.join("old")).unwrap();
+    fs::write(root.join("old/a.md"), "initial searchable text").unwrap();
+    fs::write(root.join("b.md"), "unrelated searchable text").unwrap();
+    memo.reconcile_note_index("background").unwrap();
+
+    // Simulate opening a notebook from a release without lookup hints.
+    let conn = memo.open_note_index_connection("background").unwrap();
+    conn.execute_batch("DROP TABLE note_search_rowids").unwrap();
+    drop(conn);
+    let conn = memo.open_note_index_connection("background").unwrap();
+    let hints = |path: &str| -> i64 {
+        conn.query_row(
+            "SELECT count(*) FROM note_search_rowids WHERE relative_path=?1",
+            [path],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(hints("old/a.md"), 0);
+    assert_eq!(
+        memo.search_notes("background", "initial", 10)
+            .unwrap()
+            .len(),
+        1
+    );
+    fs::write(root.join("old/a.md"), "replaced searchable text").unwrap();
+    memo.refresh_note_path("background", "old/a.md").unwrap();
+    assert_eq!(hints("old/a.md"), 1);
+    assert!(memo
+        .search_notes("background", "initial", 10)
+        .unwrap()
+        .is_empty());
+
+    // An outdated id might now point at another note. It must never delete it.
+    conn.execute(
+        "UPDATE note_search_rowids SET fts_rowid=(SELECT rowid FROM note_search_fts WHERE relative_path='b.md')
+         WHERE relative_path='old/a.md'",
+        [],
+    ).unwrap();
+    fs::write(root.join("old/a.md"), "updated searchable text").unwrap();
+    memo.refresh_note_path("background", "old/a.md").unwrap();
+    assert_eq!(
+        memo.search_notes("background", "unrelated", 10)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(memo
+        .search_notes("background", "replaced", 10)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        memo.search_notes("background", "updated", 10)
+            .unwrap()
+            .len(),
+        1
+    );
+
+    fs::rename(root.join("old"), root.join("new")).unwrap();
+    memo.rebase_directory_indexes("background", "old", "new")
+        .unwrap();
+    assert_eq!(hints("old/a.md"), 0);
+    assert_eq!(hints("new/a.md"), 1);
+    assert_eq!(
+        memo.search_notes("background", "updated", 10).unwrap()[0].relative_path,
+        "new/a.md"
+    );
+    fs::remove_file(root.join("new/a.md")).unwrap();
+    memo.refresh_note_path("background", "new/a.md").unwrap();
+    assert_eq!(hints("new/a.md"), 0);
+    assert!(memo
+        .search_notes("background", "updated", 10)
+        .unwrap()
+        .is_empty());
 }

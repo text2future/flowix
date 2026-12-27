@@ -6,6 +6,7 @@ import { resolveWorkspaceFileSurfaceKind, type FileBrowserContext } from '@featu
 import { notebookRelativeDirectoryPath } from '@/lib/path';
 import { collectionDisplayDescriptor } from '@/lib/collection-display-registry';
 import { useI18n } from '@/lib/i18n';
+import { useTodoDocumentTitlesVersion } from '@shared/lib/todo-document';
 import { toast } from '@/lib/toast';
 
 import {
@@ -92,6 +93,8 @@ export function useDocumentTitlebarProps(input: UseDocumentTitlebarPropsInput): 
     notebooks = [],
   } = input;
   const { t } = useI18n();
+  // Task documents read by their task name once the document reports it.
+  useTodoDocumentTitlesVersion();
   const mainWebSurfaceId = mainColumnPresentation.content.status === 'surface'
     && mainColumnPresentation.content.surface.kind === 'web'
     ? mainColumnPresentation.content.surface.instanceKey : null;

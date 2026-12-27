@@ -1,3 +1,4 @@
+import '@/styles/pdf-print.css';
 import type { Editor } from '@tiptap/core';
 
 const PRINTING_CLASS = 'flowix-pdf-printing';

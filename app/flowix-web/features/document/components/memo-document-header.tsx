@@ -21,6 +21,10 @@ import type { WorkspaceColumnId } from '@features/workspace/public/host-api';
 interface MemoDocumentHeaderProps {
   displayId: string;
   filename: string;
+  /** Task name shown instead of the filename-derived title (task documents). */
+  displayTitle?: string | null;
+  /** Commits an edited task title through the task API instead of renaming the file. */
+  onTaskTitleCommit?: (title: string) => Promise<string | null>;
   /** Absolute note path; drives the note icon shown above the title. */
   filePath?: string;
   renameTitle: RenameDocumentTitle;
@@ -67,6 +71,8 @@ function formatDocumentDateTime(date: Date, language: 'zh-CN' | 'en-US'): string
 export function MemoDocumentHeader({
   displayId,
   filename,
+  displayTitle = null,
+  onTaskTitleCommit,
   filePath,
   renameTitle,
   updatedAt,
@@ -127,6 +133,8 @@ export function MemoDocumentHeader({
       ref={titleRef}
       displayId={displayId}
       filename={filename}
+      displayTitle={displayTitle}
+      onTaskTitleCommit={onTaskTitleCommit}
       filePath={filePath}
       renameTitle={renameTitle}
       editable={editable}

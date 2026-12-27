@@ -1,6 +1,7 @@
 import type { AgentConversationReference } from '@features/agent/public/new-conversation-api';
 import { getFileIconKind } from '@features/content/public/content-api';
 import { displayTitleFromFilename } from '@/lib/utils';
+import { getTodoDocumentTitle } from '@shared/lib/todo-document';
 import { notebookRelativeDirectoryPath, samePath } from '@/lib/path';
 
 export interface WorkspaceHeaderCollectionContext {
@@ -29,7 +30,12 @@ function collectionPathFromIndex(indexPath: string): string {
 }
 
 function fileReference(path: string): AgentConversationReference {
-  return { kind: 'file', path, displayName: displayTitleFromFilename(path) || path.split(/[\\/]/).pop() || path };
+  const title = getTodoDocumentTitle(path);
+  return {
+    kind: 'file',
+    path,
+    displayName: title ?? (displayTitleFromFilename(path) || path.split(/[\\/]/).pop() || path),
+  };
 }
 
 function collectionReference(
@@ -64,7 +70,7 @@ function documentReference(
       notebookId: resolvedNotebookId,
       relativePath,
       filename,
-      title: displayTitleFromFilename(filename) || filename,
+      title: getTodoDocumentTitle(document.path) ?? (displayTitleFromFilename(filename) || filename),
     };
   }
   return fileReference(document.path);

@@ -11,7 +11,8 @@ import {
 } from '@features/document/store/document-identity';
 import { clearRecoveryDraftThrough } from '@features/document/store/recovery-draft-store';
 import { pinFileDisplayId } from '@/lib/file-display-registry';
-import { perfCount, perfEnabled, perfMark } from '@/lib/perf-probe';
+import { notifyDocumentBufferChanged } from './document-buffer-events';
+export { notifyDocumentBufferChanged, subscribeDocumentBufferChanges, type DocumentBufferChangeReason } from './document-buffer-events';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger('document/buffer-registry');
@@ -19,39 +20,6 @@ const logger = createLogger('document/buffer-registry');
 
 let currentPath: string | null = null;
 let currentIdentity: DocumentIdentity | null = null;
-
-export type DocumentBufferChangeReason = 'edited' | 'loaded' | 'save_settled' | 'merged';
-type DocumentBufferChangeListener = (
-  identity: DocumentIdentity,
-  reason: DocumentBufferChangeReason,
-) => void;
-const documentBufferChangeListeners = new Set<DocumentBufferChangeListener>();
-
-export function subscribeDocumentBufferChanges(
-  listener: DocumentBufferChangeListener,
-): () => void {
-  documentBufferChangeListeners.add(listener);
-  return () => documentBufferChangeListeners.delete(listener);
-}
-
-export function notifyDocumentBufferChanged(
-  identity: DocumentIdentity,
-  reason: DocumentBufferChangeReason,
-): void {
-  const normalized = normalizeDocumentIdentity(identity);
-  const probeStartedAt = perfEnabled() ? performance.now() : 0;
-  let delivered = 0;
-  for (const listener of [...documentBufferChangeListeners]) {
-    listener(normalized, reason);
-    delivered += 1;
-  }
-  if (probeStartedAt !== 0) {
-    perfMark('buffer-fanout-ms', performance.now() - probeStartedAt, {
-      reason, listeners: delivered,
-    });
-    perfCount(`buffer-fanout-count:${reason}`, 1, { listeners: delivered });
-  }
-}
 
 export function getCurrentPath(): string | null {
   return currentPath;

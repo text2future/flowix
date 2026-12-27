@@ -3,7 +3,7 @@ import { cancelDocumentCapture, scheduleDocumentCapture, hasDocumentCommit, wait
 import { getTitleDraft, hasTitleDraft, isTitleProtected, markTitleProtected, flushTitleDraft, subscribeTitleChanges } from './document-title-session';
 import { pinFileDisplayId, findFileDisplayPath } from '@/lib/file-display-registry';
 import { fireAndForget } from '@/lib/fire-and-forget';
-import { subscribeDocumentBufferChanges } from './buffer-registry';
+import { subscribeDocumentBufferChanges } from './document-buffer-events';
 import {
   applyLoadedContent,
   discardUnsavedLocalChanges,

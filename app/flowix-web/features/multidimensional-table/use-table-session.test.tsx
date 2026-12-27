@@ -712,3 +712,23 @@ it('coalesces unresolved ordinary events while retaining the owning notebook mov
     expect(mocks.scan.mock.calls.length).toBeLessThanOrEqual(3);
   } finally { act(() => root.unmount()); }
 });
+
+it('reuses the saved standalone envelope only for an exact write and adopts a merged revision', async () => {
+  const { writeTableSessionDocument } = await import('./table-session-document');
+  const { summarizeFolderCollectionSource } = await import('@features/collection/public/folder-api');
+  const document = createTableDocument();
+  const source = serializeTableDocument(document);
+  const input = { document, source, domain: null, filePath: '/notebook/table.index.yaml', notebookPath: '/notebook' };
+  mocks.write.mockImplementationOnce(async ({ content }) => ({ status: 'saved', content }));
+  const exact = await writeTableSessionDocument(input);
+  if (exact.status !== 'saved') throw new Error('expected saved document');
+  expect(exact.envelope).toBeDefined();
+  expect(summarizeFolderCollectionSource(exact.content, exact.envelope)).toEqual(summarizeFolderCollectionSource(exact.content));
+  const merged = addCalendarDateView(document).document;
+  mocks.write.mockResolvedValueOnce({ status: 'saved', content: serializeTableDocument(merged), merged: true });
+  const changed = await writeTableSessionDocument(input);
+  if (changed.status !== 'saved') throw new Error('expected merged document');
+  expect(changed.envelope).toBeUndefined();
+  expect(changed.document.collection.revision).toBe(merged.collection.revision);
+  expect(changed.document.views.items).toHaveLength(merged.views.items.length);
+});

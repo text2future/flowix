@@ -1,3 +1,4 @@
+import type { CollectionDocumentV2 } from './model';
 import { canonicalPath } from '@/lib/path';
 
 /**
@@ -17,6 +18,8 @@ export interface CollectionContentChange {
   notebookPath: string | null;
   /** 落盘后的最终内容（可能是合并结果）。 */
   content: string;
+  /** Only supplied when the saved bytes match this complete v2 document. */
+  envelope?: CollectionDocumentV2;
 }
 
 const subscribers = new Set<(change: CollectionContentChange) => void>();

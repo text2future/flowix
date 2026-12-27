@@ -3,6 +3,7 @@ import { preferences as tauriPreferences } from '@platform/tauri/client';
 import {
   DEFAULT_USER_SETTINGS,
   DEFAULT_AI_MEMORY_LOCATIONS,
+  memorySubfolder,
   BLOCK_BASE_SPACING_MIN,
   BLOCK_BASE_SPACING_MAX,
   type AiMemoryLocation,
@@ -159,33 +160,26 @@ function normalizeAiMemoryLocations(value: unknown): AiMemoryLocation[] {
     .filter((location) => location.id === 'general' || byId.has(location.id))
     .map((location) => byId.get(location.id) ?? { ...location });
   const custom = [...byId.values()].filter((location) => !DEFAULT_AI_MEMORY_LOCATIONS.some(({ id }) => id === location.id));
-  return [...builtins, ...custom].slice(0, 32);
+  // Keep room for all 31 custom entries allowed before file locations were added.
+  return [...builtins, ...custom].slice(0, 36);
 }
 
 function initialAiMemoryLocations(value: unknown, legacyFolder: unknown): AiMemoryLocation[] {
   const locations = normalizeAiMemoryLocations(value);
   const legacy = normalizeAiMemoryFolder(legacyFolder).trim();
   const root = legacy || 'Memory';
-  const oldDefaultSuffix: Record<string, string> = {
-    general: '通用',
-    solution: '方案',
-    workflow: '工作流',
-  };
-
   if (Array.isArray(value) && value.some((item) => item && typeof item === 'object')) {
-    return locations.map((location) => {
-      const suffix = oldDefaultSuffix[location.id];
-      const previousDefault = suffix ? `${root}/${suffix}` : '';
-      if (previousDefault && location.path === previousDefault) {
-        return { ...location, path: '' };
-      }
-      return location;
-    });
+    // A saved localized subfolder may have been pinned before a language change.
+    return locations.map((location) =>
+      location.id === 'general' && location.path === root + '/通用'
+        ? { ...location, path: '' }
+        : location,
+    );
   }
 
   return DEFAULT_AI_MEMORY_LOCATIONS.map((location) => ({
     ...location,
-    path: legacy && legacy !== 'Memory' ? legacy : '',
+    path: location.id === 'general' && legacy !== 'Memory' ? legacy : '',
   }));
 }
 
@@ -527,6 +521,19 @@ export const useUserSettingsStore = create<UserSettingsState>((set, get) => ({
 
   updateSettings: (updates) => {
     const prev = get().settings;
+    // Persist the previous folders in the same patch as the new UI language.
+    // Only implicit, localized paths need pinning. Never restore deleted rows.
+    if (updates.language && updates.language !== prev.language) {
+      const root = prev.aiMemoryFolder.trim() || 'Memory';
+      const locations = updates.aiMemoryLocations ?? prev.aiMemoryLocations;
+      const pinned = locations.map((location) => {
+        const suffix = memorySubfolder(location.id, prev.language);
+        return suffix && !location.path.trim() ? { ...location, path: root + '/' + suffix } : location;
+      });
+      if (pinned.some((location, index) => location !== locations[index])) {
+        updates = { ...updates, aiMemoryLocations: pinned };
+      }
+    }
     const next = shareUnchangedSettings(prev, sanitizeSettings(mergeSettings(prev, updates)));
     if (next === prev) return Promise.resolve();
     set({ settings: next });

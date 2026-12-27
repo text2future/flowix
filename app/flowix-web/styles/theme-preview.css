@@ -91,11 +91,12 @@
 	border-color: color-mix(in oklch, #ffffff 18%, transparent);
 }
 
+.notebook-menu-logo > svg > path:first-of-type {
+	fill: currentColor;
+}
 
-
-/* 中间列顶部的产品图标: 深色模式使用单色白版，保留 PNG 的透明背景。 */
-:is([data-theme="dark"], [data-theme="mist"], [data-theme="ayu-mirage"]) .product-icon {
-	filter: brightness(0) invert(0.82);
+.notebook-menu-logo > svg > path:not(:first-of-type) {
+	fill: var(--background);
 }
 
 .memo-list-view-tab-icon > svg {

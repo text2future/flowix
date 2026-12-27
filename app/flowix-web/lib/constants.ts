@@ -84,7 +84,21 @@ export const DEFAULT_AI_MEMORY_LOCATIONS: AiMemoryLocation[] = [
   { id: 'general', name: '通用记忆文档保存至', path: '' },
   { id: 'solution', name: '方案', path: '' },
   { id: 'workflow', name: '工作流', path: '' },
+  { id: 'output', name: '输出产物', path: '' },
+  { id: 'resources', name: '参考资料', path: '' },
+  { id: 'temp', name: '临时文件', path: '' },
+  { id: 'task', name: '任务记录', path: '' },
 ];
+
+export function memorySubfolder(id: string, language: AppLanguage): string | undefined {
+  const zh = language === 'zh-CN';
+  switch (id) {
+    case 'solution': return zh ? '方案' : 'Solutions';
+    case 'workflow': return zh ? '工作流' : 'Workflows';
+    case 'task': return zh ? '任务' : 'Tasks';
+    default: return undefined;
+  }
+}
 
 export interface UserSettings {
   personalize: PersonalizeConfig;

@@ -72,8 +72,10 @@ const startupGzipBytes = startupGraph.gzip;
 // 那 168KB 差额是清单把「已被动态 chunk 承载的共享块」也算进了启动图。
 // 2026-12-10 1.6.9 多维表格交互增加启动图 4,670 raw / 89 gzip；保留约 0.4% 实测余量。
 // 2026-12-16 1.6.10 实测 1,021,953 raw / 316,358 gzip；预算保留约 0.2% 余量。
-const STARTUP_RAW_BUDGET = 1_024_000;
-const STARTUP_GZIP_BUDGET = 317_000;
+// 2026-12-27 笔记本待办页（todos）的 zh-CN 文案分片随主表进启动图，实测
+// 1,025,575 raw / 317,306 gzip；按实测保留约 0.2% 余量。
+const STARTUP_RAW_BUDGET = 1_028_000;
+const STARTUP_GZIP_BUDGET = 318_000;
 if (startupRawBytes > STARTUP_RAW_BUDGET) {
   failures.push(`desktop startup JavaScript is ${startupRawBytes} bytes, budget is ${STARTUP_RAW_BUDGET}`);
 }
@@ -151,8 +153,10 @@ if (startupGrammarKeys.length > 0) {
 // 554,207），按实测值上方约 1.7% 记录新基线；总量口径不变。
 // 2026-12-10 1.6.9 多维表格交互增加总 CSS 2,918 raw；保留约 0.2% 实测余量。
 // 2026-12-16 1.6.10 实测 644,870 raw / 96,187 gzip；按实测保留约 0.2% 余量。
-const CSS_RAW_BUDGET = 646_200;
-const CSS_GZIP_BUDGET = 96_400;
+// 2026-12-27 笔记本待办页（todos）组件样式进入总表，实测 645,448 raw /
+// 97,435 gzip；按实测保留约 0.2% 余量。
+const CSS_RAW_BUDGET = 647_000;
+const CSS_GZIP_BUDGET = 97_700;
 const cssFiles = new Set();
 for (const chunk of Object.values(manifest)) {
   for (const css of chunk.css ?? []) cssFiles.add(css);

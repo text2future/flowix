@@ -21,6 +21,8 @@ import type { WorkspaceSurfaceRendererData, WorkspaceSurfaceRenderContext, Works
 import { isLocalSkillMarketUiUrl, skillMarketLanguageForUrl, skillMarketOriginForUrl, skillMarketUrlForLanguage } from './skill-market-origin';
 import { useMarketBridge } from './use-market-bridge';
 import { MarketUiRenderer } from './market-ui-renderer';
+import { TodosSurface } from '@features/todos/public/todos-surface';
+import { todosNotebookIdForUrl } from '@shared/lib/todos-page-url';
 import { marketUiRootUrl, marketUiViewForUrl, type MarketUiView } from '@shared/lib/market-ui-url';
 
 const marketLogger = createLogger('skill-market');
@@ -87,6 +89,10 @@ export function WebRenderer(props: {
   context: WorkspaceSurfaceRenderContext;
 }) {
   const currentUrl = props.surface.runtime?.currentUrl ?? props.context.webNavigation?.getRuntime()?.currentUrl ?? props.surface.url;
+  const todoNotebookId = todosNotebookIdForUrl(currentUrl);
+  if (todoNotebookId) {
+    return <TodosSurface key={currentUrl} notebookId={todoNotebookId} context={props.context} />;
+  }
   const view = marketUiViewForUrl(currentUrl);
   return view ? <MarketUiRenderer view={view} context={props.context} /> : <WebPageRenderer {...props} />;
 }

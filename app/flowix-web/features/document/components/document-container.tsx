@@ -7,6 +7,7 @@ import { useEffect, useCallback, useLayoutEffect, useRef, useMemo, useState } fr
 import {
   captureLatestDocumentContent,
   hasDocumentUnsavedChanges,
+  saveDocumentContent,
 } from '@features/document/store/document-session-service';
 import { useDocumentStore } from '@features/document/store/document-store';
 import { markDocumentOpenTrace } from '@/lib/document-open-perf';
@@ -24,9 +25,12 @@ import { pushHandler } from '@/lib/shortcuts';
 import { getWorkspaceMemoState } from '@features/memo/public/workspace-api';
 import { getDocumentResourceContext } from '@features/document/public/resource-context';
 import { toast } from '@/lib/toast';
+import { todos as todosApi } from '@platform/tauri/client';
 import { files, product } from '@platform/tauri/client/desktop';
 import { externalDocuments } from '@platform/tauri/client/memos';
 import { notes } from '@platform/tauri/client/notes';
+import { publishTodoDocumentTitleEdited, setTodoDocumentTitle, todoIdFromPath } from '@shared/lib/todo-document';
+import { acceptBackgroundDocumentContent } from '@features/document/public/workspace-api';
 import { markdownFilenameForTitle, renameMarkdownTitle } from '@features/document/use-cases/local-document-operations';
 import {
   initialDocumentContainerState,
@@ -36,6 +40,7 @@ import { useDocumentContent } from '@features/document/components/session/use-do
 import { useDocumentAutosave } from '@features/document/components/session/use-document-autosave';
 import { DocumentContentBoundary } from './session/document-content-boundary';
 import { useDocumentMetainfo } from './session/use-document-metainfo';
+import { useTodoDocumentTitleForEditor } from './session/use-todo-document-title';
 import { useExternalDocumentChangeWatch } from '@features/document/components/session/use-external-document-change-watch';
 import {
   LazyDocumentEditor,
@@ -127,6 +132,8 @@ export function DocumentContainer({
   const documentIdentity = getDocumentSession(
     documentIdentityFromFile({ path: filePath, displayId }),
   ).identity;
+  // Task documents display their task name instead of the stable id filename.
+  const todoDocumentTitle = useTodoDocumentTitleForEditor(documentIdentity);
   // An open surface owns its runtime file identity. Reconciliation derives the
   // live set from the column stores, which still describe the old path while a
   // move (A → B) settles; reclaiming this identity would drop the load already
@@ -392,6 +399,7 @@ export function DocumentContainer({
     ) return null;
 
     const currentPath = getCurrentFilePath();
+    if (todoIdFromPath(currentPath)) return null;
     const currentFilename = fileNameFromPath(currentPath);
     if (currentFilename !== expectedFilename) {
       throw new Error(t('document.save.externalChanged'));
@@ -434,6 +442,48 @@ export function DocumentContainer({
     isExternalDocument,
     resolvedExternalDisplayId,
     t,
+  ]);
+
+  const commitTaskTitle = useCallback(async (requestedTitle: string): Promise<string | null> => {
+    const currentPath = getCurrentFilePath();
+    const todoId = todoIdFromPath(currentPath);
+    const notebookId = getAttachmentNotebookId();
+    const { rootPath } = getAttachmentContext();
+    if (!todoId || !notebookId || !rootPath) return null;
+    const title = requestedTitle.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!title) return null;
+    // The task update rewrites the document from the database row, so flush
+    // any live body draft first; otherwise the stale disk copy would win.
+    const pending = flushPendingEditorChanges();
+    const buffer = getBuffer(documentIdentity);
+    const content = pending ?? buffer?.content;
+    if (content !== undefined && (pending !== null || hasDocumentUnsavedChanges(documentIdentity))) {
+      const saved = await saveDocumentContent({
+        identity: documentIdentity,
+        path: currentPath,
+        content,
+        scopePath: externalScopePath,
+        force: true,
+      });
+      if (!saved) return null;
+    }
+    try {
+      const saved = await todosApi.update(notebookId, todoId, { title });
+      setTodoDocumentTitle(currentPath, saved.title);
+      publishTodoDocumentTitleEdited(currentPath);
+      const nextContent = await externalDocuments.read(currentPath, rootPath);
+      acceptBackgroundDocumentContent(currentPath, nextContent);
+      return saved.title;
+    } catch {
+      return null;
+    }
+  }, [
+    documentIdentity,
+    externalScopePath,
+    flushPendingEditorChanges,
+    getAttachmentContext,
+    getAttachmentNotebookId,
+    getCurrentFilePath,
   ]);
 
   useEffect(() => {
@@ -564,12 +614,15 @@ export function DocumentContainer({
   }
 
   const hasMarkdownTitle = isExternalDocument && externalEditorMode === 'markdown';
+  const isTodoDocument = todoIdFromPath(filePath) !== null;
   const renameTitle: RenameDocumentTitle = commitExternalTitle;
   const documentHeader = hasMarkdownTitle ? (
     <MemoDocumentHeader
       titleRef={titleEditorRef}
       displayId={displayId}
       filename={memoFilename}
+      displayTitle={todoDocumentTitle}
+      onTaskTitleCommit={isTodoDocument ? commitTaskTitle : undefined}
       filePath={filePath}
       renameTitle={renameTitle}
       updatedAt={state.updatedAtDate}

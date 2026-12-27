@@ -10,6 +10,7 @@ import { resolveWorkspaceFileSurfaceKind, type FileBrowserContext, type Workspac
 import type { AgentTypeKey } from '@/types/agent';
 import { notebookRelativeDirectoryPath } from '@/lib/path';
 import { useI18n } from '@/lib/i18n';
+import { useTodoDocumentTitlesVersion } from '@shared/lib/todo-document';
 import { describeError } from '@/lib/friendly-error-message';
 import { toast } from '@/lib/toast';
 import { WorkspaceHeader } from './workspace-header';
@@ -38,6 +39,8 @@ export interface BrowserColumnHeaderProps {
 /** Secondary-session adapter; physical position does not select content features. */
 export function BrowserColumnHeader(props: BrowserColumnHeaderProps) {
   const { t } = useI18n();
+  // Task documents may resolve their title after the document loads.
+  useTodoDocumentTitlesVersion();
   const { current } = props;
   const navigation = useWorkspaceSessionNavigation('column-2');
   const notebooks = useShellNotebooks();

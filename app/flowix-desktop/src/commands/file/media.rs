@@ -42,6 +42,54 @@ fn image_mime_type(path: &Path) -> Option<&'static str> {
     }
 }
 
+fn can_preview_image_path(
+    path: &Path,
+    space_path: Option<&str>,
+    window_label: &str,
+    state: &State<'_, AppState>,
+) -> bool {
+    can_access_scoped_file(path, space_path, state)
+        || (can_access_document_path(path, window_label, state)
+            && !is_internal_notebook_path(path, state))
+}
+
+#[derive(serde::Serialize)]
+pub struct ImageAsset {
+    path: PathBuf,
+    revision: String,
+}
+
+/// Authorize the original image before the webview loads it through the asset protocol.
+#[tauri::command]
+pub async fn get_image_asset(
+    file_path: String,
+    space_path: Option<String>,
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+) -> Option<ImageAsset> {
+    crate::document_io::run("get_image_asset", move || {
+        let state = app.state::<AppState>();
+        image_mime_type(Path::new(&file_path))?;
+        let path = dunce::canonicalize(&file_path).ok()?;
+        if !can_preview_image_path(&path, space_path.as_deref(), window.label(), &state) {
+            return None;
+        }
+        let metadata = fs::metadata(&path).ok()?;
+        if !metadata.is_file() {
+            return None;
+        }
+        let modified_ns = metadata
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |duration| duration.as_nanos());
+        let revision = format!("{modified_ns}-{}", metadata.len());
+        Some(ImageAsset { path, revision })
+    })
+    .await
+    .ok()?
+}
+
 /// Read an in-scope image as a data URL so the webview can preview arbitrary
 /// user files without widening the Tauri asset-protocol scope.
 ///
@@ -60,10 +108,9 @@ pub async fn read_image_file(
         let state = app.state::<AppState>();
         let path = Path::new(&file_path);
         let mime = image_mime_type(path)?;
-        let authorized = can_access_scoped_file(path, space_path.as_deref(), &state)
-            || (can_access_document_path(path, window.label(), &state)
-                && !is_internal_notebook_path(path, &state));
-        if !authorized || !path.is_file() {
+        if !can_preview_image_path(path, space_path.as_deref(), window.label(), &state)
+            || !path.is_file()
+        {
             eprintln!("[read_image_file] refused file: {}", file_path);
             return None;
         }
@@ -77,13 +124,50 @@ pub async fn read_image_file(
     .ok()?
 }
 
-/// Read a downscaled, transparency-preserving PNG preview for an in-scope raster image.
+// Both callers validate the file scope and acquire a preview slot first.
+fn authorized_image_preview(
+    path: &Path,
+    max_dimension: u32,
+    allow_original_avif: bool,
+) -> Option<String> {
+    // The bundled image crate has no AVIF decoder. Let the WebView decode a
+    // bounded AVIF payload, never arbitrary files renamed with an .avif suffix.
+    if allow_original_avif && image_mime_type(path) == Some("image/avif") {
+        use std::io::Read;
+        const MAX_AVIF_BYTES: u64 = 8 * 1024 * 1024;
+        let file = fs::File::open(path).ok()?;
+        if file.metadata().ok()?.len() > MAX_AVIF_BYTES {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_AVIF_BYTES + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_AVIF_BYTES
+            || image::guess_format(&bytes).ok()? != image::ImageFormat::Avif
+        {
+            return None;
+        }
+        return Some(format!(
+            "data:image/avif;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ));
+    }
+    let preview = decode_image_preview(path, max_dimension).ok()?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png.into_inner())
+    ))
+}
+
+/// Read an in-scope PNG preview or a bounded AVIF for WebView decoding.
 /// Callers choose a bounded maximum dimension appropriate for its display size.
 #[tauri::command]
 pub async fn read_image_preview(
     file_path: String,
     space_path: Option<String>,
     max_dimension: Option<u32>,
+    allow_original_avif: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<Option<String>, String> {
     let path = Path::new(&file_path);
@@ -101,13 +185,7 @@ pub async fn read_image_preview(
         .map_err(|error| error.to_string())?;
     let preview = tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        let preview = decode_image_preview(&path, max_dimension).ok()?;
-        let mut png = std::io::Cursor::new(Vec::new());
-        preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
-        Some(format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(png.into_inner())
-        ))
+        authorized_image_preview(&path, max_dimension, allow_original_avif.unwrap_or(false))
     })
     .await
     .map_err(|error| error.to_string())?;
@@ -133,7 +211,7 @@ fn codex_generated_image_path(file_path: String) -> Option<PathBuf> {
     Some(path)
 }
 
-/// Read a downscaled preview from Codex's generated image directory.
+/// Read a preview from Codex's generated image directory.
 #[tauri::command]
 pub async fn read_codex_generated_image_preview(
     file_path: String,
@@ -147,13 +225,7 @@ pub async fn read_codex_generated_image_preview(
     let permit = slots.acquire_owned().await.ok()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
-        let preview = decode_image_preview(&path, max_dimension).ok()?;
-        let mut png = std::io::Cursor::new(Vec::new());
-        preview.write_to(&mut png, image::ImageFormat::Png).ok()?;
-        Some(format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(png.into_inner())
-        ))
+        authorized_image_preview(&path, max_dimension, true)
     })
     .await
     .ok()?
@@ -164,7 +236,15 @@ const MEDIA_PREVIEW_CONCURRENCY: usize = 1;
 const MEDIA_PREVIEW_CACHE_LIMIT_BYTES: u64 = 512 * 1024 * 1024;
 /// 图墙卡片按 `MEDIA_CARD_MIN_WIDTH`（160px）分列，宽度通常落在 160–200 CSS px。
 /// 384 覆盖 2 倍屏下最常见的一列宽度，再往上放大分辨率只增加解码内存与传输量。
+/// 图片（HEIC 回落）与视频首帧继续沿用原来的 Quick Look 源图尺寸。
+const MEDIA_THUMBNAIL_QL_SIZE: u32 = 480;
 const MEDIA_THUMBNAIL_DIMENSION: u32 = 384;
+/// 文档卡片（HTML/PDF/Office）与图片不同：Quick Look 输出的是整页缩小的画面，
+/// 384px 下正文只剩五六个像素高，再被 2 倍屏卡片放大就糊成一团。`-s` 越大输出源图越大，
+/// 所以先按 1024 取源图，再下采样到 768 作为最终尺寸（2 倍屏 224 CSS px 卡片够用；
+/// 竖版页面按高度 768 收口后宽度约 543px，3 倍屏下仍会略微放大）。
+const DOCUMENT_THUMBNAIL_QL_SIZE: u32 = 1024;
+const DOCUMENT_THUMBNAIL_DIMENSION: u32 = 768;
 /// 缓存里每 N 次写入才扫一次目录做裁剪：裁剪要 read_dir + 逐文件 metadata，
 /// 大图墙场景下缓存条目上万，频率过高会让单张缩略图的写入成本翻倍。
 const MEDIA_PREVIEW_PRUNE_INTERVAL: usize = 256;
@@ -204,7 +284,8 @@ impl MediaPreviewCancellation {
     }
 }
 
-/// Generate or reuse a small image/video thumbnail on a bounded blocking pool.
+/// Generate or reuse a small thumbnail for an image, video first frame, or document
+/// preview on a bounded blocking pool.
 /// The command returns a cache file path so the WebView loads the bytes through
 /// the asset protocol instead of transferring base64 data over IPC.
 #[tauri::command]
@@ -245,9 +326,11 @@ pub async fn get_media_thumbnail(
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
-    // v5：缩略图 640px→384px、PNG→WebP，旧缓存条目不可复用，升版让它们自然淘汰。
+    // v6：文档缩略图改为 768px 无损 WebP（旧缓存是 384px JPEG 72），旧条目不可复用。
+    // 图片与视频的缓存格式没变，继续用 v5，升级后不用整墙重生成。
+    let version = thumbnail_cache_version(is_document);
     let identity = format!(
-        "v5:{}:{}:{}:{}",
+        "{version}:{}:{}:{}:{}",
         path.display(),
         metadata.len(),
         modified_ns,
@@ -259,8 +342,9 @@ pub async fn get_media_thumbnail(
         .app_cache_dir()
         .map_err(|error| error.to_string())?
         .join("media-thumbnails");
-    // 扩展名必须跟随真实编码器：图片走 WebP，视频与文档预览走 JPEG。
-    let cache_extension = if is_image { "webp" } else { "jpg" };
+    // 扩展名必须跟随真实编码器：图片与文档预览走无损 WebP（文档以文字为主，
+    // 有损 JPEG 会把细字边缘抹平）；只有视频首帧保持 JPEG（照片类画面无损 WebP 体积过大）。
+    let cache_extension = thumbnail_cache_extension(is_video);
     let cache_path = cache_root.join(format!("{digest}.{cache_extension}"));
     if cache_path.is_file() {
         return Ok(Some(cache_path.to_string_lossy().into_owned()));
@@ -308,7 +392,7 @@ pub async fn get_media_thumbnail(
             write_video_thumbnail(&path, &output, &worker_cancellation)
         } else {
             // 文档预览（pdf/html/office…）走系统 Quick Look；失败返回 false，前端回落文件图标。
-            write_system_thumbnail(&path, &output, &worker_cancellation, false)
+            write_document_thumbnail(&path, &output, &worker_cancellation)
         }?;
         if generated {
             let writes = MEDIA_PREVIEW_CACHE_WRITES.fetch_add(1, Ordering::Relaxed) + 1;
@@ -334,6 +418,22 @@ pub fn cancel_media_thumbnail(request_id: String) {
         if let Some(request) = requests.get(&request_id) {
             request.cancel();
         }
+    }
+}
+
+fn thumbnail_cache_extension(is_video: bool) -> &'static str {
+    if is_video {
+        "jpg"
+    } else {
+        "webp"
+    }
+}
+
+fn thumbnail_cache_version(is_document: bool) -> &'static str {
+    if is_document {
+        "v6"
+    } else {
+        "v5"
     }
 }
 
@@ -423,7 +523,14 @@ fn write_image_thumbnail(
             if error.starts_with("MEDIA_PREVIEW_UNSUPPORTED:")
                 && matches!(extension.as_str(), "heic" | "heif" | "avif")
             {
-                write_system_thumbnail(source, output, cancellation, true)
+                write_system_thumbnail(
+                    source,
+                    output,
+                    cancellation,
+                    MEDIA_THUMBNAIL_QL_SIZE,
+                    MEDIA_THUMBNAIL_DIMENSION,
+                    ThumbnailEncoding::LosslessWebp,
+                )
             } else {
                 Err(error)
             }
@@ -436,7 +543,31 @@ fn write_video_thumbnail(
     output: &Path,
     cancellation: &MediaPreviewCancellation,
 ) -> Result<bool, String> {
-    write_system_thumbnail(source, output, cancellation, false)
+    write_system_thumbnail(
+        source,
+        output,
+        cancellation,
+        MEDIA_THUMBNAIL_QL_SIZE,
+        MEDIA_THUMBNAIL_DIMENSION,
+        ThumbnailEncoding::Jpeg(72),
+    )
+}
+
+/// 文档缩略图：整页比例缩小后的文字只能靠更高分辨率和无损编码保住可读性，
+/// 见 `DOCUMENT_THUMBNAIL_QL_SIZE` / `DOCUMENT_THUMBNAIL_DIMENSION`。
+fn write_document_thumbnail(
+    source: &Path,
+    output: &Path,
+    cancellation: &MediaPreviewCancellation,
+) -> Result<bool, String> {
+    write_system_thumbnail(
+        source,
+        output,
+        cancellation,
+        DOCUMENT_THUMBNAIL_QL_SIZE,
+        DOCUMENT_THUMBNAIL_DIMENSION,
+        ThumbnailEncoding::LosslessWebp,
+    )
 }
 
 /// Extensions that Quick Look can reasonably turn into a document preview thumbnail.
@@ -469,17 +600,26 @@ fn is_document_preview_path(path: &Path) -> bool {
     )
 }
 
+#[derive(Clone, Copy)]
+enum ThumbnailEncoding {
+    LosslessWebp,
+    Jpeg(u8),
+}
+
 fn write_system_thumbnail(
     source: &Path,
     output: &Path,
     cancellation: &MediaPreviewCancellation,
-    preserve_alpha: bool,
+    ql_size: u32,
+    max_dimension: u32,
+    encoding: ThumbnailEncoding,
 ) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
+        let size = ql_size.to_string();
         let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
         let mut child = std::process::Command::new("/usr/bin/qlmanage")
-            .args(["-t", "-s", "480", "-o"])
+            .args(["-t", "-s", size.as_str(), "-o"])
             .arg(directory.path())
             .arg(source)
             .stdout(Stdio::null())
@@ -521,15 +661,24 @@ fn write_system_thumbnail(
         if cancellation.is_cancelled() {
             return Ok(false);
         }
-        let preview = decode_image_preview(&thumbnail, MEDIA_THUMBNAIL_DIMENSION)?;
-        if preserve_alpha {
-            return write_thumbnail_webp(output, &preview, cancellation);
+        let preview = decode_image_preview(&thumbnail, max_dimension)?;
+        match encoding {
+            ThumbnailEncoding::LosslessWebp => write_thumbnail_webp(output, &preview, cancellation),
+            ThumbnailEncoding::Jpeg(quality) => {
+                write_thumbnail_jpeg(output, &preview.to_rgb8(), quality, cancellation)
+            }
         }
-        return write_thumbnail_jpeg(output, &preview.to_rgb8(), 72, cancellation);
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (source, output, cancellation, preserve_alpha);
+        let _ = (
+            source,
+            output,
+            cancellation,
+            ql_size,
+            max_dimension,
+            encoding,
+        );
         Ok(false)
     }
 }
@@ -691,4 +840,67 @@ pub async fn read_video_preview(
     })
     .await
     .ok()?
+}
+
+#[cfg(test)]
+mod conversation_preview_tests {
+    use super::*;
+
+    #[test]
+    fn document_and_image_thumbnails_keep_lossless_cache_extension() {
+        // 文档缩略图按无损 WebP 写盘，缓存扩展名必须与编码器一致，否则前端会按 JPEG 解码。
+        assert_eq!(thumbnail_cache_extension(false), "webp");
+        assert_eq!(thumbnail_cache_extension(true), "jpg");
+        assert!(DOCUMENT_THUMBNAIL_DIMENSION > MEDIA_THUMBNAIL_DIMENSION);
+        assert!(DOCUMENT_THUMBNAIL_QL_SIZE >= DOCUMENT_THUMBNAIL_DIMENSION);
+        // 只有文档换了编码与尺寸，缓存版本也只应让文档旧条目失效。
+        assert_eq!(thumbnail_cache_version(true), "v6");
+        assert_eq!(thumbnail_cache_version(false), "v5");
+    }
+
+    #[test]
+    fn document_thumbnail_is_written_as_lossless_webp() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("thumb.webp");
+        let cancel = MediaPreviewCancellation::new();
+        let image = image::DynamicImage::new_rgb8(256, 256);
+        assert!(write_thumbnail_webp(&output, &image, &cancel).unwrap());
+        let bytes = fs::read(&output).unwrap();
+        assert_eq!(&bytes[..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WEBP");
+        // VP8L 是 WebP 无损码流；有损码流会是 VP8。
+        assert!(bytes.windows(4).any(|chunk| chunk == b"VP8L"));
+    }
+
+    #[test]
+    fn avif_passthrough_requires_opt_in_signature_and_size_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("image.avif");
+        fs::write(&path, b"not an image").unwrap();
+        assert!(authorized_image_preview(&path, 128, true).is_none());
+        let header = b"\0\0\0\x18ftypavif\0\0\0\0avifmif1";
+        fs::write(&path, header).unwrap();
+        assert!(authorized_image_preview(&path, 128, false).is_none());
+        let data = authorized_image_preview(&path, 128, true).unwrap();
+        assert!(data.starts_with("data:image/avif;base64,"));
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(8 * 1024 * 1024 + 1)
+            .unwrap();
+        assert!(authorized_image_preview(&path, 128, true).is_none());
+    }
+
+    #[test]
+    fn ico_is_downscaled_to_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("image.ico");
+        image::DynamicImage::new_rgba8(64, 64).save(&path).unwrap();
+        let data = authorized_image_preview(&path, 32, false).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data.strip_prefix("data:image/png;base64,").unwrap())
+            .unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 32);
+    }
 }

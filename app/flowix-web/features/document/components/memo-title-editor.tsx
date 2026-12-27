@@ -44,6 +44,10 @@ type EditorAddablePropertyType = Exclude<TableFieldType, 'primary' | 'Note'>;
 interface MemoTitleEditorProps {
   displayId: string;
   filename: string;
+  /** Committed task name shown instead of the filename-derived title (task documents). */
+  displayTitle?: string | null;
+  /** Commits an edited task title through the task API instead of renaming the file. */
+  onTaskTitleCommit?: (title: string) => Promise<string | null>;
   /** Absolute note path; drives the note icon entry in the property actions bar. */
   filePath?: string;
   renameTitle: RenameDocumentTitle;
@@ -77,6 +81,8 @@ export interface MemoTitleEditorHandle {
 export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditorProps>(function MemoTitleEditor({
   displayId,
   filename,
+  displayTitle = null,
+  onTaskTitleCommit,
   filePath,
   renameTitle,
   editable,
@@ -129,10 +135,23 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     };
   }, [propertyFields, t]);
   const { snapshot } = session;
-  const titleInput = useComposingValue(
-    snapshot.draft,
-    (value) => session.setDraft(value.replace(/[\r\n]+/g, ' ')),
-  );
+  const taskTitleMode = Boolean(onTaskTitleCommit);
+  const [taskTitleDraft, setTaskTitleDraft] = useState<string | null>(null);
+  const taskTitleCommittingRef = useRef(false);
+  const skipTaskBlurCommitRef = useRef(false);
+  // Task documents keep an immutable id filename: displayTitle carries the
+  // committed task name and edits are committed through the task API instead
+  // of renaming the file.
+  const overrideTitle = displayTitle?.trim() ? displayTitle : null;
+  const displayedTitle = taskTitleMode
+    ? (taskTitleDraft ?? overrideTitle ?? snapshot.draft)
+    : (overrideTitle ?? snapshot.draft);
+  const setTitleDraft = useCallback((value: string) => {
+    const next = value.replace(/[\r\n]+/g, ' ');
+    if (taskTitleMode) setTaskTitleDraft(next);
+    else session.setDraft(next);
+  }, [session, taskTitleMode]);
+  const titleInput = useComposingValue(displayedTitle, setTitleDraft);
 
   const closePropertyPopups = useCallback(() => {
     setPropertyPickerOpen(false);
@@ -289,22 +308,72 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
       : (textareaRef.current?.value.length ?? 0));
   }, [focusAt, useDocumentSelection]);
 
+  const commitTaskTitleValue = useCallback(async (raw: string): Promise<boolean> => {
+    if (!onTaskTitleCommit) return false;
+    const title = raw.replace(/[\r\n]+/g, ' ').trim();
+    if (!title) {
+      toast.error(t('document.save.titleEmpty'));
+      return false;
+    }
+    if (title === (overrideTitle ?? '').trim()) {
+      setTaskTitleDraft(null);
+      return true;
+    }
+    if (taskTitleCommittingRef.current) return false;
+    taskTitleCommittingRef.current = true;
+    try {
+      const saved = await onTaskTitleCommit(title);
+      if (!saved) {
+        toast.error(t('document.save.titleFailed'));
+        return false;
+      }
+      setTaskTitleDraft(null);
+      return true;
+    } finally {
+      taskTitleCommittingRef.current = false;
+    }
+  }, [onTaskTitleCommit, overrideTitle, t]);
+
+  const commitTitle = useCallback((options?: { expectBodyMutation?: boolean }) => (
+    taskTitleMode
+      ? commitTaskTitleValue(taskTitleDraft ?? displayedTitle)
+      : session.commit(options)
+  ), [commitTaskTitleValue, displayedTitle, session, taskTitleDraft, taskTitleMode]);
+
+  const handleTitleBlur = useCallback(() => {
+    if (skipTaskBlurCommitRef.current) {
+      skipTaskBlurCommitRef.current = false;
+      return;
+    }
+    void commitTitle();
+  }, [commitTitle]);
+
   const appendBodyLine = useCallback(async (title: string) => {
     if (bodyMergeRef.current) return bodyMergeRef.current;
     const currentTitle = useDocumentSelection
-      ? (documentTitleRef.current?.textContent ?? snapshot.draft)
-      : (textareaRef.current?.value ?? snapshot.draft);
+      ? (documentTitleRef.current?.textContent ?? displayedTitle)
+      : (textareaRef.current?.value ?? displayedTitle);
     const caretPosition = currentTitle.length;
-    session.setDraft(`${currentTitle}${title}`);
-    const merge = session.commit({ expectBodyMutation: true }).then((saved) => {
-      if (saved) requestAnimationFrame(() => focusAt(caretPosition));
-      return saved;
-    }).finally(() => {
-      if (bodyMergeRef.current === merge) bodyMergeRef.current = null;
-    });
+    let merge: Promise<boolean>;
+    if (taskTitleMode) {
+      merge = commitTaskTitleValue(`${currentTitle}${title}`).then((saved) => {
+        if (saved) requestAnimationFrame(() => focusAt(caretPosition));
+        return saved;
+      }).finally(() => {
+        if (bodyMergeRef.current === merge) bodyMergeRef.current = null;
+      });
+    } else {
+      session.setDraft(`${currentTitle}${title}`);
+      merge = session.commit({ expectBodyMutation: true }).then((saved) => {
+        if (saved) requestAnimationFrame(() => focusAt(caretPosition));
+        return saved;
+      }).finally(() => {
+        if (bodyMergeRef.current === merge) bodyMergeRef.current = null;
+      });
+    }
     bodyMergeRef.current = merge;
     return merge;
-  }, [focusAt, session, snapshot.draft, useDocumentSelection]);
+  }, [commitTaskTitleValue, displayedTitle, focusAt, session, taskTitleMode, useDocumentSelection]);
 
   useImperativeHandle(ref, () => ({
     focusEnd,
@@ -326,10 +395,10 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
   useLayoutEffect(() => {
     if (!useDocumentSelection || documentTitleComposingRef.current) return;
     const element = documentTitleRef.current;
-    if (element && element.textContent !== snapshot.draft) {
-      element.textContent = snapshot.draft;
+    if (element && element.textContent !== displayedTitle) {
+      element.textContent = displayedTitle;
     }
-  }, [snapshot.draft, useDocumentSelection]);
+  }, [displayedTitle, useDocumentSelection]);
 
   useLayoutEffect(() => {
     if (useDocumentSelection) return;
@@ -373,7 +442,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
   const getDocumentSelection = useCallback(() => {
     const element = documentTitleRef.current;
     const selection = window.getSelection();
-    const value = element?.textContent ?? snapshot.draft;
+    const value = element?.textContent ?? displayedTitle;
     if (!element || !selection || selection.rangeCount === 0) {
       return { value, start: value.length, end: value.length };
     }
@@ -392,17 +461,17 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
       start: beforeStart.toString().length,
       end: beforeEnd.toString().length,
     };
-  }, [snapshot.draft]);
+  }, [displayedTitle]);
 
   const getTitleSelection = useCallback(() => {
     if (useDocumentSelection) return getDocumentSelection();
 
     const element = textareaRef.current;
-    const value = element?.value ?? snapshot.draft;
+    const value = element?.value ?? displayedTitle;
     const start = element?.selectionStart ?? value.length;
     const end = element?.selectionEnd ?? start;
     return { value, start, end };
-  }, [getDocumentSelection, snapshot.draft, useDocumentSelection]);
+  }, [getDocumentSelection, displayedTitle, useDocumentSelection]);
 
   const handleTitlePaste = useCallback((event: ReactClipboardEvent<HTMLDivElement | HTMLTextAreaElement>) => {
     if (!editable || documentTitleComposingRef.current) return;
@@ -422,12 +491,12 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
     const nextTitle = `${selection.value.slice(0, selection.start)}${split.titleLine}${selection.value.slice(selection.end)}`;
 
     event.preventDefault();
-    session.setDraft(nextTitle);
+    setTitleDraft(nextTitle);
     requestAnimationFrame(() => focusAt(selection.start + split.titleLine.length));
     if (split.body.text || split.body.html || split.body.files.length > 0) {
       onPasteToBody?.(split.body);
     }
-  }, [editable, focusAt, getTitleSelection, onPasteToBody, session]);
+  }, [editable, focusAt, getTitleSelection, onPasteToBody, setTitleDraft]);
 
   const handleDocumentTitleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (documentTitleComposingRef.current || titleInput.isComposingKeyboardEvent(event.nativeEvent)) return;
@@ -441,7 +510,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
         onMoveToBody({ insertEmptyLine: false });
         return;
       }
-      void session.commit();
+      void commitTitle();
       onMoveToBody({ insertEmptyLine: false });
     } else if (!editable) {
       return;
@@ -449,17 +518,29 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
       event.preventDefault();
       const nextTitle = selection.value.slice(0, selection.start);
       const trailingContent = selection.value.slice(selection.end);
-      session.setDraft(nextTitle);
-      void session.commit({ expectBodyMutation: true });
+      if (taskTitleMode) {
+        setTaskTitleDraft(null);
+        void commitTaskTitleValue(nextTitle).then((saved) => {
+          if (!saved) setTaskTitleDraft(nextTitle);
+        });
+      } else {
+        session.setDraft(nextTitle);
+        void session.commit({ expectBodyMutation: true });
+      }
       onMoveToBody({
         trailingContent,
         insertEmptyLine: true,
       });
     } else if (event.key === 'Escape') {
-      session.cancel();
+      if (taskTitleMode) {
+        skipTaskBlurCommitRef.current = true;
+        setTaskTitleDraft(null);
+      } else {
+        session.cancel();
+      }
       event.currentTarget.blur();
     }
-  }, [allowReadOnlyBoundaryNavigation, editable, getDocumentSelection, onMoveToBody, session, titleInput]);
+  }, [allowReadOnlyBoundaryNavigation, commitTaskTitleValue, commitTitle, editable, getDocumentSelection, onMoveToBody, session, taskTitleMode, titleInput]);
 
   return (
     <div className="memo-title-shell">
@@ -668,16 +749,16 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
           className="memo-title-editor memo-title-editor--document-selection"
           onInput={(event) => {
             if (documentTitleComposingRef.current) return;
-            session.setDraft((event.currentTarget.textContent ?? '').replace(/[\r\n]+/g, ' '));
+            setTitleDraft(event.currentTarget.textContent ?? '');
           }}
           onCompositionStart={() => {
             documentTitleComposingRef.current = true;
           }}
           onCompositionEnd={(event) => {
             documentTitleComposingRef.current = false;
-            session.setDraft((event.currentTarget.textContent ?? '').replace(/[\r\n]+/g, ' '));
+            setTitleDraft(event.currentTarget.textContent ?? '');
           }}
-          onBlur={() => void session.commit()}
+          onBlur={handleTitleBlur}
           onPaste={handleTitlePaste}
           onKeyDown={handleDocumentTitleKeyDown}
         />
@@ -693,7 +774,7 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
         onChange={titleInput.onChange}
         onCompositionStart={titleInput.onCompositionStart}
         onCompositionEnd={titleInput.onCompositionEnd}
-        onBlur={() => void session.commit()}
+        onBlur={handleTitleBlur}
         onPaste={handleTitlePaste}
         onKeyDown={(event) => {
           if (titleInput.isComposingKeyboardEvent(event.nativeEvent)) return;
@@ -708,31 +789,43 @@ export const MemoTitleEditor = forwardRef<MemoTitleEditorHandle, MemoTitleEditor
               onMoveToBody({ insertEmptyLine: false });
               return;
             }
-            void session.commit();
+            void commitTitle();
             onMoveToBody({ insertEmptyLine: false });
           } else if (!editable) {
             return;
           } else if (event.key === 'Enter') {
             event.preventDefault();
             const value = event.currentTarget.value;
-            const selectionStart = event.currentTarget.selectionStart ?? snapshot.draft.length;
+            const selectionStart = event.currentTarget.selectionStart ?? displayedTitle.length;
             const selectionEnd = event.currentTarget.selectionEnd ?? selectionStart;
             const nextTitle = value.slice(0, selectionStart);
             const trailingContent = value.slice(selectionEnd);
-            session.setDraft(nextTitle);
-            void session.commit({ expectBodyMutation: true });
+            if (taskTitleMode) {
+              setTaskTitleDraft(null);
+              void commitTaskTitleValue(nextTitle).then((saved) => {
+                if (!saved) setTaskTitleDraft(nextTitle);
+              });
+            } else {
+              session.setDraft(nextTitle);
+              void session.commit({ expectBodyMutation: true });
+            }
             onMoveToBody({
               trailingContent,
               insertEmptyLine: true,
             });
           } else if (event.key === 'Escape') {
-            session.cancel();
+            if (taskTitleMode) {
+              skipTaskBlurCommitRef.current = true;
+              setTaskTitleDraft(null);
+            } else {
+              session.cancel();
+            }
             event.currentTarget.blur();
           }
         }}
       />
       )}
-      {editable && snapshot.recoverableDraft != null && (
+      {!taskTitleMode && editable && snapshot.recoverableDraft != null && (
         <button
           type="button"
           className="text-xs text-muted-foreground hover:text-foreground"

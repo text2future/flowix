@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TrashIcon } from '@phosphor-icons/react';
 import { Plus } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import { DEFAULT_USER_SETTINGS, type AiMemoryLocation } from '@/lib/constants';
+import { DEFAULT_AI_MEMORY_LOCATIONS, DEFAULT_USER_SETTINGS, memorySubfolder, type AiMemoryLocation } from '@/lib/constants';
 import { useUserSettingsStore } from '@features/preferences/store/user-settings-store';
 import { FIELD_INPUT_CLASS, SectionHeader } from '@features/preferences/sections/primitives';
 import { useComposingValue } from '@shared/hooks/use-composing-value';
@@ -41,6 +41,17 @@ function fitScenarioTextarea(element: HTMLTextAreaElement | null): void {
 export function MemoryPreferencesTab() {
   const { t, language } = useI18n();
   const [pathDrafts, setPathDrafts] = useState<Record<string, string>>({});
+  const root = useUserSettingsStore((state) => state.settings.aiMemoryFolder.trim() || 'Memory');
+  const subfolder = (id: string) => root + '/' + memorySubfolder(id, language);
+  const defaults = new Map([
+    ['general', { name: t('preferences.memory.locations.general'), path: root }],
+    ['solution', { name: t('preferences.memory.locations.solution'), path: subfolder('solution') }],
+    ['workflow', { name: t('preferences.memory.locations.workflow'), path: subfolder('workflow') }],
+    ['output', { name: t('preferences.memory.locations.output'), path: 'Output' }],
+    ['resources', { name: t('preferences.memory.locations.resources'), path: 'Resources' }],
+    ['temp', { name: t('preferences.memory.locations.temp'), path: 'Temp' }],
+    ['task', { name: t('preferences.memory.locations.task'), path: subfolder('task') }],
+  ]);
   const locations = useUserSettingsStore((state) => state.settings.aiMemoryLocations);
   const personality = useUserSettingsStore((state) => state.settings.aiPersonality);
   const updateSettings = useUserSettingsStore((state) => state.updateSettings);
@@ -88,27 +99,10 @@ export function MemoryPreferencesTab() {
         </div>
         {locations.map((location) => {
           const isGeneral = location.id === 'general';
-          const nameKey = location.id === 'general'
-            ? 'preferences.memory.locations.general'
-            : location.id === 'solution'
-              ? 'preferences.memory.locations.solution'
-              : location.id === 'workflow'
-                ? 'preferences.memory.locations.workflow'
-                : null;
-          const usesDefaultBuiltinName = (location.id === 'general' && location.name === '通用记忆文档保存至')
-            || (location.id === 'solution' && location.name === '方案')
-            || (location.id === 'workflow' && location.name === '工作流');
-          const name = nameKey && usesDefaultBuiltinName ? t(nameKey) : location.name;
-          const pathPlaceholderKey = location.id === 'solution'
-            ? 'preferences.memory.locations.solutionPathPlaceholder'
-            : location.id === 'workflow'
-              ? 'preferences.memory.locations.workflowPathPlaceholder'
-              : 'preferences.memory.locations.pathPlaceholder';
-          const defaultPath = location.id === 'solution'
-            ? language === 'zh-CN' ? 'Memory/方案/' : 'Memory/Solutions/'
-            : location.id === 'workflow'
-              ? language === 'zh-CN' ? 'Memory/工作流/' : 'Memory/Workflows/'
-              : 'Memory/';
+          const builtin = DEFAULT_AI_MEMORY_LOCATIONS.find(({ id }) => id === location.id);
+          const preset = defaults.get(location.id);
+          const name = preset && location.name === builtin?.name ? preset.name : location.name;
+          const defaultPath = preset ? preset.path + '/' : '';
           const nameInputId = `ai-memory-name-${location.id}`;
           const pathInputId = `ai-memory-path-${location.id}`;
 
@@ -121,32 +115,39 @@ export function MemoryPreferencesTab() {
                 <span className="mb-1 block text-xs text-[var(--muted-foreground)] sm:hidden">
                   {t('preferences.memory.columns.scene')}
                 </span>
-                <Textarea
-                  id={nameInputId}
-                  ref={fitScenarioTextarea}
-                  aria-label={t('preferences.memory.locations.name')}
-                  className={`${FIELD_INPUT_CLASS} min-h-8 w-full resize-y rounded-xl py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
-                  rows={1}
-                  value={name}
-                  placeholder={t('preferences.memory.locations.namePlaceholder')}
-                  maxLength={30}
-                  autoComplete="off"
-                  onChange={(event) => {
-                    fitScenarioTextarea(event.currentTarget);
-                    const nameValue = event.target.value;
-                    if (!hasControlCharacter(nameValue) && !/[/\\]/.test(nameValue)) {
-                      updateLocation(location.id, { name: nameValue });
-                    }
-                  }}
-                  onBlur={() => {
-                    const nameValue = location.name.trim();
-                    if (!nameValue && (location.id === 'solution' || location.id === 'workflow')) {
-                      updateLocation(location.id, { name: location.id === 'solution' ? '方案' : '工作流' });
-                    } else if (nameValue !== location.name) {
-                      updateLocation(location.id, { name: nameValue });
-                    }
-                  }}
-                />
+                <div className="flex min-w-0 items-center gap-2">
+                  {preset && name && name !== preset.name && (
+                    <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-xs text-[var(--muted-foreground)]" title={preset.name}>
+                      {preset.name}
+                    </span>
+                  )}
+                  <Textarea
+                    id={nameInputId}
+                    ref={fitScenarioTextarea}
+                    aria-label={t('preferences.memory.locations.name')}
+                    className={`${FIELD_INPUT_CLASS} min-h-8 min-w-0 flex-1 resize-y rounded-xl py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+                    rows={1}
+                    value={name}
+                    placeholder={t('preferences.memory.locations.namePlaceholder')}
+                    maxLength={30}
+                    autoComplete="off"
+                    onChange={(event) => {
+                      fitScenarioTextarea(event.currentTarget);
+                      const nameValue = event.target.value;
+                      if (!hasControlCharacter(nameValue) && !/[/\\]/.test(nameValue)) {
+                        updateLocation(location.id, { name: nameValue });
+                      }
+                    }}
+                    onBlur={() => {
+                      const nameValue = location.name.trim();
+                      if (!nameValue && builtin) {
+                        updateLocation(location.id, { name: builtin.name });
+                      } else if (nameValue !== location.name) {
+                        updateLocation(location.id, { name: nameValue });
+                      }
+                    }}
+                  />
+                </div>
               </div>
               {!isGeneral && (
                 <label htmlFor={pathInputId} className="sr-only">
@@ -166,7 +167,7 @@ export function MemoryPreferencesTab() {
                     aria-label={isGeneral ? name : `${name || t('preferences.memory.locations.name')} ${t('preferences.memory.locations.path')}`}
                     className={`${FIELD_INPUT_CLASS} h-8 w-full ${language === 'zh-CN' ? 'pl-16' : 'pl-[88px]'}`}
                     value={pathDrafts[location.id] ?? (location.path || defaultPath)}
-                    placeholder={t(pathPlaceholderKey)}
+                    placeholder={t('preferences.memory.locations.pathPlaceholder')}
                     maxLength={512}
                     autoComplete="off"
                     spellCheck={false}
@@ -186,8 +187,12 @@ export function MemoryPreferencesTab() {
                       const path = location.path.trim().replace(/\/+$/, '');
                       if (path !== location.path) {
                         updateLocation(location.id, { path });
-                        setPathDrafts((drafts) => ({ ...drafts, [location.id]: path }));
                       }
+                      setPathDrafts((drafts) => {
+                        const next = { ...drafts };
+                        delete next[location.id];
+                        return next;
+                      });
                     }}
                   />
                 </div>

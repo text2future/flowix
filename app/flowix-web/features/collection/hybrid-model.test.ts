@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createFolderHybridCollectionContent } from './folder-collection';
+import { describe, expect, it, vi } from 'vitest';
+import { createFolderHybridCollectionContent, summarizeFolderCollectionSource } from './folder-collection';
 import YAML from 'yaml';
 import { createTableDocument, parseTableDocument, serializeTableDocument, addTableView } from '@features/multidimensional-table/model';
 import { createMediaLibrary, parseMediaLibrary } from '@features/media-library/model';
@@ -122,4 +122,18 @@ it.each(['notes', 'media', 'work_documents'] as const)('folder views are created
   expect(Object.keys(wire.payload.domains)).toEqual([domain]);
   expect(wire.payload.views.items).toHaveLength(1);
   expect(wire.payload.views.items[0].domain).toBe(domain);
+});
+
+it('parses each collection summary once while preserving all hybrid domains', () => {
+  const table = serializeTableDocument(createTableDocument());
+  const hybrid = buildHybridSource();
+  const parse = vi.spyOn(YAML, 'parse');
+  try {
+    expect(summarizeFolderCollectionSource(table).domains).toEqual(['notes']);
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(summarizeFolderCollectionSource(hybrid).domains).toEqual(['notes', 'media', 'work_documents']);
+    expect(parse).toHaveBeenCalledTimes(2);
+  } finally {
+    parse.mockRestore();
+  }
 });

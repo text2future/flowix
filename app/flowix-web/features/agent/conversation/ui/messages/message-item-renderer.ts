@@ -26,7 +26,8 @@ import {
   type MessageDisplayBudgetRole,
 } from "@features/agent/message/display-limits";
 import { createChevronIcon } from "@features/agent/conversation/ui/agent-conversation-icons";
-import { registerMessageDisposer } from "@features/agent/conversation/ui/messages/message-lifecycle";
+import { loadLocalImagePreview } from "./local-image-preview";
+import { disposeAgentConversationMessageTree, registerMessageDisposer } from "@features/agent/conversation/ui/messages/message-lifecycle";
 import {
   attachAgentMessageImagePreview,
   setAgentMessageImagePreviewSource,
@@ -43,6 +44,7 @@ export interface AgentConversationMessageElementResult {
 
 export interface AgentConversationMessageDisplayContext {
   language: AppLanguage;
+  getImageSpacePath?: (filePath: string) => string | null;
   getDisplayExpanded: (message: AgentMessage) => boolean;
   setDisplayExpanded: (messageId: string, expanded: boolean) => void;
   onForkMessage?: (message: AgentMessage) => void | Promise<void>;
@@ -502,12 +504,25 @@ function injectMarkdownBlock(
   insertBefore: Node | null,
   text: string,
   mathCopyLabel: string,
+  context: AgentConversationMessageDisplayContext,
 ): void {
   const html = renderAgentConversationMarkdownToHtml(text);
   if (!html) return;
   const fragment = parseHtmlFragment(html);
   prepareAgentConversationCodeBlockLabels(fragment);
   prepareAgentConversationMath(fragment, mathCopyLabel);
+  // Only finalized blocks survive the next streaming update.
+  if (insertBefore) {
+    for (const image of fragment.querySelectorAll<HTMLImageElement>("img[data-agent-local-image]")) {
+      const path = image.dataset.agentLocalImage!;
+      const fail = () => {
+        const label = context.language === "zh-CN" ? "图片加载失败" : "Image unavailable";
+        image.replaceWith(image.alt ? `${label} (${image.alt})` : label);
+      };
+      image.addEventListener("error", fail, { once: true });
+      loadLocalImagePreview(image, path, context.getImageSpacePath?.(path), fail);
+    }
+  }
   content.insertBefore(fragment, insertBefore);
 }
 
@@ -535,6 +550,7 @@ function renderIncrementalMarkdownDom(
   text: string,
   forceFinalize: boolean,
   mathCopyLabel: string,
+  context: AgentConversationMessageDisplayContext,
 ): void {
   let state = blockIncrementalState.get(content);
   if (!state) {
@@ -545,22 +561,27 @@ function renderIncrementalMarkdownDom(
     blockIncrementalState.set(content, state);
   }
 
+  const resetBlocks = () => {
+    content.querySelectorAll("img[data-agent-local-image]").forEach(disposeAgentConversationMessageTree);
+    content.replaceChildren(state.tailMarker);
+  };
+
   // 文本回退/前缀变化(编辑、compact 重建、展开切换改裁剪): 清空重建
   if (
     text.length < state.finalizedText.length ||
     !text.startsWith(state.finalizedText)
   ) {
     state.finalizedText = "";
-    content.replaceChildren(state.tailMarker);
+    resetBlocks();
   }
 
   if (forceFinalize) {
     // 完成态: 全量 re-parse 修正块切分错误。同一 text 已 finalize 过则跳过重建。
     if (state.finalizedText !== text) {
       state.finalizedText = "";
-      content.replaceChildren(state.tailMarker);
+      resetBlocks();
       if (text) {
-        injectMarkdownBlock(content, state.tailMarker, text, mathCopyLabel);
+        injectMarkdownBlock(content, state.tailMarker, text, mathCopyLabel, context);
         state.finalizedText = text;
       }
     }
@@ -574,7 +595,7 @@ function renderIncrementalMarkdownDom(
   const boundary = findFinalizableBlockBoundary(remaining);
   if (boundary > 0) {
     const newlyFinalized = remaining.slice(0, boundary);
-    injectMarkdownBlock(content, state.tailMarker, newlyFinalized, mathCopyLabel);
+    injectMarkdownBlock(content, state.tailMarker, newlyFinalized, mathCopyLabel, context);
     state.finalizedText += newlyFinalized;
   }
 
@@ -582,7 +603,7 @@ function renderIncrementalMarkdownDom(
   clearTailAfterMarker(state.tailMarker);
   const tail = text.slice(state.finalizedText.length);
   if (tail) {
-    injectMarkdownBlock(content, null, tail, mathCopyLabel);
+    injectMarkdownBlock(content, null, tail, mathCopyLabel, context);
   }
 }
 
@@ -616,6 +637,7 @@ export function renderAgentConversationBudgetedMarkdown(options: {
     display.text,
     forceFinalize,
     translate(context.language, "agent.chat.conversation.copyLatex"),
+    context,
   );
   if (role === "user") {
     renderUserMessageResourceCards(content);
@@ -653,6 +675,7 @@ export function createAgentConversationMessageElement(options: {
   language: AppLanguage;
   getReasoningCollapsed: (message: AgentMessage) => boolean;
   setReasoningCollapsed: (messageId: string, collapsed: boolean) => void;
+  getImageSpacePath?: (filePath: string) => string | null;
   getDisplayExpanded: (message: AgentMessage) => boolean;
   setDisplayExpanded: (messageId: string, expanded: boolean) => void;
   /** 消息是否仍在流式增长; 见 [renderAgentConversationBudgetedMarkdown]。 */
@@ -673,6 +696,7 @@ export function createAgentConversationMessageElement(options: {
     language,
     getDisplayExpanded,
     setDisplayExpanded,
+    getImageSpacePath: options.getImageSpacePath,
     onForkMessage: options.canFork ? options.onForkMessage : undefined,
   };
 

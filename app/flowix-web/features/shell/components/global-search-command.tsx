@@ -1,5 +1,6 @@
 'use client';
 
+import { useGlobalSearchResults } from './use-global-search-results';
 import { cn } from '@/lib/utils';
 import {
   Check,
@@ -16,7 +17,7 @@ import {
   PencilSimpleLineIcon,
   PushPin,
 } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Command,
   CommandDialog,
@@ -51,7 +52,6 @@ import {
   notes,
   tags,
   windows,
-  searchPdfs,
   type NoteSearchHit,
   type NoteTemplate,
   type PdfSearchHit,
@@ -117,66 +117,22 @@ function getPropertyFilterOperatorLabel(
 export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<NoteSearchHit[]>([]);
-  const [pdfHits, setPdfHits] = useState<PdfSearchHit[]>([]);
-  const [indexReady, setIndexReady] = useState(true);
+  const [composing, setComposing] = useState(false);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [propertyFilters, setPropertyFilters] = useState<PropertyFilterCondition[]>([]);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reqIdRef = useRef(0);
-
   const { selectedNotebook } = useGlobalSearchMemoViewModel();
+  const { hits, pdfHits, pending } = useGlobalSearchResults(
+    selectedNotebook?.id, open && !composing ? query : '',
+  );
 
-  // 关闭弹窗时清空 query
   useEffect(() => {
+    setQuery('');
+    setComposing(false);
     if (!open) {
-      setQuery('');
-      setHits([]);
-      setPdfHits([]);
-      setIndexReady(true);
       setFilterPanelOpen(false);
       setPropertyFilters([]);
     }
-  }, [open]);
-
-  // 切 notebook 时清掉旧结果
-  useEffect(() => {
-    setQuery('');
-    setHits([]);
-    setPdfHits([]);
-  }, [selectedNotebook?.id]);
-
-  // 防抖搜索: 150ms 后拉后端
-  useEffect(() => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-    const q = query.trim();
-    if (!q) {
-      setHits([]);
-      setPdfHits([]);
-      setIndexReady(true);
-      return;
-    }
-    const myReq = ++reqIdRef.current;
-    debounceRef.current = setTimeout(async () => {
-      // 笔记与 PDF 并行检索；任一失败不影响另一侧结果。
-      const [notesResult, pdfResult] = await Promise.allSettled([
-        selectedNotebook ? notes.search(selectedNotebook.id, q, 30) : Promise.resolve([]),
-        selectedNotebook ? searchPdfs(selectedNotebook.id, q, 20) : Promise.resolve([]),
-      ]);
-      // 期间用户可能又改了 query / 切了 notebook, 旧请求直接丢弃
-      if (myReq !== reqIdRef.current) return;
-      const res = notesResult.status === 'fulfilled' ? notesResult.value : [];
-      if (notesResult.status === 'rejected') logger.error('search failed', { error: notesResult.reason });
-      setHits(res);
-      setPdfHits(pdfResult.status === 'fulfilled' ? pdfResult.value : []);
-      setIndexReady(true);
-    }, 150);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [query, selectedNotebook?.id]);
+  }, [open, selectedNotebook?.id]);
 
   const showResults = query.trim().length > 0;
   const activePropertyFilterCount = propertyFilters.filter((filter) => (
@@ -228,6 +184,8 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
           placeholder={t('shell.commandPalette.placeholder')}
           value={query}
           onValueChange={setQuery}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
           // 弹窗打开时自动 focus 到 input ── cmdk 在 cmdk-root 上监听 ArrowUp/Down,
           // 事件从 input 冒泡上来; input 没 focus 时键盘事件到不了, ↑↓ 跨组跳格失效.
           autoFocus
@@ -329,7 +287,7 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
             <>
               <SearchResultsGroup
                 hits={hits}
-                indexReady={indexReady}
+                showEmpty={!pending && !composing && pdfHits.length === 0}
                 onPick={(hit) => {
                   if (selectedNotebook?.id === hit.notebookId) {
                     const path = joinNotebookMemoPath(selectedNotebook.path, hit.relativePath);
@@ -422,18 +380,14 @@ function RunningAgentConversationsGroup({ onClose }: RunningAgentConversationsGr
 
 interface SearchResultsGroupProps {
   hits: NoteSearchHit[];
-  indexReady: boolean;
+  showEmpty: boolean;
   onPick: (hit: NoteSearchHit) => void;
 }
 
-function SearchResultsGroup({ hits, indexReady, onPick }: SearchResultsGroupProps) {
+function SearchResultsGroup({ hits, showEmpty, onPick }: SearchResultsGroupProps) {
   const { t } = useI18n();
   if (hits.length === 0) {
-    return (
-      <CommandEmpty>
-        {!indexReady ? t('shell.commandPalette.empty.indexBuilding') : t('shell.commandPalette.empty.noMatches')}
-      </CommandEmpty>
-    );
+    return showEmpty ? <CommandEmpty>{t('shell.commandPalette.empty.noMatches')}</CommandEmpty> : null;
   }
   return (
     <CommandGroup heading={t('shell.commandPalette.searchResults')}>

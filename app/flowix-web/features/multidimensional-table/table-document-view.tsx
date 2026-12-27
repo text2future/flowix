@@ -17,6 +17,7 @@ import { useTableRecordWindow } from './use-table-record-window';
 import { useRecordRevealScroll } from './use-record-reveal-scroll';
 import { useTableViewManagement } from './use-table-view-management';
 import { tableColumns, type TableColumnStyle } from './table-view-config';
+import { tableColumnLayout } from './table-column-layout';
 import { TableColumnResize } from './table-column-resize';
 import { useColumnResizePreview } from './use-column-resize-preview';
 import { useTableTitle } from './use-table-title';
@@ -26,18 +27,12 @@ import { subscribeCollectionDatasetFilter } from '@features/collection/public/da
 import { useTableRecords } from './use-table-records';
 import { isTableDatabaseNote } from './table-database-filter';
 import {
-  ColorValueInput,
-  DateValueInput,
-  IconValueInput,
-  MultiSelectValueInput,
-  NotePropertyImageValue,
   PropertyValueTypographyContext,
   propertyImagePaths as imagePaths,
   propertyValueTypography,
-  SelectValueInput,
 } from '@features/document/public/table-property-input-api';
 import { DeletePresetDialog } from '@features/properties/public/delete-preset-dialog-api';
-import { NoteCreatePicker } from './note-create-picker';
+import { CalendarNotePopover } from './calendar-note-popover';
 import { collectionSessionKey } from '@/lib/collection-session-key';
 import { MultidimensionalTableLoadingSkeleton } from '@shared/ui/multidimensional-table-loading-skeleton';
 import { FlowixCheckbox } from '@shared/ui/flowix-checkbox';
@@ -54,7 +49,6 @@ import { CollectionAreaMenu } from '@shared/ui/collection-area-menu';
 import type { CollectionAreaMenuItem } from '@shared/ui/collection-area-menu';
 import { useTableAreaNotes } from './use-table-area-notes';
 import { toast } from '@/lib/toast';
-import { canonicalizePropertyKey } from '@features/properties/public/property-key-api';
 import { getAllPresets, type PropertyPreset } from '@features/document/public/property-model-api';
 import { usePropertyPresets } from '@features/properties/public/preset-api';
 import { createFileBrowserTarget } from '@features/workspace/public/browser-column-api';
@@ -112,9 +106,7 @@ import { TableIdentityMismatchScreen, TableLoadErrorScreen } from './table-view-
 import { useTableStructureCommands } from './use-table-structure-commands';
 import type { TableDocumentViewProps } from './table-document-view-props';
 import { TableFieldList } from './table-field-list';
-import { TableBooleanInput, TableNumberInput, TableRecordRow, TableRowSelectionCount } from './table-record-row';
-import { TableTagValueInput } from './table-tag-value-input';
-import { TableTextValueInput } from './table-text-value-input';
+import { TableRecordRow, TableRowSelectionCount } from './table-record-row';
 import { NOTE_CALENDAR_DATE_FIELDS, useCalendarController } from './use-calendar-controller';
 import { TableFieldEditorForm, TableFieldHeader, TablePresetMenu } from './table-field-header';
 import { CollectionViewMenu as TableViewMenu, useViewAddWizard } from '@features/collection/public/view-menu-api';
@@ -145,8 +137,6 @@ import {
   isoDate,
   noteKeyForRecord,
   SCROLL_PAGE_SIZE,
-  TABLE_ACTION_COLUMN_MIN_WIDTH,
-  TABLE_FIELD_WIDTHS,
 } from './table-view-helpers';
 
 
@@ -1111,16 +1101,23 @@ function TableDocumentViewSession({
     setPendingKanbanOption, setMatchingOpen, setFieldPanelHeaderId,
   });
   // Keep row props stable when loading another batch or updating unrelated UI state.
-  const tableViewFields = useMemo(() => {
-    const fields = document?.dataset.schema.fields ?? [];
-    return activeView?.layout === 'table'
-      ? fields.filter((field) => field.id === document?.dataset.schema.primary_field_id
-        || visibleFieldIds(activeView).includes(field.id))
-      : fields;
+  const { tableViewFields, visibleBuiltinFields } = useMemo(() => {
+    const schema = document?.dataset.schema;
+    const fields = schema?.fields ?? [];
+    if (activeView?.layout !== 'table') return { tableViewFields: fields, visibleBuiltinFields: [] };
+    const visible = new Set(visibleFieldIds(activeView));
+    return {
+      tableViewFields: fields.filter((field) => field.id === schema?.primary_field_id || visible.has(field.id)),
+      visibleBuiltinFields: BUILTIN_TABLE_FIELDS.filter((field) => visible.has(field.id)),
+    };
   }, [document?.dataset.schema, activeView]);
-  const visibleBuiltinFields = useMemo(() => activeView?.layout === 'table'
-    ? BUILTIN_TABLE_FIELDS.filter((field) => visibleFieldIds(activeView).includes(field.id))
-    : [], [activeView]);
+  const { columns: orderedTableWidths, widthById: columnWidthById, minWidth: tableMinWidth } = useMemo(() => tableColumnLayout(
+    [...tableViewFields, ...visibleBuiltinFields],
+    columnDrag.order,
+    columnStyles,
+    autoColumnWidths,
+    columnResizePreview?.viewId === activeViewId ? columnResizePreview : null,
+  ), [tableViewFields, visibleBuiltinFields, columnDrag.order, columnStyles, autoColumnWidths, columnResizePreview, activeViewId]);
   if (loadError) {
     if (reportPresentation) return null;
     return <TableLoadErrorScreen
@@ -1353,22 +1350,6 @@ function TableDocumentViewSession({
   const tableColumnCount = tableViewFields.length + visibleBuiltinFields.length + 2;
   const TABLE_LEADING_GUTTER_WIDTH = 48;
   const TABLE_TRAILING_INSET = 48;
-  const tableFieldWidths = tableViewFields.map((field) => ({
-    fieldId: field.id,
-    width: TABLE_FIELD_WIDTHS[field.type],
-  }));
-  tableFieldWidths.push(...visibleBuiltinFields.map((field) => ({
-    fieldId: field.id,
-    width: TABLE_FIELD_WIDTHS[field.type],
-  })));
-  for (const column of tableFieldWidths) {
-    const field = [...tableViewFields, ...visibleBuiltinFields].find((item) => item.id === column.fieldId);
-    if (field?.type !== 'URL' && autoColumnWidths[column.fieldId] !== undefined) column.width = autoColumnWidths[column.fieldId];
-    column.width = columnStyles[column.fieldId]?.style.width ?? column.width;
-    if (columnResizePreview?.viewId === activeViewId && columnResizePreview.fieldId === column.fieldId) column.width = columnResizePreview.width;
-  }
-  const orderedTableWidths = sortFields(tableFieldWidths, (field) => field.fieldId, columnDrag.order);
-  const tableMinWidth = tableFieldWidths.reduce((total, { width }) => total + width, TABLE_ACTION_COLUMN_MIN_WIDTH);
   /**
    * 版式与「表格实际需要的横向宽度」上抛给外壳（整页滚动用）：
    * 表格区带 `container-type: inline-size`，不再向父级贡献 max-content 宽度，
@@ -1531,7 +1512,7 @@ function TableDocumentViewSession({
           <colgroup>
             {/* Controls overflow into the leading gutter without taking data-column width. */}
             <col style={{ width: 0 }} />
-            {orderedTableWidths.map(({ fieldId, width }) => <col key={fieldId} style={{ width }} />)}
+            {orderedTableWidths.map(({ field, width }) => <col key={field.id} style={{ width }} />)}
             {/* The unsized action column absorbs remaining space; tableMinWidth reserves the action column’s minimum width. */}
             <col />
           </colgroup>
@@ -1586,7 +1567,7 @@ function TableDocumentViewSession({
                 </div>
                 <TableSortButton label={fieldLabel(field, propertyFields, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
               </div>
-              <TableColumnResize label={fieldLabel(field, propertyFields, t)} width={tableFieldWidths.find((column) => column.fieldId === field.id)!.width} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
+              <TableColumnResize label={fieldLabel(field, propertyFields, t)} width={columnWidthById.get(field.id) ?? 0} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
             </th>),
             ...visibleBuiltinFields.map((field) => {
               const builtinSchemaField: TableField = builtinPresetTableField(field.id) ?? {
@@ -1628,7 +1609,7 @@ function TableDocumentViewSession({
                 </div>
                 <TableSortButton label={builtinTableFieldLabel(field, t)} direction={tableSortDirection(activeView.sort, field.id)} disabled={!editable || saving} onClick={() => void toggleColumnSort(field.id)} />
               </div>
-              <TableColumnResize label={builtinTableFieldLabel(field, t)} width={tableFieldWidths.find((column) => column.fieldId === field.id)!.width} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
+              <TableColumnResize label={builtinTableFieldLabel(field, t)} width={columnWidthById.get(field.id) ?? 0} disabled={!editable || saving} onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width })} onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, width); }} />
             </th>;
             })], (cell) => String(cell.key), columnDrag.order)}
             <th className="multidimensional-table__column-action-header border-r border-[var(--border)] bg-[var(--document-bg)] px-2 text-left" aria-label="表格操作">
@@ -1737,14 +1718,11 @@ function TableDocumentViewSession({
           )}
           </>}
           columnResizeOverlay={<div className="multidimensional-table__column-resize-overlay">
-          {orderedTableWidths.map((column, index) => {
-            const field = tableViewFields.find((item) => item.id === column.fieldId);
-            const builtin = visibleBuiltinFields.find((item) => item.id === column.fieldId);
-            const label = field ? fieldLabel(field, propertyFields, t) : builtin ? builtinTableFieldLabel(builtin, t) : '';
-            const left = orderedTableWidths.slice(0, index + 1).reduce((sum, item) => sum + item.width, 0);
-            return <TableColumnResize key={column.fieldId} overlay label={label} width={column.width} style={{ left }} disabled={!editable || saving}
-              onPreview={(width) => setColumnResizePreview(width === null || !activeViewId ? null : { viewId: activeViewId, fieldId: column.fieldId, width })}
-              onCommit={(width) => { if (activeViewId) void commitColumnWidth(activeViewId, column.fieldId, width); }} />;
+          {orderedTableWidths.map(({ field, width, right }) => {
+            const label = 'iconKind' in field ? builtinTableFieldLabel(field, t) : fieldLabel(field, propertyFields, t);
+            return <TableColumnResize key={field.id} overlay label={label} width={width} style={{ left: right }} disabled={!editable || saving}
+              onPreview={(nextWidth) => setColumnResizePreview(nextWidth === null || !activeViewId ? null : { viewId: activeViewId, fieldId: field.id, width: nextWidth })}
+              onCommit={(nextWidth) => { if (activeViewId) void commitColumnWidth(activeViewId, field.id, nextWidth); }} />;
           })}
           </div>}
         />
@@ -2034,73 +2012,32 @@ function TableDocumentViewSession({
         />
       </PopoverContent>
     </Popover>
-    <Popover open={calendarAddOpen} onOpenChange={(open) => {
-      setCalendarAddOpen(open);
-      if (!open) {
-        calendarPendingCreatedNoteRef.current = null;
-        setCalendarEditingRecord(null);
-      }
-    }} anchorRect={calendarAddAnchorRect}>
-      <PopoverContent scrollable={false} side="right" align="start" sideOffset={8} fitViewport ignorePopoverOutside style={{ zIndex: 160 }} className="calendar-note-create-popover flex max-h-[min(424px,100vh)] w-[320px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl px-2 py-2 shadow-[0_4px_24px_-3px_rgb(0_0_0_/_0.24)]">
-        <NoteCreatePicker
-          value={calendarAddTitle} onChange={setCalendarAddTitle}
-          mode={calendarEditingRecord ? 'edit' : 'create'}
-          disabled={saving || !editable || (!calendarEditingRecord && !resolvedNotebookId)}
-          onCreate={calendarEditingRecord ? saveCalendarNoteEdit : createCalendarNote} onCancel={closeCalendarNoteDialog}
-          showCreateButton={false}
-          actionsLayout="column"
-          scrollTitleWithActions
-          actions={calendarCreateFields.length > 0 ? <div className="calendar-note-create-fields border-t border-[var(--border)]">
-            {calendarCreateFields.map((field) => {
-              const value = calendarCreatePropertyValues[field.id];
-              const inputClass = 'h-8 w-full rounded-md border-0 bg-transparent px-0 text-sm outline-none placeholder:text-[var(--input-placeholder)] focus:border-0 focus:bg-transparent focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50';
-              const setValue = (nextValue: unknown) => setCalendarCreatePropertyValues((current) => ({ ...current, [field.id]: nextValue }));
-              const options = field.options?.map((option) => ({ value: option.id, label: option.label })) ?? [];
-              const control = field.type === 'Boolean'
-                ? <TableBooleanInput value={value} disabled={saving} ariaLabel={fieldLabel(field, propertyFields, t)} onChange={setValue} />
-                : field.type === 'Select'
-                  ? <SelectValueInput value={String(value ?? '')} options={options} disabled={saving} variant="table" onChange={setValue} />
-                  : field.type === 'MultiSelect'
-                    ? <MultiSelectValueInput value={Array.isArray(value) ? value.map(String).join(', ') : ''} options={options} disabled={saving} variant="table" onChange={(next) => setValue(next.split(',').map((item) => item.trim()).filter(Boolean))} />
-                    : field.type === 'Date'
-                      ? <DateValueInput value={String(value ?? '')} disabled={saving} variant="table" onChange={setValue} />
-                      : field.type === 'Color'
-                        ? <ColorValueInput value={Array.isArray(value) ? value.map(String).join(', ') : ''} disabled={saving} variant="table" onChange={(next) => setValue(next ? next.split(',').map((item) => item.trim()).filter(Boolean) : [])} />
-                        : field.type === 'Icon'
-                          ? <IconValueInput value={String(value ?? '')} disabled={saving} variant="table" onChange={setValue} />
-                          : field.type === 'Tag'
-                            ? <TableTagValueInput value={Array.isArray(value) ? value.map(String) : []} disabled={saving} isNoteTags={canonicalizePropertyKey(field.property_key ?? '') === 'tags'} onChange={setValue} />
-                            : field.type === 'Text'
-                              ? <TableTextValueInput value={String(value ?? '')} disabled={saving} onChange={(next) => setValue(next ?? '')} />
-                              : field.type === 'Score'
-                                ? <TableNumberInput value={value} disabled={saving} placeholder="" min={0} max={100} stepSize={0.01} onChange={setValue} />
-                                : field.type === 'Number'
-                                  ? <TableNumberInput value={value} disabled={saving} placeholder="" onChange={setValue} />
-                                : field.type === 'Image'
-                                  ? <NotePropertyImageValue
-                                    value={value}
-                                    notebook={resolvedNotebookId && notebookPath ? { id: resolvedNotebookId, path: notebookPath } : undefined}
-                                    disabled={saving}
-                                    onChange={setValue}
-                                  />
-                                  : <input type="url" value={String(value ?? '')} disabled={saving} onChange={(event) => setValue(event.currentTarget.value)} className={inputClass} />;
-              return <div key={field.id} className="flex min-w-0 items-center gap-2 border-b border-[var(--border)] last:border-b-0">
-                <div className="w-fit min-w-[24%] max-w-[36%] shrink-0 truncate text-sm" title={fieldLabel(field, propertyFields, t)}>{fieldLabel(field, propertyFields, t)}</div>
-                <div className="multidimensional-table__cell-content calendar-note-create-field-input min-w-0 flex-1 px-1.5">{control}</div>
-              </div>;
-            })}
-          </div> : undefined}
-          footer={<div className="flex w-full shrink-0 gap-2 pt-2">
-            {!calendarEditingRecord && <Button type="button" variant="outline" size="lg" className="!h-8 flex-1 rounded-lg text-sm" disabled={saving} onClick={closeCalendarNoteDialog}>取消</Button>}
-            <Button type="button" size="lg" className="!h-8 flex-1 rounded-lg text-sm" disabled={saving || !editable || (!calendarEditingRecord && !resolvedNotebookId) || !calendarAddTitle.trim()} onClick={() => void (calendarEditingRecord ? saveCalendarNoteEdit() : createCalendarNote())}>
-              {saving && <LoaderCircle className="mr-1 h-3.5 w-3.5 flowix-spin" aria-hidden="true" />}
-              保存
-            </Button>
-            {calendarEditingRecord && <Button type="button" variant="outline" size="lg" className="!h-8 flex-1 rounded-lg text-sm" disabled={!noteForRecord(calendarEditingRecord)} onClick={() => openLinkedRecord(calendarEditingRecord.id)}>打开</Button>}
-          </div>}
-        />
-      </PopoverContent>
-    </Popover>
+    <CalendarNotePopover
+      open={calendarAddOpen}
+      anchorRect={calendarAddAnchorRect}
+      title={calendarAddTitle}
+      onTitleChange={setCalendarAddTitle}
+      editing={calendarEditingRecord !== null}
+      disabled={!editable || (!calendarEditingRecord && !resolvedNotebookId)}
+      saving={saving}
+      notebook={resolvedNotebookId && notebookPath ? { id: resolvedNotebookId, path: notebookPath } : undefined}
+      fields={calendarCreateFields}
+      values={calendarCreatePropertyValues}
+      fieldLabel={(field) => fieldLabel(field, propertyFields, t)}
+      onFieldChange={(id, value) => setCalendarCreatePropertyValues((current) => ({ ...current, [id]: value }))}
+      onOpenChange={(open) => {
+        setCalendarAddOpen(open);
+        if (!open) {
+          calendarPendingCreatedNoteRef.current = null;
+          setCalendarEditingRecord(null);
+        }
+      }}
+      onSave={calendarEditingRecord ? saveCalendarNoteEdit : createCalendarNote}
+      onCancel={closeCalendarNoteDialog}
+      onOpenNote={calendarEditingRecord && noteForRecord(calendarEditingRecord)
+        ? () => openLinkedRecord(calendarEditingRecord.id)
+        : undefined}
+    />
     <Dialog open={pendingSortedRowReorder !== null} onOpenChange={(open) => {
       if (!open) setPendingSortedRowReorder(null);
     }}>

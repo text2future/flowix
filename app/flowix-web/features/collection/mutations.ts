@@ -44,7 +44,7 @@ export async function mutateCollectionFile(options: {
     for (const operation of operations) operation.expectFollowupWrite(filePath);
     const updated = parseCollectionDocumentV2(result.content);
     const actualPreviousPath = `${resultRoot}/${result.previousRelativePath}`;
-    publishLocalCollectionChange({ notebookId: options.notebookId, previousPath: actualPreviousPath, fileDisplayId, indexSequence: result.indexSequence, item: {
+    publishLocalCollectionChange({ notebookId: options.notebookId, notebookPath: resultRoot, previousPath: actualPreviousPath, fileDisplayId, indexSequence: result.indexSequence, item: {
       ...item, indexSequence: result.indexSequence, collectionId: result.collectionId, relativePath: result.actualRelativePath,
       name: result.actualName, revision: result.actualRevision, properties: updated.collection.properties,
       updatedAt: updated.collection.updated_at,

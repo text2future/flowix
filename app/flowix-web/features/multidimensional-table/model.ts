@@ -1,5 +1,5 @@
 import type { PropertyFieldConfig } from '@/lib/constants';
-import { createCollectionMetadata, createUuidV7, parseCollectionSource, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
+import { createCollectionMetadata, createUuidV7, parseCollectionSource, serializeCollectionDocumentV2, validateCollectionMetadata, reviseCollection, hasOnlyKeys, isRecord, type CollectionDocumentV2, type CollectionMetadata, type CollectionSource } from '@features/collection/public/model-api';
 export { createUuidV7 } from '@features/collection/public/model-api';
 import { isTablePropertyKind } from '@/lib/property-types';
 import { normalizeCollectionLocation } from '@features/collection/public/dataset-filter-api';
@@ -537,8 +537,12 @@ export function validateTableDocument(parsed: unknown): MultidimensionalTableDoc
   };
 }
 
-export function serializeTableDocument(document: MultidimensionalTableDocument): string {
+export function tableEnvelope(document: MultidimensionalTableDocument): CollectionDocumentV2 {
   const { views } = validateTableDocument(document);
-  return serializeCollectionDocumentV2({ format: 'flowix.collection', schema_version: 2, collection: document.collection,
-    payload: { schema_version: 2, dataset: { ...document.dataset, schema: { ...document.dataset.schema, deleted_presets: undefined } }, views } });
+  return { format: 'flowix.collection', schema_version: 2, collection: document.collection,
+    payload: { schema_version: 2, dataset: { ...document.dataset, schema: { ...document.dataset.schema, deleted_presets: undefined } }, views } };
+}
+
+export function serializeTableDocument(document: MultidimensionalTableDocument): string {
+  return serializeCollectionDocumentV2(tableEnvelope(document));
 }

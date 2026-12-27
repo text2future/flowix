@@ -557,3 +557,78 @@ describe('MemoTitleEditor property controls', () => {
     expect(picker()).toBeNull();
   });
 });
+
+describe('MemoTitleEditor task document display title', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  function render(
+    displayTitle: string | null,
+    editable = false,
+    onTaskTitleCommit?: (title: string) => Promise<string | null>,
+  ) {
+    act(() => {
+      root.render(createElement(MemoTitleEditor, {
+        displayId: 'display:title-test',
+        filename: 'abcdefghijkl.md',
+        displayTitle,
+        onTaskTitleCommit,
+        renameTitle,
+        editable,
+        onMoveToBody: vi.fn(),
+      }));
+    });
+    return container.querySelector('textarea')!;
+  }
+
+  it('shows the task name instead of the id filename and stays read-only', () => {
+    const textarea = render('写周报');
+    expect(textarea.value).toBe('写周报');
+    expect(textarea.readOnly).toBe(true);
+    act(() => {
+      textarea.dispatchEvent(new Event('blur', { bubbles: true }));
+    });
+    expect(titleSession.setDraft).not.toHaveBeenCalled();
+    expect(renameTitle).not.toHaveBeenCalled();
+  });
+
+  it('follows the task name when it changes', () => {
+    render('写周报');
+    const textarea = render('写季度总结');
+    expect(textarea.value).toBe('写季度总结');
+  });
+
+  it('lets the task title be edited and commits through the task API instead of renaming', async () => {
+    const onTaskTitleCommit = vi.fn(async (title: string) => title);
+    const textarea = render('写周报', true, onTaskTitleCommit);
+    expect(textarea.value).toBe('写周报');
+    expect(textarea.readOnly).toBe(false);
+    setTextareaValue(textarea, '新标题');
+    textarea.setSelectionRange(3, 3);
+    await act(async () => {
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      dispatchKey(textarea, 'Enter', 13);
+      await Promise.resolve();
+    });
+    expect(onTaskTitleCommit).toHaveBeenCalledWith('新标题');
+    expect(titleSession.commit).not.toHaveBeenCalled();
+    expect(renameTitle).not.toHaveBeenCalled();
+  });
+
+  it('keeps the filename-derived title when no display title is supplied', () => {
+    const textarea = render(null, true);
+    expect(textarea.value).toBe('Original');
+  });
+});

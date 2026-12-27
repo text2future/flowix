@@ -392,6 +392,7 @@ export function createAgentRenderItem(
       : createAgentConversationMessageElement({
           message: renderItem.message,
           language: context.language,
+          getImageSpacePath: context.getImageSpacePath,
           getReasoningCollapsed: context.getReasoningCollapsed,
           setReasoningCollapsed: context.setReasoningCollapsed,
           getDisplayExpanded: context.getDisplayExpanded,

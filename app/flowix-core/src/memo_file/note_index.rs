@@ -8,7 +8,6 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use rusqlite::types::Value as SqlValue;
@@ -83,12 +82,10 @@ fn note_entry_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteEntry> {
     })
 }
 
-const SCHEMA_VERSION: i64 = 4;
 // Version 12 removes wiki reference syntax from derived titles and previews.
 // Version 13 drops 3/4/6/8-digit hex color tokens from derived tags, so all
 // notebooks must re-parse their Markdown once to prune stale hex tags.
 const PARSER_VERSION: i64 = 13;
-const NOTE_SEARCH_FTS_VERSION: i64 = 2;
 const NOTE_INDEX_REFRESH_PENDING: &str = "note-index-refresh-pending";
 const NOTE_INDEX_REFRESH_PENDING_DIR: &str = "note-index-refresh-pending.d";
 static NOTE_INDEX_REFRESH_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -141,31 +138,6 @@ fn pending_note_index_refreshes(root: &Path) -> io::Result<Vec<std::path::PathBu
         Err(error) => return Err(error),
     }
     Ok(pending)
-}
-
-/// Minimum gap between two pending-refresh repairs of the same notebook.
-///
-/// Search is issued per keystroke; a repair scan per keystroke is worse than
-/// serving the projection that is already indexed for a few more seconds.
-const NOTE_INDEX_REPAIR_WINDOW: Duration = Duration::from_secs(10);
-
-/// Claim the repair slot for this notebook. The slot is taken even when the
-/// repair is later skipped for being busy, so a saturated notebook cannot make
-/// every following query attempt another scan.
-fn note_index_repair_due(notebook_id: &str) -> bool {
-    static LAST_REPAIR: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
-    let attempts = LAST_REPAIR.get_or_init(|| Mutex::new(HashMap::new()));
-    let Ok(mut last) = attempts.lock() else {
-        return true;
-    };
-    let now = Instant::now();
-    match last.get(notebook_id) {
-        Some(previous) if now.duration_since(*previous) < NOTE_INDEX_REPAIR_WINDOW => false,
-        _ => {
-            last.insert(notebook_id.to_owned(), now);
-            true
-        }
-    }
 }
 
 fn sqlite_busy(error: &io::Error) -> bool {
@@ -314,14 +286,11 @@ pub struct NoteIndexReconcileReport {
     pub unchanged: usize,
 }
 
-/// Search result from the rebuildable notebook-local full-text projection.
-#[derive(Debug, Clone)]
-pub struct NoteSearchHit {
-    pub relative_path: String,
-    pub title: String,
-    pub snippet: String,
-    pub matched_in: String,
-}
+mod schema;
+mod search;
+
+pub use search::NoteSearchHit;
+use search::{delete_search_row, insert_search_row, SearchRows};
 
 impl MemoFile {
     pub(crate) fn mark_note_index_refresh_pending_for_notebook(
@@ -1184,211 +1153,6 @@ impl MemoFile {
 
     /// Search the notebook-local FTS projection. Search content is derived
     /// from Markdown and can be rebuilt without changing the source files.
-    pub fn search_notes(
-        &self,
-        notebook_id: &str,
-        query: &str,
-        limit: usize,
-    ) -> io::Result<Vec<NoteSearchHit>> {
-        self.search_notes_with_tag_filter(notebook_id, query, None, limit)
-    }
-
-    pub fn search_notes_with_tag_filter(
-        &self,
-        notebook_id: &str,
-        query: &str,
-        tag_filter: Option<&str>,
-        limit: usize,
-    ) -> io::Result<Vec<NoteSearchHit>> {
-        let query = query.trim().to_lowercase();
-        if query.is_empty() || limit == 0 {
-            return Ok(Vec::new());
-        }
-        let tag_filter = tag_filter.map(str::trim).filter(|tag| !tag.is_empty());
-        let conn = self.ensure_note_search_index(notebook_id)?;
-        let root = self.notebook_root_for_note(notebook_id)?;
-        // A pending marker means some earlier write's index update did not land.
-        // Repair it before serving results, but never more than once per window:
-        // search runs on every debounced keystroke, and hashing every file per
-        // keystroke costs the user far more than one stale snippet. The routine
-        // reconcile only re-hashes files whose size or mtime moved.
-        if !pending_note_index_refreshes(&root)?.is_empty() && note_index_repair_due(notebook_id) {
-            self.reconcile_note_index(notebook_id)?;
-        }
-        let short_query = query.chars().count() < 3;
-        let (sql, query_pattern) = if short_query {
-            let escaped = query
-                .replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_");
-            let pattern = format!("%{escaped}%");
-            (
-                "SELECT relative_path, title, body, tags,
-                        CASE WHEN instr(lower(title), ?2) > 0 THEN 'title'
-                             WHEN instr(lower(tags), ?2) > 0 THEN 'tag'
-                             ELSE 'body' END AS matched_in
-                 FROM note_search_fts
-                 WHERE (lower(title) LIKE ?1 ESCAPE '\\'
-                    OR lower(body) LIKE ?1 ESCAPE '\\'
-                    OR lower(tags) LIKE ?1 ESCAPE '\\')
-                   AND (?4 IS NULL OR EXISTS (
-                       SELECT 1 FROM notes n, json_each(n.tags) t
-                       WHERE n.relative_path=note_search_fts.relative_path
-                         AND (t.value=?4 OR substr(t.value, 1, length(?4)+1)=?4 || '/')
-                   ))
-                 ORDER BY updated_at DESC, relative_path ASC LIMIT ?3",
-                pattern,
-            )
-        } else {
-            let quoted = format!("\"{}\"", query.replace('"', "\"\""));
-            (
-                "SELECT relative_path, title, body, tags,
-                        CASE WHEN instr(lower(title), ?2) > 0 THEN 'title'
-                             WHEN instr(lower(tags), ?2) > 0 THEN 'tag'
-                             ELSE 'body' END AS matched_in
-                 FROM note_search_fts
-                 WHERE note_search_fts MATCH ?1
-                   AND (?4 IS NULL OR EXISTS (
-                       SELECT 1 FROM notes n, json_each(n.tags) t
-                       WHERE n.relative_path=note_search_fts.relative_path
-                         AND (t.value=?4 OR substr(t.value, 1, length(?4)+1)=?4 || '/')
-                   ))
-                 ORDER BY updated_at DESC, relative_path ASC LIMIT ?3",
-                quoted,
-            )
-        };
-        let mut statement = conn.prepare(sql).map_err(io::Error::other)?;
-        let rows = statement
-            .query_map(
-                params![query_pattern, query, limit as i64, tag_filter],
-                |row| {
-                    let relative_path: String = row.get(0)?;
-                    let title: String = row.get(1)?;
-                    let body: String = row.get(2)?;
-                    let matched_in: String = row.get(4)?;
-                    let snippet = body
-                        .chars()
-                        .take(130)
-                        .collect::<String>()
-                        .replace(['\r', '\n'], " ");
-                    Ok(NoteSearchHit {
-                        relative_path,
-                        title,
-                        snippet,
-                        matched_in,
-                    })
-                },
-            )
-            .map_err(io::Error::other)?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(io::Error::other)
-    }
-
-    fn ensure_note_search_index(&self, notebook_id: &str) -> io::Result<Connection> {
-        let root = self
-            .get_notebook_config_by_id(notebook_id)
-            .map(|config| std::path::PathBuf::from(config.path))
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "notebook not found"))?;
-        let mut conn = self.open_note_index_connection(notebook_id)?;
-        let version: Option<i64> = conn
-            .query_row(
-                "SELECT value FROM note_index_meta WHERE key='note_search_fts_version'",
-                [],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()
-            .map_err(io::Error::other)?
-            .and_then(|value| value.parse().ok());
-        if version == Some(NOTE_SEARCH_FTS_VERSION) {
-            return Ok(conn);
-        }
-
-        // Read files outside SQLite write transactions. Each row is checked
-        // against its current hash before a short, atomic FTS update.
-        let notes: Vec<String> = conn
-            .prepare("SELECT relative_path FROM notes ORDER BY relative_path")
-            .map_err(io::Error::other)?
-            .query_map([], |row| row.get(0))
-            .map_err(io::Error::other)?
-            .collect::<Result<_, _>>()
-            .map_err(io::Error::other)?;
-        for relative_path in notes {
-            let path =
-                notebook_path_from_relative(&root, &relative_path).map_err(io::Error::other)?;
-            let bytes = match fs::read(&path) {
-                Ok(bytes) => bytes,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    self.refresh_note_path(notebook_id, &relative_path)?;
-                    continue;
-                }
-                Err(error) => return Err(error),
-            };
-            let hash = format!("{:x}", Sha256::digest(&bytes));
-            let content = String::from_utf8(bytes)
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-            let tx = conn
-                .transaction_with_behavior(TransactionBehavior::Immediate)
-                .map_err(io::Error::other)?;
-            let current: Option<(String, String, i64)> = tx
-                .query_row(
-                    "SELECT content_hash, title, updated_at FROM notes WHERE relative_path=?1",
-                    params![relative_path],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-                )
-                .optional()
-                .map_err(io::Error::other)?;
-            let Some((current_hash, title, updated_at)) = current else {
-                tx.commit().map_err(io::Error::other)?;
-                continue;
-            };
-            if current_hash != hash {
-                tx.commit().map_err(io::Error::other)?;
-                self.refresh_note_path(notebook_id, &relative_path)?;
-                continue;
-            }
-            let exists: bool = tx
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM note_search_fts WHERE relative_path=?1)",
-                    params![relative_path],
-                    |row| row.get(0),
-                )
-                .map_err(io::Error::other)?;
-            if exists {
-                tx.commit().map_err(io::Error::other)?;
-                continue;
-            }
-            let tags: String = tx.query_row(
-                "SELECT COALESCE(group_concat(value, ' '), '') FROM notes n, json_each(n.tags) WHERE n.relative_path=?1",
-                params![relative_path], |row| row.get(0),
-            ).map_err(io::Error::other)?;
-            tx.execute(
-                "INSERT INTO note_search_fts(relative_path, title, body, tags, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    relative_path,
-                    title,
-                    super::extract_body_content(&content),
-                    tags,
-                    updated_at
-                ],
-            )
-            .map_err(io::Error::other)?;
-            tx.commit().map_err(io::Error::other)?;
-        }
-        let tx = conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(io::Error::other)?;
-        tx.execute("DELETE FROM note_search_fts WHERE relative_path NOT IN (SELECT relative_path FROM notes)", []).map_err(io::Error::other)?;
-        tx.execute(
-            "INSERT INTO note_index_meta (key, value) VALUES ('note_search_fts_version', ?1)
-             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            params![NOTE_SEARCH_FTS_VERSION.to_string()],
-        )
-        .map_err(io::Error::other)?;
-        tx.commit().map_err(io::Error::other)?;
-        Ok(conn)
-    }
-
     /// Fetch one sorted page directly from the projection. Markdown is
     /// still authoritative; only the bounded result rows are hydrated.
     pub fn read_note_page(
@@ -1856,7 +1620,7 @@ impl MemoFile {
             .get_notebook_config_by_id(notebook_id)
             .map(|config| std::path::PathBuf::from(config.path))
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "notebook not found"))?;
-        let policy = self.file_management_policy(notebook_id);
+        let policy = super::FileManagementPolicy::from_notebook_root(&root);
         if policy.is_index_hidden_at(&root, relative) || !is_markdown_note_path(relative) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1886,6 +1650,8 @@ impl MemoFile {
             notebook_id,
             &mut conn,
             &root,
+            &policy,
+            None,
             &path,
             true,
             false,
@@ -1987,7 +1753,8 @@ impl MemoFile {
         }
         let mut seen = HashSet::new();
         let mut report = NoteIndexReconcileReport::default();
-        let policy = self.file_management_policy(notebook_id);
+        let policy = super::FileManagementPolicy::from_notebook_root(&root);
+        let mut search_rows = SearchRows::default();
         for entry in WalkDir::new(&root)
             .follow_links(false)
             .into_iter()
@@ -2022,6 +1789,8 @@ impl MemoFile {
                 notebook_id,
                 &mut conn,
                 &root,
+                &policy,
+                Some(&mut search_rows),
                 entry.path(),
                 verify_hashes,
                 reparse_all,
@@ -2055,6 +1824,8 @@ impl MemoFile {
                     notebook_id,
                     &mut conn,
                     &root,
+                    &policy,
+                    Some(&mut search_rows),
                     &candidate,
                     true,
                     false,
@@ -2095,6 +1866,8 @@ impl MemoFile {
         notebook_id: &str,
         conn: &mut Connection,
         root: &Path,
+        policy: &super::FileManagementPolicy,
+        mut search_rows: Option<&mut SearchRows>,
         path: &Path,
         verify_hashes: bool,
         reparse_all: bool,
@@ -2112,6 +1885,8 @@ impl MemoFile {
             let result = Self::refresh_note_index_path(
                 conn,
                 root,
+                policy,
+                search_rows.as_deref_mut(),
                 path,
                 verify_hashes,
                 reparse_all,
@@ -2138,6 +1913,8 @@ impl MemoFile {
     fn refresh_note_index_path(
         conn: &mut Connection,
         root: &Path,
+        policy: &super::FileManagementPolicy,
+        search_rows: Option<&mut SearchRows>,
         path: &Path,
         verify_hashes: bool,
         reparse_all: bool,
@@ -2145,9 +1922,15 @@ impl MemoFile {
         report: &mut NoteIndexReconcileReport,
     ) -> io::Result<()> {
         let relative = notebook_relative_path(root, path).map_err(io::Error::other)?;
-        let policy = super::FileManagementPolicy::from_notebook_root(root);
+        // Warm scans usually only read. A concurrent writer can invalidate a
+        // deferred snapshot on upgrade; the caller retries the entire attempt.
+        let behavior = if verify_hashes || reparse_all {
+            TransactionBehavior::Immediate
+        } else {
+            TransactionBehavior::Deferred
+        };
         let tx = conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .transaction_with_behavior(behavior)
             .map_err(io::Error::other)?;
         let missing = match fs::symlink_metadata(path) {
             Ok(_) => false,
@@ -2161,11 +1944,7 @@ impl MemoFile {
                     "notebook directory unavailable",
                 ));
             }
-            tx.execute(
-                "DELETE FROM note_search_fts WHERE relative_path = ?1",
-                params![relative],
-            )
-            .map_err(io::Error::other)?;
+            delete_search_row(&tx, &relative, search_rows)?;
             report.removed += tx
                 .execute(
                     "DELETE FROM notes WHERE relative_path = ?1",
@@ -2266,23 +2045,15 @@ impl MemoFile {
                      serde_json::to_string(&derived.todos).map_err(io::Error::other)?,
                      serde_json::to_string(&derived.agents).map_err(io::Error::other)?],
             ).map_err(io::Error::other)?;
-        tx.execute(
-            "DELETE FROM note_search_fts WHERE relative_path = ?1",
-            params![relative],
-        )
-        .map_err(io::Error::other)?;
-        tx.execute(
-            "INSERT INTO note_search_fts(relative_path, title, body, tags, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                relative,
-                title,
-                derived.body,
-                metadata.tags.join(" "),
-                modified_ns.unwrap_or(0) / 1_000_000,
-            ],
-        )
-        .map_err(io::Error::other)?;
+        delete_search_row(&tx, &relative, search_rows)?;
+        insert_search_row(
+            &tx,
+            &relative,
+            &title,
+            &derived.body,
+            &metadata.tags.join(" "),
+            modified_ns.unwrap_or(0) / 1_000_000,
+        )?;
         tx.commit().map_err(io::Error::other)?;
         super::note_links::remember_snapshot(root, &relative, &hash, content);
         if previous.is_some() {
@@ -2292,275 +2063,6 @@ impl MemoFile {
         }
         Ok(())
     }
-
-    pub(crate) fn open_note_index_connection(&self, notebook_id: &str) -> io::Result<Connection> {
-        self.open_note_index_connection_inner(notebook_id, false)
-    }
-
-    /// Upgrade an existing note index only from the version-initialization worker.
-    pub fn initialize_note_index_schema(&self, notebook_id: &str) -> io::Result<()> {
-        self.open_note_index_connection_inner(notebook_id, true)?;
-        Ok(())
-    }
-
-    fn open_note_index_connection_inner(
-        &self,
-        notebook_id: &str,
-        run_legacy_migrations: bool,
-    ) -> io::Result<Connection> {
-        let path = self.notebook_db_path(notebook_id)?;
-        if run_legacy_migrations {
-            super::with_database_rebuild(&path, || {
-                self.open_note_index_connection_unchecked(notebook_id, true)
-            })
-        } else {
-            self.open_note_index_connection_unchecked(notebook_id, false)
-        }
-    }
-
-    fn open_note_index_connection_unchecked(
-        &self,
-        notebook_id: &str,
-        run_legacy_migrations: bool,
-    ) -> io::Result<Connection> {
-        let path = self.notebook_db_path(notebook_id)?;
-        let mut conn = Connection::open(path).map_err(io::Error::other)?;
-        conn.busy_timeout(std::time::Duration::from_secs(10))
-            .map_err(io::Error::other)?;
-        // `synchronous` is per-connection, so it has to be set on every open.
-        // This database is a rebuildable projection (see module docs): note
-        // bytes always come from Markdown, and the index is discarded and
-        // rebuilt when unreadable. Under WAL, NORMAL cannot corrupt the file;
-        // a power loss can only roll back the last few transactions, which the
-        // next reconcile scan repairs. FULL costs one device barrier per
-        // commit (measured ~4-6ms on a real barrier vs ~0.06ms for NORMAL),
-        // and a note save commits once per autosave.
-        conn.execute_batch(
-            "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;",
-        )
-        .map_err(io::Error::other)?;
-        if !run_legacy_migrations && note_schema_is_current(&conn, notebook_id)? {
-            return Ok(conn);
-        }
-        if run_legacy_migrations {
-            discard_legacy_v2_note_projection(&mut conn)?;
-        }
-        conn.execute_batch("CREATE TABLE IF NOT EXISTS note_index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); \
-            CREATE TABLE IF NOT EXISTS notes (relative_path TEXT PRIMARY KEY, \
-              size_bytes INTEGER NOT NULL, modified_ns INTEGER, content_hash TEXT NOT NULL, \
-              title TEXT NOT NULL, preview TEXT NOT NULL, thumbnail TEXT, properties_json TEXT NOT NULL, indexed_at INTEGER NOT NULL, \
-              created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, \
-              favorited INTEGER NOT NULL DEFAULT 0, icon TEXT, colors_json TEXT NOT NULL DEFAULT '[]', \
-              filename TEXT NOT NULL DEFAULT '', filename_lower TEXT NOT NULL DEFAULT '', \
-              tags TEXT NOT NULL DEFAULT '[]', todos TEXT NOT NULL DEFAULT '[]', agents TEXT NOT NULL DEFAULT '[]'); \
-            CREATE TABLE IF NOT EXISTS note_content_revisions (notebook_id TEXT NOT NULL, \
-              relative_path TEXT NOT NULL, content_hash TEXT NOT NULL, local_revision INTEGER NOT NULL, \
-              change_id TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(notebook_id, relative_path));")
-            .map_err(io::Error::other)?;
-        conn.execute_batch(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS note_search_fts USING fts5(\
-                relative_path UNINDEXED, title, body, tags, updated_at UNINDEXED,\
-                tokenize='trigram'\
-            );",
-        )
-        .map_err(io::Error::other)?;
-        if run_legacy_migrations {
-            for (column, definition) in [
-                ("thumbnail", "TEXT"),
-                ("created_at", "INTEGER NOT NULL DEFAULT 0"),
-                ("updated_at", "INTEGER NOT NULL DEFAULT 0"),
-                ("favorited", "INTEGER NOT NULL DEFAULT 0"),
-                ("icon", "TEXT"),
-                ("colors_json", "TEXT NOT NULL DEFAULT '[]'"),
-                ("filename", "TEXT NOT NULL DEFAULT ''"),
-                ("filename_lower", "TEXT NOT NULL DEFAULT ''"),
-                ("tags", "TEXT NOT NULL DEFAULT '[]'"),
-                ("todos", "TEXT NOT NULL DEFAULT '[]'"),
-                ("agents", "TEXT NOT NULL DEFAULT '[]'"),
-            ] {
-                let mut statement = conn
-                    .prepare("PRAGMA table_info(notes)")
-                    .map_err(io::Error::other)?;
-                let names = statement
-                    .query_map([], |row| row.get::<_, String>(1))
-                    .map_err(io::Error::other)?
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(io::Error::other)?;
-                if !names.iter().any(|name| name == column) {
-                    conn.execute_batch(&format!(
-                        "ALTER TABLE notes ADD COLUMN {column} {definition}"
-                    ))
-                    .map_err(io::Error::other)?;
-                }
-            }
-            // Older path projections stored derived values in child tables.
-            // Markdown is authoritative, so do not copy these rows into the
-            // new projection. Force a full parser pass before any query can
-            // rely on the replacement columns, then discard the old tables.
-            let has_table = |name: &str| -> io::Result<bool> {
-                conn.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
-                    [name],
-                    |row| row.get(0),
-                )
-                .map_err(io::Error::other)
-            };
-            let has_legacy_derived_tables = ["note_tags", "note_todos", "note_agents"]
-                .into_iter()
-                .try_fold(false, |found, table| {
-                    Ok::<_, io::Error>(found || has_table(table)?)
-                })?;
-            if has_legacy_derived_tables {
-                conn.execute("DELETE FROM note_index_meta WHERE key='parser_version'", [])
-                    .map_err(io::Error::other)?;
-            }
-            conn.execute_batch("DROP TABLE IF EXISTS note_tags; DROP TABLE IF EXISTS note_todos; DROP TABLE IF EXISTS note_agents;")
-                .map_err(io::Error::other)?;
-        }
-        super::note_links::initialize_schema(&mut conn)?;
-        conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_notes_created_page ON notes(favorited DESC, created_at DESC, relative_path DESC); \
-            CREATE INDEX IF NOT EXISTS idx_notes_updated_page ON notes(favorited DESC, updated_at DESC, relative_path DESC); \
-            CREATE INDEX IF NOT EXISTS idx_notes_filename_page ON notes(favorited DESC, filename_lower ASC, filename ASC, relative_path ASC);")
-            .map_err(io::Error::other)?;
-        conn.execute(
-            "INSERT INTO note_index_meta (key, value) VALUES ('schema_version', ?1) \
-                      ON CONFLICT(key) DO NOTHING",
-            params![SCHEMA_VERSION.to_string()],
-        )
-        .map_err(io::Error::other)?;
-        let stored_version: String = conn
-            .query_row(
-                "SELECT value FROM note_index_meta WHERE key='schema_version'",
-                [],
-                |row| row.get(0),
-            )
-            .map_err(io::Error::other)?;
-        if stored_version != SCHEMA_VERSION.to_string() {
-            let legacy_version = stored_version.parse::<i64>().unwrap_or(i64::MAX);
-            if !run_legacy_migrations || legacy_version > SCHEMA_VERSION {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("unsupported Note index schema version: {stored_version}"),
-                ));
-            }
-            conn.execute(
-                "UPDATE note_index_meta SET value = ?1 WHERE key = 'schema_version'",
-                params![SCHEMA_VERSION.to_string()],
-            )
-            .map_err(io::Error::other)?;
-        }
-        let stored_notebook: Option<String> = conn
-            .query_row(
-                "SELECT value FROM note_index_meta WHERE key='notebook_id'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(io::Error::other)?;
-        if stored_notebook.is_some_and(|stored| stored != notebook_id) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Note index belongs to a different notebook",
-            ));
-        }
-        conn.execute(
-            "INSERT INTO note_index_meta (key, value) VALUES ('notebook_id', ?1) \
-             ON CONFLICT(key) DO NOTHING",
-            params![notebook_id],
-        )
-        .map_err(io::Error::other)?;
-        Ok(conn)
-    }
-}
-
-/// Inspect the database itself on every open, rather than caching a path:
-/// another process may replace/rebuild the file while this process stays alive.
-fn note_schema_is_current(conn: &Connection, notebook_id: &str) -> io::Result<bool> {
-    let objects: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM sqlite_master WHERE \
-         (type='table' AND name IN ('note_index_meta', 'notes', 'note_content_revisions', 'note_search_fts', 'note_links', 'note_link_state')) \
-         OR (type='index' AND name IN ('idx_notes_created_page', 'idx_notes_updated_page', 'idx_notes_filename_page', 'idx_note_links_target', 'idx_note_links_pending', 'idx_notes_link_filename')) \
-         OR (type='trigger' AND name IN ('note_links_insert','note_links_content','note_links_move'))",
-        [], |row| row.get(0),
-    ).map_err(io::Error::other)?;
-    if objects != 15 {
-        return Ok(false);
-    }
-    #[cfg(windows)]
-    if !conn.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_notes_link_path_nocase')", [], |r| r.get::<_, bool>(0)).map_err(io::Error::other)? {
-        return Ok(false);
-    }
-    let mut statement = conn.prepare(
-        "SELECT key, value FROM note_index_meta WHERE key IN ('schema_version', 'notebook_id', 'links_schema_version', 'links_parser_version')"
-    ).map_err(io::Error::other)?;
-    let values = statement
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(io::Error::other)?
-        .collect::<Result<HashMap<_, _>, _>>()
-        .map_err(io::Error::other)?;
-    let Some(version) = values.get("schema_version") else {
-        return Ok(false);
-    };
-    if version != &SCHEMA_VERSION.to_string() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("unsupported Note index schema version: {version}"),
-        ));
-    }
-    if values.get("links_schema_version").map(String::as_str)
-        != Some(super::note_links::SCHEMA_VERSION)
-        || values.get("links_parser_version")
-            != Some(&super::note_links::PARSER_VERSION.to_string())
-    {
-        return Ok(false);
-    }
-    match values.get("notebook_id") {
-        Some(stored) if stored == notebook_id => Ok(true),
-        Some(_) => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "Note index belongs to a different notebook",
-        )),
-        None => Ok(false),
-    }
-}
-
-/// The V2 path projection is derived from Markdown. Drop its tables on first
-/// use, leaving the current Note projection and unrelated notebook data intact.
-fn discard_legacy_v2_note_projection(conn: &mut Connection) -> io::Result<()> {
-    // Nearly every Note operation opens a connection. Keep the common path
-    // read-only; take a writer reservation only while clearing legacy tables.
-    let has_legacy_tables: bool = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name IN \
-             ('v2_index_meta', 'v2_notes', 'v2_note_tags', 'v2_note_todos', \
-              'v2_note_agents', 'v2_note_search', 'v2_note_search_fts'))",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(io::Error::other)?;
-    if !has_legacy_tables {
-        return Ok(());
-    }
-
-    // A concurrent opener may have already removed these tables. IF EXISTS
-    // makes the transaction safe in either case. Drop FTS virtual tables by
-    // their parent name so SQLite also removes their shadow tables.
-    let tx = conn
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-        .map_err(io::Error::other)?;
-    tx.execute_batch(
-        "DROP TABLE IF EXISTS v2_note_search;
-         DROP TABLE IF EXISTS v2_note_search_fts;
-         DROP TABLE IF EXISTS v2_note_tags;
-         DROP TABLE IF EXISTS v2_note_todos;
-         DROP TABLE IF EXISTS v2_note_agents;
-         DROP TABLE IF EXISTS v2_notes;
-         DROP TABLE IF EXISTS v2_index_meta;",
-    )
-    .map_err(io::Error::other)?;
-    tx.commit().map_err(io::Error::other)
 }
 
 #[cfg(test)]

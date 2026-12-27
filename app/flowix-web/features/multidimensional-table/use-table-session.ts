@@ -17,9 +17,9 @@ import { subscribe } from '@platform/tauri/event-bus';
 import { subscribeNotebookChanges, type NotebookChange } from '@platform/tauri/notebook-change-events';
 import { toast } from '@/lib/toast';
 import { findFileDisplayPath, type FileDisplayIdentity } from '@/lib/file-display-registry';
-import { parseTableDocumentAsync, parseTableSourceAsync } from './parse-table-document';
-import { serializeTableDocument, parseTableDocument, parseTableSource, type MultidimensionalTableDocument } from './model';
-import type { CollectionDomain } from '@features/collection/public/model-api';
+import { parseTableSourceAsync } from './parse-table-document';
+import { serializeTableDocument, parseTableSource, type MultidimensionalTableDocument } from './model';
+import type { CollectionDocumentV2, CollectionDomain } from '@features/collection/public/model-api';
 import { isSameCollectionFile, publishCollectionContent, subscribeCollectionContent } from '@features/collection/public/content-events-api';
 import { bindTablePresetsFromSnapshot } from '@features/properties/public/preset-service-api';
 
@@ -91,7 +91,12 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
   const [loadGeneration, setLoadGeneration] = useState(0);
   const loadSequenceRef = useRef(0);
   const mountedRef = useRef(false);
-  const sourceContentRef = useRef<{ sessionKey: string; content: string; domain: CollectionDomain | null } | null>(null);
+  const sourceContentRef = useRef<{
+    sessionKey: string;
+    content: string;
+    domain: CollectionDomain | null;
+    collection: Pick<MultidimensionalTableDocument['collection'], 'id' | 'revision'>;
+  } | null>(null);
   const loadedSessionKeyRef = useRef<string | null>(null);
   const writeLocksRef = useRef(new Set<string>());
   // hybrid 集合文档（v3）里本表格所在的数据域；v1/v2 单类型文件为 null。
@@ -166,7 +171,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
     lastSaveFailureRef.current = null;
 
     /** 旧格式迁移改写了文件：等本次载入落定后再广播，避免自己的订阅在载入中途抢跑。 */
-    let migratedContent: string | null = null;
+    let migratedContent: { content: string; envelope?: CollectionDocumentV2 } | null = null;
     let recoveryError: string | null = null;
 
     try {
@@ -190,7 +195,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         if (!isCurrentSession(sequence, key)) return;
         if (migration.status === 'saved') {
           sourceContent = migration.content;
-          migratedContent = migration.content;
+          migratedContent = { content: migration.content };
         }
         else if (migration.status === 'conflict') {
           const latest = await parseTableSourceAsync(migration.diskContent);
@@ -241,9 +246,10 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
           const result = await writeTableSessionDocument({ document: indexed, source: sourceContent, domain: parsed.domain, filePath: getCurrentFilePath(), notebookPath });
           if (!isCurrentSession(sequence, key)) return;
           if (result.status === 'saved') {
+            parsed = { ...parsed, domain: result.domain };
             sourceContent = result.content;
-            migratedContent = result.content;
-            next = await bindTablePresetsFromSnapshot(await parseTableDocumentAsync(result.content));
+            migratedContent = { content: result.content, envelope: result.envelope };
+            next = await bindTablePresetsFromSnapshot(result.document);
           } else if (result.status === 'conflict') {
             parsed = await parseTableSourceAsync(result.diskContent);
             if (!isCurrentSession(sequence, key)) return;
@@ -262,7 +268,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       // erase the path: the file may have moved or the index may be catching up.
       next = normalizeTableSessionDocument(next);
 
-      sourceContentRef.current = { sessionKey: key, content: sourceContent, domain: parsed.domain };
+      sourceContentRef.current = { sessionKey: key, content: sourceContent, domain: parsed.domain, collection: next.collection };
       loadedSessionKeyRef.current = key;
       setDocument(next);
       setNotes(entries);
@@ -281,7 +287,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
         syncNotesRef.current({ notebookId: resolvedId, kind: 'query-invalidated', relativePath: null });
       }
       if (migratedContent !== null) {
-        publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: migratedContent });
+        publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, ...migratedContent });
       }
     } catch (error) {
       if (isCurrentSession(sequence, key)) setLoadError(friendlyErrorMessage(error, t, 'errors.friendly.tableLoad'));
@@ -359,8 +365,9 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       }
       const diskContent = await externalDocuments.read(getCurrentFilePath(), notebookPath);
       if (!isCurrent()) return;
-      const { document: parsedDocument, domain } = await parseTableSourceAsync(diskContent);
-      let next = normalizeTableSessionDocument(parsedDocument);
+      const parsed = await parseTableSourceAsync(diskContent);
+      let domain = parsed.domain;
+      let next = normalizeTableSessionDocument(parsed.document);
       if (!isCurrent()) return;
       if (collectionIdRef.current && next.collection.id !== collectionIdRef.current) throw new Error('表格身份已变化，请重新打开');
       try {
@@ -391,8 +398,9 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
             if (!isCurrent()) return;
             if (result.status === 'saved') {
               baseline = result.content;
-              next = normalizeTableSessionDocument(await parseTableDocumentAsync(result.content));
-              publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content });
+              domain = result.domain;
+              next = normalizeTableSessionDocument(result.document);
+              publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content, envelope: result.envelope });
             } else {
               pendingTableSyncRef.current = true;
               setNotesLoadError('目录笔记索引登记未完成，请刷新后重试。');
@@ -404,7 +412,7 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
       if (!isCurrent()) return;
       if (deferIfSaved()) return;
       const sourceChanged = sourceContentRef.current?.content !== baseline;
-      sourceContentRef.current = { sessionKey: key, content: baseline, domain };
+      sourceContentRef.current = { sessionKey: key, content: baseline, domain, collection: next.collection };
       setNotes((current) => mergeTableNotes(current, entries, needsTableSync, pendingNotePropertiesRef.current));
       const renameError = checkRenamedReferences(next);
       if (renameError && renameError !== renameErrorRef.current) toast.error(renameError);
@@ -506,15 +514,15 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
           if (mountedRef.current && currentSessionKeyRef.current === key) void load();
           return true;
         }
-        sourceContentRef.current = { ...source, content: result.content };
-        setDocument(next);
+        sourceContentRef.current = { ...source, content: result.content, domain: result.domain, collection: result.document.collection };
+        setDocument(result.document);
         const previousRenameError = renameErrorRef.current;
-        const renameError = checkRenamedReferences(next);
+        const renameError = checkRenamedReferences(result.document);
         renameErrorRef.current = renameError;
         setNotesLoadError((current) => current && current !== previousRenameError ? current : renameError);
         // 反向同步：表格自己的写盘（改单元格 / 表格内改视图）也要让外壳 summary、
         // 图墙、列表知道，否则它们的副本还停在写之前。
-        publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content });
+        publishCollectionContent({ indexPath: getCurrentFilePath(), notebookPath, content: result.content, envelope: result.envelope });
         return true;
       }
       if (!isCurrentSession(sequence, key)) return false;
@@ -562,15 +570,14 @@ export function useTableSession({ filePath, fileIdentity, notebookPath: rawNoteb
 
   const acceptContent = useCallback((content: string) => {
     if (currentSessionKeyRef.current !== sessionKey) return false;
+    const source = sourceContentRef.current;
+    if (source?.sessionKey === sessionKey && source.content === content) return true;
     const { document: parsed, domain } = parseTableSource(content);
     const next = normalizeTableSessionDocument(parsed);
-    const source = sourceContentRef.current;
-    if (source?.sessionKey === sessionKey) {
-      const current = parseTableDocument(source.content);
-      if (current.collection.id !== next.collection.id || current.collection.revision > next.collection.revision) return false;
-    }
+    if (source?.sessionKey === sessionKey
+      && (source.collection.id !== next.collection.id || source.collection.revision > next.collection.revision)) return false;
     if (expectedCollectionId && next.collection.id !== expectedCollectionId) return false;
-    sourceContentRef.current = { sessionKey, content, domain };
+    sourceContentRef.current = { sessionKey, content, domain, collection: next.collection };
     setDocument((current) => current ? { ...next,
       dataset: reuseCollectionValue(current.dataset, next.dataset),
       views: reuseCollectionValue(current.views, next.views),

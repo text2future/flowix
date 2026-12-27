@@ -13,6 +13,7 @@ import { captureFileBrowserContext, resolveFileBrowserContext, retargetFileBrows
 import type { FileBrowserTarget } from '../store/file-browser-target';
 import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
+import { getTodoDocumentTitle } from '@shared/lib/todo-document';
 import { canonicalUrl, contentIdentityKey } from '@features/workspace/store/workspace-content-identity';
 import {
   useBrowserColumnStore,
@@ -52,8 +53,10 @@ export function targetContentTitle(target: BrowserViewTarget): string {
       return target.folderName || target.folderPath.split(/[\\/]/).filter(Boolean).pop() || '文件夹集合';
     case 'media':
       return filenameFromPath(target.filePath);
-    case 'file-browser':
-      return displayTitleFromFilename(filenameFromPath(target.activeFilePath ?? target.folderPath ?? '')) || '文件';
+    case 'file-browser': {
+      const path = target.activeFilePath ?? target.folderPath ?? '';
+      return getTodoDocumentTitle(path) ?? (displayTitleFromFilename(filenameFromPath(path)) || '文件');
+    }
     case 'web':
       try {
         return new URL(target.url).hostname || target.url;

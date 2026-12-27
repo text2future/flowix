@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
-import { parentDirectoryPath, samePath } from '@/lib/path';
 import { files, type DocTreeItem } from '@platform/tauri/client/desktop';
-import { subscribeDocumentBufferChanges } from '../store/buffer-registry';
+import { subscribeDocumentBufferChanges } from '../store/document-buffer-events';
 import type { DocumentTitlebarTarget } from './document-titlebar-model';
 
 function formatMetadataTime(timestamp: number | null, language: string): string {
@@ -33,18 +32,16 @@ export function DocumentMetadataFooter({ target }: { target: DocumentTitlebarTar
   const [loading, setLoading] = useState(true);
   const filePath = target.fileIdentity.path;
   const displayId = target.fileIdentity.displayId;
-  const scopePath = target.scopePath ?? '/';
 
   useEffect(() => {
     let active = true;
     let requestId = 0;
-    const directoryPath = parentDirectoryPath(filePath, scopePath);
     const refresh = () => {
       const currentRequest = ++requestId;
       setLoading(true);
-      void files.getDirChildren(directoryPath).then((items) => {
+      void files.getFileTreeItem(filePath).then((item) => {
         if (!active || requestId !== currentRequest) return;
-        setMetadata(items.find((item) => samePath(item.fullPath, filePath)) ?? null);
+        setMetadata(item);
         setLoading(false);
       }).catch(() => {
         if (active && requestId === currentRequest) {
@@ -64,7 +61,7 @@ export function DocumentMetadataFooter({ target }: { target: DocumentTitlebarTar
       requestId += 1;
       unsubscribe();
     };
-  }, [displayId, filePath, scopePath]);
+  }, [displayId, filePath]);
 
   const createdAt = metadata?.memoCreatedMs ?? metadata?.createdMs ?? null;
   const updatedAt = metadata?.modifiedMs ?? null;

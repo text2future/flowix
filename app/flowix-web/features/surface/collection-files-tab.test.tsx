@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const calls = vi.hoisted(() => ({
   getDirChildren: vi.fn(),
+  getDirectoryPreview: vi.fn(),
   summaries: new Map<string, unknown>(),
   openFolderCollection: vi.fn(),
   openSurfaceInColumn: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@features/collection/use-collection-summary', () => ({ useCollectionSum
 vi.mock('@platform/tauri/client', () => ({
   files: {
     getDirChildren: calls.getDirChildren,
+    getDirectoryPreview: calls.getDirectoryPreview,
     // 行上的「这是哪种集合」标识要扫三张清单；本文件只关心文件夹行，给空清单。
     listTableDocuments: calls.listTables,
     listMediaLibraries: async () => [],
@@ -62,6 +64,7 @@ vi.mock('@features/content/public/content-api', async (original) => ({
 import { PROPERTY_ICON_OPTIONS } from '@features/document/properties/property-icons';
 import { noteMetadata } from '@features/memo/public/tree-metadata-api';
 import { publishNotebookPathCreated } from '@platform/tauri/notebook-change-events';
+import { CollectionFileGalleryCard } from './collection-file-gallery-card';
 import { CollectionFilesTab } from './collection-files-tab';
 import { CollectionScrollContext } from '@shared/ui/collection-scroll-context';
 
@@ -93,6 +96,19 @@ async function renderTab(props = baseProps): Promise<HTMLDivElement> {
 }
 
 describe('collection files tab', () => {
+  it('loads only a preview for a visible folder card', async () => {
+    const node = document.createElement('div');
+    root = createRoot(node);
+    calls.getDirectoryPreview.mockResolvedValue({ count: 20000, sample: null });
+    const folder = { id: 'folder', type: 'folder' as const, name: 'Pics', fullPath: '/book/Pics',
+      parentId: null, children: [], createdMs: null, modifiedMs: null, memoCreatedMs: null, sizeBytes: null };
+    await act(async () => root?.render(<CollectionFileGalleryCard item={folder} name="Pics"
+      notebookPath="/book" icon={null} menu={null} onOpen={() => {}} />));
+    expect(calls.getDirectoryPreview).toHaveBeenCalledWith('/book/Pics');
+    expect(calls.getDirChildren).not.toHaveBeenCalled();
+    expect(node.textContent).toContain('20000');
+  });
+
   it('bounds mounted rows for a 20,000-file directory before viewport measurement', async () => {
     calls.getDirChildren.mockResolvedValue(Array.from({ length: 20_000 }, (_, index) => item({
       id: `file-${index}`, name: `image-${index}.png`, fullPath: `/book/客户周报/image-${index}.png`, type: 'document', resourceKind: 'image',
@@ -459,6 +475,13 @@ describe('collection files tab', () => {
 
     await act(async () => {
       node.querySelector('[data-file-name]')!.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true, cancelable: true, clientX: 8, clientY: 8,
+      }));
+    });
+    // Rows suppress the area menu. A right click on the list background opens it.
+    expect(document.querySelector('[role="menuitem"]')).toBeNull();
+    await act(async () => {
+      node.querySelector('tbody')!.dispatchEvent(new MouseEvent('contextmenu', {
         bubbles: true, cancelable: true, clientX: 8, clientY: 8,
       }));
     });

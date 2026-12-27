@@ -2,6 +2,7 @@ import type { CollectionIndexItem } from '@platform/tauri/client';
 
 export interface LocalCollectionChange {
   notebookId: string;
+  notebookPath: string;
   item: CollectionIndexItem;
   indexSequence: number;
   previousPath: string;

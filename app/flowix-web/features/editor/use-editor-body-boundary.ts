@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { isImeKeyboardEvent } from '@/lib/input-method';
 import { pasteClipboardSnapshot } from '@features/editor/extensions/paste-rules';
 import type { ClipboardSnapshot } from '@features/editor/extensions/paste-rules/clipboard';
 import type { createEnterScrollController } from './enter-scroll';
@@ -207,7 +208,7 @@ export function useEditorBodyBoundary({
 
   const handleBodyBoundaryKeyDown = useCallback((view: EditorView, event: KeyboardEvent): boolean => {
     if (isSlashMenuOpen(view)) return false;
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return false;
+    if (isImeKeyboardEvent(event) || event.altKey || event.ctrlKey || event.metaKey) return false;
 
     const editor = editorRef.current;
     if (!editor || editor.isDestroyed) return false;

@@ -2,7 +2,18 @@ import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import { isImeKeyboardEvent } from '@/lib/input-method';
 
-/** Keep candidate confirmation away from editor keymaps without cancelling the IME's default action. */
+const GUARDED_KEYS: ReadonlySet<string> = new Set(['Enter', 'Backspace']);
+
+/**
+ * Keep IME-owned keys away from editor keymaps without cancelling the IME's
+ * native default action.
+ *
+ * WebKit can dispatch the confirming Enter, or the Backspace that clears the
+ * last composing character, after compositionend in the same event turn, with
+ * neither isComposing nor keyCode 229. Reaching editor keymaps re-applies the
+ * key: for example Backspace at the body start also crosses into the title
+ * after the IME has already cleared its text.
+ */
 export const ImeEnterGuard = Extension.create({
   name: 'imeEnterGuard',
   addProseMirrorPlugins() {
@@ -21,14 +32,14 @@ export const ImeEnterGuard = Extension.create({
         const end = (event: Event) => {
           if (!belongsToEditor(event)) return;
           composing = false;
-          // WebKit can dispatch the confirming Enter after compositionend in
-          // the same event turn, with neither isComposing nor keyCode 229.
+          // WebKit can dispatch the key that ends composition after
+          // compositionend in the same event turn, with neither flag.
           justEnded = true;
           clearTimeout(resetTimer);
           resetTimer = setTimeout(() => { justEnded = false; }, 0);
         };
         const keydown = (event: KeyboardEvent) => {
-          if (!belongsToEditor(event) || event.key !== 'Enter') return;
+          if (!belongsToEditor(event) || !GUARDED_KEYS.has(event.key)) return;
           if (isImeKeyboardEvent(event, composing)) {
             justEnded = false;
             event.stopImmediatePropagation();

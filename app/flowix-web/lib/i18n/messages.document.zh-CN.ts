@@ -12,6 +12,8 @@ const zhCN = {
   "document.agent.noSourceNote": "无关联的笔记",
   "document.file.unavailable": "文件无法查看",
   "document.file.loading": "正在加载文件…",
+  "document.image.previous": "上一张图片",
+  "document.image.next": "下一张图片",
   "document.file.openContainingFolder": "在文件夹中显示",
   "document.file.openWithDefaultApp": "默认应用打开",
   "document.file.reveal": "在文件夹中显示",

@@ -6,10 +6,8 @@ import {
   COLLECTION_DOMAINS,
   collectionTypeDomain,
   createCollectionMetadata,
-  isHybridCollectionSource,
   isRecord,
-  parseCollectionDocumentV2,
-  parseHybridCollection,
+  parseCollectionEnvelope,
   reviseCollection,
   serializeHybridCollectionDocument,
   serializeProjectedCollectionDocument,
@@ -145,23 +143,21 @@ export async function readCollectionSummary(indexPath: string, notebookPath: str
   return summarizeFolderCollectionSource(source);
 }
 
-export function summarizeFolderCollectionSource(source: string): FolderCollectionSummary {
-  if (isHybridSource(source)) {
-    const parsed = parseHybridCollection(source);
+export function summarizeFolderCollectionSource(source: string, document = parseCollectionEnvelope(source)): FolderCollectionSummary {
+  if (document.schema_version === 3) {
     return {
       source,
       formatVersion: 3,
-      fileTree: parsed.payload.file_tree,
-      domains: COLLECTION_DOMAINS.filter((domain) => domain in parsed.payload.domains),
-      views: parsed.payload.views.items.map((view) => ({ id: view.id, name: view.name, domain: view.domain })),
-      defaultByDomain: { ...parsed.payload.views.default_by_domain },
-      sources: domainSources(parsed.payload.domains),
-      collectionId: parsed.collection.id,
-      revision: parsed.collection.revision,
-      properties: parsed.collection.properties,
+      fileTree: document.payload.file_tree,
+      domains: COLLECTION_DOMAINS.filter((domain) => domain in document.payload.domains),
+      views: document.payload.views.items.map((view) => ({ id: view.id, name: view.name, domain: view.domain })),
+      defaultByDomain: { ...document.payload.views.default_by_domain },
+      sources: domainSources(document.payload.domains),
+      collectionId: document.collection.id,
+      revision: document.collection.revision,
+      properties: document.collection.properties,
     };
   }
-  const document = parseCollectionDocumentV2(source);
   const domain = collectionTypeDomain(document.collection.type as CollectionType);
   const rawViews = document.payload.views as { default_id: string; items: Array<{ id: unknown; name: unknown }> };
   return {
@@ -193,10 +189,6 @@ function domainSources(domains: Partial<Record<CollectionDomain, Record<string, 
   return sources;
 }
 
-function isHybridSource(source: string): boolean {
-  return isHybridCollectionSource(source);
-}
-
 /** 为「历史文件夹集合」追加缺失的数据域（v2 单类型集合借此一次性迁移为 v3 hybrid，
  *  保留原有集合 id、属性与视图，不再翻转类型）。只服务用户对遗留 `.index.yaml`
  *  的显式操作，点文件夹不会走到这里。 */
@@ -224,12 +216,13 @@ export async function addCollectionDomain(
 function appendDomain(source: string, indexPath: string, notebookPath: string, domain: CollectionDomain): string {
   const folderPath = canonicalPath(indexPath).replace(/[\\/][^\\/]*$/, '');
   const relativeFolder = notebookRelativeDirectoryPath(notebookPath, folderPath);
-  const hybrid = isHybridSource(source) ? parseHybridCollection(source) : null;
-  const placement = hybrid?.collection.placement ?? parseCollectionDocumentV2(source).collection.placement;
+  const document = parseCollectionEnvelope(source);
+  const placement = document.collection.placement;
   const template = buildDomainTemplate(domain, relativeFolder, placement);
   const view: HybridCollectionView = { ...(template.view as unknown as HybridCollectionView), domain };
   let next: HybridCollectionDocument;
-  if (hybrid) {
+  if (document.schema_version === 3) {
+    const hybrid = document;
     if (hybrid.payload.domains[domain]) return source;
     next = {
       format: 'flowix.collection',
@@ -247,7 +240,6 @@ function appendDomain(source: string, indexPath: string, notebookPath: string, d
     };
   } else {
     // v1/v2 → v3：现有域保留原 dataset 与 views，新域用模板，file_tree 保持 true。
-    const document = parseCollectionDocumentV2(source);
     const existingDomain = collectionTypeDomain(document.collection.type as CollectionType);
     const existingViews = document.payload.views as { default_id: string; items: Record<string, unknown>[] };
     const items: HybridCollectionView[] = existingViews.items
@@ -255,11 +247,9 @@ function appendDomain(source: string, indexPath: string, notebookPath: string, d
     if (domain === existingDomain) {
       return source;
     }
-    const newTemplate = buildDomainTemplate(domain, relativeFolder, placement);
-    const newView: HybridCollectionView = { ...(newTemplate.view as unknown as HybridCollectionView), domain };
     const domains: HybridCollectionDocument['payload']['domains'] = {
       [existingDomain]: document.payload.dataset,
-      [domain]: newTemplate.dataset,
+      [domain]: template.dataset,
     };
     next = {
       format: 'flowix.collection',
@@ -275,19 +265,17 @@ function appendDomain(source: string, indexPath: string, notebookPath: string, d
         file_tree: placement === 'folder',
         domains,
         views: {
-          default_by_domain: { [existingDomain]: existingViews.default_id, [domain]: newView.id },
-          items: [...items, newView],
+          default_by_domain: { [existingDomain]: existingViews.default_id, [domain]: view.id },
+          items: [...items, view],
         },
       },
     };
   }
-  const original = hybrid ? null : parseCollectionDocumentV2(source);
-  const owner = hybrid
-    ? hybrid.payload.domains.media ?? hybrid.payload.domains.work_documents
-    : original && original.collection.type !== 'table' ? original.payload.dataset : undefined;
-  const newDataset = next.payload.domains[domain]!;
-  const existingAssets = hybrid?.payload.domains ?? {};
+  const existingAssets = document.schema_version === 3 ? document.payload.domains : {};
   const assetOwner = existingAssets.media ?? existingAssets.work_documents;
+  const owner = document.schema_version === 2 && document.collection.type !== 'table'
+    ? document.payload.dataset : assetOwner;
+  const newDataset = next.payload.domains[domain]!;
   if (owner && domain !== 'notes') {
     next.payload.domains[domain] = withDatasetLocation(
       assetOwner ? { ...newDataset, filter: assetOwner.filter } : newDataset,
@@ -309,8 +297,8 @@ export async function removeCollectionDomain(
 
 /** 移除一个数据域及其视图（纯函数）：域不存在时原样返回 source。 */
 function stripDomain(source: string, domain: CollectionDomain): string {
-  if (!isHybridSource(source)) throw new Error('仅 v3 集合支持移除数据域');
-  const parsed = parseHybridCollection(source);
+  const parsed = parseCollectionEnvelope(source);
+  if (parsed.schema_version !== 3) throw new Error('仅 v3 集合支持移除数据域');
   if (!parsed.payload.domains[domain]) return source;
   const domains = { ...parsed.payload.domains };
   delete domains[domain];
@@ -353,8 +341,8 @@ export async function setCollectionAssetFilter(
 
 /** 把一份资料筛选写进两个资料数据域（纯函数）：无变化时返回 source。 */
 function applyAssetFilter(source: string, condition: AssetFilterCondition, options: AssetFilterSaveOptions): string {
-  if (!isHybridSource(source)) throw new Error('仅集合文件支持共享资料筛选');
-  const parsed = parseHybridCollection(source);
+  const parsed = parseCollectionEnvelope(source);
+  if (parsed.schema_version !== 3) throw new Error('仅集合文件支持共享资料筛选');
   const owner = parsed.payload.domains.media ?? parsed.payload.domains.work_documents ?? {};
   const requestedFilter = assetFilterFromCondition(condition);
   const filter = options.updateLocation ? requestedFilter
@@ -437,8 +425,9 @@ function planAssetView(
   source: string,
   domain: Exclude<CollectionDomain, 'notes'>,
 ): CollectionDocumentMutation<'domain-missing' | { viewId: string }> {
-  if (!isHybridSource(source)) {
-    const document = parseCollectionDocumentV2(source);
+  const envelope = parseCollectionEnvelope(source);
+  if (envelope.schema_version === 2) {
+    const document = envelope;
     const existingDomain = collectionTypeDomain(document.collection.type as CollectionType);
     if (domain !== existingDomain) return { content: source, result: 'domain-missing' };
     const parsed = domain === 'media' ? parseMediaLibrary(source) : parseWorkDocumentsCollection(source);
@@ -452,7 +441,7 @@ function planAssetView(
       result: { viewId: String(view.id) },
     };
   }
-  const parsed = parseHybridCollection(source);
+  const parsed = envelope;
   if (!parsed.payload.domains[domain]) return { content: source, result: 'domain-missing' };
   const view = buildAssetView(domain, parsed.payload.views.items
     .filter((item) => item.domain === domain)
@@ -492,8 +481,9 @@ export async function renameCollectionView(
 
 /** 给一个视图改名（纯函数）：视图不存在时返回 source，重名直接抛错。 */
 function renameView(source: string, viewId: string, name: string): string {
-  if (!isHybridSource(source)) {
-    const document = parseCollectionDocumentV2(source);
+  const envelope = parseCollectionEnvelope(source);
+  if (envelope.schema_version === 2) {
+    const document = envelope;
     const views = document.payload.views as { default_id: unknown; items: Array<Record<string, unknown>> };
     if (!views.items.some((item) => String(item.id) === viewId)) return source;
     if (views.items.some((item) => String(item.id) !== viewId && String(item.name) === name)) throw new Error('视图名称已存在');
@@ -506,7 +496,7 @@ function renameView(source: string, viewId: string, name: string): string {
       },
     }, null);
   }
-  const parsed = parseHybridCollection(source);
+  const parsed = envelope;
   if (!parsed.payload.views.items.some((item) => item.id === viewId)) return source;
   if (parsed.payload.views.items.some((item) => item.id !== viewId && item.name === name)) throw new Error('视图名称已存在');
   const next: HybridCollectionDocument = {
@@ -561,8 +551,9 @@ function reorderViews(source: string, viewIds: readonly string[]): string {
   const sameOrder = <T extends { id: unknown }>(left: T[], right: T[]) =>
     left.length === right.length && left.every((item, index) => String(item.id) === String(right[index]?.id));
 
-  if (isHybridSource(source)) {
-    const parsed = parseHybridCollection(source);
+  const document = parseCollectionEnvelope(source);
+  if (document.schema_version === 3) {
+    const parsed = document;
     const items = ordered(parsed.payload.views.items);
     if (sameOrder(parsed.payload.views.items, items)) return source;
     const next: HybridCollectionDocument = {
@@ -579,7 +570,6 @@ function reorderViews(source: string, viewIds: readonly string[]): string {
     return serializeHybridCollectionDocument(next);
   }
 
-  const document = parseCollectionDocumentV2(source);
   const views = document.payload.views as { default_id: unknown; items: Array<Record<string, unknown> & { id: unknown }> };
   const items = ordered(views.items);
   if (sameOrder(views.items, items)) return source;
@@ -605,8 +595,9 @@ export async function removeCollectionView(
 
 /** 删除一个视图（纯函数）：视图不存在时返回 source；域内最后一个视图会连域一起移除。 */
 function removeView(source: string, viewId: string): string {
-  if (!isHybridSource(source)) {
-    const document = parseCollectionDocumentV2(source);
+  const envelope = parseCollectionEnvelope(source);
+  if (envelope.schema_version === 2) {
+    const document = envelope;
     const views = document.payload.views as { default_id: unknown; items: Array<Record<string, unknown>> };
     if (!views.items.some((item) => String(item.id) === viewId)) return source;
     if (views.items.length <= 1) {
@@ -626,7 +617,7 @@ function removeView(source: string, viewId: string): string {
       },
     }, null);
   }
-  const parsed = parseHybridCollection(source);
+  const parsed = envelope;
   const target = parsed.payload.views.items.find((item) => item.id === viewId);
   if (!target) return source;
   const remaining = parsed.payload.views.items.filter((item) => item.id !== viewId);
@@ -675,8 +666,9 @@ export async function switchFolderCollectionType(filePath: string, notebookPath:
   }
   const source = await externalDocuments.read(filePath, notebookPath);
   if (source === null) throw new Error('集合文件不存在');
-  if (isHybridSource(source)) {
-    const parsed = parseHybridCollection(source);
+  const document = parseCollectionEnvelope(source);
+  if (document.schema_version === 3) {
+    const parsed = document;
     if (parsed.collection.placement !== 'folder') throw new Error('仅文件夹集合支持切换视图类型');
     const domain = collectionTypeDomain(type);
     if (parsed.payload.domains[domain]) return parsed.collection.id;

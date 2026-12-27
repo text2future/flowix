@@ -188,6 +188,12 @@
   cursor: zoom-in;
 }
 
+.agent-conversation-surface img[aria-busy="true"][data-agent-local-image],
+.agent-conversation-surface .agent-conversation__generated-image[aria-busy="true"] {
+  cursor: progress;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
 .agent-conversation-surface .agent-conversation__message-content img[data-agent-image-preview]:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;

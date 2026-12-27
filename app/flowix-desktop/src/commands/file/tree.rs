@@ -311,6 +311,169 @@ pub(crate) fn read_dir_single_level(
     read_dir_single_level_with_policy(dir_path, memo_metadata, None, TreeVisibility::default())
 }
 
+struct VisibleEntry {
+    path: PathBuf,
+    name: String,
+    meta: Option<fs::Metadata>,
+    is_dir: bool,
+}
+
+// Keep directory previews, individual lookups and full listings on the same
+// visibility and link checks. Only full rows need index policy and display IDs.
+fn visible_entry(
+    dir_path: &Path,
+    path: PathBuf,
+    policy: Option<(&Path, &FileManagementPolicy)>,
+    visibility: TreeVisibility,
+) -> Option<VisibleEntry> {
+    // Use the same no-follow metadata for classification and ordinary
+    // rows. A file changed into a symlink between file_type() and a
+    // following metadata() must not expose its new target's metadata.
+    let entry_metadata = fs::symlink_metadata(&path).ok();
+    let needs_scope_check = !cfg!(unix)
+        || entry_metadata
+            .as_ref()
+            .is_none_or(|meta| meta.file_type().is_symlink());
+    if needs_scope_check && !path_is_inside(&path, dir_path) {
+        return None;
+    }
+    let name = path.file_name()?.to_string_lossy().to_string();
+    let meta = if needs_scope_check {
+        fs::metadata(&path).ok()
+    } else {
+        entry_metadata
+    };
+    let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+
+    // 全局「访问空间显示隐藏文件夹 / 显示系统文件夹」开关（两个都默认开）
+    // 只作用在目录上；文件永远按通配表过滤。
+    if visibility.hides_entry(&name, is_dir)
+        || (is_dir
+            && !visibility.show_system
+            && policy.is_some_and(|(root, rules)| {
+                path.strip_prefix(root)
+                    .is_ok_and(|relative| rules.is_resource_path(relative))
+            }))
+    {
+        return None;
+    }
+
+    Some(VisibleEntry {
+        path,
+        name,
+        meta,
+        is_dir,
+    })
+}
+
+fn tree_item(
+    entry: VisibleEntry,
+    memo_metadata: Option<&HashMap<PathBuf, MemoTreeMetadata>>,
+    policy: Option<(&Path, &FileManagementPolicy)>,
+) -> DocTreeItem {
+    let VisibleEntry {
+        path,
+        name,
+        meta,
+        is_dir,
+    } = entry;
+    // 一次 fs::metadata() 同时拿类型与大小 (语义与原先 path.is_dir()
+    // 一致、跟随符号链接): 文件取 len()、folder 置 None, 不做递归统计。
+    let size_bytes = if is_dir {
+        None
+    } else {
+        meta.as_ref().map(|m| m.len())
+    };
+    let modified_ms = meta.as_ref().and_then(modified_time_ms);
+    let created_ms = meta.as_ref().and_then(created_time_ms);
+    let resource_kind = if is_dir {
+        None
+    } else {
+        resource_kind_for_path(&path)
+    };
+    // Only Markdown notes can have memo metadata. Images, videos,
+    // generic files and folders skip the canonicalize syscall.
+    let memo_metadata = if matches!(&resource_kind, Some(DocTreeResourceKind::Note)) {
+        memo_metadata.and_then(|items| items.get(&canonical_path(&path)))
+    } else {
+        None
+    };
+    let index_excluded = policy.is_some_and(|(root, rules)| {
+        path.strip_prefix(root)
+            .is_ok_and(|relative| rules.is_index_hidden_at(root, relative))
+    });
+    DocTreeItem {
+        id: generate_stable_id(&path.to_string_lossy()),
+        full_path: path.to_string_lossy().to_string(),
+        name,
+        item_type: if is_dir {
+            "folder".to_string()
+        } else {
+            "document".to_string()
+        },
+        parent_id: None,
+        children: if is_dir { Some(Vec::new()) } else { None },
+        size_bytes,
+        modified_ms,
+        created_ms,
+        memo_created_ms: memo_metadata.and_then(|metadata| metadata.created_ms),
+        memo_meta: memo_metadata.map(|metadata| metadata.memo.clone()),
+        resource_kind,
+        index_excluded,
+        pinned: memo_metadata
+            .and_then(|metadata| Some(metadata.memo.favorited))
+            .unwrap_or(false),
+    }
+}
+
+fn visible_children<'a>(
+    dir: &'a Path,
+    policy: Option<(&'a Path, &'a FileManagementPolicy)>,
+    visibility: TreeVisibility,
+) -> impl Iterator<Item = VisibleEntry> + 'a {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(move |entry| visible_entry(dir, entry.ok()?.path(), policy, visibility))
+}
+
+#[derive(Default, Serialize)]
+pub struct DirectoryPreview {
+    count: usize,
+    sample: Option<DocTreeItem>,
+}
+
+fn directory_preview(
+    dir: &Path,
+    policy: Option<(&Path, &FileManagementPolicy)>,
+    visibility: TreeVisibility,
+) -> DirectoryPreview {
+    let mut count = 0;
+    let mut best: Option<(bool, VisibleEntry)> = None;
+    for entry in visible_children(dir, policy, visibility) {
+        count += 1;
+        if entry.is_dir {
+            continue;
+        }
+        // Equivalent to choosing the first image/note in the sorted listing,
+        // falling back to the first document, without sorting or retaining it.
+        let fallback = !matches!(
+            resource_kind_for_path(&entry.path),
+            Some(DocTreeResourceKind::Image | DocTreeResourceKind::Note)
+        );
+        if best
+            .as_ref()
+            .is_none_or(|(old, item)| (fallback, &entry.name) < (*old, &item.name))
+        {
+            best = Some((fallback, entry));
+        }
+    }
+    DirectoryPreview {
+        count,
+        sample: best.map(|(_, entry)| tree_item(entry, None, policy)),
+    }
+}
+
 /// One-level listing shared by the tree and the folder lists.
 ///
 /// 过滤只走展示口径 [`TreeVisibility::hides_entry`]：文件夹看目录规则，文件看
@@ -323,96 +486,9 @@ pub(crate) fn read_dir_single_level_with_policy(
     policy: Option<(&Path, &FileManagementPolicy)>,
     visibility: TreeVisibility,
 ) -> Vec<DocTreeItem> {
-    let mut items = Vec::new();
-
-    if !dir_path.exists() {
-        return items;
-    }
-
-    if let Ok(entries) = fs::read_dir(dir_path) {
-        for entry in entries.filter_map(|e| e.ok()) {
-            let path = entry.path();
-            // Use the same no-follow metadata for classification and ordinary
-            // rows. A file changed into a symlink between file_type() and a
-            // following metadata() must not expose its new target's metadata.
-            let entry_metadata = fs::symlink_metadata(&path).ok();
-            let needs_scope_check = !cfg!(unix)
-                || entry_metadata.as_ref().is_none_or(|meta| meta.file_type().is_symlink());
-            if needs_scope_check && !path_is_inside(&path, dir_path) {
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().to_string();
-            let meta = if needs_scope_check {
-                fs::metadata(&path).ok()
-            } else {
-                entry_metadata
-            };
-            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-
-            // 全局「访问空间显示隐藏文件夹 / 显示系统文件夹」开关（两个都默认开）
-            // 只作用在目录上；文件永远按通配表过滤。
-            if visibility.hides_entry(&name, is_dir)
-                || (is_dir
-                    && !visibility.show_system
-                    && policy.is_some_and(|(root, rules)| {
-                        path.strip_prefix(root)
-                            .is_ok_and(|relative| rules.is_resource_path(relative))
-                    }))
-            {
-                continue;
-            }
-
-            // 一次 fs::metadata() 同时拿类型与大小 (语义与原先 path.is_dir()
-            // 一致、跟随符号链接): 文件取 len()、folder 置 None, 不做递归统计。
-            let size_bytes = if is_dir {
-                None
-            } else {
-                meta.as_ref().map(|m| m.len())
-            };
-            let modified_ms = meta.as_ref().and_then(modified_time_ms);
-            let created_ms = meta.as_ref().and_then(created_time_ms);
-            let resource_kind = if is_dir {
-                None
-            } else {
-                resource_kind_for_path(&path)
-            };
-            // Only Markdown notes can have memo metadata. Images, videos,
-            // generic files and folders skip the canonicalize syscall.
-            let memo_metadata = if matches!(&resource_kind, Some(DocTreeResourceKind::Note)) {
-                memo_metadata.and_then(|items| items.get(&canonical_path(&path)))
-            } else {
-                None
-            };
-            let index_excluded = policy.is_some_and(|(root, rules)| {
-                path.strip_prefix(root)
-                    .is_ok_and(|relative| rules.is_index_hidden_at(root, relative))
-            });
-            let item = DocTreeItem {
-                id: generate_stable_id(&path.to_string_lossy()),
-                full_path: path.to_string_lossy().to_string(),
-                name,
-                item_type: if is_dir {
-                    "folder".to_string()
-                } else {
-                    "document".to_string()
-                },
-                parent_id: None,
-                children: if is_dir { Some(Vec::new()) } else { None },
-                size_bytes,
-                modified_ms,
-                created_ms,
-                memo_created_ms: memo_metadata.and_then(|metadata| metadata.created_ms),
-                memo_meta: memo_metadata.map(|metadata| metadata.memo.clone()),
-                resource_kind,
-                index_excluded,
-                pinned: memo_metadata
-                    .and_then(|metadata| Some(metadata.memo.favorited))
-                    .unwrap_or(false),
-            };
-
-            items.push(item);
-        }
-    }
+    let mut items: Vec<_> = visible_children(dir_path, policy, visibility)
+        .map(|entry| tree_item(entry, memo_metadata, policy))
+        .collect();
 
     // Sort: folders first, then by name
     items.sort_by(|a, b| {
@@ -468,10 +544,7 @@ pub async fn get_file_tree(space_path: String, app: AppHandle) -> Option<Vec<Doc
     // Filesystem enumeration and index reads stay off the command thread.
     let (memo_file, notebook_background, notebook_policy, tree_visibility) = {
         let state = app.state::<AppState>();
-        if !path.exists()
-            || is_internal_notebook_path(&path, &state)
-            || !is_browsable_scope(&path, &state)
-        {
+        if !path.exists() || !is_browsable_scope(&path, &state) {
             return None;
         }
         let notebook_policy = notebook_policy_for_path(&state, &path);
@@ -501,38 +574,59 @@ pub async fn get_file_tree(space_path: String, app: AppHandle) -> Option<Vec<Doc
 
 #[tauri::command]
 pub async fn get_dir_children(dir_path: String, app: AppHandle) -> Vec<DocTreeItem> {
-    let path = Path::new(&dir_path).to_path_buf();
-    let (memo_file, notebook_background, notebook_policy, tree_visibility) = {
-        let state = app.state::<AppState>();
-        if !path.exists()
-            || is_internal_notebook_path(&path, &state)
-            || !is_browsable_scope(&path, &state)
-        {
-            return vec![];
-        }
-        let notebook_policy = notebook_policy_for_path(&state, &path);
-        let tree_visibility = tree_visibility_for(&state, notebook_policy.is_some());
-        (
-            state.memo_file.clone(),
-            state.notebook_background.clone(),
-            notebook_policy,
-            tree_visibility,
-        )
-    };
+    get_file_tree(dir_path, app).await.unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn get_directory_preview(dir_path: String, app: AppHandle) -> DirectoryPreview {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut items = read_dir_single_level_with_policy(
-            &path,
-            None,
-            notebook_policy
-                .as_ref()
-                .map(|(root, policy)| (root.as_path(), policy)),
-            tree_visibility,
-        );
-        populate_memo_tree_metadata(&path, &mut items, &memo_file, &notebook_background);
-        items
+        let state = app.state::<AppState>();
+        let dir = Path::new(&dir_path);
+        if !is_browsable_scope(dir, &state) {
+            return DirectoryPreview::default();
+        }
+        let policy = notebook_policy_for_path(&state, dir);
+        directory_preview(
+            dir,
+            policy.as_ref().map(|(root, rules)| (root.as_path(), rules)),
+            tree_visibility_for(&state, policy.is_some()),
+        )
     })
     .await
     .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn get_file_tree_item(file_path: String, app: AppHandle) -> Option<DocTreeItem> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let path = Path::new(&file_path);
+        let dir = path.parent()?;
+        if !path.is_absolute()
+            || !is_browsable_scope(dir, &state)
+            || !is_browsable_scope(path, &state)
+        {
+            return None;
+        }
+        let policy = notebook_policy_for_path(&state, dir);
+        let visibility = tree_visibility_for(&state, policy.is_some());
+        let policy = policy.as_ref().map(|(root, rules)| (root.as_path(), rules));
+        let entry = visible_entry(dir, path.to_owned(), policy, visibility)?;
+        entry.meta.as_ref()?;
+        let mut item = tree_item(entry, None, policy);
+        if matches!(item.resource_kind, Some(DocTreeResourceKind::Note)) {
+            populate_memo_tree_metadata(
+                dir,
+                std::slice::from_mut(&mut item),
+                &state.memo_file,
+                &state.notebook_background,
+            );
+        }
+        Some(item)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// 文件树可浏览作用域 ── 注册笔记本根 或 资料文件夹 (agent access
@@ -541,4 +635,49 @@ pub async fn get_dir_children(dir_path: String, app: AppHandle) -> Vec<DocTreeIt
 pub(crate) fn is_browsable_scope(path: &Path, state: &State<AppState>) -> bool {
     !is_internal_notebook_path(path, state)
         && (is_registered_notebook_path(path, state) || is_attached_notebook_directory(path, state))
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn preview_uses_tree_visibility_and_prefers_the_first_image_or_note() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("folder");
+        fs::create_dir(&dir).unwrap();
+        let visibility = TreeVisibility {
+            show_hidden: false,
+            show_system: false,
+        };
+        let preview = || directory_preview(&dir, None, visibility);
+        assert_eq!(preview().count, 0);
+        for name in ["nested", ".hidden", ".flowix"] {
+            fs::create_dir(dir.join(name)).unwrap();
+        }
+        fs::write(dir.join(".index.yaml"), "").unwrap();
+        fs::write(dir.join("nested/inner.md"), "").unwrap();
+        #[cfg(unix)]
+        {
+            let outside = temp.path().join("external.md");
+            fs::write(&outside, "").unwrap();
+            std::os::unix::fs::symlink(outside, dir.join("0.md")).unwrap();
+        }
+        assert_eq!(preview().count, 1);
+        assert!(preview().sample.is_none());
+        for name in ["b.txt", "a.pdf"] {
+            fs::write(dir.join(name), "").unwrap();
+        }
+        assert_eq!(preview().sample.unwrap().name, "a.pdf");
+        for name in ["d.png", "c.md"] {
+            fs::write(dir.join(name), "").unwrap();
+        }
+        let result = preview();
+        assert_eq!(result.count, 5);
+        assert_eq!(result.sample.unwrap().name, "c.md");
+        assert_eq!(
+            read_dir_single_level_with_policy(&dir, None, None, visibility).len(),
+            result.count
+        );
+    }
 }

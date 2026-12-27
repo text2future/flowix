@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { canonicalPath } from '@/lib/path';
+import { canonicalDirectoryPath, canonicalPath } from '@/lib/path';
 import { subscribe } from '@platform/tauri/event-bus';
 import type { CollectionChangedEvent } from '@platform/tauri/client';
 import { readCollectionSummary, summarizeFolderCollectionSource, type FolderCollectionSummary } from '@features/collection/public/folder-api';
@@ -9,27 +9,28 @@ import { subscribeLocalCollectionChanges } from './events';
 type Snapshot = FolderCollectionSummary | 'missing' | null;
 /** One live summary per collection address, shared by all workspace hosts. */
 const entries = new Map<string, ReturnType<typeof createEntry>>();
-const entryKey = (path: string, scope: string | null, notebookId: string | null) =>
-  JSON.stringify([canonicalPath(path), scope ? canonicalPath(scope) : null, notebookId]);
+const entryKey = (path: string, scope: string | null) =>
+  JSON.stringify([canonicalPath(path), scope ? canonicalDirectoryPath(scope) : null]);
 
-// Move the live entry rather than allocating an unobserved destination cache.
-// Its existing subscribers own its lifetime, even if navigation never follows.
-subscribeLocalCollectionChanges(({ notebookId, previousPath, item }) => {
-  for (const [key, entry] of [...entries]) {
-    const [path, scope, id] = JSON.parse(key) as [string, string | null, string | null];
-    if (id !== notebookId || !scope || path !== canonicalPath(previousPath)) continue;
-    const snapshot = entry.getSnapshot();
-    if (!snapshot || snapshot === 'missing' || snapshot.collectionId !== item.collectionId) continue;
-    const nextPath = `${scope}/${item.relativePath}`;
-    entry.relocate(nextPath, item.revision ?? undefined);
-  }
+// Move the live entry so existing subscribers can follow its summary while
+// navigation catches up. The mutation result includes the authoritative scope.
+subscribeLocalCollectionChanges(({ notebookPath, previousPath, item }) => {
+  const entry = entries.get(entryKey(previousPath, notebookPath));
+  if (!entry) return;
+  const snapshot = entry.getSnapshot();
+  if (!snapshot || snapshot === 'missing' || snapshot.collectionId !== item.collectionId) return;
+  entry.relocate(joinPath(notebookPath, item.relativePath), item.revision ?? undefined);
 });
 
-function createEntry(path: string, scope: string | null, notebookId: string | null) {
+function joinPath(scope: string, relativePath: string) {
+  return canonicalPath(`${scope.endsWith('/') ? scope : `${scope}/`}${relativePath}`);
+}
+
+function createEntry(path: string, scope: string | null) {
   let snapshot: Snapshot = null;
   let sequence = 0;
   let addressRevision = 0;
-  const listeners = new Set<() => void>();
+  const listeners = new Map<() => void, string | null>();
   let stop: (() => void) | undefined;
   let stopContent: (() => void) | undefined;
   const publish = (next: Snapshot) => {
@@ -41,7 +42,7 @@ function createEntry(path: string, scope: string | null, notebookId: string | nu
     sequence += 1;
     snapshot = next;
     if (next && next !== 'missing') addressRevision = Math.max(addressRevision, next.revision);
-    for (const listener of listeners) listener();
+    for (const listener of listeners.keys()) listener();
   };
   const refresh = async () => {
     const request = ++sequence;
@@ -54,6 +55,28 @@ function createEntry(path: string, scope: string | null, notebookId: string | nu
       if (request === sequence && snapshot === null) publish('missing');
     }
   };
+  const onDesktopChange = (event: CollectionChangedEvent) => {
+    if (!scope) return;
+    const eventScope = event.notebookPath ? canonicalDirectoryPath(event.notebookPath) : null;
+    if (eventScope && eventScope !== canonicalDirectoryPath(scope)) return;
+    const notebookIds = [...listeners.values()].filter((id) => id !== null);
+    if (notebookIds.length > 0 && !notebookIds.includes(event.notebookId)) return;
+
+    const current = snapshot && snapshot !== 'missing' ? snapshot : null;
+    if (current && event.collectionId && event.collectionId !== current.collectionId) return;
+    if (event.revision !== undefined && event.revision < addressRevision) return;
+    const nextPath = event.relativePath ? joinPath(scope, event.relativePath) : null;
+    if (!eventScope && notebookIds.length === 0 && nextPath !== canonicalPath(path)) return;
+
+    if (nextPath && nextPath !== canonicalPath(path)) {
+      // Only a scoped event with a known collection can move the live entry.
+      if (!current || !event.collectionId) return;
+      if (event.previousRelativePath && joinPath(scope, event.previousRelativePath) !== canonicalPath(path)) return;
+      entry.relocate(nextPath, event.revision);
+      return;
+    }
+    void refresh();
+  };
   const entry = {
     getSnapshot: () => snapshot,
     publish,
@@ -63,51 +86,43 @@ function createEntry(path: string, scope: string | null, notebookId: string | nu
         addressRevision = revision;
       }
       if (canonicalPath(path) === canonicalPath(nextPath)) return;
-      const previousKey = entryKey(path, scope, notebookId);
+      const previousKey = entryKey(path, scope);
       if (entries.get(previousKey) === entry) entries.delete(previousKey);
       path = nextPath;
-      const nextKey = entryKey(path, scope, notebookId);
-      const destination = entries.get(nextKey);
-      if (destination && destination !== entry) destination.publish(snapshot);
-      else entries.set(nextKey, entry);
+      const nextKey = entryKey(path, scope);
+      // If another view already owns the destination, keep its snapshot and
+      // any read in flight. Old-address owners follow via their current entry.
+      if (!entries.has(nextKey)) entries.set(nextKey, entry);
       // Invalidate any read of the old address, then revalidate in place.
       sequence += 1;
       if (listeners.size > 0) void refresh();
     },
-    subscribe(listener: () => void) {
-      entries.set(entryKey(path, scope, notebookId), entry);
-      listeners.add(listener);
+    subscribe(listener: () => void, notebookId: string | null) {
+      const key = entryKey(path, scope);
+      if (!entries.has(key)) entries.set(key, entry);
+      listeners.set(listener, notebookId);
       if (listeners.size === 1) {
         // 本进程内任何入口改写这个集合文件（含表格自己保存）都会广播落盘内容：
         // 直接由内容重算 summary，省掉一次读盘，也不会漏掉被自写抑制吃掉的 watcher 事件。
         stopContent = subscribeCollectionContent((change) => {
           if (!isSameCollectionFile(change.indexPath, path)) return;
+          if (scope && change.notebookPath
+            && canonicalDirectoryPath(scope) !== canonicalDirectoryPath(change.notebookPath)) return;
+          if (snapshot && snapshot !== 'missing' && snapshot.source === change.content) return;
           try {
-            publish(summarizeFolderCollectionSource(change.content));
+            publish(summarizeFolderCollectionSource(change.content, change.envelope));
           } catch {
             void refresh();
           }
         });
-        stop = subscribe<CollectionChangedEvent>('collection-changed', (event) => {
-          if (notebookId && event.notebookId !== notebookId) return;
-          if (scope && event.notebookPath && canonicalPath(event.notebookPath) !== canonicalPath(scope)) return;
-          const current = snapshot && snapshot !== 'missing' ? snapshot : null;
-          if (current && event.collectionId && event.collectionId !== current.collectionId) return;
-          if (event.revision !== undefined && event.revision < addressRevision) return;
-          if ((!current || !event.collectionId) && event.relativePath && scope
-            && canonicalPath(`${scope}/${event.relativePath}`) !== canonicalPath(path)) return;
-          // The desktop event can precede the mutation response. Follow its
-          // confirmed identity immediately instead of reading the deleted path.
-          if (current && event.collectionId && event.relativePath && scope) {
-            const nextPath = `${scope}/${event.relativePath}`;
-            if (canonicalPath(nextPath) !== canonicalPath(path)) {
-              entry.relocate(nextPath, event.revision);
-              return;
-            }
-          }
-          void refresh();
-        }, { onListenerReady: () => { void refresh(); } });
-        void refresh();
+        // An already connected listener reports readiness in a microtask.
+        // Only fall back to an early read if registration is still pending.
+        let ready = false;
+        const initialSequence = sequence;
+        stop = subscribe('collection-changed', onDesktopChange, {
+          onListenerReady: () => { ready = true; void refresh(); },
+        });
+        queueMicrotask(() => { if (!ready && sequence === initialSequence && listeners.size > 0) void refresh(); });
       }
       return () => {
         listeners.delete(listener);
@@ -124,12 +139,13 @@ function createEntry(path: string, scope: string | null, notebookId: string | nu
 
 export function useCollectionSummary(path: string, scope: string | null, notebookId: string | null) {
   const entry = useMemo(() => {
-    const key = entryKey(path, scope, notebookId);
+    const key = entryKey(path, scope);
     let current = entries.get(key);
-    if (!current) { current = createEntry(path, scope, notebookId); entries.set(key, current); }
+    if (!current) { current = createEntry(path, scope); entries.set(key, current); }
     return current;
-  }, [path, scope, notebookId]);
-  const summary = useSyncExternalStore(entry.subscribe, entry.getSnapshot, entry.getSnapshot);
+  }, [path, scope]);
+  const subscribeEntry = useCallback((listener: () => void) => entry.subscribe(listener, notebookId), [entry, notebookId]);
+  const summary = useSyncExternalStore(subscribeEntry, entry.getSnapshot, entry.getSnapshot);
   const setSummary = useCallback((next: Exclude<Snapshot, null>) => entry.publish(next), [entry]);
   return [summary, setSummary] as const;
 }

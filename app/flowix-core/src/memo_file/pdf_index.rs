@@ -177,7 +177,7 @@ impl MemoFile {
             let escaped = query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
             (
                 "SELECT relative_path, page, body FROM pdf_search_fts \
-                 WHERE lower(body) LIKE ?1 ESCAPE '\\' \
+                 WHERE body LIKE ?1 ESCAPE '\\' \
                  ORDER BY relative_path ASC, page ASC LIMIT ?2",
                 format!("%{escaped}%"),
             )

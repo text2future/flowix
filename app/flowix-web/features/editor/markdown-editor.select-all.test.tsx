@@ -1078,4 +1078,37 @@ describe('MarkdownEditor select all', () => {
     expect(editor!.getMarkdown()).toContain('Remaining');
     expect(editor!.getMarkdown()).not.toContain('&nbsp;');
   });
+
+  it('ignores the Backspace that ends IME composition on an empty first body line', async () => {
+    let editor: Editor | null = null;
+    const onFocusTitle = vi.fn();
+    await act(async () => {
+      root.render(
+        <ShortcutsProvider overrides={{}}>
+          <MarkdownEditor
+            content={'---\nflowix_key: abc12345\ntags: [work]\n---\n&nbsp;\n\nRemaining'}
+            onFocusTitle={onFocusTitle}
+            onBeforeCreate={(instance) => { editor = instance; }}
+          />
+        </ShortcutsProvider>,
+      );
+    });
+
+    const frontmatter = editor!.state.doc.firstChild!;
+    act(() => {
+      const dom = editor!.view.dom;
+      editor!.commands.setTextSelection(frontmatter.nodeSize + 1);
+      dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+      dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      dom.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Backspace',
+        keyCode: 8,
+        bubbles: true,
+        cancelable: true,
+      }));
+    });
+
+    expect(onFocusTitle).not.toHaveBeenCalled();
+    expect(editor!.getMarkdown()).toContain('Remaining');
+  });
 });

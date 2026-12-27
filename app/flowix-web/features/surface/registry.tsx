@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, type ReactNode } from 'react';
+import { useMemo, useCallback, type ReactNode } from 'react';
 import type {
   MainColumnContentPresentation, MainColumnSurface,
   MainColumnSurfaceCapability, MainColumnSurfaceChrome,
@@ -95,6 +95,8 @@ function transitionForSurface(surface: MainColumnSurface): { id: number; finishO
 function MainColumnSurfaceMount({ surface, focused, webAddressBarVisible }: { surface: MainColumnSurface; focused: boolean; webAddressBarVisible: boolean }) {
   const entryId = primaryCurrentEntryId();
   const viewId = surface.instanceKey;
+  // A fresh policy would retrigger the file browser's layout report on every host update.
+  const policy = useMemo(() => surfaceRenderPolicy('column-1', viewId), [viewId]);
   const transition = transitionForSurface(surface);
   const writeMetadata = useCallback((update: Parameters<typeof updatePrimarySurfaceMetadata>[1]) => {
     updatePrimarySurfaceMetadata(entryId, update);
@@ -113,7 +115,7 @@ function MainColumnSurfaceMount({ surface, focused, webAddressBarVisible }: { su
     initialFocus={initialFocusForSurface(surface)}
     initialPage={initialPageForSurface(surface)}
     presentationScope={`${surface.kind}:${surface.instanceKey}:${'fileIdentity' in surface ? surface.fileIdentity?.path ?? '' : ''}`}
-    policy={surfaceRenderPolicy('column-1', viewId)}
+    policy={policy}
     transitionId={transition?.id ?? null}
     transitionFinishOnMount={transition?.finishOnMount ?? false}
     settleTransition={settleTransition}

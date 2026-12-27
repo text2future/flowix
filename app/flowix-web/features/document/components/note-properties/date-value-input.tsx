@@ -63,6 +63,9 @@ export function DateValueInput({
   disabled,
   variant = 'default',
   keepParentMenuOpen = false,
+  open: controlledOpen,
+  anchorRect,
+  hideTrigger = false,
   onOpenChange,
   onChange,
 }: {
@@ -70,6 +73,12 @@ export function DateValueInput({
   disabled?: boolean;
   variant?: 'default' | 'table';
   keepParentMenuOpen?: boolean;
+  /** 受控展开态；不传时组件自行管理。 */
+  open?: boolean;
+  /** 隐藏自带的触发按钮时，用它作为日历弹层在视口中的定位锚点。 */
+  anchorRect?: DOMRect | null;
+  /** 仅渲染弹层（例如复用在菜单 / 工具栏按钮上）。 */
+  hideTrigger?: boolean;
   onOpenChange?: (open: boolean) => void;
   onChange: (value: string) => void;
 }) {
@@ -79,11 +88,12 @@ export function DateValueInput({
   // 同步当前 user settings 语言; 跟 i18n provider 同源 ── 即便 Provider
   // 因为 react 批处理有微小延迟, 这里也能拿到最新值。
   const effectiveLanguage = (settingsLanguage ?? language) as AppLanguage;
-  const [open, setOpen] = useState(false);
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
   const changeOpen = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen);
+    if (controlledOpen === undefined) setInnerOpen(nextOpen);
     onOpenChange?.(nextOpen);
-  }, [onOpenChange]);
+  }, [controlledOpen, onOpenChange]);
   useEffect(() => { if (disabled) changeOpen(false); }, [changeOpen, disabled]);
   const selectedDate = parseDateValue(value);
   const selectedYear = selectedDate?.getFullYear() ?? null;
@@ -121,7 +131,13 @@ export function DateValueInput({
   };
 
   return (
-    <Popover open={disabled ? false : open} onOpenChange={disabled ? undefined : changeOpen} cellPopup={variant === 'table'}>
+    <Popover
+      open={disabled ? false : open}
+      onOpenChange={disabled ? undefined : changeOpen}
+      anchorRect={hideTrigger ? anchorRect ?? null : null}
+      cellPopup={variant === 'table'}
+    >
+      {!hideTrigger && (
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -154,6 +170,7 @@ export function DateValueInput({
           )}
         </button>
       </PopoverTrigger>
+      )}
       <PopoverContent
         align="start"
         sideOffset={6}

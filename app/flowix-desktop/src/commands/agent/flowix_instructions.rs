@@ -1,7 +1,7 @@
 //! Project-local instructions shared with runtimes that natively load
 //! `AGENTS.md` from their working directory.
 
-use crate::config::AiMemoryLocation;
+use crate::config::{user::TASK_LOCATIONS, AiMemoryLocation};
 use std::fs;
 use std::path::Path;
 
@@ -90,30 +90,20 @@ fn effective_ai_memory_locations(
     let builtins = [
         (
             "general",
-            if is_english {
-                "Save general memory documents to"
-            } else {
-                "通用记忆文档保存至"
-            },
+            "通用记忆文档保存至",
+            "Save general memory documents to",
             "通用",
             "General",
         ),
-        (
-            "solution",
-            if is_english { "Solutions" } else { "方案" },
-            "方案",
-            "Solutions",
-        ),
-        (
-            "workflow",
-            if is_english { "Workflows" } else { "工作流" },
-            "工作流",
-            "Workflows",
-        ),
-    ];
+        ("solution", "方案", "Solutions", "方案", "Solutions"),
+        ("workflow", "工作流", "Workflows", "工作流", "Workflows"),
+    ]
+    .into_iter()
+    .chain(TASK_LOCATIONS);
     let mut resolved = Vec::new();
 
-    for (id, name, zh_default_suffix, en_default_suffix) in builtins {
+    for (id, zh, en, zh_default_suffix, en_default_suffix) in builtins.clone() {
+        let name = if is_english { en } else { zh };
         let location = locations.iter().find(|location| location.id == id);
         if id != "general" && location.is_none() && !locations.is_empty() {
             continue;
@@ -121,6 +111,8 @@ fn effective_ai_memory_locations(
         let configured = location.and_then(|location| normalize_ai_memory_path(&location.path));
         let default_path = if id == "general" {
             root.to_string()
+        } else if matches!(id, "output" | "resources" | "temp") {
+            zh_default_suffix.to_string()
         } else {
             let suffix = if is_english {
                 en_default_suffix
@@ -135,23 +127,18 @@ fn effective_ai_memory_locations(
             .filter(|name| {
                 !name.is_empty() && !name.chars().any(|ch| ch.is_control() || "/\\".contains(ch))
             });
-        let display_name = if id == "general" {
-            configured_name
-                .filter(|name| {
-                    !matches!(
-                        *name,
-                        "通用" | "General Memory" | "默认记忆" | "通用记忆文档保存至"
-                    )
-                })
-                .unwrap_or(name)
-        } else {
-            configured_name.unwrap_or(name)
-        };
+        let display_name = configured_name
+            .filter(|label| {
+                *label != zh
+                    && !(id == "general"
+                        && matches!(*label, "通用" | "General Memory" | "默认记忆"))
+            })
+            .unwrap_or(name);
         resolved.push((id, display_name.to_string(), path));
     }
 
     for location in locations {
-        if matches!(location.id.as_str(), "general" | "solution" | "workflow") {
+        if builtins.clone().any(|(id, ..)| id == location.id) {
             continue;
         }
         let name = location.name.trim();
@@ -229,7 +216,7 @@ fn workspace_scope_with_ai_memory_locations(
         }
     }
     section.push_str("\n## AI memory\n\n");
-    section.push_str("- Use the matching folder below. Paths are relative to the notebook root; create folders as needed. Save general memory in a daily `YYYY-MM-DD.md` file.\n");
+    section.push_str("- Use the matching folder below. Paths are relative to the notebook root; create folders as needed. Follow explicit user paths and existing project conventions first. Keep loose files out of the notebook root. Save general memory in a daily `YYYY-MM-DD.md` file.\n");
     for (kind, name, path) in
         effective_ai_memory_locations(ai_memory_locations, legacy_ai_memory_folder, language)
     {
@@ -238,8 +225,15 @@ fn workspace_scope_with_ai_memory_locations(
         } else {
             format!("{path}/")
         };
+        let usage = match kind {
+            "output" => " — Final deliverables only. Group related files by task.",
+            "resources" => " — Reuse reference materials and retain original sources and URLs.",
+            "temp" => " — Keep previews, temporary scripts and intermediate files in task subfolders. Do not delete existing files without permission.",
+            "task" => " — Record progress, blockers and next steps for resumable tasks. Update the same note per task.",
+            _ => "",
+        };
         section.push_str(&format!(
-            "- {}: {}\n",
+            "- {}: {}{usage}\n",
             safe_json_string(&name),
             safe_json_string(&location),
         ));
@@ -548,6 +542,31 @@ fn upsert_managed_section(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn task_destinations_respect_root_overrides_and_deletions() {
+        let defaults = effective_ai_memory_locations(&[], "Notes", "zh-CN");
+        assert_eq!(defaults.len(), 7);
+        for path in ["Output", "Resources", "Temp", "Notes/任务"] {
+            assert!(defaults.iter().any(|(_, _, p)| p == path));
+        }
+        let locations = [AiMemoryLocation {
+            id: "output".into(),
+            name: "交付".into(),
+            path: "work/final".into(),
+        }];
+        let section = workspace_scope_with_ai_memory_locations(
+            Path::new("/book"),
+            &[],
+            &locations,
+            "",
+            "en-US",
+            "",
+        );
+        assert_eq!(section.matches("work/final/").count(), 1);
+        assert!(section.contains("Final deliverables"));
+        assert!(!section.contains("Temp/"));
+    }
 
     #[test]
     fn creates_and_updates_a_single_hidden_block() {

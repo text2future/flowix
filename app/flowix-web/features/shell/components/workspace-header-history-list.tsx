@@ -14,6 +14,7 @@ import { NotebookNoteResourceIcon } from '@features/memo/public/tree-metadata-ap
 import { useI18n } from '@/lib/i18n';
 import { joinNotebookMemoPath, notebookForPath } from '@/lib/path';
 import { displayTitleFromFilename } from '@/lib/utils';
+import { useTodoDocumentTitlesVersion } from '@shared/lib/todo-document';
 import type { AgentTypeKey } from '@/types/agent';
 
 const ICON_CLASS = 'h-4 w-4';
@@ -60,6 +61,8 @@ export function WorkspaceHeaderHistoryList({ columnId, onSelect }: {
   const { t } = useI18n();
   const history = useWorkspaceSessionHistory(columnId);
   const notebooks = useNotebooks();
+  // Task document titles resolve once the task list or document is opened.
+  useTodoDocumentTitlesVersion();
   const instanceIds = useMemo(() => [...new Set([...history.back, ...history.forward].flatMap(({ target }) => (
     target.kind === 'agent-conversation' ? [target.instanceId] : []
   )))], [history]);

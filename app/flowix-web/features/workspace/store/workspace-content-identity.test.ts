@@ -14,6 +14,15 @@ describe('workspace content identity', () => {
     );
   });
 
+  it('restores the notebook list and maps obsolete item URLs back to it', () => {
+    const list = 'flowix://todos?notebook=nb%20one';
+    expect(canonicalUrl(list)).toBe(list);
+    expect(canonicalUrl('flowix://todos?item=abcdefghijkl&notebook=nb%20one')).toBe(list);
+    expect(contentIdentityKey({ kind: 'web', url: list })).toBe(`web:${list}`);
+    expect(canonicalUrl('flowix://todos?item=abcdefghijkl')).toBeNull();
+    expect(canonicalUrl('flowix://other?notebook=nb')).toBeNull();
+  });
+
   it('uses the same path identity for notebook notes and external files', () => {
     expect(contentIdentityKey({ kind: 'external', path: '/notes/same-id.md' })).toBe(
       'file:/notes/same-id.md',

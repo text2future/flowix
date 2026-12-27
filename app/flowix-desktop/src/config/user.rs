@@ -270,7 +270,7 @@ pub struct PreferenceFile {
     /// Legacy AI memory root retained as a migration base; blank defaults to `Memory`.
     #[serde(default)]
     pub ai_memory_folder: String,
-    /// Named notebook-relative destinations for dated AI memory notes.
+    /// Notebook-relative destinations for AI memory and task files.
     #[serde(default)]
     pub ai_memory_locations: Vec<AiMemoryLocation>,
     /// User-provided personality guidance included in native Agent instructions.
@@ -314,6 +314,80 @@ pub struct AiMemoryLocation {
     pub name: String,
     #[serde(default)]
     pub path: String,
+}
+
+/// Built-in task destinations shared by preference migration and agent instructions.
+/// Fields are ID, Chinese label, English label and the two folder names.
+pub(crate) const TASK_LOCATIONS: [(&str, &str, &str, &str, &str); 4] = [
+    ("output", "输出产物", "Deliverables", "Output", "Output"),
+    (
+        "resources",
+        "参考资料",
+        "Reference materials",
+        "Resources",
+        "Resources",
+    ),
+    ("temp", "临时文件", "Temporary files", "Temp", "Temp"),
+    ("task", "任务记录", "Task logs", "任务", "Tasks"),
+];
+
+fn migrate_task_locations(prefs: &mut PreferenceFile, version: u64) {
+    let locations = &mut prefs.ai_memory_locations;
+    if version >= 2 || locations.is_empty() {
+        return;
+    }
+    let root = prefs.ai_memory_folder.trim();
+    let root = if root.is_empty() { "Memory" } else { root };
+    for (id, zh, en, zh_dir, en_dir) in TASK_LOCATIONS {
+        let existing = locations.iter().position(|item| item.id == id);
+        // A missing v1 entry is a deletion. Never replace an edited built-in.
+        if let Some(index) = existing {
+            let item = &locations[index];
+            if !item.path.is_empty() || item.name != zh {
+                continue;
+            }
+        } else if version == 1 {
+            continue;
+        }
+        let folder = |dir: &str| {
+            if id == "task" {
+                format!("{root}/{dir}")
+            } else {
+                dir.to_owned()
+            }
+        };
+        let paths = [folder(zh_dir), folder(en_dir)];
+        let custom = locations.iter().position(|item| {
+            item.id.starts_with("custom-")
+                && (item.name.trim() == zh || item.name.trim().eq_ignore_ascii_case(en))
+        });
+        if let Some(index) = custom {
+            // Reuse the user's original path, including its spelling and case.
+            locations[index].id = id.into();
+            if let Some(old) = existing {
+                locations.remove(old);
+            }
+        } else if locations.iter().any(|item| {
+            item.id.starts_with("custom-")
+                && paths.iter().any(|path| {
+                    item.path
+                        .trim()
+                        .trim_end_matches('/')
+                        .eq_ignore_ascii_case(path)
+                })
+        }) {
+            // A shared path alone does not imply the same purpose.
+            if let Some(old) = existing {
+                locations.remove(old);
+            }
+        } else if existing.is_none() {
+            locations.push(AiMemoryLocation {
+                id: id.into(),
+                name: zh.into(),
+                path: String::new(),
+            });
+        }
+    }
 }
 
 fn default_true() -> bool {
@@ -1402,9 +1476,14 @@ impl<'de> Deserialize<'de> for StoredPreference {
             Some("light") => value["theme"] = "whale-blue".into(),
             _ => {}
         }
-        serde_json::from_value(value)
-            .map(Self)
-            .map_err(serde::de::Error::custom)
+        let version = value
+            .get("aiMemoryLocationsVersion")
+            .and_then(serde_json::Value::as_u64)
+            .unwrap_or(0);
+        let mut preference: PreferenceFile =
+            serde_json::from_value(value).map_err(serde::de::Error::custom)?;
+        migrate_task_locations(&mut preference, version);
+        Ok(Self(preference))
     }
 }
 
@@ -1418,6 +1497,7 @@ impl Serialize for StoredPreference {
 
 fn preference_storage_value(preference: &PreferenceFile) -> serde_json::Result<serde_json::Value> {
     let mut value = serde_json::to_value(preference)?;
+    value["aiMemoryLocationsVersion"] = 2.into();
     match preference.theme {
         Theme::Light => value["theme"] = "rock".into(),
         Theme::WhaleBlue => value["theme"] = "light".into(),
@@ -1673,6 +1753,65 @@ mod tests {
     use super::*;
     use flowix_core::secret::{KeyBackend, SecretBackend, SecretStoreError, SecretString};
     use std::sync::Mutex;
+
+    #[test]
+    fn migration_reuses_custom_names_and_respects_shared_paths() {
+        for version in [0, 1] {
+            let mut old = serde_json::to_value(PreferenceFile::default()).unwrap();
+            old["aiMemoryLocationsVersion"] = version.into();
+            old["aiMemoryLocations"] = serde_json::json!([
+                {"id":"general"},
+                {"id":"custom-a","name":"输出产物","path":"reports/Final"},
+                {"id":"custom-b","name":"文档库","path":"resources/"},
+                {"id":"custom-c","name":"Task logs","path":"Archive"}
+            ]);
+            if version == 1 {
+                old["aiMemoryLocations"].as_array_mut().unwrap().extend(
+                    serde_json::json!([
+                        {"id":"output","name":"输出产物"},
+                        {"id":"resources","name":"参考资料"},
+                        {"id":"task","name":"任务记录"}
+                    ])
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .cloned(),
+                );
+            }
+            let StoredPreference(prefs) = serde_json::from_value(old).unwrap();
+            let items = &prefs.ai_memory_locations;
+            assert_eq!(items.iter().filter(|x| x.id == "output").count(), 1);
+            assert!(items
+                .iter()
+                .any(|x| x.id == "output" && x.path == "reports/Final"));
+            assert!(items.iter().any(|x| x.id == "task" && x.path == "Archive"));
+            assert!(items
+                .iter()
+                .any(|x| x.id == "custom-b" && x.path == "resources/"));
+            assert!(!items.iter().any(|x| x.id == "resources"));
+            assert_eq!(items.iter().any(|x| x.id == "temp"), version == 0);
+        }
+    }
+
+    #[test]
+    fn migrates_task_locations_once_without_restoring_deleted_scenarios() {
+        let mut old = serde_json::to_value(PreferenceFile::default()).unwrap();
+        old["aiMemoryLocations"] = serde_json::json!([
+            {"id":"general","name":"日记","path":"Notes"},
+            {"id":"custom-1","name":"手册","path":"Docs"}
+        ]);
+        let StoredPreference(mut prefs) = serde_json::from_value(old).unwrap();
+        assert_eq!(prefs.ai_memory_locations.len(), 6);
+        assert_eq!(prefs.ai_memory_locations[1].path, "Docs");
+        prefs.ai_memory_locations.retain(|item| item.id != "temp");
+        let saved = preference_storage_value(&prefs).unwrap();
+        let StoredPreference(reloaded) = serde_json::from_value(saved).unwrap();
+        assert_eq!(reloaded.ai_memory_locations.len(), 5);
+        assert!(!reloaded
+            .ai_memory_locations
+            .iter()
+            .any(|item| item.id == "temp"));
+    }
 
     #[test]
     fn custom_s3_profile_round_trips_in_secret_store() {

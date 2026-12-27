@@ -54,12 +54,29 @@
   background: var(--muted-foreground);
 }
 
+/* Mirrors the editor's task-list checkbox: an open brand outline while
+   unchecked, and a transparent track with a muted outline + muted check mark
+   once checked (no solid fill, so finished tasks stay quiet in long lists). */
+.flowix-hand-checkbox--task.flowix-hand-checkbox--checked,
+.flowix-hand-checkbox--task.flowix-hand-checkbox--indeterminate {
+  border-color: var(--muted-foreground);
+  background: transparent;
+}
+
+.flowix-hand-checkbox--task .flowix-hand-checkbox__mark {
+  background: var(--muted-foreground);
+}
+
 :root[data-window-focused="false"] :is(.flowix-hand-checkbox, .flowix-hand-checkbox-input) {
   border-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
 }
 
 :root[data-window-focused="false"] :is(.flowix-hand-checkbox--checked, .flowix-hand-checkbox--indeterminate, .flowix-hand-checkbox-input:checked) {
   background: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+}
+
+:root[data-window-focused="false"] :is(.flowix-hand-checkbox--task.flowix-hand-checkbox--checked, .flowix-hand-checkbox--task.flowix-hand-checkbox--indeterminate) {
+  background: transparent;
 }
 
 .flowix-hand-checkbox__mark,

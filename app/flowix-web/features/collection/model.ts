@@ -372,7 +372,19 @@ function validateHybridEnvelope(value: Record<string, unknown>): { collection: C
 
 /** 解析 v3 hybrid 集合文档（完整校验，不投影）。 */
 export function parseHybridCollection(source: string): { collection: CollectionMetadata; payload: HybridCollectionPayload } {
+  return decodeHybridCollection(YAML.parse(source));
+}
+
+/** Read all domains for a summary without parsing the same YAML again for version detection. */
+export function parseCollectionEnvelope(source: string): CollectionDocumentV2 | HybridCollectionDocument {
   const value: unknown = YAML.parse(source);
+  if (isRecord(value) && value.schema_version === 3) {
+    return { format: 'flowix.collection', schema_version: 3, ...decodeHybridCollection(value) };
+  }
+  return decodeCollectionDocumentV2(value);
+}
+
+function decodeHybridCollection(value: unknown) {
   if (!isRecord(value) || !hasOnlyKeys(value, ['format', 'schema_version', 'collection', 'payload'])
     || value.format !== 'flowix.collection') throw new Error('不支持的集合文件格式或版本');
   return validateHybridEnvelope(value);

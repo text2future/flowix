@@ -15,6 +15,7 @@ export * from './client/pdfs';
 export * from './client/memos';
 export * from './client/updater';
 export * from './client/recovery';
+export * from './client/todos';
 
 type RpcRequest = <T = unknown>(method: string, params?: unknown) => Promise<T>;
 

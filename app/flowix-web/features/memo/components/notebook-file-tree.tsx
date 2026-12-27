@@ -1005,6 +1005,7 @@ export function NotebookFileTree({
                   more={{
                     onHeightChange: setMoreSectionHeight,
                     notebookPath,
+                    notebookId: notebookId ?? null,
                   }}
                 />
               </div>

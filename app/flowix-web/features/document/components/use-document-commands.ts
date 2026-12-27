@@ -3,6 +3,7 @@ const logger = createLogger('use-document-commands');
 import { useCallback } from 'react';
 
 import { displayTitleFromFilename } from '@/lib/utils';
+import { getTodoDocumentTitle } from '@shared/lib/todo-document';
 import { sanitizeFileName, stripFrontmatter } from '@/lib/export-utils';
 import { notes, dialogs, type SaveFileFilter } from '@platform/tauri/client';
 import { memoDocumentOperations } from '@features/document/use-cases/memo-document-operations';
@@ -10,7 +11,6 @@ import { translate } from '@/lib/i18n';
 import { getCurrentAppLanguage } from '@features/preferences/public/runtime-api';
 import { getPlatform } from '@/lib/shortcuts';
 import { toast } from '@/lib/toast';
-import { preparePdfPrint } from '@features/document/pdf-print';
 import type { Editor } from '@tiptap/core';
 
 type ExportableDocument = { title: string; markdown: string };
@@ -122,7 +122,8 @@ export function useDocumentCommands({
     }
 
     const pathFilename = currentDocumentPath.split(/[\\/]/).filter(Boolean).pop();
-    const title = displayTitleFromFilename(pathFilename)
+    const title = getTodoDocumentTitle(currentDocumentPath)
+      || displayTitleFromFilename(pathFilename)
       || extractTitleFromMarkdown(stripFrontmatter(raw))
       || 'Untitled';
     return { title, markdown: raw };
@@ -217,6 +218,7 @@ export function useDocumentCommands({
       const target = await promptExportTarget(doc, 'pdf', { name: pdfName, extensions: ['pdf'] });
       if (!target) return;
 
+      const { preparePdfPrint } = await import('@features/document/pdf-print');
       restorePrintView = await preparePdfPrint(getCurrentDocumentEditor(), pdfHost);
       const ok = await dialogs.exportPdf(target);
       if (ok) onExported?.(target);
@@ -256,6 +258,7 @@ export function useDocumentCommands({
 
     let restorePrintView: (() => void) | null = null;
     try {
+      const { preparePdfPrint } = await import('@features/document/pdf-print');
       restorePrintView = await preparePdfPrint(getCurrentDocumentEditor(), pdfHost);
       if (getPlatform() === 'mac') await dialogs.printDocument();
       else window.print();
