@@ -186,6 +186,18 @@ pub fn run() {
     // 实际绑定�?.setup() �?��里完成�?
     let memo_watcher = Arc::new(RwLock::new(MemoWatcher::new(memo_file_arc.clone())));
 
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let context = {
+        let mut context = context;
+        // Tauri decodes only the first ICO entry (16x16 in our bundled ICO).
+        // Use the Windows PNG for running windows so the taskbar can downscale
+        // from 512x512 instead of enlarging 16x16. Keep the multi-size ICO for
+        // executable resources, shortcuts and the installer.
+        context.set_default_window_icon(Some(tauri::include_image!("icons/icon.png")));
+        context
+    };
+
     crate::app::native_menu::configure(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             handle_second_instance(app, args);
@@ -1114,7 +1126,7 @@ pub fn run() {
             commands::cli::cli_link_status,
             commands::cli::install_cli_path,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(handle_run_event);
 }
